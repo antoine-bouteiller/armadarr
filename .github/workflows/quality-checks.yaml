@@ -49,6 +49,26 @@ jobs:
       - name: Run tests
         run: just test
 
+  memory:
+    name: Memory
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install Nix
+        uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086 # v31.11.5
+
+      - name: Install dependencies
+        run: just install
+
+      # The test binary embeds the client, so the page requests load real files instead of 404s.
+      - name: Build the client
+        run: pnpm --dir app/frontend build
+
+      - name: Measure memory
+        run: just memory
+
   knip:
     name: Knip
     runs-on: ubuntu-latest

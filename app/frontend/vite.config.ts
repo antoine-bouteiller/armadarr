@@ -21,6 +21,7 @@ export default defineConfig({
     plugins: ['typescript', 'unicorn', 'import'],
     rules: {
       'filename-case': ['error', { cases: { snakeCase: true } }],
+      'max-lines': ['error', { max: 800 }],
       'no-restricted-imports': ['error', { patterns: [parentImportRestriction] }],
     },
   },

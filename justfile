@@ -39,6 +39,10 @@ test:
     go test ./...
     {{ frontend }} test
 
+# Measure the server's memory in three fresh processes and fail over budget
+memory:
+    ARMADARR_MEMORY=1 go test -count=1 -run '^TestMemoryBudget$' -v ./app/backend/cmd/armadarr
+
 # Check formatting, lint and types without changing files
 check:
     golangci-lint fmt --diff ./...

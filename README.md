@@ -36,6 +36,7 @@ Run `just` to list the recipes:
 ```bash
 just generate   # Regenerate Go and TypeScript code after editing proto/
 just test       # Server and client tests
+just memory     # Server memory against its budget, in three fresh processes
 just fix        # Format and apply safe lint fixes
 just check      # Format, lint and type checks, without changing files
 just knip       # Unused files, exports and dependencies in the client

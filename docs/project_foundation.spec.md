@@ -31,6 +31,8 @@ server and the browser both compile against. Without these, each feature would i
   shutdown stops it.
 - `[G-4]` Generate the server and browser sides of the API from one definition, so a contract
   change that one side does not follow fails to compile.
+- `[G-5]` Hold the server to a memory budget measured against the real composition root, so a
+  change that grows its memory fails a test before it reaches the host.
 - `[NG-1]` Authentication on the admin API. Deployment keeps it reachable only over Tailscale.
 - `[NG-2]` An ORM or query builder. Queries are SQL files.
 - `[NG-3]` Supporting a second database now. Only PostgreSQL ships.
@@ -57,9 +59,10 @@ server and the browser both compile against. Without these, each feature would i
 | `[KD-6]` Feature shape     | A feature package exports a constructor that takes its dependencies as arguments and returns its Connect handler and, when it has background work, a `Run(ctx)` method.                            | `app/backend/cmd/armadarr` wires every feature explicitly. There is no registry and no `init()` side effect.                                                                                                                             |
 | `[KD-7]` Configuration     | `config.Load` reads the environment once at startup into a struct passed down by value. A secret `X` is also accepted as a file path in `X_FILE`.                                                  | Matches Autoscan's `*_FILE` convention for NixOS secret files, without global state.                                                                                                                                                     |
 | `[KD-8]` Database in tests | A `TestMain` helper in `app/backend/internal/database/dbtest` starts a throwaway cluster with `initdb` and `pg_ctl` from the dev shell. Each test gets a database cloned from a migrated template. | Store tests run real SQL. Per-test databases let tests run in parallel. CI already runs inside `nix develop`, so it needs no service container.                                                                                          |
-| `[KD-9]` Import boundaries | golangci-lint `depguard` enforces the Go rules in `[CT-1]`, and the `vp check` lint config enforces the client rule.                                                                               | The boundaries hold without review discipline.                                                                                                                                                                                           |
+| `[KD-9]` Source rules      | golangci-lint and the `vp check` lint config enforce the rules in `[CT-9]`. Each feature gets a `depguard` rule that denies its sibling features when it is created.                               | The rules hold without review discipline, and an editor shows a break as it is typed.                                                                                                                                                    |
 | `[KD-10]` API contract     | Connect RPC defined in `proto/`. `buf generate` writes Go handlers and clients to `app/backend/internal/gen` and a TypeScript client to `app/frontend/src/gen` (`[CT-7]`).                         | Both sides compile against one definition. Connect works over HTTP/1.1, including server streaming, so the browser needs no gRPC-Web proxy.                                                                                              |
 | `[KD-11]` Client           | A Svelte 5 single-page app built by Vite+ into `app/frontend/dist/client` and embedded into the binary through `app/frontend/embed.go` (`[CT-8]`).                                                 | One static binary serves the client and the API. Vite+ provides the build, tests, formatting and linting.                                                                                                                                |
+| `[KD-12]` Memory           | The server sets a 256 MiB Go memory limit unless `GOMEMLIMIT` is set. An opt-in test measures the server in fresh processes against an idle and a peak budget (`[CT-10]`).                         | PostgreSQL runs in its own process, so the server's memory is almost all Go heap, which the limit and `runtime/metrics` both see. Peak RSS covers a process's whole life, which is why each run gets a fresh process.                    |
 
 ## Outcome
 
@@ -76,6 +79,10 @@ server and the browser both compile against. Without these, each feature would i
   `proto/`. — demonstrated by `[VC-6]`
 - `[SO-7]` One binary serves the client and the API, and exposes no directory listing. —
   demonstrated by `[VC-7]`
+- `[SO-8]` A source file that breaks a rule in `[CT-9]` fails `just check` with its path and the
+  rule. — demonstrated by `[VC-8]`
+- `[SO-9]` The server keeps its Go memory under a limit the operator can override, and `just memory`
+  fails when it exceeds its budget. — demonstrated by `[VC-9]`
 
 ## Contracts
 
@@ -206,7 +213,7 @@ func (g *Group[K]) Wait()               // returns once ctx is done and every ta
 
 Kind: invariant · Anchor: null
 
-`app/backend/cmd/armadarr` loads the configuration, opens the pool, runs `Migrate`, builds domains and
+`app/backend/cmd/armadarr` applies the memory limit (`[CT-10]`), loads the configuration, opens the pool, runs `Migrate`, builds domains and
 features, starts their tasks, then starts the HTTP server. A migration failure exits the process
 before the server listens. On `SIGINT` or `SIGTERM`, the server shuts down within 30 s, the tasks
 stop, and then the pool closes.
@@ -240,6 +247,41 @@ func Handler(client fs.FS) http.Handler
 - In development, `pnpm dev` serves the client with hot reload and proxies `/api` to the Go server
   on port 3000.
 
+### [CT-9] Source rules
+
+Kind: invariant · Anchor: `.golangci.yml`, `app/frontend/vite.config.ts`
+
+| Rule                                                                                               | Go                         | Client                  |
+| -------------------------------------------------------------------------------------------------- | -------------------------- | ----------------------- |
+| The import rules in `[CT-1]`                                                                       | `depguard`                 | `no-restricted-imports` |
+| File names are snake_case                                                                          | revive `filename-format`   | `filename-case`         |
+| A file has at most 800 lines                                                                       | revive `file-length-limit` | `max-lines`             |
+| A package name is one lowercase word, not `util`, `utils`, `common`, `shared`, `helpers` or `misc` | revive `package-naming`    |                         |
+
+revive keeps its default rules next to these (`enable-default-rules`).
+
+### [CT-10] Memory limit and budget
+
+Kind: config · Anchor: `app/backend/cmd/armadarr/main.go#applyMemoryLimit`,
+`app/backend/cmd/armadarr/memory_test.go#TestMemoryBudget`
+
+| Variable          | Meaning                                                                                  |
+| ----------------- | ---------------------------------------------------------------------------------------- |
+| `GOMEMLIMIT`      | Go memory limit. When unset, the server sets 256 MiB and logs which limit applies.       |
+| `ARMADARR_MEMORY` | set to `1` to run `TestMemoryBudget`, which `just memory` does; the test skips otherwise |
+
+`TestMemoryBudget` runs `TestMemoryChild` in 3 fresh processes. Each starts `run` on a free port,
+waits for the health check, sends 200 health checks and 200 client page requests, idles 10 s, then
+collects garbage, returns free memory to the OS with `debug.FreeOSMemory` and measures. The test fails when the median of the 3 runs exceeds a budget:
+
+| Measure                                                                               | Budget |
+| ------------------------------------------------------------------------------------- | ------ |
+| Go memory held at idle: `/memory/classes/total` minus `/memory/classes/heap/released` | 32 MiB |
+| Peak RSS of the process, from `getrusage`                                             | 64 MiB |
+
+A feature that adds state, caches or background work extends the child's load so the measurement
+exercises it. A feature that needs more memory raises a budget in the same change.
+
 ## Acceptance
 
 - `[VC-1]` Given the test cluster and a domain with a unique name column, its Postgres store
@@ -263,6 +305,11 @@ func Handler(client fs.FS) http.Handler
   fails. — demonstrates `[SO-6]`
 - `[VC-7]` Given an in-memory client with `index.html` and `assets/`, the server answers `/` with
   the client page and `/assets/` with 404. — demonstrates `[SO-7]`
+- `[VC-8]` Given temporary files that break each rule in `[CT-9]`, `just check` reports each file
+  and rule. Given the repository as committed, it passes. — demonstrates `[SO-8]`
+- `[VC-9]` With `GOMEMLIMIT` set, `applyMemoryLimit` leaves the Go memory limit untouched. Without
+  it, the limit becomes 256 MiB. `just memory` passes on the server as committed and fails when the
+  idle budget is lowered below the measured value. — demonstrates `[SO-9]`
 
 ## Caveats
 
@@ -280,3 +327,7 @@ func Handler(client fs.FS) http.Handler
   the `CGO_ENABLED=0` static build. Its spec decides.
 - `[C-6]` The tests in `app/backend/internal/server/server_test.go`, `app/backend/internal/config/config_test.go` and
   `app/frontend/src/app.test.ts` cover the current health check and client serving, and stay as they are.
+- `[C-7]` Until domains and tasks exist, `[CT-10]` measures an idle server with the health check
+  only: about 10 MiB of Go memory and 26 MiB peak RSS on darwin/arm64. The budgets leave room for
+  noise and small additions, not for the full service.
+- `[C-8]` Peak RSS includes the test binary's own memory, which the server binary does not carry.

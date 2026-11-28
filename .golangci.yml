@@ -15,6 +15,15 @@ linters:
     - unconvert
     - usetesting
   settings:
+    revive:
+      enable-default-rules: true
+      rules:
+        - name: filename-format
+          arguments: ['^[a-z0-9]+(_[a-z0-9]+)*\.go$']
+        - name: file-length-limit
+          arguments: [{ max: 800 }]
+        - name: package-naming
+          arguments: [{ userDefinedBadNames: [helpers, shared] }]
     depguard:
       # Add a rule per feature that denies every sibling feature when the feature is created.
       rules:
