@@ -1,16 +1,18 @@
 ---
-title: Download Clients and qBittorrent Queue Poller
+title: Download Clients, qBittorrent Queue and Downloads Page
 status: review
 author: Antoine Bouteiller
-date: 2026-11-27
+date: 2026-11-30
 module:
   - app/backend/internal/domains/downloadclients
   - app/backend/internal/integrations/qbittorrent
   - app/backend/internal/features/downloadclients
   - proto/armadarr/v1/download_clients.proto
   - app/backend/internal/database/migrations
+  - app/frontend/src/downloads
 related:
   - docs/project_foundation.spec.md
+  - docs/database_schema.spec.md
 ---
 
 ## Why
@@ -20,7 +22,9 @@ finished or broken. The deployment runs qBittorrent today, but the \*arr apps su
 clients, and Armadarr should be able to move to another one without touching the code that reads
 the queue. Download clients are configured at runtime, as in Sonarr and Radarr, not through the
 environment. Autoscan's queue cleanup, which removes stalled downloads, will move into Armadarr
-later and will read the queue defined here.
+later and will read the queue defined here. The host also runs qui as a web UI for qBittorrent.
+Armadarr replaces it with a minimal downloads page: watch the queue, pause, resume or delete
+torrents, and add one by hand.
 
 - `[G-1]` Keep a live, normalized view of each configured download client's queue.
 - `[G-2]` Add, change, enable, disable and remove download clients through the API, with the
@@ -28,10 +32,16 @@ later and will read the queue defined here.
 - `[G-3]` Isolate qBittorrent behind a driver interface, so another client is a new driver and
   nothing above the interface changes.
 - `[G-4]` Expose the queue to the browser as a snapshot and as a stream of changes.
-- `[NG-1]` Acting on downloads: removing, pausing, blocklisting or adding torrents.
+- `[G-5]` Let the operator pause, resume and delete selected torrents, and add a torrent from a
+  magnet link or a `.torrent` file with a category, from the browser, so qui can be removed.
+- ~~`[NG-1]` Acting on downloads: removing, pausing, blocklisting or adding torrents.~~
+- `[NG-1.1]` Blocklisting a download, and any action on downloads that the operator did not ask
+  for.
 - `[NG-2]` Stall detection and cleanup. A later spec adds it on top of `[CT-5]`.
 - `[NG-3]` Drivers other than qBittorrent.
 - `[NG-4]` qBittorrent API-key authentication.
+- `[NG-5]` The rest of qui: torrent details (files, trackers, peers), recheck, force start, category
+  and tag edits, speed limits, RSS rules and cross-seeding.
 
 ## Design
 
@@ -43,24 +53,33 @@ later and will read the queue defined here.
 - `[PI-3]` No silent gaps: a consumer of the change stream either sees every change or is told to
   start again from a snapshot.
 
-| Decision                           | Choice                                                                                                                                                               | Rationale                                                                                                                                               |
-| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[KD-1]` Driver interface          | A driver opens a session from stored settings, and `Session.Poll` returns the client's complete queue (`[CT-2]`).                                                    | Incremental protocols such as qBittorrent's `rid` stay inside the driver. A client without one returns a full list each time.                           |
-| `[KD-2]` qBittorrent sync          | Poll `/api/v2/sync/maindata` with the last `rid` and merge the delta into the session's torrent map. Any failure resets `rid` to 0.                                  | One request returns only what changed. Resetting after a failure forces a full update, so a missed delta cannot leave stale torrents.                   |
-| `[KD-3]` Status mapping            | qBittorrent states map to a closed status set with `UNKNOWN` as fallback (`[CT-4]`).                                                                                 | Consumers such as the future cleanup branch on Armadarr statuses, never on client strings. A new qBittorrent state decodes instead of failing the poll. |
-| `[KD-4]` Cadence                   | One poller per enabled client, as a `task.Task` with `Every: 2s` and a backoff doubling from 2 s, capped at 60 s.                                                    | 2 s keeps the UI live. On localhost the cost is one small request per client.                                                                           |
-| `[KD-5]` Poller lifetime           | `Queue` owns a `task.Group` keyed by client id. Create and update restart that client's poller; disable and delete stop it.                                          | Settings changes take effect at once, and cancelling the root context stops every poller (`docs/project_foundation.spec.md` `[KD-5]`).                  |
-| `[KD-6]` Change delivery           | Each subscriber has a buffered channel of 256 events. A subscriber whose buffer is full receives `Resync` and is dropped. It subscribes before reading the snapshot. | Publishing never blocks on a slow reader, memory stays bounded, and the reader knows to start again.                                                    |
-| `[KD-7]` Browser transport         | `DownloadQueueService.WatchQueue`, a Connect server stream whose first message is a snapshot.                                                                        | The browser gets the same generated, typed client as other RPCs. A reconnect starts from a snapshot.                                                    |
-| `[KD-8]` Settings storage          | One `download_clients` row per client. Driver settings are a JSON document in a `text` column, decoded by the driver.                                                | Portable SQL (`docs/project_foundation.spec.md` `[G-2]`). Each driver owns its settings shape without a table per driver.                               |
-| `[KD-9]` Typed settings in the API | Each driver's settings are their own message in a `oneof` (`[CT-6]`). The driver kind is the `oneof` case and cannot change on update.                               | The browser edits typed fields, not free-form JSON.                                                                                                     |
-| `[KD-10]` Write-only password      | Responses carry `has_password`, never the password. An update without a password keeps the stored one.                                                               | The UI can edit a client without reading its secret back.                                                                                               |
-| `[KD-11]` Forward compatibility    | Item ids are stable across polls and restarts (the torrent info-hash). `Session` is where removal will be added when cleanup lands.                                  | The cleanup needs to track each item over time and then remove it through the same driver.                                                              |
+| Decision                            | Choice                                                                                                                                                                                                              | Rationale                                                                                                                                                                                                                              |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[KD-1]` Driver interface           | A driver opens a session from stored settings, and `Session.Poll` returns the client's complete queue (`[CT-2]`).                                                                                                   | Incremental protocols such as qBittorrent's `rid` stay inside the driver. A client without one returns a full list each time.                                                                                                          |
+| `[KD-2]` qBittorrent sync           | Poll `/api/v2/sync/maindata` with the last `rid` and merge the delta into the session's torrent map. Any failure resets `rid` to 0.                                                                                 | One request returns only what changed. Resetting after a failure forces a full update, so a missed delta cannot leave stale torrents.                                                                                                  |
+| `[KD-3]` Status mapping             | qBittorrent states map to a closed status set with `UNKNOWN` as fallback (`[CT-4]`).                                                                                                                                | Consumers such as the future cleanup branch on Armadarr statuses, never on client strings. A new qBittorrent state decodes instead of failing the poll.                                                                                |
+| `[KD-4]` Cadence                    | One poller per enabled client, as a `task.Task` with `Every: 2s` and a backoff doubling from 2 s, capped at 60 s.                                                                                                   | 2 s keeps the UI live. On localhost the cost is one small request per client.                                                                                                                                                          |
+| `[KD-5]` Poller lifetime            | `Queue` owns a `task.Group` keyed by client id. Create and update restart that client's poller; disable and delete stop it.                                                                                         | Settings changes take effect at once, and cancelling the root context stops every poller (`docs/project_foundation.spec.md` `[KD-5]`).                                                                                                 |
+| `[KD-6]` Change delivery            | Each subscriber has a buffered channel of 256 events. A subscriber whose buffer is full receives `Resync` and is dropped. It subscribes before reading the snapshot.                                                | Publishing never blocks on a slow reader, memory stays bounded, and the reader knows to start again.                                                                                                                                   |
+| `[KD-7]` Browser transport          | `DownloadQueueService.WatchQueue`, a Connect server stream whose first message is a snapshot.                                                                                                                       | The browser gets the same generated, typed client as other RPCs. A reconnect starts from a snapshot.                                                                                                                                   |
+| `[KD-8]` Settings storage           | One `download_clients` row per client. Driver settings are a JSON document in a `text` column, decoded by the driver.                                                                                               | Portable SQL (`docs/project_foundation.spec.md` `[G-2]`). Each driver owns its settings shape without a table per driver.                                                                                                              |
+| `[KD-9]` Typed settings in the API  | Each driver's settings are their own message in a `oneof` (`[CT-6]`). The driver kind is the `oneof` case and cannot change on update.                                                                              | The browser edits typed fields, not free-form JSON.                                                                                                                                                                                    |
+| `[KD-10]` Write-only password       | Responses carry `has_password`, never the password. An update without a password keeps the stored one.                                                                                                              | The UI can edit a client without reading its secret back.                                                                                                                                                                              |
+| ~~`[KD-11]` Forward compatibility~~ | ~~Item ids are stable across polls and restarts (the torrent info-hash). `Session` is where removal will be added when cleanup lands.~~                                                                             | ~~The cleanup needs to track each item over time and then remove it through the same driver.~~                                                                                                                                         |
+| `[KD-11.1]` Forward compatibility   | Item ids are stable across polls and restarts (the torrent info-hash). The future cleanup removes items through `Session.Delete`.                                                                                   | The cleanup needs to track each item over time and then remove it through the same driver.                                                                                                                                             |
+| `[KD-12]` Actions                   | `Session` gains `Pause`, `Resume`, `Delete`, `Add` and `Categories` (`[CT-2]`). `Queue` sends each call to the session of the client's running poller. An action publishes nothing; the next poll shows its effect. | One login and cookie per client. The poll stays the only source of items (`[PI-1]`), so the page cannot show a state the client does not have.                                                                                         |
+| `[KD-13]` Item id validation        | The qBittorrent driver accepts only ids of 40 lowercase hex characters and sends no request otherwise.                                                                                                              | qBittorrent's `hashes` parameter is `\|`-separated and treats `all` as every torrent, so an unchecked id could pause or delete every torrent.                                                                                          |
+| `[KD-14]` Add sources               | A single-line magnet link with an `xt=urn:btih:` or `xt=urn:btmh:` parameter, or a `.torrent` file of at most 8 MiB. No HTTP URLs.                                                                                  | qBittorrent downloads an HTTP URL itself, so accepting one would let any API caller make the client fetch any address. The size bound keeps a request within the server's memory budget (`docs/project_foundation.spec.md` `[CT-10]`). |
+| `[KD-15]` Delete confirmation       | The page asks before deleting. "Also delete files" starts unchecked.                                                                                                                                                | It is qBittorrent's default. Deleting data cannot be undone, so it takes an explicit choice.                                                                                                                                           |
+| `[KD-16]` Credentials at rest       | A driver's credentials are a second JSON document, sealed into the `secrets` column with aad `download_clients.secrets:<id>` (`docs/project_foundation.spec.md` `[CT-11]`). `settings` stays plain.                 | A client whose credentials no longer open still lists its URL and username, so the operator re-enters only the password.                                                                                                               |
 
 ## Outcome
 
-- `[SO-1]` A client added through the API is polled within one interval, and its queue appears in
-  `GetQueue`. — demonstrated by `[VC-5]`
+- ~~`[SO-1]` A client added through the API is polled within one interval, and its queue appears
+  in `GetQueue`. — demonstrated by `[VC-5]`~~
+- `[SO-1.1]` A client added, updated or deleted through the API starts, moves or stops its polling
+  without restarting Armadarr, and its queue appears in `GetQueue` within one interval. —
+  demonstrated by `[VC-5]`
 - `[SO-2]` The qBittorrent driver keeps a correct queue from incremental updates and recovers with
   a full update after any failure. — demonstrated by `[VC-1]`, `[VC-3]`
 - `[SO-3]` Every qBittorrent state maps to one Armadarr status, and unknown states map to
@@ -69,9 +88,15 @@ later and will read the queue defined here.
   backoff, and returns to connected by itself. — demonstrated by `[VC-6]`
 - `[SO-5]` `WatchQueue` starts with a snapshot, then carries only changed items, and never skips
   changes silently. — demonstrated by `[VC-7]`, `[VC-8]`
-- `[SO-6]` Updating or deleting a client restarts or stops its poller without restarting
-  Armadarr. — demonstrated by `[VC-5]`
-- `[SO-7]` Client passwords never appear in API responses. — demonstrated by `[VC-4]`
+- ~~`[SO-6]` Updating or deleting a client restarts or stops its poller without restarting
+  Armadarr. — demonstrated by `[VC-5]`~~
+- ~~`[SO-7]` Client passwords never appear in API responses. — demonstrated by `[VC-4]`~~
+- `[SO-7.1]` Client passwords never appear in API responses or in clear in the database. —
+  demonstrated by `[VC-4]`, `[VC-14]`
+- `[SO-8]` The operator pauses, resumes, deletes and adds torrents from the downloads page. Each
+  request reaches the client for exactly the named torrents, never for `all` or a URL to fetch, and
+  the next poll shows its effect. — demonstrated by `[VC-9]`, `[VC-10]`, `[VC-11]`, `[VC-12]`,
+  `[VC-13]`
 
 ## Contracts
 
@@ -86,7 +111,8 @@ CREATE TABLE download_clients (
   name     text    NOT NULL UNIQUE,
   kind     text    NOT NULL,     -- a driver kind: 'qbittorrent'
   enabled  boolean NOT NULL,
-  settings text    NOT NULL      -- JSON, decoded by the driver
+  settings text    NOT NULL,     -- JSON, decoded by the driver
+  secrets  text    CHECK (secrets ~ '^v[0-9]+:')  -- sealed JSON, decoded by the driver; NULL without credentials
 );
 ```
 
@@ -95,12 +121,21 @@ CREATE TABLE download_clients (
 type Settings struct {
 	URL      string `json:"url"`                // WebUI base URL
 	Username string `json:"username,omitempty"`
-	Password string `json:"password,omitempty"`
+}
+
+type Secrets struct {
+	Password string `json:"password"`
 }
 ```
 
 Without a username, the session sends no login, which matches qBittorrent's `LocalHostAuth =
 false` on the current server.
+
+- The store writes `secrets` as `NULL` when every credential is empty. `has_password` is
+  `secrets IS NOT NULL`, so listing clients opens nothing.
+- A client whose `secrets` fails to open starts no poller. Its state is `Unreachable` with the
+  error `stored credentials cannot be decrypted, enter them again`. An `UpdateClient` with a
+  password replaces them.
 
 ### [CT-2] Driver interface
 
@@ -114,15 +149,34 @@ const KindQbittorrent Kind = "qbittorrent"
 
 type Driver interface {
 	Kind() Kind
-	// Open validates settings, the stored JSON, and returns a session. It does no I/O.
-	Open(settings json.RawMessage) (Session, error)
+	// Open validates the stored settings and the opened secrets, nil when there are none, and
+	// returns a session. It does no I/O.
+	Open(settings, secrets json.RawMessage) (Session, error)
 }
 
 // Session holds one client's connection state, such as a login cookie or a sync cursor.
 type Session interface {
 	// Poll returns the client's complete current queue. Calls never overlap.
 	Poll(ctx context.Context) ([]Item, error)
+
+	// The methods below may run during Poll and alongside each other.
+	Pause(ctx context.Context, ids []string) error
+	Resume(ctx context.Context, ids []string) error
+	Delete(ctx context.Context, ids []string, deleteFiles bool) error
+	Add(ctx context.Context, a Addition) error
+	// Categories returns the client's category names, sorted.
+	Categories(ctx context.Context) ([]string, error)
 }
+
+// Addition is one torrent to add. Exactly one of Magnet and TorrentFile is set.
+type Addition struct {
+	Magnet      string
+	TorrentFile []byte
+	Category    string // "" for none
+}
+
+// ErrInvalidItemID is returned, before any request, for an id the driver cannot address.
+var ErrInvalidItemID = errors.New("invalid item id")
 
 type ErrorReason int
 
@@ -130,6 +184,7 @@ const (
 	Unreachable ErrorReason = iota + 1
 	Unauthorized
 	InvalidResponse
+	Rejected // the client refused the request, such as an invalid or duplicate torrent
 )
 
 type Error struct {
@@ -138,7 +193,7 @@ type Error struct {
 }
 ```
 
-`Poll` returns `*Error` for every failure. The vendor HTTP client lives in
+Every method returns `*Error` for every client failure. The vendor HTTP client lives in
 `app/backend/internal/integrations/qbittorrent` and returns qBittorrent's own types. The driver in
 `app/backend/internal/domains/downloadclients/qbittorrent` maps them to `Item`.
 
@@ -201,10 +256,26 @@ Session protocol:
 - With a username, the session logs in at `POST /api/v2/auth/login` with `Referer` set to the base
   URL. Login succeeds when the response sets a cookie. The jar keeps it under the name the server
   chose, which is `SID` or `QBT_SID_<port>` depending on the version.
-- A `403` on `maindata` triggers one new login and one retry. A second `403` fails the poll with
-  `Unauthorized`.
+- Logins run one at a time. A `403` on any request triggers one new login and one retry. A second
+  `403` fails the call with `Unauthorized`.
 - `full_update: true` replaces the torrent map. Otherwise the session merges each partial torrent
   into the map field by field and deletes `torrents_removed`.
+
+| Method       | Request                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| `Pause`      | `POST /api/v2/torrents/stop` from WebAPI 2.11.0 (qBittorrent 5.0), `/torrents/pause` before, with `hashes` joined by `\|` |
+| `Resume`     | `POST /api/v2/torrents/start` from WebAPI 2.11.0, `/torrents/resume` before                                               |
+| `Delete`     | `POST /api/v2/torrents/delete` with `hashes` and `deleteFiles` `true` or `false`                                          |
+| `Add`        | `POST /api/v2/torrents/add`, multipart: the magnet as `urls` or the file as one `torrents` part, and `category` when set  |
+| `Categories` | `GET /api/v2/torrents/categories`, whose object keys are the names                                                        |
+
+- The session reads `GET /api/v2/app/webapiVersion` at its first `Pause` or `Resume` and keeps
+  the result.
+- `Pause`, `Resume` and `Delete` return `ErrInvalidItemID` for an empty list or for any id not
+  matching `^[0-9a-f]{40}$` (`[KD-13]`). qBittorrent answers `200` for unknown hashes, so acting
+  on a torrent already gone succeeds and changes nothing.
+- `Add` fails with `Rejected` on `415`, on `409` (WebAPI 2.14.0 and later), and on a `200` whose
+  body is `Fails.` (before 2.14.0). Any other `200` or `202` succeeds.
 
 ### [CT-5] Queue service and events
 
@@ -223,6 +294,18 @@ func (q *Queue) Snapshot() []ClientQueue
 func (q *Queue) Subscribe(ctx context.Context) ([]ClientQueue, <-chan Event)
 func (q *Queue) Start(client Client) // restarts a running poller
 func (q *Queue) Stop(id uuid.UUID)
+
+func (q *Queue) Pause(ctx context.Context, clientID uuid.UUID, ids []string) error
+func (q *Queue) Resume(ctx context.Context, clientID uuid.UUID, ids []string) error
+func (q *Queue) Delete(ctx context.Context, clientID uuid.UUID, ids []string, deleteFiles bool) error
+func (q *Queue) Add(ctx context.Context, clientID uuid.UUID, a Addition) error
+func (q *Queue) Categories(ctx context.Context, clientID uuid.UUID) ([]string, error)
+
+var (
+	ErrClientNotFound = errors.New("download client not found")
+	ErrClientDisabled = errors.New("download client disabled")
+	ErrInvalidAddition = errors.New("invalid addition")
+)
 
 type ClientState struct {
 	Status ConnectionStatus // Connecting, Connected, Unreachable
@@ -255,6 +338,10 @@ type Resync struct{}
   only items with at least one changed field.
 - When a client becomes unreachable, its last items stay in the snapshot until it is reachable
   again, disabled or deleted.
+- An action uses the session of the client's running poller. `Start` replaces that session; a
+  call already running finishes on the old one.
+- `Add` returns `ErrInvalidAddition`, before calling the session, unless exactly one source is set
+  and that source matches `[KD-14]`.
 
 ### [CT-6] API
 
@@ -272,6 +359,11 @@ service DownloadClientService {
 service DownloadQueueService {
   rpc GetQueue(GetQueueRequest) returns (GetQueueResponse); // NO_SIDE_EFFECTS
   rpc WatchQueue(WatchQueueRequest) returns (stream WatchQueueResponse);
+  rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse); // NO_SIDE_EFFECTS
+  rpc PauseDownloads(PauseDownloadsRequest) returns (PauseDownloadsResponse);
+  rpc ResumeDownloads(ResumeDownloadsRequest) returns (ResumeDownloadsResponse);
+  rpc DeleteDownloads(DeleteDownloadsRequest) returns (DeleteDownloadsResponse);
+  rpc AddDownload(AddDownloadRequest) returns (AddDownloadResponse);
 }
 
 message DownloadClient {
@@ -299,15 +391,62 @@ message WatchQueueResponse {
     Resync resync = 5;
   }
 }
+
+message ListCategoriesRequest {
+  string client_id = 1;
+}
+
+message ListCategoriesResponse {
+  repeated string categories = 1;
+}
+
+// ResumeDownloadsRequest has the same fields.
+message PauseDownloadsRequest {
+  string client_id = 1;
+  repeated string item_ids = 2;
+}
+
+message DeleteDownloadsRequest {
+  string client_id = 1;
+  repeated string item_ids = 2;
+  bool delete_files = 3;
+}
+
+message AddDownloadRequest {
+  string client_id = 1;
+  oneof source {
+    string magnet_uri = 2;
+    bytes torrent_file = 3;
+  }
+  string category = 4; // "" for none
+}
 ```
 
-| RPC            | Connect errors                                                                     |
-| -------------- | ---------------------------------------------------------------------------------- |
-| `CreateClient` | `InvalidArgument` for settings the driver rejects, `AlreadyExists` for a used name |
-| `UpdateClient` | the same, plus `NotFound`, and `InvalidArgument` when the `oneof` case changes     |
-| `DeleteClient` | `NotFound`                                                                         |
+| RPC                                                                                     | Connect errors                                                                                                                   |
+| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `CreateClient`                                                                          | `InvalidArgument` for settings the driver rejects, `AlreadyExists` for a used name                                               |
+| `UpdateClient`                                                                          | the same, plus `NotFound`, and `InvalidArgument` when the `oneof` case changes                                                   |
+| `DeleteClient`                                                                          | `NotFound`                                                                                                                       |
+| `ListCategories`, `PauseDownloads`, `ResumeDownloads`, `DeleteDownloads`, `AddDownload` | `NotFound` for an unknown client. `Unavailable` for a disabled client, and for a client that is unreachable or refuses the login |
+| `PauseDownloads`, `ResumeDownloads`, `DeleteDownloads`                                  | also `InvalidArgument` for an empty or invalid item id list                                                                      |
+| `AddDownload`                                                                           | also `InvalidArgument` for an invalid source and for a torrent the client rejects                                                |
 
 `WatchQueue` sends a `snapshot` first and ends after `resync`.
+
+### [CT-7] Downloads page
+
+Kind: boundary · Anchor: null
+
+The page lives in `app/frontend/src/downloads/` and reads the queue only through `WatchQueue`.
+
+| Element   | Behavior                                                                                                                                                          |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Table     | One row per item across all clients: name, status, progress, size, download speed, ETA, category, added date, and the client name when there are several clients. |
+| Stream    | Applies the snapshot, then each event. Reconnects after the stream ends, fails or sends `resync`, and starts again from the new snapshot.                         |
+| Selection | A checkbox per row and a select-all checkbox. Pause, Resume and Delete act on the selection, with one request per client.                                         |
+| Delete    | Opens a confirmation with the number of torrents and an "Also delete files" checkbox, unchecked by default (`[KD-15]`).                                           |
+| Add       | A dialog with a magnet field or a file picker, an enabled client, and a category from `ListCategories` or none. A file over 8 MiB is refused before upload.       |
+| Failure   | A failed request shows the Connect error message. The selection stays.                                                                                            |
 
 ## Acceptance
 
@@ -324,12 +463,11 @@ message WatchQueueResponse {
   carries `rid=0`. — demonstrates `[SO-2]`
 - `[VC-4]` Given a client created with a password, `ListClients` returns `has_password: true` and
   no password. An `UpdateClient` without a password followed by a forced login sends the original
-  password to the stub. — demonstrates `[SO-7]`
+  password to the stub. — demonstrates `[SO-7.1]`
 - `[VC-5]` Through the generated Go client against the test database and a stub qBittorrent:
   `CreateClient`, and within 5 s `GetQueue` lists the stub's torrents. An `UpdateClient` with
   another URL moves polling to a second stub. A `DeleteClient` stops all requests to it and removes
-  the client from `GetQueue`. A duplicate name returns `AlreadyExists`. — demonstrates `[SO-1]`,
-  `[SO-6]`
+  the client from `GetQueue`. A duplicate name returns `AlreadyExists`. — demonstrates `[SO-1.1]`
 - `[VC-6]` Under `testing/synctest`, with `Queue` over a test-registered driver whose `Poll` fails
   three times with the message `stub down` and then returns one item named `fake-item`: the client
   state is unreachable with `stub down`, retries happen at 2 s, 4 s and 8 s, and the state then
@@ -339,6 +477,45 @@ message WatchQueueResponse {
   publishes nothing. — demonstrates `[SO-5]`
 - `[VC-8]` A `Subscribe` caller that reads nothing while 257 events are published receives `Resync`
   and then a closed channel. — demonstrates `[SO-5]`
+- `[VC-9]` Given stub qBittorrents reporting WebAPI `2.11.0` and `2.10.4`, with ids A and B: the
+  session sends each request below, and the stub records the listed form values. `Categories`
+  returns the stub's `{"tv": …, "movies": …}` keys as `["movies", "tv"]`. A `403` on `Delete`
+  makes the session log in once and retry. — demonstrates `[SO-8]`
+
+  | Call                                      | WebAPI 2.11.0                                                      | WebAPI 2.10.4      |
+  | ----------------------------------------- | ------------------------------------------------------------------ | ------------------ |
+  | `Pause([A, B])`                           | `/torrents/stop`, `hashes=A\|B`                                    | `/torrents/pause`  |
+  | `Resume([A])`                             | `/torrents/start`, `hashes=A`                                      | `/torrents/resume` |
+  | `Delete([A], true)`                       | `/torrents/delete`, `deleteFiles=true`                             | same               |
+  | `Add` with a magnet and category `movies` | `/torrents/add`, `urls`=the magnet, `category=movies`              | same               |
+  | `Add` with a file and no category         | `/torrents/add`, one `torrents` part with the bytes, no `category` | same               |
+
+- `[VC-10]` Through the generated Go client, each request below returns `InvalidArgument` and the
+  stub receives no request: `PauseDownloads` with ids `all`, `A|B`, an uppercase hash, or none;
+  `AddDownload` with `https://example.org/x.torrent`, with a magnet followed by a newline and a
+  second magnet, with a magnet without `xt`, or with a file of 8 MiB plus one byte. — demonstrates
+  `[SO-8]`
+- `[VC-11]` `Add` against a stub answering `415`, `409`, or `200` with body `Fails.` fails with
+  `Rejected`, and `AddDownload` returns `InvalidArgument`. A stub answering `200` with `Ok.` or
+  `202` succeeds. — demonstrates `[SO-8]`
+- `[VC-12]` Through the generated Go client against the test database: `PauseDownloads` returns
+  `NotFound` for an unknown client id, and `Unavailable` for a disabled client and for a client
+  whose stub is down. Against a stub that switches A to `stoppedDL` when stopped, `PauseDownloads`
+  for A is followed on an open `WatchQueue` by `items_changed` with A as `DOWNLOAD_STATUS_PAUSED`.
+  — demonstrates `[SO-8]`
+- `[VC-13]` A client test renders the page over a router transport built from the generated
+  `DownloadQueueService`, with a snapshot of items A1 and A2 on client A and B1 on client B.
+  Selecting all three and pressing Pause sends `PauseDownloads` for A with A1 and A2, and for B
+  with B1. Confirming Delete on A1 sends `delete_files: false`, and `true` after ticking "Also
+  delete files". Adding a magnet with category `tv` sends `AddDownload` with both. A call failing
+  with the message `client down` shows `client down`. — demonstrates `[SO-8]`
+- `[VC-14]` Through the generated Go client against the test database and a stub qBittorrent:
+  after `CreateClient` with URL `U` and password `hunter2`, the row's `settings` contains `U`, and
+  its `secrets` starts with `v1:` and does not contain `hunter2`. After a restart with another
+  encryption key, `ListClients` still returns `U` and `has_password: true`, the client state is
+  unreachable with `stored credentials cannot be decrypted, enter them again`, and the stub
+  receives no request. An `UpdateClient` with a new password makes the client connect. —
+  demonstrates `[SO-7.1]`
 
 ## Caveats
 
@@ -352,9 +529,13 @@ message WatchQueueResponse {
   anyone who reaches it can change client URLs and credentials.
 - `[C-5]` `WatchQueue` sends nothing while the queue is unchanged. A proxy with an idle timeout
   closes the stream, and the client reconnects and receives a new snapshot.
-
-## Open Questions
-
-- `[OQ-1]` Should client passwords be encrypted at rest, with a key from a secret file, or stored
-  as plain text like Sonarr and Radarr do? — needs: `risk` · who can read the Postgres database
-  and its backups, the NixOS secret-file setup
+- `[C-6]` An action takes effect on the client at once, but the page shows it only after the next
+  poll, up to 2 s later (`[KD-4]`).
+- `[C-7]` Deleting a torrent from the page writes no history and blocklists nothing
+  (`docs/database_schema.spec.md` `[KD-8]`). When grabbing lands, its spec decides how a grab
+  whose download disappeared is treated.
+- `[C-8]` The endpoint names and response codes in `[CT-4]` come from the qBittorrent 5.0 WebAPI
+  wiki and `WebAPI_Changelog.md`, read, not checked against the host's qBittorrent.
+- `[C-9]` Removing qui is a plex-nix change: drop `services.qui`, its secret and its exposure.
+  qui sat behind Authelia. Armadarr's API has no authentication (`[C-4]`) and can now delete
+  downloaded files, so it must stay behind Tailscale or Authelia.
