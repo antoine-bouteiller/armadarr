@@ -9,7 +9,8 @@ module:
   - app/backend/internal/features/downloadclients
   - proto/armadarr/v1/download_clients.proto
   - app/backend/internal/database/migrations
-  - app/frontend/src/downloads
+  - app/frontend/src/features/downloads
+  - app/frontend/src/routes/downloads
 related:
   - docs/project_foundation.spec.md
   - docs/database_schema.spec.md
@@ -437,7 +438,8 @@ message AddDownloadRequest {
 
 Kind: boundary · Anchor: null
 
-The page lives in `app/frontend/src/downloads/` and reads the queue only through `WatchQueue`.
+The page is `app/frontend/src/routes/downloads/+page.svelte`, composed from components in
+`app/frontend/src/features/downloads/`, and reads the queue only through `WatchQueue`.
 
 | Element   | Behavior                                                                                                                                                          |
 | --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |

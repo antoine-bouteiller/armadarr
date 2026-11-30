@@ -4,3 +4,7 @@ overrides:
 
 minimumReleaseAgeExclude:
   - '@antoine-bouteiller/devkit'
+
+# Its platform binary comes from optionalDependencies; the postinstall only re-checks it.
+allowBuilds:
+  esbuild: false

@@ -53,6 +53,24 @@ func TestServesClientPageAtRoot(t *testing.T) {
 	}
 }
 
+func TestServesClientPageForClientRoutes(t *testing.T) {
+	srv := newServer(t)
+
+	for _, route := range []string{"/downloads", "/settings/indexers"} {
+		if status, body := get(t, srv, route); status != http.StatusOK || !strings.Contains(body, `<div id="app"></div>`) {
+			t.Errorf("GET %s = %d %q, want the client page", route, status, body)
+		}
+	}
+}
+
+func TestAnswersMissingClientFileWithNotFound(t *testing.T) {
+	srv := newServer(t)
+
+	if status, body := get(t, srv, "/assets/missing.js"); status != http.StatusNotFound {
+		t.Fatalf("GET /assets/missing.js = %d %q, want 404", status, body)
+	}
+}
+
 func TestDoesNotListClientDirectories(t *testing.T) {
 	srv := newServer(t)
 

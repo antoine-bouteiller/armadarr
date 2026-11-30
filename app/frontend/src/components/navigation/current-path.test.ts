@@ -1,0 +1,15 @@
+import { expect, test } from 'vite-plus/test'
+
+import { isCurrentPath } from './current-path'
+
+test('matches the home page only on itself', () => {
+  expect(isCurrentPath('/', '/')).toBe(true)
+  expect(isCurrentPath('/movies', '/')).toBe(false)
+})
+
+test('matches a section on itself and its descendants, not on a shared prefix', () => {
+  expect(isCurrentPath('/settings', '/settings')).toBe(true)
+  expect(isCurrentPath('/settings/indexers', '/settings')).toBe(true)
+  expect(isCurrentPath('/series', '/settings')).toBe(false)
+  expect(isCurrentPath('/settingsx', '/settings')).toBe(false)
+})

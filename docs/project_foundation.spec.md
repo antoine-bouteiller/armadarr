@@ -1,6 +1,6 @@
 ---
 title: Project Foundation
-status: review
+status: amended
 author: Antoine Bouteiller
 date: 2026-11-27
 module:
@@ -15,6 +15,7 @@ module:
 related:
   - app/backend/internal/domains/downloadclients/download_clients.spec.md
   - docs/database_schema.spec.md
+  - app/frontend/src/styles/styling.spec.md
 ---
 
 ## Why
@@ -50,21 +51,23 @@ server and the browser both compile against. Without these, each feature would i
   driver. Everything else depends on store interfaces.
 - `[PI-4]` Contract first: an API change starts in `proto/`, and both sides regenerate from it.
 
-| Decision                      | Choice                                                                                                                                                                                                                    | Rationale                                                                                                                                                                                                                                |
-| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[KD-1]` Source partitions    | The tree in `[CT-1]`: the Go server under `app/backend/`, the client under `app/frontend/`, the contract under `proto/`. `go.mod` sits at the root.                                                                       | Each app is found under `app/`. A root `go.mod` lets `app/frontend/embed.go` embed the client build, which a module rooted at `app/backend` could not reach. `app/backend/internal/` keeps the server packages private to `app/backend`. |
-| `[KD-2]` Database access      | A `pgxpool.Pool` from `app/backend/internal/database`. Each domain declares a `Store` interface in its own types, and its `postgres/` subpackage implements it (`[CT-2]`).                                                | The interface is the abstraction that `[G-2]` asks for. pgx is the most complete PostgreSQL driver for Go and needs no cgo.                                                                                                              |
-| `[KD-3]` Typed queries        | Queries are SQL in `app/backend/internal/domains/<name>/postgres/queries.sql`. sqlc generates their Go functions and row types, using the migrations as the schema.                                                       | Column drift fails code generation, not a runtime decode.                                                                                                                                                                                |
-| `[KD-4]` Migrations           | goose over SQL files embedded from `app/backend/internal/database/migrations/` (`[CT-4]`). They run at startup under a PostgreSQL advisory lock.                                                                          | The binary carries its migrations. The lock makes concurrent starts safe.                                                                                                                                                                |
-| `[KD-5]` Background work      | `app/backend/internal/task` runs a recurring task until its context ends (`[CT-5]`). Per-key tasks run in a `task.Group` owned by the service that keys them.                                                             | One runner gives every task the same failure, panic and shutdown behavior. `testing/synctest` tests the timing without real waits.                                                                                                       |
-| `[KD-6]` Feature shape        | A feature package exports a constructor that takes its dependencies as arguments and returns its Connect handler and, when it has background work, a `Run(ctx)` method.                                                   | `app/backend/cmd/armadarr` wires every feature explicitly. There is no registry and no `init()` side effect.                                                                                                                             |
-| `[KD-7]` Configuration        | `config.Load` reads the environment once at startup into a struct passed down by value. A secret `X` is also accepted as a file path in `X_FILE`.                                                                         | Matches Autoscan's `*_FILE` convention for NixOS secret files, without global state.                                                                                                                                                     |
-| `[KD-8]` Database in tests    | A `TestMain` helper in `app/backend/internal/database/dbtest` starts a throwaway cluster with `initdb` and `pg_ctl` from the dev shell. Each test gets a database cloned from a migrated template.                        | Store tests run real SQL. Per-test databases let tests run in parallel. CI already runs inside `nix develop`, so it needs no service container.                                                                                          |
-| `[KD-9]` Source rules         | golangci-lint and the `vp check` lint config enforce the rules in `[CT-9]`. Each feature gets a `depguard` rule that denies its sibling features when it is created.                                                      | The rules hold without review discipline, and an editor shows a break as it is typed.                                                                                                                                                    |
-| `[KD-10]` API contract        | Connect RPC defined in `proto/`. `buf generate` writes Go handlers and clients to `app/backend/internal/gen` and a TypeScript client to `app/frontend/src/gen` (`[CT-7]`).                                                | Both sides compile against one definition. Connect works over HTTP/1.1, including server streaming, so the browser needs no gRPC-Web proxy.                                                                                              |
-| `[KD-11]` Client              | A Svelte 5 single-page app built by Vite+ into `app/frontend/dist/client` and embedded into the binary through `app/frontend/embed.go` (`[CT-8]`).                                                                        | One static binary serves the client and the API. Vite+ provides the build, tests, formatting and linting.                                                                                                                                |
-| `[KD-12]` Memory              | The server sets a 256 MiB Go memory limit unless `GOMEMLIMIT` is set. An opt-in test measures the server in fresh processes against an idle and a peak budget (`[CT-10]`).                                                | PostgreSQL runs in its own process, so the server's memory is almost all Go heap, which the limit and `runtime/metrics` both see. Peak RSS covers a process's whole life, which is why each run gets a fresh process.                    |
-| `[KD-13]` Credentials at rest | Postgres stores seal every stored credential with AES-256-GCM under a key derived from `ARMADARR_ENCRYPTION_KEY`, which serves no other purpose. The associated data names the value's table, column and row (`[CT-11]`). | A database dump or backup holds no usable credential without the key file. qui seals its credentials the same way but derives the key from its session secret, so changing that secret makes every stored credential unreadable.         |
+| Decision                      | Choice                                                                                                                                                                                                                                                                 | Rationale                                                                                                                                                                                                                                |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[KD-1]` Source partitions    | The tree in `[CT-1]`: the Go server under `app/backend/`, the client under `app/frontend/`, the contract under `proto/`. `go.mod` sits at the root.                                                                                                                    | Each app is found under `app/`. A root `go.mod` lets `app/frontend/embed.go` embed the client build, which a module rooted at `app/backend` could not reach. `app/backend/internal/` keeps the server packages private to `app/backend`. |
+| `[KD-2]` Database access      | A `pgxpool.Pool` from `app/backend/internal/database`. Each domain declares a `Store` interface in its own types, and its `postgres/` subpackage implements it (`[CT-2]`).                                                                                             | The interface is the abstraction that `[G-2]` asks for. pgx is the most complete PostgreSQL driver for Go and needs no cgo.                                                                                                              |
+| `[KD-3]` Typed queries        | Queries are SQL in `app/backend/internal/domains/<name>/postgres/queries.sql`. sqlc generates their Go functions and row types, using the migrations as the schema.                                                                                                    | Column drift fails code generation, not a runtime decode.                                                                                                                                                                                |
+| `[KD-4]` Migrations           | goose over SQL files embedded from `app/backend/internal/database/migrations/` (`[CT-4]`). They run at startup under a PostgreSQL advisory lock.                                                                                                                       | The binary carries its migrations. The lock makes concurrent starts safe.                                                                                                                                                                |
+| `[KD-5]` Background work      | `app/backend/internal/task` runs a recurring task until its context ends (`[CT-5]`). Per-key tasks run in a `task.Group` owned by the service that keys them.                                                                                                          | One runner gives every task the same failure, panic and shutdown behavior. `testing/synctest` tests the timing without real waits.                                                                                                       |
+| `[KD-6]` Feature shape        | A feature package exports a constructor that takes its dependencies as arguments and returns its Connect handler and, when it has background work, a `Run(ctx)` method.                                                                                                | `app/backend/cmd/armadarr` wires every feature explicitly. There is no registry and no `init()` side effect.                                                                                                                             |
+| `[KD-7]` Configuration        | `config.Load` reads the environment once at startup into a struct passed down by value. A secret `X` is also accepted as a file path in `X_FILE`.                                                                                                                      | Matches Autoscan's `*_FILE` convention for NixOS secret files, without global state.                                                                                                                                                     |
+| `[KD-8]` Database in tests    | A `TestMain` helper in `app/backend/internal/database/dbtest` starts a throwaway cluster with `initdb` and `pg_ctl` from the dev shell. Each test gets a database cloned from a migrated template.                                                                     | Store tests run real SQL. Per-test databases let tests run in parallel. CI already runs inside `nix develop`, so it needs no service container.                                                                                          |
+| `[KD-9]` Source rules         | golangci-lint and the `vp check` lint config enforce the rules in `[CT-9]`. Each feature gets a `depguard` rule that denies its sibling features when it is created.                                                                                                   | The rules hold without review discipline, and an editor shows a break as it is typed.                                                                                                                                                    |
+| `[KD-10]` API contract        | Connect RPC defined in `proto/`. `buf generate` writes Go handlers and clients to `app/backend/internal/gen` and a TypeScript client to `app/frontend/src/gen` (`[CT-7]`).                                                                                             | Both sides compile against one definition. Connect works over HTTP/1.1, including server streaming, so the browser needs no gRPC-Web proxy.                                                                                              |
+| ~~`[KD-11]` Client~~          | ~~A Svelte 5 single-page app built by Vite+ into `app/frontend/dist/client` and embedded into the binary through `app/frontend/embed.go` (`[CT-8]`).~~                                                                                                                 | ~~One static binary serves the client and the API. Vite+ provides the build, tests, formatting and linting.~~                                                                                                                            |
+| `[KD-11.1]` Client            | A SvelteKit single-page app: `ssr = false` in the root layout, and `@sveltejs/adapter-static` writes `app/frontend/dist/client` with an `index.html` fallback page. `app/frontend/embed.go` embeds it into the binary (`[CT-8.1]`).                                    | SvelteKit owns routing, layouts, error pages and route-level `load` functions, which later carry auth guards, so the client keeps no router of its own. The client is static files, so one binary still serves it.                       |
+| `[KD-14]` Client tests        | A component's tests are play functions in its `*.stories.svelte`, which Vitest runs in headless Chromium through Storybook's Vitest plugin. Code without a DOM is tested in `*.test.ts` under Node. The dev shell provides Chromium from nixpkgs' `playwright-driver`. | Dialogs, focus, layout and themes only behave as shipped in a real browser. A story is both the visual catalogue and its test.                                                                                                           |
+| `[KD-12]` Memory              | The server sets a 256 MiB Go memory limit unless `GOMEMLIMIT` is set. An opt-in test measures the server in fresh processes against an idle and a peak budget (`[CT-10]`).                                                                                             | PostgreSQL runs in its own process, so the server's memory is almost all Go heap, which the limit and `runtime/metrics` both see. Peak RSS covers a process's whole life, which is why each run gets a fresh process.                    |
+| `[KD-13]` Credentials at rest | Postgres stores seal every stored credential with AES-256-GCM under a key derived from `ARMADARR_ENCRYPTION_KEY`, which serves no other purpose. The associated data names the value's table, column and row (`[CT-11]`).                                              | A database dump or backup holds no usable credential without the key file. qui seals its credentials the same way but derives the key from its session secret, so changing that secret makes every stored credential unreadable.         |
 
 ## Outcome
 
@@ -80,9 +83,11 @@ server and the browser both compile against. Without these, each feature would i
 - `[SO-5.1]` The NixOS module passes PostgreSQL settings, a password file and an encryption key
   file to the service. — demonstrated by `[VC-5.1]`
 - `[SO-6]` The browser and the server reach each other only through clients generated from
-  `proto/`. — demonstrated by `[VC-6]`
-- `[SO-7]` One binary serves the client and the API, and exposes no directory listing. —
-  demonstrated by `[VC-7]`
+  `proto/`. — demonstrated by `[VC-6.1]`
+- ~~`[SO-7]` One binary serves the client and the API, and exposes no directory listing. —
+  demonstrated by `[VC-7]`~~
+- `[SO-7.1]` One binary serves the client and the API. Loading any client route serves the client
+  page, and no directory is listed. — demonstrated by `[VC-7.1]`
 - `[SO-8]` A source file that breaks a rule in `[CT-9]` fails `just check` with its path and the
   rule. — demonstrated by `[VC-8]`
 - `[SO-9]` The server keeps its Go memory under a limit the operator can override, and `just memory`
@@ -112,8 +117,16 @@ app/
 │       ├── task/                background task runner
 │       └── gen/                 written by buf generate
 └── frontend/                    self-contained pnpm project: package.json, vite.config.ts, tsconfig.json
-    ├── index.html
-    ├── src/                     Svelte app; src/gen is written by buf generate
+    ├── .storybook/              Storybook configuration and story helpers
+    ├── static/                  files served as they are, such as the favicon
+    ├── src/
+    │   ├── app.html             document shell
+    │   ├── routes/              SvelteKit routes: screens compose components, no styling
+    │   ├── components/          app shell, navigation, and ui/<category>/<component>/ (the design system)
+    │   ├── features/<name>/     one capability's components, API calls and state
+    │   ├── lib/client/          API clients, theme and other browser services
+    │   ├── styles/              tokens, global CSS, fonts
+    │   └── gen/                 written by buf generate
     └── embed.go                 embeds dist/client
 proto/armadarr/v1/               API contract
 vendor/                          Go modules written by go mod vendor
@@ -128,9 +141,11 @@ go.mod                           one Go module for app/backend and app/frontend/
 | everything except `app/backend/internal/database` and `app/backend/internal/domains/*/postgres` | `github.com/jackc/pgx`                                                                         |
 | `app/frontend/src`                                                                              | a path two or more directories up; use `@/`                                                    |
 
-Go packages are single lowercase words, and Go files are snake_case. TypeScript and Svelte files
-are snake_case. Tests sit beside the code they test: `_test.go` for Go and `*.test.ts` for the
-client.
+Go packages are single lowercase words, and Go files are snake_case. The client's files and
+folders are kebab-case, except SvelteKit's route files (`+page.svelte`, `+layout.ts`,
+`+error.svelte`) and the code `buf generate` writes to `app/frontend/src/gen`.
+Tests sit beside the code they test: `_test.go` for Go, and for the client `*.test.ts` and the
+play functions of `*.stories.svelte` (`[KD-14]`).
 
 ### [CT-2] Database pool and stores
 
@@ -237,7 +252,7 @@ Kind: boundary · Anchor: `proto/armadarr/v1/health.proto`, `buf.gen.yaml`
 - Handlers report failures with Connect codes: `InvalidArgument`, `NotFound`, `AlreadyExists`,
   `Unavailable` and `Internal`.
 
-### [CT-8] Client build and serving
+### [CT-8.1] Client build and serving
 
 Kind: api · Anchor: `app/backend/internal/server/server.go#Handler`, `app/frontend/embed.go#Client`
 
@@ -247,8 +262,12 @@ func Handler(client fs.FS) http.Handler
 ```
 
 - `/api/` routes to the Connect handlers. A feature's handler is added here when the feature lands
-  (`[KD-6]`). Any other path serves the file of that name from
-  `client`, `/` serves `index.html`, and a directory or a missing file answers 404.
+  (`[KD-6]`).
+- ~~Any other path serves the file of that name from `client`, `/` serves `index.html`, and a
+  directory or a missing file answers 404.~~
+- Any other path serves the file of that name from `client`. `/`, and a path without an extension
+  that names no file, serve `index.html`, so the client's router renders the route. A directory, or
+  a missing path with an extension, answers 404, so a stale asset does not receive HTML.
 - `pnpm build`, run in `app/frontend`, writes the client to `app/frontend/dist/client`. A binary built before it serves no client
   and logs a warning at startup.
 - In development, `pnpm dev` serves the client with hot reload and proxies `/api` to the Go server
@@ -258,12 +277,14 @@ func Handler(client fs.FS) http.Handler
 
 Kind: invariant · Anchor: `.golangci.yml`, `app/frontend/vite.config.ts`
 
-| Rule                                                                                               | Go                         | Client                  |
-| -------------------------------------------------------------------------------------------------- | -------------------------- | ----------------------- |
-| The import rules in `[CT-1]`                                                                       | `depguard`                 | `no-restricted-imports` |
-| File names are snake_case                                                                          | revive `filename-format`   | `filename-case`         |
-| A file has at most 800 lines                                                                       | revive `file-length-limit` | `max-lines`             |
-| A package name is one lowercase word, not `util`, `utils`, `common`, `shared`, `helpers` or `misc` | revive `package-naming`    |                         |
+| Rule                                                                                               | Go                           | Client                  |
+| -------------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------- |
+| The import rules in `[CT-1]`                                                                       | `depguard`                   | `no-restricted-imports` |
+| ~~File names are snake_case~~                                                                      | ~~revive `filename-format`~~ | ~~`filename-case`~~     |
+| Go file names are snake_case                                                                       | revive `filename-format`     |                         |
+| Client file names are kebab-case                                                                   |                              | `filename-case`         |
+| A file has at most 800 lines                                                                       | revive `file-length-limit`   | `max-lines`             |
+| A package name is one lowercase word, not `util`, `utils`, `common`, `shared`, `helpers` or `misc` | revive `package-naming`      |                         |
 
 revive keeps its default rules next to these (`enable-default-rules`).
 
@@ -344,12 +365,19 @@ var ErrUndecryptable = errors.New("stored credential cannot be decrypted")
   `secrets.postgresPasswordFile` and `secrets.encryptionKeyFile` set, and the unit's environment
   contains `POSTGRES_HOST`, `POSTGRES_PASSWORD_FILE` and `ARMADARR_ENCRYPTION_KEY_FILE`. —
   demonstrates `[SO-5.1]`
-- `[VC-6]` A Go test calls `HealthService.Check` through the generated Go client over HTTP and
+- ~~`[VC-6]` A Go test calls `HealthService.Check` through the generated Go client over HTTP and
   gets `STATUS_OK`. A client test renders the app over a router transport built from the generated
   `HealthService` and shows the returned status, and shows the server as unreachable when the call
-  fails. — demonstrates `[SO-6]`
-- `[VC-7]` Given an in-memory client with `index.html` and `assets/`, the server answers `/` with
-  the client page and `/assets/` with 404. — demonstrates `[SO-7]`
+  fails. — demonstrates `[SO-6]`~~
+- `[VC-6.1]` A Go test calls `HealthService.Check` through the generated Go client over HTTP and
+  gets `STATUS_OK`. The app shell's stories render it over a router transport built from the
+  generated `HealthService`: the sidebar shows "Server connected" when the call returns `STATUS_OK`
+  and "Server unreachable" when it fails. — demonstrates `[SO-6]`
+- ~~`[VC-7]` Given an in-memory client with `index.html` and `assets/`, the server answers `/` with
+  the client page and `/assets/` with 404. — demonstrates `[SO-7]`~~
+- `[VC-7.1]` Given an in-memory client with `index.html` and `assets/`, the server answers `/`,
+  `/downloads` and `/settings/indexers` with the client page, and `/assets/` and
+  `/assets/missing.js` with 404. — demonstrates `[SO-7.1]`
 - `[VC-8]` Given temporary files that break each rule in `[CT-9]`, `just check` reports each file
   and rule. Given the repository as committed, it passes. — demonstrates `[SO-8]`
 - `[VC-9]` With `GOMEMLIMIT` set, `applyMemoryLimit` leaves the Go memory limit untouched. Without
@@ -375,8 +403,12 @@ var ErrUndecryptable = errors.New("stored credential cannot be decrypted")
   writes, so a lockfile format change can break evaluation.
 - `[C-5]` Autoscan's speech detection uses onnxruntime, which needs cgo in Go. Porting it would end
   the `CGO_ENABLED=0` static build. Its spec decides.
-- `[C-6]` The tests in `app/backend/internal/server/server_test.go`, `app/backend/internal/config/config_test.go` and
-  `app/frontend/src/app.test.ts` cover the current health check and client serving, and stay as they are.
+- ~~`[C-6]` The tests in `app/backend/internal/server/server_test.go`, `app/backend/internal/config/config_test.go` and
+  `app/frontend/src/app.test.ts` cover the current health check and client serving, and stay as they are.~~
+- `[C-6.1]` The tests in `app/backend/internal/server/server_test.go`,
+  `app/backend/internal/config/config_test.go` and
+  `app/frontend/src/components/app-shell/app-shell.stories.svelte` cover the current health check
+  and client serving, and stay as they are.
 - `[C-7]` Until domains and tasks exist, `[CT-10]` measures an idle server with the health check
   only: about 10 MiB of Go memory and 26 MiB peak RSS on darwin/arm64. The budgets leave room for
   noise and small additions, not for the full service.
@@ -385,3 +417,9 @@ var ErrUndecryptable = errors.New("stored credential cannot be decrypted")
   fail to open, and each credential has to be entered again. The `v1:` prefix leaves room for a
   later rotation that also reads an old key. The key file has to be backed up apart from the
   database.
+- `[C-10]` `app/frontend/package.json` pins `playwright` to the version of nixpkgs'
+  `playwright-driver`, whose Chromium the dev shell exports as `PLAYWRIGHT_BROWSERS_PATH`. A
+  nixpkgs update that changes that version breaks the story tests until the pin follows.
+- `[C-11]` SvelteKit 3 reads its configuration from the `sveltekit()` plugin in
+  `app/frontend/vite.config.ts` and rejects a `svelte.config.js`. `svelte-kit sync`, run on
+  install, writes the `$app/tsconfig` that `app/frontend/tsconfig.json` extends.

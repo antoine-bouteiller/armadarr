@@ -1,24 +1,18 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
+  "extends": "$app/tsconfig",
   "compilerOptions": {
     "target": "es2024",
-    "lib": ["ESNext", "DOM", "DOM.Iterable"],
-    "types": ["node", "svelte", "vite-plus/client"],
-    "module": "esnext",
-    "moduleResolution": "bundler",
-    "moduleDetection": "force",
-    "allowImportingTsExtensions": true,
-    "verbatimModuleSyntax": true,
-    "noEmit": true,
-    "skipLibCheck": true,
+    "types": ["node", "$app/types", "vite-plus/client"],
     "strict": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "noPropertyAccessFromIndexSignature": true,
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@storybook-helpers/*": ["./.storybook/*"]
     }
   },
-  "include": ["src", "vite.config.ts", "knip.ts"]
+  "include": ["src", ".storybook", "vite.config.ts", "knip.ts"]
 }

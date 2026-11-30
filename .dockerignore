@@ -2,5 +2,5 @@ node_modules
 .git
 .gitignore
 app/frontend/dist/client
-.svelte-check
+.svelte-kit
 .env

@@ -24,6 +24,10 @@ dev:
     trap 'kill "$server" 2>/dev/null; wait "$server" 2>/dev/null; rm -rf "$bin"' EXIT
     {{ frontend }} dev
 
+# Browse the client components in Storybook on port 6006
+storybook:
+    {{ frontend }} storybook
+
 # Lint the API contract and regenerate the Go and TypeScript code
 generate:
     buf lint

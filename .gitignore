@@ -10,8 +10,12 @@ app/frontend/dist/*
 # Go
 /armadarr
 
-# Svelte diagnostics output
-.svelte-check
+# SvelteKit output, including svelte-check's
+.svelte-kit
+
+# Storybook build and the log it writes when a run fails
+storybook-static
+debug-storybook.log
 
 # Claude
 settings.local.json

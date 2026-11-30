@@ -104,6 +104,9 @@
         default = pkgs.mkShell {
           packages = [pkgs.go pkgs.golangci-lint pkgs.buf pkgs.nodejs pkgs.pnpm pkgs.just pkgs.alejandra] ++ gitHooks.enabledPackages;
           inherit (gitHooks) shellHook;
+          # Storybook tests drive this Chromium; app/frontend/package.json pins playwright to playwright-driver's version.
+          PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers-chromium;
+          PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
         };
       });
 
@@ -125,9 +128,7 @@
               ./app/frontend/pnpm-workspace.yaml
               ./app/frontend/tsconfig.json
               ./app/frontend/vite.config.ts
-              ./app/frontend/svelte.config.js
-              ./app/frontend/index.html
-              ./app/frontend/assets
+              ./app/frontend/static
               ./app/frontend/src
             ];
           };
