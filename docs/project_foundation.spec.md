@@ -14,6 +14,7 @@ module:
   - buf.gen.yaml
 related:
   - app/backend/internal/domains/downloadclients/download_clients.spec.md
+  - docs/database_schema.spec.md
 ---
 
 ## Why
@@ -49,20 +50,21 @@ server and the browser both compile against. Without these, each feature would i
   driver. Everything else depends on store interfaces.
 - `[PI-4]` Contract first: an API change starts in `proto/`, and both sides regenerate from it.
 
-| Decision                   | Choice                                                                                                                                                                                             | Rationale                                                                                                                                                                                                                                |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[KD-1]` Source partitions | The tree in `[CT-1]`: the Go server under `app/backend/`, the client under `app/frontend/`, the contract under `proto/`. `go.mod` sits at the root.                                                | Each app is found under `app/`. A root `go.mod` lets `app/frontend/embed.go` embed the client build, which a module rooted at `app/backend` could not reach. `app/backend/internal/` keeps the server packages private to `app/backend`. |
-| `[KD-2]` Database access   | A `pgxpool.Pool` from `app/backend/internal/database`. Each domain declares a `Store` interface in its own types, and its `postgres/` subpackage implements it (`[CT-2]`).                         | The interface is the abstraction that `[G-2]` asks for. pgx is the most complete PostgreSQL driver for Go and needs no cgo.                                                                                                              |
-| `[KD-3]` Typed queries     | Queries are SQL in `app/backend/internal/domains/<name>/postgres/queries.sql`. sqlc generates their Go functions and row types, using the migrations as the schema.                                | Column drift fails code generation, not a runtime decode.                                                                                                                                                                                |
-| `[KD-4]` Migrations        | goose over SQL files embedded from `app/backend/internal/database/migrations/` (`[CT-4]`). They run at startup under a PostgreSQL advisory lock.                                                   | The binary carries its migrations. The lock makes concurrent starts safe.                                                                                                                                                                |
-| `[KD-5]` Background work   | `app/backend/internal/task` runs a recurring task until its context ends (`[CT-5]`). Per-key tasks run in a `task.Group` owned by the service that keys them.                                      | One runner gives every task the same failure, panic and shutdown behavior. `testing/synctest` tests the timing without real waits.                                                                                                       |
-| `[KD-6]` Feature shape     | A feature package exports a constructor that takes its dependencies as arguments and returns its Connect handler and, when it has background work, a `Run(ctx)` method.                            | `app/backend/cmd/armadarr` wires every feature explicitly. There is no registry and no `init()` side effect.                                                                                                                             |
-| `[KD-7]` Configuration     | `config.Load` reads the environment once at startup into a struct passed down by value. A secret `X` is also accepted as a file path in `X_FILE`.                                                  | Matches Autoscan's `*_FILE` convention for NixOS secret files, without global state.                                                                                                                                                     |
-| `[KD-8]` Database in tests | A `TestMain` helper in `app/backend/internal/database/dbtest` starts a throwaway cluster with `initdb` and `pg_ctl` from the dev shell. Each test gets a database cloned from a migrated template. | Store tests run real SQL. Per-test databases let tests run in parallel. CI already runs inside `nix develop`, so it needs no service container.                                                                                          |
-| `[KD-9]` Source rules      | golangci-lint and the `vp check` lint config enforce the rules in `[CT-9]`. Each feature gets a `depguard` rule that denies its sibling features when it is created.                               | The rules hold without review discipline, and an editor shows a break as it is typed.                                                                                                                                                    |
-| `[KD-10]` API contract     | Connect RPC defined in `proto/`. `buf generate` writes Go handlers and clients to `app/backend/internal/gen` and a TypeScript client to `app/frontend/src/gen` (`[CT-7]`).                         | Both sides compile against one definition. Connect works over HTTP/1.1, including server streaming, so the browser needs no gRPC-Web proxy.                                                                                              |
-| `[KD-11]` Client           | A Svelte 5 single-page app built by Vite+ into `app/frontend/dist/client` and embedded into the binary through `app/frontend/embed.go` (`[CT-8]`).                                                 | One static binary serves the client and the API. Vite+ provides the build, tests, formatting and linting.                                                                                                                                |
-| `[KD-12]` Memory           | The server sets a 256 MiB Go memory limit unless `GOMEMLIMIT` is set. An opt-in test measures the server in fresh processes against an idle and a peak budget (`[CT-10]`).                         | PostgreSQL runs in its own process, so the server's memory is almost all Go heap, which the limit and `runtime/metrics` both see. Peak RSS covers a process's whole life, which is why each run gets a fresh process.                    |
+| Decision                      | Choice                                                                                                                                                                                                                    | Rationale                                                                                                                                                                                                                                |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[KD-1]` Source partitions    | The tree in `[CT-1]`: the Go server under `app/backend/`, the client under `app/frontend/`, the contract under `proto/`. `go.mod` sits at the root.                                                                       | Each app is found under `app/`. A root `go.mod` lets `app/frontend/embed.go` embed the client build, which a module rooted at `app/backend` could not reach. `app/backend/internal/` keeps the server packages private to `app/backend`. |
+| `[KD-2]` Database access      | A `pgxpool.Pool` from `app/backend/internal/database`. Each domain declares a `Store` interface in its own types, and its `postgres/` subpackage implements it (`[CT-2]`).                                                | The interface is the abstraction that `[G-2]` asks for. pgx is the most complete PostgreSQL driver for Go and needs no cgo.                                                                                                              |
+| `[KD-3]` Typed queries        | Queries are SQL in `app/backend/internal/domains/<name>/postgres/queries.sql`. sqlc generates their Go functions and row types, using the migrations as the schema.                                                       | Column drift fails code generation, not a runtime decode.                                                                                                                                                                                |
+| `[KD-4]` Migrations           | goose over SQL files embedded from `app/backend/internal/database/migrations/` (`[CT-4]`). They run at startup under a PostgreSQL advisory lock.                                                                          | The binary carries its migrations. The lock makes concurrent starts safe.                                                                                                                                                                |
+| `[KD-5]` Background work      | `app/backend/internal/task` runs a recurring task until its context ends (`[CT-5]`). Per-key tasks run in a `task.Group` owned by the service that keys them.                                                             | One runner gives every task the same failure, panic and shutdown behavior. `testing/synctest` tests the timing without real waits.                                                                                                       |
+| `[KD-6]` Feature shape        | A feature package exports a constructor that takes its dependencies as arguments and returns its Connect handler and, when it has background work, a `Run(ctx)` method.                                                   | `app/backend/cmd/armadarr` wires every feature explicitly. There is no registry and no `init()` side effect.                                                                                                                             |
+| `[KD-7]` Configuration        | `config.Load` reads the environment once at startup into a struct passed down by value. A secret `X` is also accepted as a file path in `X_FILE`.                                                                         | Matches Autoscan's `*_FILE` convention for NixOS secret files, without global state.                                                                                                                                                     |
+| `[KD-8]` Database in tests    | A `TestMain` helper in `app/backend/internal/database/dbtest` starts a throwaway cluster with `initdb` and `pg_ctl` from the dev shell. Each test gets a database cloned from a migrated template.                        | Store tests run real SQL. Per-test databases let tests run in parallel. CI already runs inside `nix develop`, so it needs no service container.                                                                                          |
+| `[KD-9]` Source rules         | golangci-lint and the `vp check` lint config enforce the rules in `[CT-9]`. Each feature gets a `depguard` rule that denies its sibling features when it is created.                                                      | The rules hold without review discipline, and an editor shows a break as it is typed.                                                                                                                                                    |
+| `[KD-10]` API contract        | Connect RPC defined in `proto/`. `buf generate` writes Go handlers and clients to `app/backend/internal/gen` and a TypeScript client to `app/frontend/src/gen` (`[CT-7]`).                                                | Both sides compile against one definition. Connect works over HTTP/1.1, including server streaming, so the browser needs no gRPC-Web proxy.                                                                                              |
+| `[KD-11]` Client              | A Svelte 5 single-page app built by Vite+ into `app/frontend/dist/client` and embedded into the binary through `app/frontend/embed.go` (`[CT-8]`).                                                                        | One static binary serves the client and the API. Vite+ provides the build, tests, formatting and linting.                                                                                                                                |
+| `[KD-12]` Memory              | The server sets a 256 MiB Go memory limit unless `GOMEMLIMIT` is set. An opt-in test measures the server in fresh processes against an idle and a peak budget (`[CT-10]`).                                                | PostgreSQL runs in its own process, so the server's memory is almost all Go heap, which the limit and `runtime/metrics` both see. Peak RSS covers a process's whole life, which is why each run gets a fresh process.                    |
+| `[KD-13]` Credentials at rest | Postgres stores seal every stored credential with AES-256-GCM under a key derived from `ARMADARR_ENCRYPTION_KEY`, which serves no other purpose. The associated data names the value's table, column and row (`[CT-11]`). | A database dump or backup holds no usable credential without the key file. qui seals its credentials the same way but derives the key from its session secret, so changing that secret makes every stored credential unreadable.         |
 
 ## Outcome
 
@@ -73,8 +75,10 @@ server and the browser both compile against. Without these, each feature would i
   processes start together. — demonstrated by `[VC-3]`
 - `[SO-4]` A recurring task survives a failed or panicking run and stops when its context ends. —
   demonstrated by `[VC-4]`
-- `[SO-5]` The NixOS module passes PostgreSQL settings and a password file to the service. —
-  demonstrated by `[VC-5]`
+- ~~`[SO-5]` The NixOS module passes PostgreSQL settings and a password file to the service. —
+  demonstrated by `[VC-5]`~~
+- `[SO-5.1]` The NixOS module passes PostgreSQL settings, a password file and an encryption key
+  file to the service. — demonstrated by `[VC-5.1]`
 - `[SO-6]` The browser and the server reach each other only through clients generated from
   `proto/`. — demonstrated by `[VC-6]`
 - `[SO-7]` One binary serves the client and the API, and exposes no directory listing. —
@@ -83,6 +87,8 @@ server and the browser both compile against. Without these, each feature would i
   rule. — demonstrated by `[VC-8]`
 - `[SO-9]` The server keeps its Go memory under a limit the operator can override, and `just memory`
   fails when it exceeds its budget. — demonstrated by `[VC-9]`
+- `[SO-10]` Stored credentials are sealed. A sealed value opens only under the key and in the cell
+  it was sealed for. — demonstrated by `[VC-10]`
 
 ## Contracts
 
@@ -101,6 +107,7 @@ app/
 │       │   └── postgres/        the Store implementation: queries.sql, sqlc output, store.go
 │       ├── features/<name>/     Connect handlers and background tasks of one capability
 │       ├── integrations/<vendor>/ vendor HTTP clients and their response types
+│       ├── secrets/             credential encryption for the Postgres stores
 │       ├── server/              HTTP composition: /api and the client
 │       ├── task/                background task runner
 │       └── gen/                 written by buf generate
@@ -282,6 +289,40 @@ collects garbage, returns free memory to the OS with `debug.FreeOSMemory` and me
 A feature that adds state, caches or background work extends the child's load so the measurement
 exercises it. A feature that needs more memory raises a budget in the same change.
 
+### [CT-11] Credential encryption
+
+Kind: api · Anchor: null
+
+```go
+// app/backend/internal/secrets/cipher.go
+type Cipher struct{ /* … */ }
+
+// New derives an AES-256-GCM key from key with HKDF-SHA256 and the info "armadarr credentials v1".
+// It fails when key is shorter than 32 bytes.
+func New(key []byte) (*Cipher, error)
+
+// Seal returns "v1:" and the standard base64 of a random nonce followed by the ciphertext.
+func (c *Cipher) Seal(plaintext []byte, aad string) string
+
+// Open fails with ErrUndecryptable for a wrong key, a wrong aad or a malformed value.
+func (c *Cipher) Open(sealed, aad string) ([]byte, error)
+
+var ErrUndecryptable = errors.New("stored credential cannot be decrypted")
+```
+
+| Variable                  | Required | Meaning                                                                                        |
+| ------------------------- | -------- | ---------------------------------------------------------------------------------------------- |
+| `ARMADARR_ENCRYPTION_KEY` | yes      | at least 32 bytes, read from the file named by `ARMADARR_ENCRYPTION_KEY_FILE` when that is set |
+
+- `aad` is `<table>.<column>:<row key>`, such as `download_clients.secrets:<id>`, so a value
+  copied to another row or column fails to open.
+- Only the Postgres stores call the cipher. A store holding credentials takes the `*Cipher` as a
+  second argument to `New` (`[CT-2]`). Domains see plaintext.
+- `config.Load` fails when the key is missing or shorter than 32 bytes. `just dev` and the test
+  helpers set a fixed development key.
+- `services.armadarr` in `flake.nix` gains `secrets.encryptionKeyFile`, mapped onto
+  `ARMADARR_ENCRYPTION_KEY_FILE`.
+
 ## Acceptance
 
 - `[VC-1]` Given the test cluster and a domain with a unique name column, its Postgres store
@@ -296,9 +337,13 @@ exercises it. A feature that needs more memory raises a budget in the same chang
   whose second call panics and whose later calls succeed is called at 0 s, 10 s and 20 s.
   Cancelling its context at 25 s makes `Run` return with three calls recorded. — demonstrates
   `[SO-4]`
-- `[VC-5]` `nix flake check` evaluates a NixOS configuration with `services.armadarr.postgres` and
-  `secrets.postgresPasswordFile` set, and the unit's environment contains `POSTGRES_HOST` and
-  `POSTGRES_PASSWORD_FILE`. — demonstrates `[SO-5]`
+- ~~`[VC-5]` `nix flake check` evaluates a NixOS configuration with `services.armadarr.postgres`
+  and `secrets.postgresPasswordFile` set, and the unit's environment contains `POSTGRES_HOST` and
+  `POSTGRES_PASSWORD_FILE`. — demonstrates `[SO-5]`~~
+- `[VC-5.1]` `nix flake check` evaluates a NixOS configuration with `services.armadarr.postgres`,
+  `secrets.postgresPasswordFile` and `secrets.encryptionKeyFile` set, and the unit's environment
+  contains `POSTGRES_HOST`, `POSTGRES_PASSWORD_FILE` and `ARMADARR_ENCRYPTION_KEY_FILE`. —
+  demonstrates `[SO-5.1]`
 - `[VC-6]` A Go test calls `HealthService.Check` through the generated Go client over HTTP and
   gets `STATUS_OK`. A client test renders the app over a router transport built from the generated
   `HealthService` and shows the returned status, and shows the server as unreachable when the call
@@ -310,6 +355,11 @@ exercises it. A feature that needs more memory raises a budget in the same chang
 - `[VC-9]` With `GOMEMLIMIT` set, `applyMemoryLimit` leaves the Go memory limit untouched. Without
   it, the limit becomes 256 MiB. `just memory` passes on the server as committed and fails when the
   idle budget is lowered below the measured value. — demonstrates `[SO-9]`
+- `[VC-10]` Given a cipher from a 32-byte key, `Open(Seal(p, "t.c:1"), "t.c:1")` returns `p`, and
+  two seals of `p` differ. Opening that value with aad `t.c:2`, under a cipher from another key,
+  or after changing one of its bytes fails with `ErrUndecryptable`. `New` with a 31-byte key
+  fails, and `config.Load` without `ARMADARR_ENCRYPTION_KEY` fails with an error naming it. —
+  demonstrates `[SO-10]`
 
 ## Caveats
 
@@ -331,3 +381,7 @@ exercises it. A feature that needs more memory raises a budget in the same chang
   only: about 10 MiB of Go memory and 26 MiB peak RSS on darwin/arm64. The budgets leave room for
   noise and small additions, not for the full service.
 - `[C-8]` Peak RSS includes the test binary's own memory, which the server binary does not carry.
+- `[C-9]` The encryption key cannot be rotated. A lost or changed key makes every sealed value
+  fail to open, and each credential has to be entered again. The `v1:` prefix leaves room for a
+  later rotation that also reads an old key. The key file has to be backed up apart from the
+  database.
