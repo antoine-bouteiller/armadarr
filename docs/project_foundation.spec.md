@@ -9,6 +9,8 @@ module:
   - proto
   - go.mod
   - flake.nix
+  - justfile
+  - README.md
   - .golangci.yml
   - buf.yaml
   - buf.gen.yaml
@@ -58,11 +60,12 @@ server and the browser both compile against. Without these, each feature would i
 | `[KD-1]` Source partitions    | The tree in `[CT-1]`: the Go server under `app/backend/`, the client under `app/frontend/`, the contract under `proto/`. `go.mod` sits at the root.                                                                                                                    | Each app is found under `app/`. A root `go.mod` lets `app/frontend/embed.go` embed the client build, which a module rooted at `app/backend` could not reach. `app/backend/internal/` keeps the server packages private to `app/backend`. |
 | `[KD-2]` Database access      | A `pgxpool.Pool` from `app/backend/internal/database`. Each domain declares a `Store` interface in its own types, and its `postgres/` subpackage implements it (`[CT-2]`).                                                                                             | The interface is the abstraction that `[G-2]` asks for. pgx is the most complete PostgreSQL driver for Go and needs no cgo.                                                                                                              |
 | `[KD-3]` Typed queries        | Queries are SQL in `app/backend/internal/domains/<name>/postgres/queries.sql`. sqlc generates their Go functions and row types, using the migrations as the schema.                                                                                                    | Column drift fails code generation, not a runtime decode.                                                                                                                                                                                |
-| `[KD-4]` Migrations           | goose over SQL files embedded from `app/backend/internal/database/migrations/` (`[CT-4]`). They run at startup under a PostgreSQL advisory lock.                                                                                                                       | The binary carries its migrations. The lock makes concurrent starts safe.                                                                                                                                                                |
+| `[KD-4]` Migrations           | goose over SQL files embedded from `app/backend/internal/database/migrations/` (`[CT-4.1]`). They run at startup under a PostgreSQL advisory lock.                                                                                                                     | The binary carries its migrations. The lock makes concurrent starts safe.                                                                                                                                                                |
 | `[KD-5]` Background work      | `app/backend/internal/task` runs a recurring task until its context ends (`[CT-5]`). Per-key tasks run in a `task.Group` owned by the service that keys them.                                                                                                          | One runner gives every task the same failure, panic and shutdown behavior. `testing/synctest` tests the timing without real waits.                                                                                                       |
 | `[KD-6]` Feature shape        | A feature package exports a constructor that takes its dependencies as arguments and returns its Connect handler and, when it has background work, a `Run(ctx)` method.                                                                                                | `app/backend/cmd/armadarr` wires every feature explicitly. There is no registry and no `init()` side effect.                                                                                                                             |
 | `[KD-7]` Configuration        | `config.Load` reads the environment once at startup into a struct passed down by value. A secret `X` is also accepted as a file path in `X_FILE`.                                                                                                                      | Matches Autoscan's `*_FILE` convention for NixOS secret files, without global state.                                                                                                                                                     |
-| `[KD-8]` Database in tests    | A `TestMain` helper in `app/backend/internal/database/dbtest` starts a throwaway cluster with `initdb` and `pg_ctl` from the dev shell. Each test gets a database cloned from a migrated template.                                                                     | Store tests run real SQL. Per-test databases let tests run in parallel. CI already runs inside `nix develop`, so it needs no service container.                                                                                          |
+| ~~`[KD-8]` Test databases~~   | ~~Each test gets a database cloned from a migrated template.~~                                                                                                                                                                                                         |                                                                                                                                                                                                                                          |
+| `[KD-8.1]` Test databases     | `dbtest` starts a disposable PostgreSQL cluster and gives each test its own database (`[CT-12]`).                                                                                                                                                                      | Tests run real SQL in parallel without a separate database service in CI.                                                                                                                                                                |
 | `[KD-9]` Source rules         | golangci-lint and the `vp check` lint config enforce the rules in `[CT-9]`. Each feature gets a `depguard` rule that denies its sibling features when it is created.                                                                                                   | The rules hold without review discipline, and an editor shows a break as it is typed.                                                                                                                                                    |
 | `[KD-10]` API contract        | Connect RPC defined in `proto/`. `buf generate` writes Go handlers and clients to `app/backend/internal/gen` and a TypeScript client to `app/frontend/src/gen` (`[CT-7]`).                                                                                             | Both sides compile against one definition. Connect works over HTTP/1.1, including server streaming, so the browser needs no gRPC-Web proxy.                                                                                              |
 | ~~`[KD-11]` Client~~          | ~~A Svelte 5 single-page app built by Vite+ into `app/frontend/dist/client` and embedded into the binary through `app/frontend/embed.go` (`[CT-8]`).~~                                                                                                                 | ~~One static binary serves the client and the API. Vite+ provides the build, tests, formatting and linting.~~                                                                                                                            |
@@ -76,14 +79,17 @@ server and the browser both compile against. Without these, each feature would i
 - `[SO-1]` Domains read and write PostgreSQL through store interfaces, with query results typed by
   sqlc and driver errors translated into domain errors. — demonstrated by `[VC-1]`
 - `[SO-2]` A store method that fails halfway leaves no partial write. — demonstrated by `[VC-2]`
-- `[SO-3]` Startup applies pending migrations once before the HTTP server listens, even when two
-  processes start together. — demonstrated by `[VC-3]`
+- ~~`[SO-3]` Startup applies pending migrations once before the HTTP server listens, even when two
+  processes start together. — demonstrated by `[VC-3]`~~
+- `[SO-3.1]` Startup connects to PostgreSQL over a Unix socket before serving HTTP. It starts with
+  no migrations and applies any pending migrations once, even when two processes start together.
+  — demonstrated by `[VC-3.1]`, `[VC-11]`
 - `[SO-4]` A recurring task survives a failed or panicking run and stops when its context ends. —
   demonstrated by `[VC-4]`
 - ~~`[SO-5]` The NixOS module passes PostgreSQL settings and a password file to the service. —
   demonstrated by `[VC-5]`~~
-- `[SO-5.1]` The NixOS module passes PostgreSQL settings, a password file and an encryption key
-  file to the service. — demonstrated by `[VC-5.1]`
+- ~~`[SO-5.1]` The NixOS module passes PostgreSQL settings, a password file and an encryption key
+  file to the service. — demonstrated by `[VC-5.1]`~~
 - `[SO-6]` The browser and the server reach each other only through clients generated from
   `proto/`. — demonstrated by `[VC-6.1]`
 - ~~`[SO-7]` One binary serves the client and the API, and exposes no directory listing. —
@@ -171,37 +177,51 @@ func New(pool *pgxpool.Pool) <name>.Store
   its not-found error. Callers never inspect pgx errors.
 - `app/backend/cmd/armadarr` closes the pool after the HTTP server and every task have stopped.
 
-### [CT-3] Database configuration
+### [CT-3.1] Database configuration
 
 Kind: config · Anchor: null
 
-| Variable            | Required | Meaning                                                               |
-| ------------------- | -------- | --------------------------------------------------------------------- |
-| `POSTGRES_HOST`     | yes      | host name, or a directory for a Unix socket when it starts with `/`   |
-| `POSTGRES_PORT`     | no       | default `5432`                                                        |
-| `POSTGRES_DATABASE` | yes      |                                                                       |
-| `POSTGRES_USERNAME` | yes      |                                                                       |
-| `POSTGRES_PASSWORD` | no       | read from the file named by `POSTGRES_PASSWORD_FILE` when that is set |
+~~`[CT-3]` allowed a host name or Unix socket directory as `POSTGRES_HOST`.~~
+
+| Variable            | Required | Meaning                                                                       |
+| ------------------- | -------- | ----------------------------------------------------------------------------- |
+| `POSTGRES_HOST`     | yes      | Absolute path to the directory containing the PostgreSQL Unix socket.         |
+| `POSTGRES_PORT`     | no       | The port number in the socket filename `.s.PGSQL.<port>`. Defaults to `5432`. |
+| `POSTGRES_DATABASE` | yes      | Database name.                                                                |
+| `POSTGRES_USERNAME` | yes      | Database role.                                                                |
+| `POSTGRES_PASSWORD` | no       | Read from the file named by `POSTGRES_PASSWORD_FILE` when that is set.        |
+
+`config.Load` requires `POSTGRES_HOST` to start with `/` and contain no commas. `database.Open`
+uses only that Unix socket, without a TCP fallback, and verifies the connection before returning
+success, even if there are no migrations.
 
 `services.armadarr` in `flake.nix` gains `postgres.{host,port,database,user}` and
-`secrets.postgresPasswordFile`, mapped onto these variables.
+`secrets.postgresPasswordFile`, mapped onto these variables. The deployment provisions the
+database and grants the service account socket access and a database role that can run migrations.
 
-### [CT-4] Migrations
+### [CT-4.1] Migrations
 
 Kind: api · Anchor: null
 
+~~`[CT-4]` embedded `migrations/*.sql` directly.~~
+
 ```go
 // app/backend/internal/database/migrate.go
-//go:embed migrations/*.sql
+//go:embed all:migrations
 var migrations embed.FS
 
 // Migrate applies pending migrations while holding a session advisory lock.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error
 ```
 
-A migration is one file `app/backend/internal/database/migrations/<NNNNN>_<name>.sql` with goose `Up`
-annotations. Migrations are append-only and have no `Down` section. sqlc reads the same files as
-its schema.
+The directory contains a tracked `.gitkeep` so the binary builds before the first production
+migration lands. With no SQL files, `Migrate` succeeds without changing the database. A migration
+is one file `app/backend/internal/database/migrations/<NNNNN>_<name>.sql` with goose `Up`
+annotations. Migrations are append-only and have no `Down` section. sqlc reads the same production
+SQL as its schema.
+
+The Nix build includes the entire `migrations/` directory in its Go sources. Migration fixtures
+are test-only and are not embedded in the shipped binary.
 
 ### [CT-5] Background tasks
 
@@ -234,7 +254,7 @@ func (g *Group[K]) Wait()               // returns once ctx is done and every ta
 - When `ctx` ends, the call in progress sees its context cancelled, and nothing more is scheduled.
   `Run` returns after that call returns.
 
-### [CT-6.1] Startup order
+### [CT-6.2] Startup order
 
 Kind: invariant · Anchor: null
 
@@ -243,11 +263,14 @@ features, starts their tasks, then starts the HTTP server. A migration failure e
 before the server listens. On `SIGINT` or `SIGTERM`, the server shuts down within 30 s, the tasks
 stop, and then the pool closes.~~
 
+~~`[CT-6.1]` A migration failure exits the process before any server listens.~~
+
 `app/backend/cmd/armadarr` applies the memory limit (`[CT-10]`), loads the configuration, opens the
-pool, runs `Migrate`, builds domains and features, starts their tasks, then starts the HTTP servers
-of the private and public listeners (`docs/authentication.spec.md` `[CT-1]`). A migration failure
-exits the process before any server listens. On `SIGINT` or `SIGTERM`, the servers shut down within
-30 s, the tasks stop, and then the pool closes.
+pool, runs `Migrate`, builds domains and features, and starts their tasks before serving HTTP on
+either listener (`docs/authentication.spec.md` `[CT-1]`). A database connection or migration error
+exits the process without serving HTTP. Systemd may already have bound the private socket.
+On `SIGINT` or `SIGTERM`, the servers shut down within 30 s, the tasks stop, and then the pool
+closes.
 
 ### [CT-7] API contract
 
@@ -312,9 +335,11 @@ Kind: config · Anchor: `app/backend/cmd/armadarr/main.go#applyMemoryLimit`,
 | `GOMEMLIMIT`      | Go memory limit. When unset, the server sets 256 MiB and logs which limit applies.       |
 | `ARMADARR_MEMORY` | set to `1` to run `TestMemoryBudget`, which `just memory` does; the test skips otherwise |
 
-`TestMemoryBudget` runs `TestMemoryChild` in 3 fresh processes. Each starts `run` on a free port,
-waits for the health check, sends 200 health checks and 200 client page requests, idles 10 s, then
-collects garbage, returns free memory to the OS with `debug.FreeOSMemory` and measures. The test fails when the median of the 3 runs exceeds a budget:
+`TestMemoryBudget` runs `TestMemoryChild` in 3 fresh processes. Each sets `ARMADARR_DEV_LISTEN` to a
+free loopback address and port and starts `run` against its own disposable database (`[CT-12]`).
+It waits for the health check, sends 200 health checks and 200 client page requests, idles 10 s,
+then collects garbage, returns free memory to the OS with `debug.FreeOSMemory` and measures.
+The test fails when the median of the 3 runs exceeds a budget:
 
 | Measure                                                                               | Budget |
 | ------------------------------------------------------------------------------------- | ------ |
@@ -358,6 +383,23 @@ var ErrUndecryptable = errors.New("stored credential cannot be decrypted")
 - `services.armadarr` in `flake.nix` gains `secrets.encryptionKeyFile`, mapped onto
   `ARMADARR_ENCRYPTION_KEY_FILE`.
 
+### [CT-12] Development and test databases
+
+Kind: boundary · Anchor: null
+
+- The developer provisions a local development database and supplies the connection settings from
+  `[CT-3.1]` before running `just dev`. The command does not provision PostgreSQL. It keeps
+  `ARMADARR_DEV_LISTEN=127.0.0.1:3000` and uses the fixed development key only with the development
+  database. `README.md` documents the prerequisites.
+- The Nix dev shell provides `sqlc`, `initdb` and `pg_ctl`. A `TestMain` helper in
+  `app/backend/internal/database/dbtest` starts a disposable PostgreSQL cluster with TCP disabled
+  and a private Unix socket directory. The default test database is a clone of a migrated
+  template. Migration and startup tests can request an unmigrated database.
+- The foundation's store acceptance tests use a test-only schema and store. Startup and memory
+  tests run the real composition root with disposable database settings, a test key and the
+  listener configuration each case requires. Missing tooling fails the database tests rather than
+  skipping them. The Nix build includes the PostgreSQL tools and fixtures its Go check phase uses.
+
 ## Acceptance
 
 - `[VC-1]` Given the test cluster and a domain with a unique name column, its Postgres store
@@ -365,9 +407,16 @@ var ErrUndecryptable = errors.New("stored credential cannot be decrypted")
   domain's conflict error, and `errors.As` finds no pgx error in it. — demonstrates `[SO-1]`
 - `[VC-2]` Given a store method that writes two rows and fails on the second, neither row exists
   afterwards. — demonstrates `[SO-2]`
-- `[VC-3]` Given an empty database, two `Migrate` calls started together record each migration
+- ~~`[VC-3]` Given an empty database, two `Migrate` calls started together record each migration
   once. Given the application started on an empty database, the health check answers only after
-  every migration is recorded. — demonstrates `[SO-3]`
+  every migration is recorded. — demonstrates `[SO-3]`~~
+- `[VC-3.1]` With a fresh disposable database and no production migrations, the application
+  answers the health check. With an unavailable socket, it exits without serving HTTP. With a
+  test-only migration, start a second migrator while the first is applying the fixture. Both calls
+  succeed, and the fixture's change is applied and recorded once. In the startup test, hold a
+  fixture migration open after it starts. Neither listener serves HTTP while it is pending. After
+  releasing it, the health check succeeds and the test reads the fixture's committed change.
+  A failing fixture exits without serving HTTP. — demonstrates `[SO-3.1]`
 - `[VC-4]` Under `testing/synctest`, a task with `Every: 10s` whose first call returns an error,
   whose second call panics and whose later calls succeed is called at 0 s, 10 s and 20 s.
   Cancelling its context at 25 s makes `Run` return with three calls recorded. — demonstrates
@@ -375,10 +424,10 @@ var ErrUndecryptable = errors.New("stored credential cannot be decrypted")
 - ~~`[VC-5]` `nix flake check` evaluates a NixOS configuration with `services.armadarr.postgres`
   and `secrets.postgresPasswordFile` set, and the unit's environment contains `POSTGRES_HOST` and
   `POSTGRES_PASSWORD_FILE`. — demonstrates `[SO-5]`~~
-- `[VC-5.1]` `nix flake check` evaluates a NixOS configuration with `services.armadarr.postgres`,
+- ~~`[VC-5.1]` `nix flake check` evaluates a NixOS configuration with `services.armadarr.postgres`,
   `secrets.postgresPasswordFile` and `secrets.encryptionKeyFile` set, and the unit's environment
   contains `POSTGRES_HOST`, `POSTGRES_PASSWORD_FILE` and `ARMADARR_ENCRYPTION_KEY_FILE`. —
-  demonstrates `[SO-5.1]`
+  demonstrates `[SO-5.1]`~~
 - ~~`[VC-6]` A Go test calls `HealthService.Check` through the generated Go client over HTTP and
   gets `STATUS_OK`. A client test renders the app over a router transport built from the generated
   `HealthService` and shows the returned status, and shows the server as unreachable when the call
@@ -402,6 +451,10 @@ var ErrUndecryptable = errors.New("stored credential cannot be decrypted")
   or after changing one of its bytes fails with `ErrUndecryptable`. `New` with a 31-byte key
   fails, and `config.Load` without `ARMADARR_ENCRYPTION_KEY` fails with an error naming it. —
   demonstrates `[SO-10]`
+- `[VC-11]` With other required settings valid, `config.Load` rejects `POSTGRES_HOST` values
+  `127.0.0.1`, `db.example.org`, `relative/socket` and a comma-separated list of socket directories.
+  The error names `POSTGRES_HOST`. A valid socket directory and non-default `POSTGRES_PORT` connect
+  to the real disposable database. — demonstrates `[SO-3.1]`
 
 ## Caveats
 
@@ -409,8 +462,8 @@ var ErrUndecryptable = errors.New("stored credential cannot be decrypted")
   return. Callers branch on the Connect code.
 - `[C-2]` A second database needs a store implementation per domain and migrations in its own
   dialect. `[G-2]` keeps callers unchanged, not the SQL.
-- `[C-3]` The dev shell does not provide `postgresql` yet. `[KD-8]` needs it for `initdb` and
-  `pg_ctl`.
+- ~~`[C-3]` The dev shell does not provide `postgresql` yet. `[KD-8]` needs it for `initdb` and
+  `pg_ctl`.~~
 - `[C-4]` `flake.nix` pins no dependency hash. Go modules are committed in `vendor/`, which
   `go mod vendor` writes and Renovate updates. `nix/pnpm-lock.nix` fetches each client tarball with
   the integrity hash from `app/frontend/pnpm-lock.yaml`. Its YAML parser only reads the subset pnpm
@@ -419,13 +472,12 @@ var ErrUndecryptable = errors.New("stored credential cannot be decrypted")
   the `CGO_ENABLED=0` static build. Its spec decides.
 - ~~`[C-6]` The tests in `app/backend/internal/server/server_test.go`, `app/backend/internal/config/config_test.go` and
   `app/frontend/src/app.test.ts` cover the current health check and client serving, and stay as they are.~~
-- `[C-6.1]` The tests in `app/backend/internal/server/server_test.go`,
-  `app/backend/internal/config/config_test.go` and
-  `app/frontend/src/components/app-shell/app-shell.stories.svelte` cover the current health check
-  and client serving, and stay as they are.
-- `[C-7]` Until domains and tasks exist, `[CT-10]` measures an idle server with the health check
-  only: about 10 MiB of Go memory and 26 MiB peak RSS on darwin/arm64. The budgets leave room for
-  noise and small additions, not for the full service.
+- ~~`[C-6.1]` The existing health check and client-serving tests stay as they are.~~
+- `[C-6.2]` The existing health check and client-serving tests remain in place. Tests that call
+  `config.Load` supply the new required settings except when exercising missing configuration.
+- `[C-7]` Before PostgreSQL was wired in, `[CT-10]` measured about 10 MiB of Go memory and 26 MiB
+  peak RSS on darwin/arm64. The budgets leave room for noise and small additions, not for the
+  full service.
 - `[C-8]` Peak RSS includes the test binary's own memory, which the server binary does not carry.
 - `[C-9]` The encryption key cannot be rotated. A lost or changed key makes every sealed value
   fail to open, and each credential has to be entered again. The `v1:` prefix leaves room for a
