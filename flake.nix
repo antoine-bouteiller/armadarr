@@ -102,7 +102,7 @@
         gitHooks = gitHooksFor system;
       in {
         default = pkgs.mkShell {
-          packages = [pkgs.go pkgs.golangci-lint pkgs.buf pkgs.nodejs pkgs.pnpm pkgs.just pkgs.alejandra] ++ gitHooks.enabledPackages;
+          packages = [pkgs.go pkgs.golangci-lint pkgs.buf pkgs.nodejs pkgs.pnpm pkgs.just pkgs.alejandra pkgs.postgresql pkgs.sqlc] ++ gitHooks.enabledPackages;
           inherit (gitHooks) shellHook;
           # Storybook tests drive this Chromium; app/frontend/package.json pins playwright to playwright-driver's version.
           PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers-chromium;
