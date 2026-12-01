@@ -10,16 +10,28 @@ Full-stack media management meant to replace the \*arr stack and Autoscan. The s
 
 ## Setup
 
-Requires Nix. `nix develop` (or direnv with the bundled `.envrc`) provides Go, golangci-lint, buf, Node.js, pnpm and just.
+Requires Nix. `nix develop` (or direnv with the bundled `.envrc`) provides Go, golangci-lint, buf, Node.js, pnpm, just, sqlc and the PostgreSQL tools that the tests use.
+
+`just dev` needs a PostgreSQL database for development that it can reach over a Unix socket. It does not start PostgreSQL. Create a database and a role that owns it, then export the connection settings:
+
+```bash
+export POSTGRES_HOST=/run/postgresql   # directory containing the socket
+export POSTGRES_PORT=5432              # optional, the port in the socket file name
+export POSTGRES_DATABASE=armadarr_dev
+export POSTGRES_USERNAME=armadarr_dev
+export POSTGRES_PASSWORD=...           # optional, or POSTGRES_PASSWORD_FILE
+```
 
 ```bash
 just install
 just dev
 ```
 
-`just dev` starts the Go server on `127.0.0.1:3000` with unauthenticated admin access and runs the Vite dev server with hot reload. Vite proxies `/api` to Go. Open the URL Vite prints. Ctrl-C stops both. Restart `just dev` after a Go change.
+`just dev` starts the Go server on `127.0.0.1:3000` with unauthenticated admin access and runs the Vite dev server with hot reload. Vite proxies `/api` to Go. Open the URL Vite prints. Ctrl-C stops both. Restart `just dev` after a Go change. The server applies pending migrations at startup. It seals stored credentials with a fixed development key, so point it only at a database used for development.
 
-`just build` writes a single `armadarr` binary that serves the web app at `/` and the API under `/api`. To run it locally for development, set `ARMADARR_DEV_LISTEN` to a loopback address such as `127.0.0.1:3000`. Do not set it in production.
+The tests need no database: each test binary starts a disposable PostgreSQL cluster with `initdb` and `pg_ctl`.
+
+`just build` writes a single `armadarr` binary that serves the web app at `/` and the API under `/api`. To run it locally for development, set `ARMADARR_DEV_LISTEN` to a loopback address such as `127.0.0.1:3000`, the database settings above and `ARMADARR_ENCRYPTION_KEY` to at least 32 bytes. Do not set `ARMADARR_DEV_LISTEN` in production.
 
 ## Deployment
 
@@ -35,6 +47,10 @@ reverse_proxy unix//run/armadarr-private.sock {
 ```
 
 The socket is owned by `root:caddy` with mode `0660`. If Caddy uses a different group, set `services.armadarr.admin.socketGroup` to a group dedicated to Caddy. No other route should forward to this socket. `Tailscale-User` is trusted only here and must be overwritten, never copied from a request header.
+
+Provision the PostgreSQL database before enabling Armadarr. Give the service account access to the socket directory, and a database role that can run migrations. Set `services.armadarr.postgres.{host,port,database,user}`, and `services.armadarr.secrets.postgresPasswordFile` unless the role uses peer authentication. Armadarr connects only over the Unix socket in `postgres.host` and exits at startup when it cannot reach the database or a migration fails.
+
+Set `services.armadarr.secrets.encryptionKeyFile` to a file holding at least 32 bytes, for example from `head -c 32 /dev/urandom | base64`. It seals the credentials Armadarr stores. Back it up apart from the database: without it, every stored credential has to be entered again.
 
 Configure Caddy before enabling Armadarr. Caddy holds the admin membership policy and queries tailscaled for the caller’s identity.
 

@@ -13,13 +13,16 @@ default:
 install:
     {{ frontend }} install --frozen-lockfile
 
-# Run the Go server on port 3000 and the Vite dev server, which proxies /api to it
+# Run the Go server on port 3000 against the development database, and the Vite dev server, which proxies /api to it
 dev:
     #!/usr/bin/env bash
     set -euo pipefail
+    : "${POSTGRES_HOST:?export the development database settings first, see README.md}"
     bin=$(mktemp -d)
     go build -o "$bin/armadarr" ./app/backend/cmd/armadarr
-    ARMADARR_DEV_LISTEN=127.0.0.1:3000 "$bin/armadarr" &
+    # A fixed key, so credentials sealed in the development database survive restarts. It is not secret.
+    ARMADARR_DEV_LISTEN=127.0.0.1:3000 ARMADARR_ENCRYPTION_KEY=armadarr-development-key-not-a-secret ARMADARR_ENCRYPTION_KEY_FILE= \
+        "$bin/armadarr" &
     server=$!
     trap 'kill "$server" 2>/dev/null; wait "$server" 2>/dev/null; rm -rf "$bin"' EXIT
     {{ frontend }} dev

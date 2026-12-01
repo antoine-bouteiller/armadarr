@@ -119,6 +119,7 @@
               services.armadarr = {
                 enable = true;
                 admin.host = "armadarr.home";
+                secrets.encryptionKeyFile = "/run/secrets/armadarr-encryption-key";
                 public = {
                   address = "127.0.0.1:3001";
                   access = {
@@ -213,6 +214,7 @@
               ./go.sum
               ./vendor
               (lib.fileset.fileFilter (file: file.hasExt "go") ./app/backend)
+              ./app/backend/internal/database/migrations
               ./app/frontend/embed.go
               ./app/frontend/dist/.gitkeep
             ];
@@ -222,6 +224,8 @@
           subPackages = ["app/backend/cmd/armadarr"];
           env.CGO_ENABLED = 0;
           ldflags = ["-s" "-w"];
+          # The startup tests run against a disposable cluster started with initdb and pg_ctl.
+          nativeCheckInputs = [pkgs.postgresql];
 
           preBuild = ''
             cp -r ${web} app/frontend/dist/client
@@ -286,6 +290,39 @@
               };
             };
           };
+          postgres = {
+            host = lib.mkOption {
+              type = lib.types.str;
+              default = "/run/postgresql";
+              description = "Absolute path of the directory containing the PostgreSQL Unix socket.";
+            };
+            port = lib.mkOption {
+              type = lib.types.port;
+              default = 5432;
+              description = "Port number in the socket file name .s.PGSQL.<port>.";
+            };
+            database = lib.mkOption {
+              type = lib.types.str;
+              default = "armadarr";
+              description = "Database name.";
+            };
+            user = lib.mkOption {
+              type = lib.types.str;
+              default = "armadarr";
+              description = "Database role, which must be allowed to run migrations.";
+            };
+          };
+          secrets = {
+            postgresPasswordFile = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "File holding the database role's password. Null for peer authentication.";
+            };
+            encryptionKeyFile = lib.mkOption {
+              type = lib.types.str;
+              description = "File holding at least 32 bytes that seal stored credentials. Back it up apart from the database.";
+            };
+          };
           user = lib.mkOption {
             type = lib.types.str;
             default = "armadarr";
@@ -325,7 +362,8 @@
 
           systemd.services.armadarr = {
             description = "Armadarr media management service";
-            after = ["network.target" "armadarr.socket"];
+            # postgresql-setup creates the roles and databases a local PostgreSQL ensures.
+            after = ["network.target" "armadarr.socket" "postgresql.service" "postgresql-setup.service"];
             requires = ["armadarr.socket"];
             wantedBy = ["multi-user.target"];
 
@@ -349,6 +387,14 @@
             environment =
               {
                 ARMADARR_ADMIN_HOST = cfg.admin.host;
+                POSTGRES_HOST = cfg.postgres.host;
+                POSTGRES_PORT = toString cfg.postgres.port;
+                POSTGRES_DATABASE = cfg.postgres.database;
+                POSTGRES_USERNAME = cfg.postgres.user;
+                ARMADARR_ENCRYPTION_KEY_FILE = cfg.secrets.encryptionKeyFile;
+              }
+              // lib.optionalAttrs (cfg.secrets.postgresPasswordFile != null) {
+                POSTGRES_PASSWORD_FILE = cfg.secrets.postgresPasswordFile;
               }
               // lib.optionalAttrs (cfg.public.address != null) {
                 ARMADARR_PUBLIC_LISTEN = cfg.public.address;
