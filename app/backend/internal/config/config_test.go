@@ -2,6 +2,7 @@ package config_test
 
 import (
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -46,6 +47,120 @@ func TestLoadRejectsUnsafeListenerConfiguration(t *testing.T) {
 			_, err := config.Load(env(tc.vars))
 			if err == nil || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("Load error = %v, want an error naming %s", err, tc.want)
+			}
+		})
+	}
+}
+
+const testKey = "0123456789abcdef0123456789abcdef"
+
+func validEnv() map[string]string {
+	return map[string]string{
+		"ARMADARR_DEV_LISTEN":     "127.0.0.1:3000",
+		"POSTGRES_HOST":           "/run/postgresql",
+		"POSTGRES_DATABASE":       "armadarr",
+		"POSTGRES_USERNAME":       "armadarr",
+		"ARMADARR_ENCRYPTION_KEY": testKey,
+	}
+}
+
+func with(base map[string]string, key, value string) map[string]string {
+	vars := make(map[string]string, len(base)+1)
+	for k, v := range base {
+		vars[k] = v
+	}
+	vars[key] = value
+	return vars
+}
+
+func writeFile(t *testing.T, content string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "secret")
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func TestLoadReadsDatabaseSettings(t *testing.T) {
+	cfg, err := config.Load(env(with(validEnv(), "POSTGRES_PASSWORD", "hunter2")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := config.Postgres{
+		SocketDir: "/run/postgresql", Port: 5432, Database: "armadarr", Username: "armadarr", Password: "hunter2",
+	}
+	if cfg.Postgres != want {
+		t.Fatalf("Postgres = %+v, want %+v", cfg.Postgres, want)
+	}
+	if string(cfg.EncryptionKey) != testKey {
+		t.Fatalf("EncryptionKey = %q, want %q", cfg.EncryptionKey, testKey)
+	}
+}
+
+func TestLoadReadsNonDefaultPort(t *testing.T) {
+	cfg, err := config.Load(env(with(validEnv(), "POSTGRES_PORT", "5433")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Postgres.Port != 5433 {
+		t.Fatalf("Port = %d, want 5433", cfg.Postgres.Port)
+	}
+}
+
+func TestLoadReadsSecretsFromFiles(t *testing.T) {
+	vars := with(validEnv(), "POSTGRES_PASSWORD", "ignored")
+	vars["POSTGRES_PASSWORD_FILE"] = writeFile(t, "from-file\n")
+	vars["ARMADARR_ENCRYPTION_KEY"] = ""
+	vars["ARMADARR_ENCRYPTION_KEY_FILE"] = writeFile(t, testKey+"\n")
+
+	cfg, err := config.Load(env(vars))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Postgres.Password != "from-file" {
+		t.Fatalf("Password = %q, want the file's content without its newline", cfg.Postgres.Password)
+	}
+	if string(cfg.EncryptionKey) != testKey {
+		t.Fatalf("EncryptionKey = %q, want the file's content without its newline", cfg.EncryptionKey)
+	}
+}
+
+func TestLoadRejectsHostsThatAreNotOneSocketDirectory(t *testing.T) {
+	for _, host := range []string{"127.0.0.1", "db.example.org", "relative/socket", "/run/postgresql,/tmp", ""} {
+		t.Run(host, func(t *testing.T) {
+			_, err := config.Load(env(with(validEnv(), "POSTGRES_HOST", host)))
+			if err == nil || !strings.Contains(err.Error(), "POSTGRES_HOST") {
+				t.Fatalf("Load error = %v, want an error naming POSTGRES_HOST", err)
+			}
+		})
+	}
+}
+
+func TestLoadRejectsMissingOrInvalidDatabaseSettings(t *testing.T) {
+	for _, tc := range []struct{ key, value string }{
+		{"POSTGRES_PORT", "0"},
+		{"POSTGRES_PORT", "65536"},
+		{"POSTGRES_PORT", "postgres"},
+		{"POSTGRES_DATABASE", ""},
+		{"POSTGRES_USERNAME", ""},
+		{"POSTGRES_PASSWORD_FILE", "/nonexistent/password"},
+	} {
+		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
+			_, err := config.Load(env(with(validEnv(), tc.key, tc.value)))
+			if err == nil || !strings.Contains(err.Error(), tc.key) {
+				t.Fatalf("Load error = %v, want an error naming %s", err, tc.key)
+			}
+		})
+	}
+}
+
+func TestLoadRequiresEncryptionKeyOfAtLeast32Bytes(t *testing.T) {
+	for name, key := range map[string]string{"missing": "", "31 bytes": testKey[:31]} {
+		t.Run(name, func(t *testing.T) {
+			_, err := config.Load(env(with(validEnv(), "ARMADARR_ENCRYPTION_KEY", key)))
+			if err == nil || !strings.Contains(err.Error(), "ARMADARR_ENCRYPTION_KEY") {
+				t.Fatalf("Load error = %v, want an error naming ARMADARR_ENCRYPTION_KEY", err)
 			}
 		})
 	}

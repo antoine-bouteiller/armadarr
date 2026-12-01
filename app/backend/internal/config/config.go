@@ -20,7 +20,21 @@ type Config struct {
 	PrivateFD    uintptr
 	Access       Access
 	AdminHost    string
+	Postgres     Postgres
+	// EncryptionKey seals the credentials the Postgres stores hold.
+	EncryptionKey []byte
 }
+
+// Postgres locates the database, which is reached only over its Unix socket.
+type Postgres struct {
+	SocketDir string
+	Port      uint16
+	Database  string
+	Username  string
+	Password  string
+}
+
+const minEncryptionKey = 32
 
 // Access configures Cloudflare Access token verification.
 type Access struct {
@@ -58,7 +72,64 @@ func Load(getenv func(string) string) (Config, error) {
 			return Config{}, errors.New("ARMADARR_ACCESS_AUD is required with ARMADARR_PUBLIC_LISTEN")
 		}
 	}
+
+	if cfg.Postgres, err = loadPostgres(getenv); err != nil {
+		return Config{}, err
+	}
+	key, err := secret(getenv, "ARMADARR_ENCRYPTION_KEY")
+	if err != nil {
+		return Config{}, err
+	}
+	if len(key) < minEncryptionKey {
+		return Config{}, fmt.Errorf("ARMADARR_ENCRYPTION_KEY must be at least %d bytes", minEncryptionKey)
+	}
+	cfg.EncryptionKey = []byte(key)
 	return cfg, nil
+}
+
+func loadPostgres(getenv func(string) string) (Postgres, error) {
+	pg := Postgres{
+		SocketDir: getenv("POSTGRES_HOST"),
+		Port:      5432,
+		Database:  getenv("POSTGRES_DATABASE"),
+		Username:  getenv("POSTGRES_USERNAME"),
+	}
+	// pgx reads a comma-separated host as several hosts to try in turn.
+	if !strings.HasPrefix(pg.SocketDir, "/") || strings.Contains(pg.SocketDir, ",") {
+		return Postgres{}, errors.New("POSTGRES_HOST must be the absolute path of the PostgreSQL socket directory")
+	}
+	if raw := getenv("POSTGRES_PORT"); raw != "" {
+		port, err := strconv.ParseUint(raw, 10, 16)
+		if err != nil || port == 0 {
+			return Postgres{}, errors.New("POSTGRES_PORT must be a port number")
+		}
+		pg.Port = uint16(port)
+	}
+	if pg.Database == "" {
+		return Postgres{}, errors.New("POSTGRES_DATABASE is required")
+	}
+	if pg.Username == "" {
+		return Postgres{}, errors.New("POSTGRES_USERNAME is required")
+	}
+	var err error
+	if pg.Password, err = secret(getenv, "POSTGRES_PASSWORD"); err != nil {
+		return Postgres{}, err
+	}
+	return pg, nil
+}
+
+// secret reads key, or the file named by key_FILE when that is set.
+func secret(getenv func(string) string, key string) (string, error) {
+	path := getenv(key + "_FILE")
+	if path == "" {
+		return getenv(key), nil
+	}
+	raw, err := os.ReadFile(path) //nolint:gosec // the operator names the file
+	if err != nil {
+		return "", fmt.Errorf("%s_FILE: %w", key, err)
+	}
+	// Secret files are usually written with a trailing newline that is not part of the secret.
+	return strings.TrimRight(string(raw), "\r\n"), nil
 }
 
 func loopbackListen(getenv func(string) string, key string) (string, error) {
