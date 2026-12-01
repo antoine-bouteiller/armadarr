@@ -15,9 +15,9 @@ module:
   - buf.yaml
   - buf.gen.yaml
 related:
-  - app/backend/internal/domains/downloadclients/download_clients.spec.md
+  - docs/download_clients.spec.md
   - docs/database_schema.spec.md
-  - app/frontend/src/styles/styling.spec.md
+  - docs/styling.spec.md
   - docs/authentication.spec.md
 ---
 

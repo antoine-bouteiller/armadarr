@@ -59,7 +59,7 @@ To enable the optional public listener, set `services.armadarr.public.address` t
 ## Layout
 
 - `app/backend/`: Go server (`cmd/armadarr`, `internal/`)
-- `app/frontend/`: SvelteKit client, a self-contained pnpm project. Its design system lives in `src/components/ui/`, styled from the tokens in `src/styles/theme/tokens.css` ([styling spec](app/frontend/src/styles/styling.spec.md)); `docs/mockups/index.html` is the visual reference.
+- `app/frontend/`: SvelteKit client, a self-contained pnpm project. Its design system lives in `src/components/ui/`, styled from the tokens in `src/styles/theme/tokens.css` ([styling spec](docs/styling.spec.md)); `docs/mockups/index.html` is the visual reference.
 - `proto/`: Connect RPC contract shared by both
 
 ## Development

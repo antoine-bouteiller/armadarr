@@ -1,6 +1,6 @@
 ---
 title: Download Clients, qBittorrent Queue and Downloads Page
-status: review
+status: accepted
 author: Antoine Bouteiller
 date: 2026-11-30
 module:
@@ -63,7 +63,7 @@ torrents, and add one by hand.
 | `[KD-5]` Poller lifetime            | `Queue` owns a `task.Group` keyed by client id. Create and update restart that client's poller; disable and delete stop it.                                                                                         | Settings changes take effect at once, and cancelling the root context stops every poller (`docs/project_foundation.spec.md` `[KD-5]`).                                                                                                 |
 | `[KD-6]` Change delivery            | Each subscriber has a buffered channel of 256 events. A subscriber whose buffer is full receives `Resync` and is dropped. It subscribes before reading the snapshot.                                                | Publishing never blocks on a slow reader, memory stays bounded, and the reader knows to start again.                                                                                                                                   |
 | `[KD-7]` Browser transport          | `DownloadQueueService.WatchQueue`, a Connect server stream whose first message is a snapshot.                                                                                                                       | The browser gets the same generated, typed client as other RPCs. A reconnect starts from a snapshot.                                                                                                                                   |
-| `[KD-8]` Settings storage           | One `download_clients` row per client. Driver settings are a JSON document in a `text` column, decoded by the driver.                                                                                               | Portable SQL (`docs/project_foundation.spec.md` `[G-2]`). Each driver owns its settings shape without a table per driver.                                                                                                              |
+| `[KD-8]` Settings storage           | One `download_clients` row per client. Driver settings are a JSON document in a `text` column, decoded by the driver.                                                                                               | Each driver owns its settings shape without a table per driver.                                                                                                                                                                        |
 | `[KD-9]` Typed settings in the API  | Each driver's settings are their own message in a `oneof` (`[CT-6]`). The driver kind is the `oneof` case and cannot change on update.                                                                              | The browser edits typed fields, not free-form JSON.                                                                                                                                                                                    |
 | `[KD-10]` Write-only password       | Responses carry `has_password`, never the password. An update without a password keeps the stored one.                                                                                                              | The UI can edit a client without reading its secret back.                                                                                                                                                                              |
 | ~~`[KD-11]` Forward compatibility~~ | ~~Item ids are stable across polls and restarts (the torrent info-hash). `Session` is where removal will be added when cleanup lands.~~                                                                             | ~~The cleanup needs to track each item over time and then remove it through the same driver.~~                                                                                                                                         |
@@ -527,8 +527,12 @@ The page is `app/frontend/src/routes/downloads/+page.svelte`, composed from comp
   apart, not 10 minutes. It has to count elapsed time per item id.
 - `[C-3]` Polling never stops while a client is enabled, even with no browser connected, because
   in-process consumers read the same state.
-- `[C-4]` The admin API has no authentication (`docs/project_foundation.spec.md` `[NG-1]`), so
-  anyone who reaches it can change client URLs and credentials.
+- ~~`[C-4]` The admin API has no authentication (`docs/project_foundation.spec.md` `[NG-1]`), so
+  anyone who reaches it can change client URLs and credentials.~~
+- `[C-4.1]` `DownloadClientService` and `DownloadQueueService` are not public services, so only
+  the private listener serves them, to the owner Caddy admits over Tailscale
+  (`docs/authentication.spec.md` `[G-2.2]`). Adding either to `publicServices` would let anyone
+  Cloudflare Access admits change client credentials and delete downloaded files.
 - `[C-5]` `WatchQueue` sends nothing while the queue is unchanged. A proxy with an idle timeout
   closes the stream, and the client reconnects and receives a new snapshot.
 - `[C-6]` An action takes effect on the client at once, but the page shows it only after the next
@@ -538,6 +542,8 @@ The page is `app/frontend/src/routes/downloads/+page.svelte`, composed from comp
   whose download disappeared is treated.
 - `[C-8]` The endpoint names and response codes in `[CT-4]` come from the qBittorrent 5.0 WebAPI
   wiki and `WebAPI_Changelog.md`, read, not checked against the host's qBittorrent.
-- `[C-9]` Removing qui is a plex-nix change: drop `services.qui`, its secret and its exposure.
+- ~~`[C-9]` Removing qui is a plex-nix change: drop `services.qui`, its secret and its exposure.
   qui sat behind Authelia. Armadarr's API has no authentication (`[C-4]`) and can now delete
-  downloaded files, so it must stay behind Tailscale or Authelia.
+  downloaded files, so it must stay behind Tailscale or Authelia.~~
+- `[C-9.1]` Removing qui is a plex-nix change: drop `services.qui`, its secret and its exposure.
+  The downloads page replaces it on the admin surface (`[C-4.1]`).

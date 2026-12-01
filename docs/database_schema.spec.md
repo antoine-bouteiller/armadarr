@@ -7,7 +7,7 @@ module:
   - app/backend/internal/database/migrations
 related:
   - docs/project_foundation.spec.md
-  - app/backend/internal/domains/downloadclients/download_clients.spec.md
+  - docs/download_clients.spec.md
   - docs/authentication.spec.md
 ---
 
@@ -36,7 +36,7 @@ constraints the database enforces.
   notification settings.
 - `[NG-6]` Log tables. Logs go to the journal.
 - `[NG-7]` Download state. The download client's queue is the truth
-  (`app/backend/internal/domains/downloadclients/download_clients.spec.md` `[PI-1]`).
+  (`docs/download_clients.spec.md` `[PI-1]`).
 
 ## Design
 
@@ -55,7 +55,7 @@ constraints the database enforces.
 | `[KD-2]` Metadata source    | TMDB anchors movies and series: `tmdb_id` is required on both. `tvdb_id` and `imdb_id` are optional cross-references.                                                                                                                                            | One metadata provider. Autoscan, Seerr and the Plex folder names (`{tmdb-N}`) already use TMDB ids.                                                                                                                                            |
 | `[KD-3]` Scene numbering    | Episodes follow TMDB numbering and carry nullable `scene_season_number`, `scene_episode_number` and `scene_absolute_number`.                                                                                                                                     | Release names and indexers follow TVDB or scene numbering. A column per episode handles the common remap without a mapping table.                                                                                                              |
 | `[KD-4]` Closed sets        | `text` columns with a `CHECK (… IN (…))`, never PostgreSQL enum types. A `kind` column naming a code-registered driver has no `CHECK`; its registry rejects unknown kinds.                                                                                       | Removing an enum value took Autoscan a rename, create, cast and drop (its migration `20261106120000_drop_forced_removed_verdict`). Changing a `CHECK` is one statement.                                                                        |
-| `[KD-5]` JSON documents     | `text` columns decoded by the owning Go type, only for values the database never filters or joins on: driver settings, profile items, format specifications, `media_info`, history data, setting values.                                                         | Same choice and rationale as `app/backend/internal/domains/downloadclients/download_clients.spec.md` `[KD-8]`.                                                                                                                                 |
+| `[KD-5]` JSON documents     | `text` columns decoded by the owning Go type, only for values the database never filters or joins on: driver settings, profile items, format specifications, `media_info`, history data, setting values.                                                         | Same choice and rationale as `docs/download_clients.spec.md` `[KD-8]`.                                                                                                                                                                         |
 | `[KD-6]` Media files        | One `media_files` table for movie and episode files, owned by a movie or a series. Episodes point to their file, so a multi-episode file is one row. A new video gets a new row.                                                                                 | Subtitles, scans and missing-subtitle clocks reference one table. Replacing a video cascades their deletion, which Autoscan's path keys could not do: two re-downloaded subtitles inherited the verdict of the files they replaced.            |
 | `[KD-7]` Media language     | Autoscan's `media` table becomes `original_language` and `preferred_language` on `movies` and `series`. A metadata refresh writes `original_language` only.                                                                                                      | One row per title (`[G-2]`). Autoscan's upsert reset the operator's preference on every refresh (its media spec `[C-2]`).                                                                                                                      |
 | `[KD-8]` Activity           | One `history` table records release and subtitle events. A download maps to its media through its `grabbed` rows' `download_id`.                                                                                                                                 | One activity feed per title. Sonarr derives tracked downloads from history the same way, and no download state is stored (`[NG-7]`).                                                                                                           |
@@ -103,7 +103,7 @@ Kind: boundary · Anchor: null
 
 | Domain (`app/backend/internal/domains/…`) | Migration name     | Tables                                                                                                                                           | References        |
 | ----------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| `downloadclients`                         | `download_clients` | `download_clients` (`app/backend/internal/domains/downloadclients/download_clients.spec.md` `[CT-1]`)                                            | —                 |
+| `downloadclients`                         | `download_clients` | `download_clients` (`docs/download_clients.spec.md` `[CT-1]`)                                                                                    | —                 |
 | `settings`                                | `settings`         | `settings`                                                                                                                                       | —                 |
 | `profiles`                                | `profiles`         | `quality_definitions`, `quality_profiles`, `custom_formats`, `quality_profile_scores`, `language_profiles`                                       | —                 |
 | `library`                                 | `library`          | `root_folders`, `movies`, `movie_alternate_titles`, `series`, `series_alternate_titles`, `seasons`, `media_files`, `episodes`, `transcode_scans` | profiles          |
@@ -632,13 +632,13 @@ Kind: boundary · Anchor: null
 
 - ~~`[C-1]` Indexer API keys, subtitle-provider credentials and the Plex token sit in plain JSON,
   like download-client passwords.
-  `app/backend/internal/domains/downloadclients/download_clients.spec.md` `[OQ-1]` decides
+  `docs/download_clients.spec.md` `[OQ-1]` decides
   encryption for all of them.~~
 - `[C-2]` TMDB numbering differs from TVDB and scene numbering for anime and some long-running
   series. The `scene_*` columns need a mapping source, such as XEM or TVDB, which the library spec
   chooses. Until they are filled, releases are matched against TMDB numbering.
 - `[C-3]` Grabbing needs a per-media-kind category on each download client. That is a change to
-  `app/backend/internal/domains/downloadclients/download_clients.spec.md` `[CT-1]` settings, which
+  `docs/download_clients.spec.md` `[CT-1]` settings, which
   are JSON, so it needs no migration.
 - `[C-4]` A missing-subtitle clock restarts when the video is replaced. Autoscan kept it per Bazarr
   item across file replacements.
