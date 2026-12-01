@@ -16,6 +16,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 	armadarrv1 "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
 )
@@ -44,11 +45,12 @@ func TestServesHealthOnInheritedPrivateSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = fd.Close() })
+	db := databaseEnv(dbtest.New(t))
 
 	t.Run("requires admin host", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		defer cancel()
-		out, err := activatedProcess(ctx, binary, "", fd).CombinedOutput()
+		out, err := activatedProcess(ctx, binary, "", fd, db).CombinedOutput()
 		if err == nil || !strings.Contains(string(out), "ARMADARR_ADMIN_HOST is required") {
 			t.Fatalf("start without admin host: %v\n%s", err, out)
 		}
@@ -56,7 +58,7 @@ func TestServesHealthOnInheritedPrivateSocket(t *testing.T) {
 
 	var logs bytes.Buffer
 	public := net.JoinHostPort("127.0.0.1", strconv.Itoa(freePort(t)))
-	cmd := activatedProcess(t.Context(), binary, "armadarr.home", fd)
+	cmd := activatedProcess(t.Context(), binary, "armadarr.home", fd, db)
 	cmd.Env = append(cmd.Env, "ARMADARR_PUBLIC_LISTEN="+public,
 		"ARMADARR_ACCESS_TEAM_DOMAIN=https://example.cloudflareaccess.com", "ARMADARR_ACCESS_AUD=armadarr",
 	)
@@ -150,12 +152,15 @@ func TestServesHealthOnInheritedPrivateSocket(t *testing.T) {
 	}
 }
 
-func activatedProcess(ctx context.Context, binary, host string, fd *os.File) *exec.Cmd {
+func activatedProcess(ctx context.Context, binary, host string, fd *os.File, db map[string]string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, "sh", "-c", `LISTEN_PID=$$ exec "$ARMADARR_TEST_BINARY"`)
 	cmd.Env = append(os.Environ(), "ARMADARR_TEST_BINARY="+binary,
 		"LISTEN_FDS=1", "LISTEN_FDNAMES=private", "ARMADARR_DEV_LISTEN=", "ARMADARR_PUBLIC_LISTEN=",
 		"ARMADARR_ADMIN_HOST="+host, "ARMADARR_ADMIN_LOGINS=", "ARMADARR_TAILSCALE_SOCKET=",
 	)
+	for k, v := range db {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
 	cmd.ExtraFiles = []*os.File{fd}
 	return cmd
 }

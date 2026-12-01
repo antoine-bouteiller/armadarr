@@ -3,8 +3,31 @@ package main
 import (
 	"math"
 	"runtime/debug"
+	"strconv"
 	"testing"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/config"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 )
+
+func TestMain(m *testing.M) { dbtest.Main(m) }
+
+const testEncryptionKey = "armadarr-test-key-0123456789abcdef"
+
+// databaseEnv returns the settings run needs to reach db.
+func databaseEnv(db config.Postgres) map[string]string {
+	return map[string]string{
+		"POSTGRES_HOST":           db.SocketDir,
+		"POSTGRES_PORT":           strconv.Itoa(int(db.Port)),
+		"POSTGRES_DATABASE":       db.Database,
+		"POSTGRES_USERNAME":       db.Username,
+		"ARMADARR_ENCRYPTION_KEY": testEncryptionKey,
+		// Cleared so a developer's own settings cannot override the test database or key.
+		"POSTGRES_PASSWORD":            "",
+		"POSTGRES_PASSWORD_FILE":       "",
+		"ARMADARR_ENCRYPTION_KEY_FILE": "",
+	}
+}
 
 func TestMemoryLimitDefaultsUnlessGOMEMLIMITIsSet(t *testing.T) {
 	prev := debug.SetMemoryLimit(math.MaxInt64)

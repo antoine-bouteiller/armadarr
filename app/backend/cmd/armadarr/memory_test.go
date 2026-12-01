@@ -22,6 +22,7 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 	armadarrv1 "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
 )
@@ -93,18 +94,17 @@ func TestMemoryChild(t *testing.T) {
 		t.Skip("started by TestMemoryBudget")
 	}
 	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(freePort(t)))
+	vars := databaseEnv(dbtest.New(t))
+	vars["ARMADARR_DEV_LISTEN"] = address
+	vars["ARMADARR_PUBLIC_LISTEN"] = ""
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
 		done <- run(ctx, func(key string) string {
-			switch key {
-			case "ARMADARR_DEV_LISTEN":
-				return address
-			case "ARMADARR_PUBLIC_LISTEN":
-				return ""
-			default:
-				return os.Getenv(key)
+			if v, ok := vars[key]; ok {
+				return v
 			}
+			return os.Getenv(key)
 		})
 	}()
 

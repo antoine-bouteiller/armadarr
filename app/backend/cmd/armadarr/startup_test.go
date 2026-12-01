@@ -1,0 +1,175 @@
+package main
+
+import (
+	"context"
+	"fmt"
+	"io/fs"
+	"net"
+	"net/http"
+	"strings"
+	"testing"
+	"testing/fstest"
+	"time"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/config"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+)
+
+const fixtureLock = 7342
+
+type started struct {
+	listeners []string
+	health    armadarrv1connect.HealthServiceClient
+	done      chan error
+	exited    bool
+}
+
+// start runs the server on db with the development and public listeners.
+func start(t *testing.T, db config.Postgres) *started {
+	t.Helper()
+	dev := net.JoinHostPort("127.0.0.1", fmt.Sprint(freePort(t)))
+	public := net.JoinHostPort("127.0.0.1", fmt.Sprint(freePort(t)))
+	vars := databaseEnv(db)
+	vars["ARMADARR_DEV_LISTEN"] = dev
+	vars["ARMADARR_PUBLIC_LISTEN"] = public
+	vars["ARMADARR_ACCESS_TEAM_DOMAIN"] = "https://example.cloudflareaccess.com"
+	vars["ARMADARR_ACCESS_AUD"] = "armadarr"
+	vars["GOMEMLIMIT"] = "off"
+
+	ctx, cancel := context.WithCancel(t.Context())
+	s := &started{
+		listeners: []string{dev, public},
+		health:    armadarrv1connect.NewHealthServiceClient(http.DefaultClient, "http://"+dev+"/api"),
+		done:      make(chan error, 1),
+	}
+	go func() { s.done <- run(ctx, func(key string) string { return vars[key] }) }()
+	t.Cleanup(func() {
+		cancel()
+		if s.exited {
+			return
+		}
+		select {
+		case err := <-s.done:
+			if err != nil {
+				t.Errorf("run: %v", err)
+			}
+		case <-time.After(10 * time.Second):
+			t.Error("server did not stop")
+		}
+	})
+	return s
+}
+
+func (s *started) assertNotServing(t *testing.T) {
+	t.Helper()
+	for _, address := range s.listeners {
+		conn, err := (&net.Dialer{Timeout: time.Second}).DialContext(t.Context(), "tcp", address)
+		if err == nil {
+			_ = conn.Close()
+			t.Fatalf("%s accepted a connection before startup finished", address)
+		}
+	}
+}
+
+func (s *started) exitError(t *testing.T) error {
+	t.Helper()
+	select {
+	case err := <-s.done:
+		s.exited = true
+		if err == nil {
+			t.Fatal("run returned nil, want an error")
+		}
+		return err
+	case <-time.After(10 * time.Second):
+		t.Fatal("server did not exit")
+		return nil
+	}
+}
+
+func useMigrations(t *testing.T, fsys fs.FS) {
+	t.Helper()
+	orig := migrate
+	t.Cleanup(func() { migrate = orig })
+	migrate = bindFS(database.MigrateFS, fsys)
+}
+
+// bindFS fixes the migrations of m, without the test naming the driver's pool type.
+func bindFS[P any](m func(context.Context, P, fs.FS) error, fsys fs.FS) func(context.Context, P) error {
+	return func(ctx context.Context, pool P) error { return m(ctx, pool, fsys) }
+}
+
+func TestServesHealthOnFreshDatabaseWithoutMigrations(t *testing.T) {
+	s := start(t, dbtest.NewUnmigrated(t))
+
+	waitHealthy(t, s.health, s.done)
+}
+
+func TestExitsWhenDatabaseSocketIsMissing(t *testing.T) {
+	missing := config.Postgres{SocketDir: t.TempDir(), Port: 5432, Database: "armadarr", Username: "armadarr"}
+	s := start(t, missing)
+
+	if err := s.exitError(t); !strings.Contains(err.Error(), missing.SocketDir) {
+		t.Fatalf("run error = %v, want it to name the socket", err)
+	}
+}
+
+func TestServesOnlyAfterPendingMigrationCommits(t *testing.T) {
+	db := dbtest.NewUnmigrated(t)
+	observer, err := database.Open(t.Context(), db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(observer.Close)
+	holder, err := observer.Acquire(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer holder.Release()
+	if _, err := holder.Exec(t.Context(), "SELECT pg_advisory_lock($1)", fixtureLock); err != nil {
+		t.Fatal(err)
+	}
+	useMigrations(t, fstest.MapFS{"00001_held.sql": {Data: fmt.Appendf(nil, `-- +goose Up
+SELECT pg_advisory_xact_lock(%d);
+CREATE TABLE fixture (id int);
+INSERT INTO fixture VALUES (1);
+`, fixtureLock)}})
+
+	s := start(t, db)
+	waiting := fmt.Sprintf("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = %d AND NOT granted", fixtureLock)
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		var n int
+		if err := observer.QueryRow(t.Context(), waiting).Scan(&n); err != nil {
+			t.Fatal(err)
+		}
+		if n > 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the fixture migration never started")
+		}
+	}
+	s.assertNotServing(t)
+
+	if _, err := holder.Exec(t.Context(), "SELECT pg_advisory_unlock($1)", fixtureLock); err != nil {
+		t.Fatal(err)
+	}
+	waitHealthy(t, s.health, s.done)
+	var rows int
+	if err := observer.QueryRow(t.Context(), "SELECT count(*) FROM fixture").Scan(&rows); err != nil {
+		t.Fatal(err)
+	}
+	if rows != 1 {
+		t.Fatalf("fixture rows = %d, want 1", rows)
+	}
+}
+
+func TestExitsWhenMigrationFails(t *testing.T) {
+	useMigrations(t, fstest.MapFS{"00001_failing.sql": {Data: []byte("-- +goose Up\nSELECT 1/0;\n")}})
+	s := start(t, dbtest.NewUnmigrated(t))
+
+	if err := s.exitError(t); !strings.Contains(err.Error(), "migrate") {
+		t.Fatalf("run error = %v, want the migration failure", err)
+	}
+}

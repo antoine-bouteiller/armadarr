@@ -17,6 +17,7 @@ import (
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/auth"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/config"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/server"
 	"github.com/antoine-bouteiller/armadarr/app/frontend"
 )
@@ -25,6 +26,9 @@ const shutdownTimeout = 30 * time.Second
 
 // defaultMemoryLimit is a soft target: past it the garbage collector runs more often.
 const defaultMemoryLimit = 256 << 20
+
+// migrate is replaced by startup tests that apply fixture migrations.
+var migrate = database.Migrate
 
 func main() {
 	slog.SetDefault(slog.New(slog.NewTextHandler(os.Stderr, nil)))
@@ -49,6 +53,16 @@ func run(ctx context.Context, getenv func(string) string) error {
 	}
 	if _, err := fs.Stat(client, "index.html"); err != nil {
 		slog.Warn("client is not built: run `pnpm build` before `go build`")
+	}
+
+	pool, err := database.Open(ctx, cfg.Postgres)
+	if err != nil {
+		return err
+	}
+	// Deferred first, so it closes after the servers have shut down.
+	defer pool.Close()
+	if err := migrate(ctx, pool); err != nil {
+		return err
 	}
 
 	services := []server.Service{server.HealthService(), server.SessionService()}
