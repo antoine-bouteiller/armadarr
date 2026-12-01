@@ -2,7 +2,10 @@ import { createClient } from '@connectrpc/connect'
 import { createConnectTransport } from '@connectrpc/connect-web'
 
 import { HealthService } from '@/gen/armadarr/v1/health_pb'
+import { SessionService } from '@/gen/armadarr/v1/session_pb'
 
-const transport = createConnectTransport({ baseUrl: '/api' })
+const baseUrl = '/api'
 
-export const healthClient = createClient(HealthService, transport)
+export const healthClient = createClient(HealthService, createConnectTransport({ baseUrl }))
+
+export const getSession = (fetch: typeof globalThis.fetch) => createClient(SessionService, createConnectTransport({ baseUrl, fetch })).getSession({})

@@ -92,19 +92,23 @@ func TestMemoryChild(t *testing.T) {
 	if os.Getenv(envMemoryChild) == "" {
 		t.Skip("started by TestMemoryBudget")
 	}
-	port := freePort(t)
+	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(freePort(t)))
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
 		done <- run(ctx, func(key string) string {
-			if key == "PORT" {
-				return strconv.Itoa(port)
+			switch key {
+			case "ARMADARR_DEV_LISTEN":
+				return address
+			case "ARMADARR_PUBLIC_LISTEN":
+				return ""
+			default:
+				return os.Getenv(key)
 			}
-			return os.Getenv(key)
 		})
 	}()
 
-	base := "http://127.0.0.1:" + strconv.Itoa(port)
+	base := "http://" + address
 	health := armadarrv1connect.NewHealthServiceClient(http.DefaultClient, base+"/api")
 	waitHealthy(t, health, done)
 	for range 200 {

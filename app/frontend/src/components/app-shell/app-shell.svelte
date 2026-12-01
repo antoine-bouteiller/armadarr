@@ -2,9 +2,12 @@
   import type { Client } from '@connectrpc/connect'
   import type { Snippet } from 'svelte'
 
+  import { isVisibleOn } from '@/components/navigation/surface-routes'
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
   import type { HealthService } from '@/gen/armadarr/v1/health_pb'
+  import type { Surface } from '@/gen/armadarr/v1/session_pb'
 
+  import NotFound from './not-found.svelte'
   import ServerStatus from './server-status.svelte'
   import Sidebar from './sidebar.svelte'
   import ThemeSwitcher from './theme-switcher.svelte'
@@ -14,14 +17,20 @@
     children: Snippet
     currentPath: string
     health: Client<typeof HealthService>
+    surface: Surface
   }
 
-  const { children, currentPath, health }: Props = $props()
+  const { children, currentPath, health, surface }: Props = $props()
+
+  const visible = $derived(isVisibleOn(surface, currentPath))
 </script>
 
+<svelte:head>
+  {#if !visible}<title>Not found · Armadarr</title>{/if}
+</svelte:head>
 <a class="skip" href="#content">Skip to content</a>
 <div class="app">
-  <Sidebar {currentPath}>
+  <Sidebar {currentPath} {surface}>
     {#snippet footer()}
       <div class="theme"><ThemeSwitcher /></div>
       <ServerStatus {health} />
@@ -29,7 +38,13 @@
   </Sidebar>
   <div class="main">
     <Topbar />
-    <main class="content" id="content" tabindex="-1">{@render children()}</main>
+    <main class="content" id="content" tabindex="-1">
+      {#if visible}
+        {@render children()}
+      {:else}
+        <NotFound pathname={currentPath} {surface} />
+      {/if}
+    </main>
   </div>
 </div>
 <Toaster />

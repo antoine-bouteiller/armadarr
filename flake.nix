@@ -110,6 +110,44 @@
         };
       });
 
+      checks = forAllSystems (system: let
+        deployment = nixpkgs.lib.nixosSystem {
+          system = "x86_64-linux";
+          modules = [
+            self.nixosModules.default
+            {
+              services.armadarr = {
+                enable = true;
+                admin.host = "armadarr.home";
+                public = {
+                  address = "127.0.0.1:3001";
+                  access = {
+                    teamDomain = "https://example.cloudflareaccess.com";
+                    audience = "armadarr-app";
+                  };
+                };
+              };
+            }
+          ];
+        };
+        inherit (deployment.config.systemd.sockets.armadarr) listenStreams socketConfig;
+        inherit (deployment.config.systemd.services.armadarr) environment;
+      in {
+        armadarr-nixos-auth = assert listenStreams == ["/run/armadarr-private.sock"];
+        assert socketConfig.SocketUser == "root";
+        assert socketConfig.SocketGroup == "caddy";
+        assert socketConfig.SocketMode == "0660";
+        assert socketConfig.FileDescriptorName == "private";
+        assert !(environment ? ARMADARR_ADMIN_LOGINS);
+        assert !(environment ? ARMADARR_TAILSCALE_SOCKET);
+        assert environment.ARMADARR_ADMIN_HOST == "armadarr.home";
+        assert environment.ARMADARR_PUBLIC_LISTEN == "127.0.0.1:3001";
+        assert environment.ARMADARR_ACCESS_TEAM_DOMAIN == "https://example.cloudflareaccess.com";
+        assert environment.ARMADARR_ACCESS_AUD == "armadarr-app";
+        assert !(environment ? ARMADARR_DEV_LISTEN);
+          (pkgsFor system).writeText "armadarr-nixos-auth" "ok";
+      });
+
       packages = forAllSystems (system: let
         pkgs = pkgsFor system;
         inherit (pkgs) lib;
@@ -220,10 +258,33 @@
             default = "/var/lib/armadarr";
             description = "Directory for armadarr data files.";
           };
-          port = lib.mkOption {
-            type = lib.types.port;
-            default = 3000;
-            description = "Port for armadarr to listen on.";
+          admin = {
+            host = lib.mkOption {
+              type = lib.types.str;
+              description = "Hostname Caddy serves Armadarr on, without a scheme or port.";
+            };
+            socketGroup = lib.mkOption {
+              type = lib.types.str;
+              default = "caddy";
+              description = "Group allowed to open the private socket.";
+            };
+          };
+          public = {
+            address = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "Loopback host and port for cloudflared. Null disables the public surface.";
+            };
+            access = {
+              teamDomain = lib.mkOption {
+                type = lib.types.str;
+                description = "HTTPS origin of the Cloudflare Access team.";
+              };
+              audience = lib.mkOption {
+                type = lib.types.str;
+                description = "Cloudflare Access application audience tag.";
+              };
+            };
           };
           user = lib.mkOption {
             type = lib.types.str;
@@ -250,9 +311,22 @@
             armadarr = {};
           };
 
+          systemd.sockets.armadarr = {
+            description = "Armadarr private listener";
+            wantedBy = ["sockets.target"];
+            listenStreams = ["/run/armadarr-private.sock"];
+            socketConfig = {
+              SocketUser = "root";
+              SocketGroup = cfg.admin.socketGroup;
+              SocketMode = "0660";
+              FileDescriptorName = "private";
+            };
+          };
+
           systemd.services.armadarr = {
             description = "Armadarr media management service";
-            after = ["network.target"];
+            after = ["network.target" "armadarr.socket"];
+            requires = ["armadarr.socket"];
             wantedBy = ["multi-user.target"];
 
             serviceConfig = {
@@ -272,9 +346,15 @@
               ProtectHome = true;
             };
 
-            environment = {
-              PORT = toString cfg.port;
-            };
+            environment =
+              {
+                ARMADARR_ADMIN_HOST = cfg.admin.host;
+              }
+              // lib.optionalAttrs (cfg.public.address != null) {
+                ARMADARR_PUBLIC_LISTEN = cfg.public.address;
+                ARMADARR_ACCESS_TEAM_DOMAIN = cfg.public.access.teamDomain;
+                ARMADARR_ACCESS_AUD = cfg.public.access.audience;
+              };
           };
         };
       };

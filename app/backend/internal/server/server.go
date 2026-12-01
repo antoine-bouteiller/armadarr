@@ -5,20 +5,48 @@ import (
 	"io/fs"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/auth"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
 )
 
-// Handler serves the Connect API under /api and the client everywhere else.
-func Handler(client fs.FS) http.Handler {
-	api := http.NewServeMux()
-	api.Handle(armadarrv1connect.NewHealthServiceHandler(healthServer{}))
+// Service is a Connect service offered for mounting.
+type Service struct {
+	Name    string // Fully qualified service name, not a request path.
+	Path    string
+	Handler http.Handler
+}
 
+var publicServices = []string{armadarrv1connect.HealthServiceName, armadarrv1connect.SessionServiceName}
+
+// Public serves only the services explicitly made public, and the client.
+func Public(client fs.FS, v auth.Verifier, services []Service) http.Handler {
+	api := http.NewServeMux()
+	for _, service := range services {
+		// A public name must not authorize a different service's path.
+		if slices.Contains(publicServices, service.Name) && service.Path == "/"+service.Name+"/" {
+			api.Handle(service.Path, service.Handler)
+		}
+	}
+	return auth.Require(auth.Public, v, surfaceHandler(client, api))
+}
+
+// Private serves every service, and the client.
+func Private(client fs.FS, v auth.Verifier, services []Service) http.Handler {
+	api := http.NewServeMux()
+	for _, service := range services {
+		api.Handle(service.Path, service.Handler)
+	}
+	return auth.Require(auth.Private, v, surfaceHandler(client, api))
+}
+
+func surfaceHandler(client fs.FS, api http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/api/", http.StripPrefix("/api", api))
 	mux.Handle("/", clientHandler(client))
-	return mux
+	return http.NewCrossOriginProtection().Handler(mux)
 }
 
 // clientHandler serves the client's files, and index.html for client routes: paths without an

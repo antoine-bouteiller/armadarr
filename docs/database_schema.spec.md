@@ -8,6 +8,7 @@ module:
 related:
   - docs/project_foundation.spec.md
   - app/backend/internal/domains/downloadclients/download_clients.spec.md
+  - docs/authentication.spec.md
 ---
 
 ## Why
@@ -109,7 +110,7 @@ Kind: boundary · Anchor: null
 | `indexers`                                | `indexers`         | `indexer_proxies`, `indexers`, `indexer_calls`                                                                                                   | —                 |
 | `activity`                                | `activity`         | `history`, `blocklist`                                                                                                                           | library, indexers |
 | `subtitles`                               | `subtitles`        | `subtitle_providers`, `subtitle_files`, `subtitle_scans`, `subtitle_blocklist`, `missing_subtitles`, `french_profile_assignments`                | library           |
-| `users`                                   | `users`            | `users`, `user_sessions`                                                                                                                         | —                 |
+| `users`                                   | `users`            | `users`, ~~`user_sessions`~~                                                                                                                     | —                 |
 | `requests`                                | `requests`         | `media_requests`, `media_request_seasons`                                                                                                        | users             |
 
 `transcode_scans` belongs to `library` because both the transcoding and the subtitle features read
@@ -525,32 +526,26 @@ CREATE TABLE french_profile_assignments (
 - Releasing a French profile sets the movie's `language_profile_id` to `NULL` and keeps the
   assignment row, so the movie is never assigned again.
 
-### [CT-9] Users
+### [CT-9.1] Users
 
 Kind: schema · Anchor: null
 
 ```sql
 CREATE TABLE users (
-  id              uuid        PRIMARY KEY,
-  plex_account_id bigint      NOT NULL UNIQUE,
-  username        text        NOT NULL,
-  email           text,
-  avatar_url      text,
-  is_admin        boolean     NOT NULL,
-  auto_approve    boolean     NOT NULL,
-  created_at      timestamptz NOT NULL
+  id           uuid        PRIMARY KEY,
+  email        text        NOT NULL UNIQUE CHECK (email = lower(email)),  -- the Cloudflare Access identity
+  username     text        NOT NULL,
+  auto_approve boolean     NOT NULL,
+  created_at   timestamptz NOT NULL
 );
-
-CREATE TABLE user_sessions (
-  token_hash bytea       PRIMARY KEY,  -- SHA-256 of the session token
-  user_id    uuid        NOT NULL REFERENCES users ON DELETE CASCADE,
-  created_at timestamptz NOT NULL,
-  expires_at timestamptz NOT NULL
-);
-CREATE INDEX ON user_sessions (expires_at);
 ```
 
-### [CT-10] Requests
+A row is a person who signs in to the public surface (`docs/authentication.spec.md` `[KD-3]`). A
+row created on first sign-in has `auto_approve` false.
+Admins are Tailscale logins and have no row. Cloudflare Access replaces Plex sign-in and issues the
+session, which removes `plex_account_id`, `avatar_url`, `is_admin` and the `user_sessions` table.
+
+### [CT-10.1] Requests
 
 Kind: schema · Anchor: null
 
@@ -563,7 +558,7 @@ CREATE TABLE media_requests (
   status       text        NOT NULL CHECK (status IN ('pending', 'approved', 'declined')),
   requested_at timestamptz NOT NULL,
   decided_at   timestamptz,
-  decided_by   uuid        REFERENCES users ON DELETE SET NULL,  -- NULL for an auto-approval
+  decided_by   text,                  -- Tailscale login of the admin; NULL for an auto-approval
   CHECK ((status = 'pending') = (decided_at IS NULL))
 );
 CREATE INDEX ON media_requests (media_kind, tmdb_id);
@@ -588,7 +583,7 @@ Kind: boundary · Anchor: null
 | Prowlarr    | `indexers`, `indexer_proxies`, `indexer_calls`                                                                                                                                                                                 |
 | Bazarr      | `language_profiles`, `subtitle_providers`, `subtitle_files`, `subtitle_blocklist`, the `subtitle_*` history events, `language_profile_id` on movies and series                                                                 |
 | Recyclarr   | `trash_id` on quality profiles and custom formats, `quality_definitions`, `profiles.trash_sync`                                                                                                                                |
-| Seerr       | `users`, `user_sessions`, `media_requests`, `media_request_seasons`                                                                                                                                                            |
+| Seerr       | `users`, `media_requests`, `media_request_seasons`                                                                                                                                                                             |
 | qBittorrent | `download_clients`                                                                                                                                                                                                             |
 
 | Autoscan table or state                       | Armadarr                                                                       |
@@ -649,8 +644,10 @@ Kind: boundary · Anchor: null
   item across file replacements.
 - `[C-5]` Language columns hold ISO 639-1 codes, so regional variants such as pt-BR cannot be
   stored. Allowing them is a `CHECK` change on every language column.
-- `[C-6]` Seerr's sign-in exposes the request surface to users outside Tailscale, unlike the admin
+- ~~`[C-6]` Seerr's sign-in exposes the request surface to users outside Tailscale, unlike the admin
   API (`docs/project_foundation.spec.md` `[NG-1]`). `users` and `user_sessions` exist for it. The
-  authentication design belongs to the requests spec.
+  authentication design belongs to the requests spec.~~
+- `[C-6.1]` The request surface is exposed outside Tailscale behind Cloudflare Access, and the
+  admin surface stays on the tailnet (`docs/authentication.spec.md`).
 - `[C-7]` No table records when a background task last ran, so a restart runs daily work such as
   the subtitle scan again at once (`docs/project_foundation.spec.md` `[CT-5]`).

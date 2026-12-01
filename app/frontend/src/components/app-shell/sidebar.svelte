@@ -3,17 +3,25 @@
 
   import { isCurrentPath } from '@/components/navigation/current-path'
   import { navGroups } from '@/components/navigation/nav-items'
+  import { isVisibleOn, startLink } from '@/components/navigation/surface-routes'
+  import type { Surface } from '@/gen/armadarr/v1/session_pb'
 
-  const { currentPath, footer }: { currentPath: string; footer: Snippet } = $props()
+  const { currentPath, footer, surface }: { currentPath: string; footer: Snippet; surface: Surface } = $props()
+
+  const groups = $derived(
+    navGroups
+      .map((group) => ({ ...group, items: group.items.filter((item) => isVisibleOn(surface, item.href)) }))
+      .filter((group) => group.items.length > 0)
+  )
 </script>
 
 <aside class="sidebar">
-  <a class="brand" href="/">
+  <a class="brand" href={startLink(surface).href}>
     <img alt="" height="28" src="/icon.svg" width="28" />
     <span class="label">Armadarr</span>
   </a>
   <nav aria-label="Main" class="nav">
-    {#each navGroups as group, index (index)}
+    {#each groups as group, index (index)}
       <div class="group">
         {#if group.label}<p class="group-label">{group.label}</p>{/if}
         {#each group.items as item (item.href)}

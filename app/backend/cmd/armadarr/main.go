@@ -12,10 +12,10 @@ import (
 	"os"
 	"os/signal"
 	"runtime/debug"
-	"strconv"
 	"syscall"
 	"time"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/auth"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/config"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/server"
 	"github.com/antoine-bouteiller/armadarr/app/frontend"
@@ -51,32 +51,101 @@ func run(ctx context.Context, getenv func(string) string) error {
 		slog.Warn("client is not built: run `pnpm build` before `go build`")
 	}
 
-	srv := &http.Server{
-		Addr:              net.JoinHostPort("", strconv.Itoa(cfg.Port)),
-		Handler:           server.Handler(client),
-		ReadHeaderTimeout: 10 * time.Second,
+	services := []server.Service{server.HealthService(), server.SessionService()}
+	private, err := openPrivate(ctx, cfg)
+	if err != nil {
+		return err
 	}
-	serveErr := make(chan error, 1)
-	go func() {
-		slog.Info("listening", "port", cfg.Port)
-		serveErr <- srv.ListenAndServe()
-	}()
+	defer private.Close()
+	var admin auth.Verifier
+	if cfg.DevListen != "" {
+		slog.Warn("development listener enabled; the admin surface is unauthenticated")
+		admin = auth.Dev()
+	} else {
+		admin = auth.NewCaddy(cfg.AdminHost)
+	}
+	listeners := []surfaceListener{{"private", private, server.Private(client, admin, services)}}
+	if cfg.PublicListen != "" {
+		public, err := new(net.ListenConfig).Listen(ctx, "tcp", cfg.PublicListen)
+		if err != nil {
+			return fmt.Errorf("ARMADARR_PUBLIC_LISTEN: %w", err)
+		}
+		defer public.Close()
+		transport := http.DefaultTransport.(*http.Transport).Clone()
+		defer transport.CloseIdleConnections()
+		access := auth.NewAccess(cfg.Access, &http.Client{Transport: transport})
+		listeners = append(listeners, surfaceListener{"public", public, server.Public(client, access, services)})
+	}
+	return serve(ctx, listeners)
+}
 
+func openPrivate(ctx context.Context, cfg config.Config) (net.Listener, error) {
+	if cfg.DevListen != "" {
+		listener, err := new(net.ListenConfig).Listen(ctx, "tcp", cfg.DevListen)
+		if err != nil {
+			return nil, fmt.Errorf("ARMADARR_DEV_LISTEN: %w", err)
+		}
+		return listener, nil
+	}
+	file := os.NewFile(cfg.PrivateFD, "private")
+	defer file.Close() // FileListener duplicates the descriptor.
+	listener, err := net.FileListener(file)
+	if err != nil {
+		return nil, fmt.Errorf("LISTEN_FDS private socket: %w", err)
+	}
+	return listener, nil
+}
+
+type surfaceListener struct {
+	name     string
+	listener net.Listener
+	handler  http.Handler
+}
+
+func serve(ctx context.Context, listeners []surfaceListener) error {
+	servers := make([]*http.Server, 0, len(listeners))
+	served := make(chan error, len(listeners))
+	for _, l := range listeners {
+		srv := &http.Server{Handler: l.handler, ReadHeaderTimeout: 10 * time.Second}
+		servers = append(servers, srv)
+		go func() {
+			slog.Info("listening", "surface", l.name, "address", l.listener.Addr().String())
+			err := srv.Serve(l.listener)
+			if errors.Is(err, http.ErrServerClosed) {
+				served <- nil
+			} else {
+				served <- fmt.Errorf("serve %s: %w", l.name, err)
+			}
+		}()
+	}
+
+	var err error
+	pending := len(servers)
 	select {
-	case err := <-serveErr:
-		return fmt.Errorf("serve: %w", err)
+	case err = <-served:
+		pending--
 	case <-ctx.Done():
 	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
 	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
-		return fmt.Errorf("shutdown: %w", err)
+	stopped := make(chan error, len(servers))
+	for _, srv := range servers {
+		go func() {
+			if err := srv.Shutdown(shutdownCtx); err != nil {
+				stopped <- errors.Join(fmt.Errorf("shutdown: %w", err), srv.Close())
+			} else {
+				stopped <- nil
+			}
+		}()
 	}
-	if err := <-serveErr; !errors.Is(err, http.ErrServerClosed) {
-		return fmt.Errorf("serve: %w", err)
+	for range servers {
+		err = errors.Join(err, <-stopped)
 	}
-	return nil
+	for range pending {
+		err = errors.Join(err, <-served)
+	}
+	return err
 }
 
 // applyMemoryLimit sets defaultMemoryLimit unless GOMEMLIMIT already set one.

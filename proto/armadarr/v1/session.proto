@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package armadarr.v1;
+
+// Reports the authenticated identity and the surface that admitted it.
+service SessionService {
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+message GetSessionRequest {}
+
+message GetSessionResponse {
+  Surface surface = 1;
+  string login = 2;
+}
+
+enum Surface {
+  SURFACE_UNSPECIFIED = 0;
+  SURFACE_PUBLIC = 1;
+  SURFACE_PRIVATE = 2;
+}

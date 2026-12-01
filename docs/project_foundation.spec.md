@@ -16,6 +16,7 @@ related:
   - app/backend/internal/domains/downloadclients/download_clients.spec.md
   - docs/database_schema.spec.md
   - app/frontend/src/styles/styling.spec.md
+  - docs/authentication.spec.md
 ---
 
 ## Why
@@ -35,7 +36,8 @@ server and the browser both compile against. Without these, each feature would i
   change that one side does not follow fails to compile.
 - `[G-5]` Hold the server to a memory budget measured against the real composition root, so a
   change that grows its memory fails a test before it reaches the host.
-- `[NG-1]` Authentication on the admin API. Deployment keeps it reachable only over Tailscale.
+- ~~`[NG-1]` Authentication on the admin API. Deployment keeps it reachable only over Tailscale.~~
+  `docs/authentication.spec.md` authenticates both surfaces.
 - `[NG-2]` An ORM or query builder. Queries are SQL files.
 - `[NG-3]` Supporting a second database now. Only PostgreSQL ships.
 - `[NG-4]` Reusing Autoscan's TypeScript code. Each Autoscan feature is re-implemented in Go under
@@ -64,7 +66,7 @@ server and the browser both compile against. Without these, each feature would i
 | `[KD-9]` Source rules         | golangci-lint and the `vp check` lint config enforce the rules in `[CT-9]`. Each feature gets a `depguard` rule that denies its sibling features when it is created.                                                                                                   | The rules hold without review discipline, and an editor shows a break as it is typed.                                                                                                                                                    |
 | `[KD-10]` API contract        | Connect RPC defined in `proto/`. `buf generate` writes Go handlers and clients to `app/backend/internal/gen` and a TypeScript client to `app/frontend/src/gen` (`[CT-7]`).                                                                                             | Both sides compile against one definition. Connect works over HTTP/1.1, including server streaming, so the browser needs no gRPC-Web proxy.                                                                                              |
 | ~~`[KD-11]` Client~~          | ~~A Svelte 5 single-page app built by Vite+ into `app/frontend/dist/client` and embedded into the binary through `app/frontend/embed.go` (`[CT-8]`).~~                                                                                                                 | ~~One static binary serves the client and the API. Vite+ provides the build, tests, formatting and linting.~~                                                                                                                            |
-| `[KD-11.1]` Client            | A SvelteKit single-page app: `ssr = false` in the root layout, and `@sveltejs/adapter-static` writes `app/frontend/dist/client` with an `index.html` fallback page. `app/frontend/embed.go` embeds it into the binary (`[CT-8.1]`).                                    | SvelteKit owns routing, layouts, error pages and route-level `load` functions, which later carry auth guards, so the client keeps no router of its own. The client is static files, so one binary still serves it.                       |
+| `[KD-11.1]` Client            | A SvelteKit single-page app: `ssr = false` in the root layout, and `@sveltejs/adapter-static` writes `app/frontend/dist/client` with an `index.html` fallback page. `app/frontend/embed.go` embeds it into the binary (`[CT-8.2]`).                                    | SvelteKit owns routing, layouts, error pages and route-level `load` functions, which later carry auth guards, so the client keeps no router of its own. The client is static files, so one binary still serves it.                       |
 | `[KD-14]` Client tests        | A component's tests are play functions in its `*.stories.svelte`, which Vitest runs in headless Chromium through Storybook's Vitest plugin. Code without a DOM is tested in `*.test.ts` under Node. The dev shell provides Chromium from nixpkgs' `playwright-driver`. | Dialogs, focus, layout and themes only behave as shipped in a real browser. A story is both the visual catalogue and its test.                                                                                                           |
 | `[KD-12]` Memory              | The server sets a 256 MiB Go memory limit unless `GOMEMLIMIT` is set. An opt-in test measures the server in fresh processes against an idle and a peak budget (`[CT-10]`).                                                                                             | PostgreSQL runs in its own process, so the server's memory is almost all Go heap, which the limit and `runtime/metrics` both see. Peak RSS covers a process's whole life, which is why each run gets a fresh process.                    |
 | `[KD-13]` Credentials at rest | Postgres stores seal every stored credential with AES-256-GCM under a key derived from `ARMADARR_ENCRYPTION_KEY`, which serves no other purpose. The associated data names the value's table, column and row (`[CT-11]`).                                              | A database dump or backup holds no usable credential without the key file. qui seals its credentials the same way but derives the key from its session secret, so changing that secret makes every stored credential unreadable.         |
@@ -106,6 +108,7 @@ app/
 ├── backend/
 │   ├── cmd/armadarr/            composition root: config, database, migrations, features, HTTP server
 │   └── internal/
+│       ├── auth/                caller identity for the public and private listeners
 │       ├── config/              environment and secret files
 │       ├── database/            pgx pool, migrator, migrations/*.sql, dbtest/ for tests
 │       ├── domains/<name>/      cross-feature business services and their Store interface
@@ -231,14 +234,20 @@ func (g *Group[K]) Wait()               // returns once ctx is done and every ta
 - When `ctx` ends, the call in progress sees its context cancelled, and nothing more is scheduled.
   `Run` returns after that call returns.
 
-### [CT-6] Startup order
+### [CT-6.1] Startup order
 
 Kind: invariant · Anchor: null
 
-`app/backend/cmd/armadarr` applies the memory limit (`[CT-10]`), loads the configuration, opens the pool, runs `Migrate`, builds domains and
+~~`app/backend/cmd/armadarr` applies the memory limit (`[CT-10]`), loads the configuration, opens the pool, runs `Migrate`, builds domains and
 features, starts their tasks, then starts the HTTP server. A migration failure exits the process
 before the server listens. On `SIGINT` or `SIGTERM`, the server shuts down within 30 s, the tasks
-stop, and then the pool closes.
+stop, and then the pool closes.~~
+
+`app/backend/cmd/armadarr` applies the memory limit (`[CT-10]`), loads the configuration, opens the
+pool, runs `Migrate`, builds domains and features, starts their tasks, then starts the HTTP servers
+of the private and public listeners (`docs/authentication.spec.md` `[CT-1]`). A migration failure
+exits the process before any server listens. On `SIGINT` or `SIGTERM`, the servers shut down within
+30 s, the tasks stop, and then the pool closes.
 
 ### [CT-7] API contract
 
@@ -252,17 +261,22 @@ Kind: boundary · Anchor: `proto/armadarr/v1/health.proto`, `buf.gen.yaml`
 - Handlers report failures with Connect codes: `InvalidArgument`, `NotFound`, `AlreadyExists`,
   `Unavailable` and `Internal`.
 
-### [CT-8.1] Client build and serving
+### [CT-8.2] Client build and serving
 
-Kind: api · Anchor: `app/backend/internal/server/server.go#Handler`, `app/frontend/embed.go#Client`
+Kind: api · Anchor: `app/backend/internal/server/server.go#Public`, `app/backend/internal/server/server.go#Private`, `app/frontend/embed.go#Client`
 
 ```go
 // app/backend/internal/server/server.go
-func Handler(client fs.FS) http.Handler
+func Public(client fs.FS, v auth.Verifier, services []Service) http.Handler
+func Private(client fs.FS, v auth.Verifier, services []Service) http.Handler
 ```
 
-- `/api/` routes to the Connect handlers. A feature's handler is added here when the feature lands
-  (`[KD-6]`).
+- ~~`/api/` routes to the Connect handlers. A feature's handler is added here when the feature lands
+  (`[KD-6]`).~~
+- `/api/` routes to the Connect handlers mounted on that listener. A feature's handler joins the
+  service list that `app/backend/cmd/armadarr` passes to both when the feature lands (`[KD-6]`).
+  `docs/authentication.spec.md` `[CT-1]` and `[CT-2]` decide which listener mounts it and how each
+  authenticates.
 - ~~Any other path serves the file of that name from `client`, `/` serves `index.html`, and a
   directory or a missing file answers 404.~~
 - Any other path serves the file of that name from `client`. `/`, and a path without an extension
@@ -270,8 +284,8 @@ func Handler(client fs.FS) http.Handler
   a missing path with an extension, answers 404, so a stale asset does not receive HTML.
 - `pnpm build`, run in `app/frontend`, writes the client to `app/frontend/dist/client`. A binary built before it serves no client
   and logs a warning at startup.
-- In development, `pnpm dev` serves the client with hot reload and proxies `/api` to the Go server
-  on port 3000.
+- In development, `pnpm dev` serves the client with hot reload and proxies `/api` to the Go server's
+  development listener on port 3000 (`docs/authentication.spec.md` `[KD-6]`).
 
 ### [CT-9] Source rules
 

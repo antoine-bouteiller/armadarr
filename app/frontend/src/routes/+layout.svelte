@@ -7,7 +7,7 @@
 
   import type { LayoutProps } from './$types'
 
-  const { children }: LayoutProps = $props()
+  const { children, data }: LayoutProps = $props()
 </script>
 
-<AppShell currentPath={page.url.pathname} health={healthClient}>{@render children()}</AppShell>
+<AppShell currentPath={page.url.pathname} health={healthClient} surface={data.surface}>{@render children()}</AppShell>

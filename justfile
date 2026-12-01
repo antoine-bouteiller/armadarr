@@ -19,7 +19,7 @@ dev:
     set -euo pipefail
     bin=$(mktemp -d)
     go build -o "$bin/armadarr" ./app/backend/cmd/armadarr
-    "$bin/armadarr" &
+    ARMADARR_DEV_LISTEN=127.0.0.1:3000 "$bin/armadarr" &
     server=$!
     trap 'kill "$server" 2>/dev/null; wait "$server" 2>/dev/null; rm -rf "$bin"' EXIT
     {{ frontend }} dev
