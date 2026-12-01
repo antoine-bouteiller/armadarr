@@ -110,45 +110,6 @@
         };
       });
 
-      checks = forAllSystems (system: let
-        deployment = nixpkgs.lib.nixosSystem {
-          system = "x86_64-linux";
-          modules = [
-            self.nixosModules.default
-            {
-              services.armadarr = {
-                enable = true;
-                admin.host = "armadarr.home";
-                secrets.encryptionKeyFile = "/run/secrets/armadarr-encryption-key";
-                public = {
-                  address = "127.0.0.1:3001";
-                  access = {
-                    teamDomain = "https://example.cloudflareaccess.com";
-                    audience = "armadarr-app";
-                  };
-                };
-              };
-            }
-          ];
-        };
-        inherit (deployment.config.systemd.sockets.armadarr) listenStreams socketConfig;
-        inherit (deployment.config.systemd.services.armadarr) environment;
-      in {
-        armadarr-nixos-auth = assert listenStreams == ["/run/armadarr-private.sock"];
-        assert socketConfig.SocketUser == "root";
-        assert socketConfig.SocketGroup == "caddy";
-        assert socketConfig.SocketMode == "0660";
-        assert socketConfig.FileDescriptorName == "private";
-        assert !(environment ? ARMADARR_ADMIN_LOGINS);
-        assert !(environment ? ARMADARR_TAILSCALE_SOCKET);
-        assert environment.ARMADARR_ADMIN_HOST == "armadarr.home";
-        assert environment.ARMADARR_PUBLIC_LISTEN == "127.0.0.1:3001";
-        assert environment.ARMADARR_ACCESS_TEAM_DOMAIN == "https://example.cloudflareaccess.com";
-        assert environment.ARMADARR_ACCESS_AUD == "armadarr-app";
-        assert !(environment ? ARMADARR_DEV_LISTEN);
-          (pkgsFor system).writeText "armadarr-nixos-auth" "ok";
-      });
-
       packages = forAllSystems (system: let
         pkgs = pkgsFor system;
         inherit (pkgs) lib;

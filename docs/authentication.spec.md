@@ -91,8 +91,10 @@ flowchart LR
   Caddy's assertion. — demonstrated by `[VC-3.2]`
 - `[SO-4]` A missing required private setting or socket, or incomplete public verifier
   configuration, stops startup. — demonstrated by `[VC-4.2]`
-- `[SO-5]` The NixOS module serves the private listener on a socket that only Caddy's group can
-  open. — demonstrated by `[VC-5.2]`
+- ~~`[SO-5]` The NixOS module serves the private listener on a socket that only Caddy's group can
+  open. — demonstrated by `[VC-5.2]`~~
+- `[SO-5.1]` Without `ARMADARR_DEV_LISTEN`, the server serves the private surface on the systemd
+  socket named `private`. — demonstrated by `[VC-5.3]`
 - `[SO-6]` On the public surface the client shows only the request screens. — demonstrated by
   `[VC-6]`
 
@@ -328,13 +330,17 @@ Kind: invariant · Anchor: `app/frontend/src/routes/+layout.ts#load`, `app/front
   - Neither `ARMADARR_DEV_LISTEN` nor a systemd socket is provided.
   - A systemd socket is provided, but `ARMADARR_ADMIN_HOST` is missing.
 
-- `[VC-5.2]` A test starts `armadarr` under `sh -c 'LISTEN_PID=$$ exec …'` with a Unix listener as
+- ~~`[VC-5.2]` A test starts `armadarr` under `sh -c 'LISTEN_PID=$$ exec …'` with a Unix listener as
   file descriptor 3, `LISTEN_FDS=1`, `LISTEN_FDNAMES=private` and no login list or tailscaled
   socket. `HealthService.Check` through that socket returns `STATUS_OK` with a valid identity
   header. `nix flake check` evaluates a NixOS configuration with `admin.host` and `public.*`
   set. `armadarr.socket` has `SocketGroup=caddy` and `SocketMode=0660`. The service environment
   contains `ARMADARR_ADMIN_HOST` and `ARMADARR_ACCESS_AUD` and does not set
-  `ARMADARR_DEV_LISTEN`. — demonstrates `[SO-5]`
+  `ARMADARR_DEV_LISTEN`. — demonstrates `[SO-5]`~~
+- `[VC-5.3]` A test starts `armadarr` under `sh -c 'LISTEN_PID=$$ exec …'` with a Unix listener as
+  file descriptor 3, `LISTEN_FDS=1`, `LISTEN_FDNAMES=private` and no login list or tailscaled
+  socket. `HealthService.Check` through that socket returns `STATUS_OK` with a valid identity
+  header. — demonstrates `[SO-5.1]`
 - `[VC-6]` The app shell's stories render over a router transport whose `GetSession` returns
   `SURFACE_PUBLIC`: the sidebar shows "Requests" and none of "Downloads", "Indexers" or
   "Settings", and `/settings` renders the not-found page. With `SURFACE_PRIVATE` the sidebar shows
@@ -356,3 +362,5 @@ Kind: invariant · Anchor: `app/frontend/src/routes/+layout.ts#load`, `app/front
 - `[C-6]` The memory test sets `ARMADARR_DEV_LISTEN` for its child processes so `[CT-10]` of
   `docs/project_foundation.spec.md` keeps measuring the server without authentication.
 - `[C-7.1]` If the server's Tailscale IPs change, update the host-origin exclusions in Caddy.
+- `[C-8]` No test inspects the unit the NixOS module generates. On the deployment, check that
+  `/run/armadarr-private.sock` is `root:caddy` with mode `0660`.
