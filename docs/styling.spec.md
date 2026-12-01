@@ -1,6 +1,6 @@
 ---
 title: Design System and Styling
-status: review
+status: implemented
 author: Antoine Bouteiller
 date: 2026-11-30
 module:
