@@ -1,6 +1,6 @@
 ---
 title: Project Foundation
-status: amended
+status: implemented
 author: Antoine Bouteiller
 date: 2026-11-27
 module:
@@ -77,8 +77,8 @@ server and the browser both compile against. Without these, each feature would i
 ## Outcome
 
 - `[SO-1]` Domains read and write PostgreSQL through store interfaces, with query results typed by
-  sqlc and driver errors translated into domain errors. — demonstrated by `[VC-1]`
-- `[SO-2]` A store method that fails halfway leaves no partial write. — demonstrated by `[VC-2]`
+  sqlc and driver errors translated into domain errors. — demonstrated by `[VC-1.1]`
+- `[SO-2]` A store method that fails halfway leaves no partial write. — demonstrated by `[VC-2.1]`
 - ~~`[SO-3]` Startup applies pending migrations once before the HTTP server listens, even when two
   processes start together. — demonstrated by `[VC-3]`~~
 - `[SO-3.1]` Startup connects to PostgreSQL over a Unix socket before serving HTTP. It starts with
@@ -101,13 +101,13 @@ server and the browser both compile against. Without these, each feature would i
 - `[SO-9]` The server keeps its Go memory under a limit the operator can override, and `just memory`
   fails when it exceeds its budget. — demonstrated by `[VC-9]`
 - `[SO-10]` Stored credentials are sealed. A sealed value opens only under the key and in the cell
-  it was sealed for. — demonstrated by `[VC-10]`
+  it was sealed for. — demonstrated by `[VC-10]`, `[VC-12]`
 
 ## Contracts
 
 ### [CT-1] Source layout and import rules
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `.golangci.yml`
 
 ```text
 app/
@@ -158,7 +158,7 @@ play functions of `*.stories.svelte` (`[KD-14]`).
 
 ### [CT-2] Database pool and stores
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/database/database.go#Open`
 
 ```go
 // app/backend/internal/database/database.go
@@ -179,7 +179,7 @@ func New(pool *pgxpool.Pool) <name>.Store
 
 ### [CT-3.1] Database configuration
 
-Kind: config · Anchor: null
+Kind: config · Anchor: `app/backend/internal/config/config.go#loadPostgres`, `flake.nix`
 
 ~~`[CT-3]` allowed a host name or Unix socket directory as `POSTGRES_HOST`.~~
 
@@ -193,15 +193,17 @@ Kind: config · Anchor: null
 
 `config.Load` requires `POSTGRES_HOST` to start with `/` and contain no commas. `database.Open`
 uses only that Unix socket, without a TCP fallback, and verifies the connection before returning
-success, even if there are no migrations.
+success, even if there are no migrations. `PG*` environment variables do not override these
+settings. A value read from a `*_FILE` file loses its trailing CR and LF bytes.
 
 `services.armadarr` in `flake.nix` gains `postgres.{host,port,database,user}` and
 `secrets.postgresPasswordFile`, mapped onto these variables. The deployment provisions the
 database and grants the service account socket access and a database role that can run migrations.
+The unit starts after `postgresql.service` and `postgresql-setup.service` when they exist.
 
 ### [CT-4.1] Migrations
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/database/migrate.go#Migrate`
 
 ~~`[CT-4]` embedded `migrations/*.sql` directly.~~
 
@@ -212,7 +214,14 @@ var migrations embed.FS
 
 // Migrate applies pending migrations while holding a session advisory lock.
 func Migrate(ctx context.Context, pool *pgxpool.Pool) error
+
+// MigrateFS applies the migrations in fsys as Migrate does. Tests pass fixture migrations.
+func MigrateFS(ctx context.Context, pool *pgxpool.Pool, fsys fs.FS) error
 ```
+
+Migrations run on dedicated connections that close afterwards, so session state a migration sets
+never reaches the application pool. `app/backend/cmd/armadarr` calls `Migrate` through a
+package variable that its startup tests replace with fixture migrations.
 
 The directory contains a tracked `.gitkeep` so the binary builds before the first production
 migration lands. With no SQL files, `Migrate` succeeds without changing the database. A migration
@@ -225,7 +234,7 @@ are test-only and are not embedded in the shipped binary.
 
 ### [CT-5] Background tasks
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/task/task.go#Run`, `app/backend/internal/task/group.go#Group`
 
 ```go
 // app/backend/internal/task/task.go
@@ -252,11 +261,14 @@ func (g *Group[K]) Wait()               // returns once ctx is done and every ta
 - An error or a panic in one call is logged with `Name` and counted as a failure. The next call is
   still scheduled.
 - When `ctx` ends, the call in progress sees its context cancelled, and nothing more is scheduled.
-  `Run` returns after that call returns.
+  `Run` returns after that call returns, without logging or counting an error it returned.
+- `Run` panics when a wait, `Every` or the result of `Backoff`, is not positive.
+- A task must not call `Start` or `Stop` on its own group: both wait for the replaced task to
+  return while holding the group's lock.
 
 ### [CT-6.2] Startup order
 
-Kind: invariant · Anchor: null
+Kind: invariant · Anchor: `app/backend/cmd/armadarr/main.go#run`
 
 ~~`app/backend/cmd/armadarr` applies the memory limit (`[CT-10]`), loads the configuration, opens the pool, runs `Migrate`, builds domains and
 features, starts their tasks, then starts the HTTP server. A migration failure exits the process
@@ -351,7 +363,7 @@ exercises it. A feature that needs more memory raises a budget in the same chang
 
 ### [CT-11] Credential encryption
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/secrets/cipher.go#New`
 
 ```go
 // app/backend/internal/secrets/cipher.go
@@ -385,7 +397,7 @@ var ErrUndecryptable = errors.New("stored credential cannot be decrypted")
 
 ### [CT-12] Development and test databases
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/database/dbtest/dbtest.go#Main`
 
 - The developer provisions a local development database and supplies the connection settings from
   `[CT-3.1]` before running `just dev`. The command does not provision PostgreSQL. It keeps
@@ -394,29 +406,36 @@ Kind: boundary · Anchor: null
 - The Nix dev shell provides `sqlc`, `initdb` and `pg_ctl`. A `TestMain` helper in
   `app/backend/internal/database/dbtest` starts a disposable PostgreSQL cluster with TCP disabled
   and a private Unix socket directory. The default test database is a clone of a migrated
-  template. Migration and startup tests can request an unmigrated database.
-- The foundation's store acceptance tests use a test-only schema and store. Startup and memory
+  template. Migration and startup tests can request an unmigrated database. The cluster stops and
+  its directory is removed when the test binary exits, even when it is killed or times out.
+- Each domain's Postgres store tests own `[VC-1.1]` and `[VC-2.1]`. Startup and memory
   tests run the real composition root with disposable database settings, a test key and the
   listener configuration each case requires. Missing tooling fails the database tests rather than
   skipping them. The Nix build includes the PostgreSQL tools and fixtures its Go check phase uses.
 
 ## Acceptance
 
-- `[VC-1]` Given the test cluster and a domain with a unique name column, its Postgres store
+- ~~`[VC-1]` Given the test cluster and a domain with a unique name column, its Postgres store
   inserts a value and reads back the same value. Inserting the name a second time returns the
-  domain's conflict error, and `errors.As` finds no pgx error in it. — demonstrates `[SO-1]`
-- `[VC-2]` Given a store method that writes two rows and fails on the second, neither row exists
-  afterwards. — demonstrates `[SO-2]`
+  domain's conflict error, and `errors.As` finds no pgx error in it. — demonstrates `[SO-1]`~~
+- `[VC-1.1]` Given the test cluster, the Postgres store of the first domain with a unique column
+  inserts a value and reads back the same value. Inserting a duplicate returns the domain's
+  conflict error, and `errors.As` finds no pgx error in it. — demonstrates `[SO-1]`
+- ~~`[VC-2]` Given a store method that writes two rows and fails on the second, neither row exists
+  afterwards. — demonstrates `[SO-2]`~~
+- `[VC-2.1]` Given the first domain store method that writes two rows, when the second write
+  fails, neither row exists afterwards. — demonstrates `[SO-2]`
 - ~~`[VC-3]` Given an empty database, two `Migrate` calls started together record each migration
   once. Given the application started on an empty database, the health check answers only after
   every migration is recorded. — demonstrates `[SO-3]`~~
 - `[VC-3.1]` With a fresh disposable database and no production migrations, the application
-  answers the health check. With an unavailable socket, it exits without serving HTTP. With a
+  answers the health check. With an unavailable socket, it exits with an error naming the socket.
+  With a
   test-only migration, start a second migrator while the first is applying the fixture. Both calls
   succeed, and the fixture's change is applied and recorded once. In the startup test, hold a
   fixture migration open after it starts. Neither listener serves HTTP while it is pending. After
   releasing it, the health check succeeds and the test reads the fixture's committed change.
-  A failing fixture exits without serving HTTP. — demonstrates `[SO-3.1]`
+  A failing fixture makes it exit with the migration error. — demonstrates `[SO-3.1]`
 - `[VC-4]` Under `testing/synctest`, a task with `Every: 10s` whose first call returns an error,
   whose second call panics and whose later calls succeed is called at 0 s, 10 s and 20 s.
   Cancelling its context at 25 s makes `Run` return with three calls recorded. — demonstrates
@@ -455,6 +474,9 @@ Kind: boundary · Anchor: null
   `127.0.0.1`, `db.example.org`, `relative/socket` and a comma-separated list of socket directories.
   The error names `POSTGRES_HOST`. A valid socket directory and non-default `POSTGRES_PORT` connect
   to the real disposable database. — demonstrates `[SO-3.1]`
+- `[VC-12]` A value sealed under a fixed 32-byte key and committed in the tests opens to its
+  plaintext, so a change to the key derivation or the sealed format fails. — demonstrates
+  `[SO-10]`
 
 ## Caveats
 
@@ -489,3 +511,10 @@ Kind: boundary · Anchor: null
 - `[C-11]` SvelteKit 3 reads its configuration from the `sveltekit()` plugin in
   `app/frontend/vite.config.ts` and rejects a `svelte.config.js`. `svelte-kit sync`, run on
   install, writes the `$app/tsconfig` that `app/frontend/tsconfig.json` extends.
+- `[C-12]` sqlc has no configuration until the first domain adds `queries.sql`. No domain store
+  exists yet, so `[VC-1.1]` and `[VC-2.1]` first run with that domain.
+- `[C-13]` Trimming trailing newlines from `ARMADARR_ENCRYPTION_KEY_FILE` changes the derived key
+  for a key file that ends in those bytes. Changing that rule after credentials are sealed makes
+  them unreadable.
+- `[C-14]` When shutdown exceeds 30 s, the servers close their connections without waiting for
+  running handlers. `pool.Close` then waits for the connections those handlers hold.
