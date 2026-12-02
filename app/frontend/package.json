@@ -37,7 +37,7 @@
     "storybook": "10.6.9",
     "svelte-check": "4.7.9",
     "svelte2tsx": "0.7.64",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vite-plus": "1.8.0",
     "vitest": "5.1.1"
   },
