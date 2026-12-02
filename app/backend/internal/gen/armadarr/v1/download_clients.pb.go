@@ -436,6 +436,7 @@ type ClientState struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Status        ConnectionStatus       `protobuf:"varint,1,opt,name=status,proto3,enum=armadarr.v1.ConnectionStatus" json:"status,omitempty"`
 	Error         string                 `protobuf:"bytes,2,opt,name=error,proto3" json:"error,omitempty"`
+	SessionId     string                 `protobuf:"bytes,3,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -480,6 +481,13 @@ func (x *ClientState) GetStatus() ConnectionStatus {
 func (x *ClientState) GetError() string {
 	if x != nil {
 		return x.Error
+	}
+	return ""
+}
+
+func (x *ClientState) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
 	}
 	return ""
 }
@@ -1631,6 +1639,7 @@ type DeleteDownloadsRequest struct {
 	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	ItemIds       []string               `protobuf:"bytes,2,rep,name=item_ids,json=itemIds,proto3" json:"item_ids,omitempty"`
 	DeleteFiles   bool                   `protobuf:"varint,3,opt,name=delete_files,json=deleteFiles,proto3" json:"delete_files,omitempty"`
+	SessionId     string                 `protobuf:"bytes,4,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"` // the session shown when the deletion was confirmed
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1684,6 +1693,13 @@ func (x *DeleteDownloadsRequest) GetDeleteFiles() bool {
 		return x.DeleteFiles
 	}
 	return false
+}
+
+func (x *DeleteDownloadsRequest) GetSessionId() string {
+	if x != nil {
+		return x.SessionId
+	}
+	return ""
 }
 
 type DeleteDownloadsResponse struct {
@@ -1889,10 +1905,12 @@ const file_armadarr_v1_download_clients_proto_rawDesc = "" +
 	"\x03eta\x18\n" +
 	" \x01(\v2\x19.google.protobuf.DurationR\x03eta\x12!\n" +
 	"\fcontent_path\x18\v \x01(\tR\vcontentPath\x125\n" +
-	"\badded_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAt\"Z\n" +
+	"\badded_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAt\"y\n" +
 	"\vClientState\x125\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x1d.armadarr.v1.ConnectionStatusR\x06status\x12\x14\n" +
-	"\x05error\x18\x02 \x01(\tR\x05error\"\x8b\x01\n" +
+	"\x05error\x18\x02 \x01(\tR\x05error\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x03 \x01(\tR\tsessionId\"\x8b\x01\n" +
 	"\vClientQueue\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12.\n" +
 	"\x05state\x18\x02 \x01(\v2\x18.armadarr.v1.ClientStateR\x05state\x12/\n" +
@@ -1947,11 +1965,13 @@ const file_armadarr_v1_download_clients_proto_rawDesc = "" +
 	"\x16ResumeDownloadsRequest\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x19\n" +
 	"\bitem_ids\x18\x02 \x03(\tR\aitemIds\"\x19\n" +
-	"\x17ResumeDownloadsResponse\"s\n" +
+	"\x17ResumeDownloadsResponse\"\x92\x01\n" +
 	"\x16DeleteDownloadsRequest\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x19\n" +
 	"\bitem_ids\x18\x02 \x03(\tR\aitemIds\x12!\n" +
-	"\fdelete_files\x18\x03 \x01(\bR\vdeleteFiles\"\x19\n" +
+	"\fdelete_files\x18\x03 \x01(\bR\vdeleteFiles\x12\x1d\n" +
+	"\n" +
+	"session_id\x18\x04 \x01(\tR\tsessionId\"\x19\n" +
 	"\x17DeleteDownloadsResponse\"\x9d\x01\n" +
 	"\x12AddDownloadRequest\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x1f\n" +

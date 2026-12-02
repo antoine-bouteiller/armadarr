@@ -126,6 +126,8 @@ func (q *Queue) start(client Client) {
 	if err != nil {
 		state = ClientState{Status: ConnectionUnreachable, Error: err.Error()}
 		session = nil
+	} else if session != nil {
+		state.SessionID = uuid.New()
 	}
 	poller.session = session
 	q.setState(client.ID, poller, state)
@@ -184,12 +186,14 @@ func (q *Queue) poll(ctx context.Context, id uuid.UUID, poller *clientPoller, se
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
+	sessionID := poller.state.SessionID
 	if err != nil {
-		q.setState(id, poller, ClientState{Status: ConnectionUnreachable, Error: err.Error()})
+		q.setState(id, poller, ClientState{Status: ConnectionUnreachable, Error: err.Error(), SessionID: sessionID})
 		return err
 	}
-	q.setState(id, poller, ClientState{Status: Connected})
+	// Publish the new items before subscribers can act on the connected session.
 	q.updateItems(id, poller, items)
+	q.setState(id, poller, ClientState{Status: Connected, SessionID: sessionID})
 	return nil
 }
 

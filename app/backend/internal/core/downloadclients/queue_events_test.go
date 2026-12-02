@@ -45,7 +45,7 @@ func TestQueuePublishesOnlyPollChangesAfterSnapshot(t *testing.T) {
 		if !ok || changed.ClientID != client.ID || len(changed.Upserted) != 0 || !slices.Equal(changed.Removed, []string{b.ID}) {
 			t.Fatalf("removed item: got %+v, want only %s removed", changed, b.ID)
 		}
-		assertClientQueue(t, q, client.ID, ClientState{Status: Connected}, updated)
+		assertClientQueue(t, q, client.ID, ClientState{Status: Connected, SessionID: snapshot[0].State.SessionID}, updated)
 	})
 }
 

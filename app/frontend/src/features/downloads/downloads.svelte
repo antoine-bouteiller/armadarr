@@ -6,9 +6,9 @@
   import TextLink from '@/components/ui/actions/text-link/text-link.svelte'
   import Add from '@/components/ui/data-display/icons/add.svelte'
   import Download from '@/components/ui/data-display/icons/download.svelte'
+  import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
   import Pause from '@/components/ui/data-display/icons/pause.svelte'
   import Play from '@/components/ui/data-display/icons/play.svelte'
-  import Server from '@/components/ui/data-display/icons/server.svelte'
   import Trash from '@/components/ui/data-display/icons/trash.svelte'
   import Status from '@/components/ui/data-display/status/status.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
@@ -41,7 +41,14 @@
   let clientsError = $state<string>()
   let selected = $state<string[]>([])
   let adding = $state(false)
-  let deleting = $state.raw<DownloadRow[]>()
+  /** The rows a delete confirmation was opened on, and the session each of their clients showed at that time. */
+  interface Confirmation {
+    /** Why it can no longer be confirmed. Once set, it stays: the operator selects again. */
+    invalid?: string
+    sessions: ReadonlyMap<string, string>
+    targets: DownloadRow[]
+  }
+  let deleting = $state.raw<Confirmation>()
   let busy = $state(false)
 
   $effect(() => {
@@ -73,15 +80,32 @@
     void loadClients()
   })
 
-  // It is read again after the queue starts over, or names a client the list lacks, or when the last read failed.
-  const queuedClients = $derived([...queue.queues.keys()].toSorted().join(','))
+  // The list is read again when the queue starts over, or when a client is added, removed or starts a new session.
+  // Item events leave this key as it is, so they cause no request.
+  const queueKey = $derived(
+    [...queue.queues]
+      .map(([id, { state }]) => `${id}:${state.sessionId}`)
+      .toSorted()
+      .join(',')
+  )
+  let seen = { key: '', snapshots: 0 }
   $effect(() => {
-    void queue.snapshots
-    const ids = queuedClients === '' ? [] : queuedClients.split(',')
-    const outdated = untrack(
-      () => clientsError !== undefined || (clients !== undefined && ids.some((id) => !clients?.some((known) => known.id === id)))
-    )
-    if (queue.snapshots > 1 || outdated) {
+    const current = { key: queueKey, snapshots: queue.snapshots }
+    const previous = seen
+    seen = current
+    if (current.snapshots === 0) {
+      return
+    }
+    if (previous.snapshots === 0) {
+      // The read made on mount covers the first snapshot, unless it failed or does not know a client the queue names.
+      const ids = queueKey === '' ? [] : queueKey.split(',').map((entry) => entry.split(':')[0])
+      const outdated = untrack(
+        () => clientsError !== undefined || (clients !== undefined && ids.some((id) => !clients?.some((known) => known.id === id)))
+      )
+      if (outdated) {
+        void loadClients()
+      }
+    } else if (current.snapshots !== previous.snapshots || current.key !== previous.key) {
       void loadClients()
     }
   })
@@ -141,10 +165,59 @@
     }
   }
 
-  const confirmDelete = async (targets: DownloadRow[], deleteFiles: boolean) => {
-    const failure = await send(targets, (clientId, itemIds) => downloadQueue.deleteDownloads({ clientId, deleteFiles, itemIds }))
+  const sessionOf = (clientId: string) => queue.queues.get(clientId)?.state.sessionId ?? ''
+
+  /** Why the confirmation no longer matches what the page shows, if it does not. */
+  const invalidReason = (confirmation: Confirmation) => {
+    for (const target of confirmation.targets) {
+      const { clientId, clientName, item } = target
+      const state = queue.queues.get(clientId)?.state
+      const row = rows.find((candidate) => rowKey(candidate) === rowKey(target))
+      let problem: string | undefined = undefined
+      if (state === undefined || row === undefined) {
+        problem = `${item.name} is no longer in the list.`
+      } else if (state.status === ConnectionStatus.UNREACHABLE) {
+        problem = `${clientName} is unreachable.`
+      } else if (state.status !== ConnectionStatus.CONNECTED) {
+        problem = `${clientName} is connecting.`
+      } else if (state.sessionId === '' || state.sessionId !== confirmation.sessions.get(clientId)) {
+        problem = `${clientName} was restarted or reconfigured.`
+      }
+      if (problem !== undefined) {
+        return `${problem} Nothing was deleted: select the torrents again.`
+      }
+    }
+    return undefined
+  }
+
+  const openDelete = () => {
+    const targets = selectedRows
+    deleting = { sessions: new Map(targets.map(({ clientId }) => [clientId, sessionOf(clientId)])), targets }
+  }
+
+  // The confirmation is no longer valid as soon as the page sees its torrents or their sessions change.
+  $effect(() => {
+    const confirmation = deleting
+    if (confirmation !== undefined && confirmation.invalid === undefined) {
+      const invalid = invalidReason(confirmation)
+      if (invalid !== undefined) {
+        deleting = { ...confirmation, invalid }
+      }
+    }
+  })
+
+  const confirmDelete = async (confirmation: Confirmation, deleteFiles: boolean) => {
+    // Every target is checked before any request, so a stale confirmation deletes nothing.
+    const invalid = confirmation.invalid ?? invalidReason(confirmation)
+    if (invalid !== undefined) {
+      deleting = { ...confirmation, invalid }
+      return invalid
+    }
+    const failure = await send(confirmation.targets, (clientId, itemIds) =>
+      downloadQueue.deleteDownloads({ clientId, deleteFiles, itemIds, sessionId: confirmation.sessions.get(clientId) })
+    )
     if (failure === undefined) {
-      showToast(`Deleted ${plural(targets.length, 'torrent')}`)
+      showToast(`Deleted ${plural(confirmation.targets.length, 'torrent')}`)
       selected = []
       deleting = undefined
     }
@@ -165,7 +238,7 @@
       {#each enabledClients as client (client.id)}
         {@const connection = connectionStatus(queue.queues.get(client.id)?.state.status ?? ConnectionStatus.CONNECTING)}
         <li class="chip">
-          <Server size="sm" />
+          <Monitor size="sm" />
           <b>{client.name}</b>
           <Status label={connection.label} tone={connection.tone} />
         </li>
@@ -188,7 +261,7 @@
   {#if enabledClients?.length === 0}
     <div class="no-client">
       <EmptyState title={clients?.length === 0 ? 'No download client' : 'No enabled download client'}>
-        {#snippet icon()}<Server />{/snippet}
+        {#snippet icon()}<Monitor />{/snippet}
         {clients?.length === 0 ? 'Add qBittorrent in Settings' : 'Enable a client in Settings'} to see and manage its downloads here.
         {#snippet action()}<Button href={settingsHref} variant="primary">Open settings</Button>{/snippet}
       </EmptyState>
@@ -212,15 +285,20 @@
   <Button disabled={busy} onclick={() => act('Resumed', (clientId, itemIds) => downloadQueue.resumeDownloads({ clientId, itemIds }))} size="sm">
     <Play size="sm" />Resume
   </Button>
-  <Button disabled={busy} onclick={() => (deleting = selectedRows)} size="sm"><Trash size="sm" />Delete</Button>
+  <Button disabled={busy} onclick={openDelete} size="sm"><Trash size="sm" />Delete</Button>
 </ActionBar>
 
 {#if adding}
   <AddDialog clients={addOptions} {downloadQueue} onclose={() => (adding = false)} />
 {/if}
 {#if deleting}
-  {@const targets = deleting}
-  <DeleteDialog count={targets.length} onclose={() => (deleting = undefined)} onconfirm={(deleteFiles) => confirmDelete(targets, deleteFiles)} />
+  {@const confirmation = deleting}
+  <DeleteDialog
+    count={confirmation.targets.length}
+    invalid={confirmation.invalid}
+    onclose={() => (deleting = undefined)}
+    onconfirm={(deleteFiles) => confirmDelete(confirmation, deleteFiles)}
+  />
 {/if}
 
 <style>

@@ -80,6 +80,14 @@ func TestQueueLoadsPersistedClientsAndShutsDown(t *testing.T) {
 	}
 	states := make(map[uuid.UUID]ClientState, len(snapshot))
 	for _, row := range snapshot {
+		if row.ClientID == plain.ID || row.ClientID == sealed.ID {
+			if row.State.SessionID == uuid.Nil {
+				t.Fatalf("opened session for %s has no ID", row.ClientID)
+			}
+			state := wantStates[row.ClientID]
+			state.SessionID = row.State.SessionID
+			wantStates[row.ClientID] = state
+		}
 		states[row.ClientID] = row.State
 	}
 	if !maps.Equal(states, wantStates) {
@@ -154,7 +162,7 @@ func TestQueuePollsFromLoadedCredentialsWithoutDatabase(t *testing.T) {
 		go q.run(ctx, clients)
 		<-q.Ready()
 		synctest.Wait()
-		assertClientQueue(t, q, client.ID, ClientState{Status: Connected})
+		assertClientQueue(t, q, client.ID, ClientState{Status: Connected, SessionID: q.Snapshot()[0].State.SessionID})
 	})
 }
 
