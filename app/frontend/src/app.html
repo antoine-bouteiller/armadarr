@@ -4,6 +4,11 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <link rel="icon" type="image/svg+xml" href="%sveltekit.assets%/icon.svg" />
+    <!-- Without credentials Cloudflare Access redirects the manifest request to its sign-in page. -->
+    <link rel="manifest" href="%sveltekit.assets%/manifest.json" crossorigin="use-credentials" />
+    <link rel="apple-touch-icon" href="%sveltekit.assets%/apple-touch-icon.png" />
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#0c0f14" media="(prefers-color-scheme: dark)" />
     <title>Armadarr</title>
     <script>
       // Applied before first paint; keep the key and values in sync with src/lib/client/theme.svelte.ts.

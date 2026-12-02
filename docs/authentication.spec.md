@@ -15,6 +15,8 @@ module:
   - app/frontend/src/components/app-shell
   - app/frontend/src/components/navigation
   - app/frontend/src/lib/client
+  - app/frontend/src/app.html
+  - app/frontend/static
   - flake.nix
   - justfile
   - README.md
@@ -99,7 +101,7 @@ flowchart LR
 - `[SO-5.1]` Without `ARMADARR_DEV_LISTEN`, the server serves the private surface on the systemd
   socket named `private`. — demonstrated by `[VC-5.3]`
 - `[SO-6]` On the public surface the client shows only the request screens. — demonstrated by
-  `[VC-6.1]`
+  `[VC-6.2]`
 
 ## Contracts
 
@@ -374,15 +376,29 @@ enum Surface {
 }
 ```
 
-### [CT-7] Client surface
+### ~~[CT-7] Client surface~~
 
-Kind: invariant · Anchor: `app/frontend/src/routes/+layout.ts#load`, `app/frontend/src/components/app-shell/app-shell.svelte`
+~~Kind: invariant · Anchor: `app/frontend/src/routes/+layout.ts#load`, `app/frontend/src/components/app-shell/app-shell.svelte`~~
+
+- ~~The root layout's `load` calls `GetSession` once. The client shows the navigation entries of the
+  returned surface. On `SURFACE_PUBLIC` that is "Requests" until the requests spec adds others,
+  and any other route renders the not-found page.~~
+- ~~Both listeners serve the same client build. Hiding a screen is presentation only. `[CT-1]`
+  decides what a caller can reach.~~
+
+### [CT-7.1] Client surface
+
+Kind: invariant · Anchor: `app/frontend/src/routes/+layout.ts#load`, `app/frontend/src/routes/+page.ts#load`, `app/frontend/src/components/app-shell/app-shell.svelte`, `app/frontend/static/manifest.json`
 
 - The root layout's `load` calls `GetSession` once. The client shows the navigation entries of the
-  returned surface. On `SURFACE_PUBLIC` that is "Requests" until the requests spec adds others,
-  and any other route renders the not-found page.
+  returned surface. On `SURFACE_PUBLIC` that is "Requests" until the requests spec adds others.
+  There `/` redirects to `/requests`, and any other route renders the not-found page.
 - Both listeners serve the same client build. Hiding a screen is presentation only. `[CT-1]`
   decides what a caller can reach.
+- The client is an installable web app on both surfaces. Its one manifest has `start_url` `/`,
+  which opens each surface's start page. The page links the manifest with
+  `crossorigin="use-credentials"`, because a manifest fetched without the Access cookie is
+  redirected to Cloudflare's sign-in page.
 
 ## Acceptance
 
@@ -435,11 +451,17 @@ Kind: invariant · Anchor: `app/frontend/src/routes/+layout.ts#load`, `app/front
   `SURFACE_PUBLIC`: the sidebar shows "Requests" and none of "Downloads", "Indexers" or
   "Settings", and `/settings` renders the not-found page. With `SURFACE_PRIVATE` the sidebar shows
   all three. — demonstrates `[SO-6]`~~
-- `[VC-6.1]` `app/frontend/src/components/navigation/surface-routes.test.ts`: with
+- ~~`[VC-6.1]` `app/frontend/src/components/navigation/surface-routes.test.ts`: with
   `SURFACE_PUBLIC`, `visibleNavGroups` holds only "Requests", and `isVisibleOn` refuses `/`,
   `/settings` and `/requests/42`, which the app shell renders as the not-found page. With
   `SURFACE_PRIVATE`, the groups include "Downloads", "Indexers" and "Settings", and every route is
-  visible. — demonstrates `[SO-6]`
+  visible. — demonstrates `[SO-6]`~~
+- `[VC-6.2]` `app/frontend/src/components/navigation/surface-routes.test.ts`: with
+  `SURFACE_PUBLIC`, `visibleNavGroups` holds only "Requests", and `isVisibleOn` refuses `/`,
+  `/settings` and `/requests/42`, which the app shell renders as the not-found page. With
+  `SURFACE_PRIVATE`, the groups include "Downloads", "Indexers" and "Settings", and every route is
+  visible. `app/frontend/src/routes/page.test.ts`: `/` redirects to `/requests` with
+  `SURFACE_PUBLIC` and stays put with `SURFACE_PRIVATE`. — demonstrates `[SO-6]`
 
 ## Caveats
 
@@ -467,3 +489,6 @@ Kind: invariant · Anchor: `app/frontend/src/routes/+layout.ts#load`, `app/front
 - `[C-7.1]` If the server's Tailscale IPs change, update the host-origin exclusions in Caddy.
 - `[C-8]` No test inspects the unit the NixOS module generates. On the deployment, check that
   `/run/armadarr-private.sock` is `root:caddy` with mode `0660`.
+- `[C-9]` No test installs the client. On the deployment, check that each surface offers to
+  install the app and that the installed app opens on Today on the admin host and on Requests
+  through Access.
