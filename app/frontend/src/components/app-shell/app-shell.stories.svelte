@@ -94,7 +94,7 @@
     await userEvent.click(more)
     const dialog = within(await canvas.findByRole('dialog', { name: 'More' }))
     await expect(dialog.getAllByRole('link').map((link) => link.textContent?.trim())).toEqual([
-      'Calendar',
+      'Discover',
       'Requests',
       'Subtitles',
       'Indexers',

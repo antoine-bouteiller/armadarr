@@ -8,7 +8,7 @@
 </script>
 
 <Story name="Overview" asChild>
-  <TextLink href="/calendar">Calendar</TextLink>
+  <TextLink href="/discover">Discover</TextLink>
 </Story>
 
 <Story
@@ -16,8 +16,8 @@
   asChild
   tags={['!dev']}
   play={async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', '/calendar')
+    await expect(within(canvasElement).getByRole('link', { name: 'Discover' })).toHaveAttribute('href', '/discover')
   }}
 >
-  <TextLink href="/calendar">Calendar</TextLink>
+  <TextLink href="/discover">Discover</TextLink>
 </Story>

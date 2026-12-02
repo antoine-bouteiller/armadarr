@@ -36,6 +36,7 @@ ICONS = {
     'search': 'Search01',
     'server': 'Server',
     'sliders': 'SlidersHorizontal',
+    'sparkles': 'AiSparkles',
     'sun': 'Sun03',
     'trash': 'Delete02',
     'tv': 'Tv01',

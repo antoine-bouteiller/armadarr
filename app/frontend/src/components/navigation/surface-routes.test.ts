@@ -7,12 +7,13 @@ import { isVisibleOn, startLink, tabBarItems, visibleNavGroups } from './surface
 
 const labels = (items: readonly { label: string }[]) => items.map((item) => item.label)
 
-test('the public surface shows only the requests screen, and starts there', () => {
+test('the public surface shows only Discover and Requests, and starts at Requests', () => {
+  expect(isVisibleOn(Surface.PUBLIC, '/discover')).toBe(true)
   expect(isVisibleOn(Surface.PUBLIC, '/requests')).toBe(true)
   for (const path of ['/', '/settings', '/requests/42']) {
     expect(isVisibleOn(Surface.PUBLIC, path)).toBe(false)
   }
-  expect(visibleNavGroups(Surface.PUBLIC).flatMap((group) => labels(group.items))).toEqual(['Requests'])
+  expect(visibleNavGroups(Surface.PUBLIC).flatMap((group) => labels(group.items))).toEqual(['Discover', 'Requests'])
   expect(startLink(Surface.PUBLIC).href).toBe('/requests')
 })
 
@@ -29,12 +30,12 @@ test('the private surface shows every route, and starts at Today', () => {
 test('the tab bar keeps four sections and moves the rest to More', () => {
   const { more, tabs } = tabBarItems(Surface.PRIVATE)
   expect(labels(tabs)).toEqual(['Today', 'Movies', 'Series', 'Downloads'])
-  expect(labels(more)).toEqual(['Calendar', 'Requests', 'Subtitles', 'Indexers', 'Activity', 'Settings'])
+  expect(labels(more)).toEqual(['Discover', 'Requests', 'Subtitles', 'Indexers', 'Activity', 'Settings'])
   expect(more.some((item) => isCurrentPath('/settings/download-clients', item.href))).toBe(true)
 })
 
-test('on the public surface the tab bar holds Requests and More holds no section', () => {
+test('on the public surface the tab bar holds Discover and Requests and More holds no section', () => {
   const { more, tabs } = tabBarItems(Surface.PUBLIC)
-  expect(labels(tabs)).toEqual(['Requests'])
+  expect(labels(tabs)).toEqual(['Discover', 'Requests'])
   expect(more).toEqual([])
 })

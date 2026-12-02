@@ -27,6 +27,7 @@
   import Search from './search.svelte'
   import Server from './server.svelte'
   import Sliders from './sliders.svelte'
+  import Sparkles from './sparkles.svelte'
   import Sun from './sun.svelte'
   import Trash from './trash.svelte'
   import Tv from './tv.svelte'
@@ -59,6 +60,7 @@
     ['search', Search],
     ['server', Server],
     ['sliders', Sliders],
+    ['sparkles', Sparkles],
     ['sun', Sun],
     ['trash', Trash],
     ['tv', Tv],

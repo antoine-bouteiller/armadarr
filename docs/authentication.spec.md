@@ -100,8 +100,10 @@ flowchart LR
   open. — demonstrated by `[VC-5.2]`~~
 - `[SO-5.1]` Without `ARMADARR_DEV_LISTEN`, the server serves the private surface on the systemd
   socket named `private`. — demonstrated by `[VC-5.3]`
-- `[SO-6]` On the public surface the client shows only the request screens. — demonstrated by
-  `[VC-6.2]`
+- ~~`[SO-6]` On the public surface the client shows only the request screens. — demonstrated by
+  `[VC-6.2]`~~
+- `[SO-6.1]` On the public surface the client shows only Discover and the request screens. —
+  demonstrated by `[VC-6.3]`
 
 ## Contracts
 
@@ -386,13 +388,27 @@ enum Surface {
 - ~~Both listeners serve the same client build. Hiding a screen is presentation only. `[CT-1]`
   decides what a caller can reach.~~
 
-### [CT-7.1] Client surface
+### ~~[CT-7.1] Client surface~~
+
+~~Kind: invariant · Anchor: `app/frontend/src/routes/+layout.ts#load`, `app/frontend/src/routes/+page.ts#load`, `app/frontend/src/components/app-shell/app-shell.svelte`, `app/frontend/static/manifest.json`~~
+
+- ~~The root layout's `load` calls `GetSession` once. The client shows the navigation entries of the
+  returned surface. On `SURFACE_PUBLIC` that is "Requests" until the requests spec adds others.
+  There `/` redirects to `/requests`, and any other route renders the not-found page.~~
+- ~~Both listeners serve the same client build. Hiding a screen is presentation only. `[CT-1]`
+  decides what a caller can reach.~~
+- ~~The client is an installable web app on both surfaces. Its one manifest has `start_url` `/`,
+  which opens each surface's start page. The page links the manifest with
+  `crossorigin="use-credentials"`, because a manifest fetched without the Access cookie is
+  redirected to Cloudflare's sign-in page.~~
+
+### [CT-7.2] Client surface
 
 Kind: invariant · Anchor: `app/frontend/src/routes/+layout.ts#load`, `app/frontend/src/routes/+page.ts#load`, `app/frontend/src/components/app-shell/app-shell.svelte`, `app/frontend/static/manifest.json`
 
 - The root layout's `load` calls `GetSession` once. The client shows the navigation entries of the
-  returned surface. On `SURFACE_PUBLIC` that is "Requests" until the requests spec adds others.
-  There `/` redirects to `/requests`, and any other route renders the not-found page.
+  returned surface. On `SURFACE_PUBLIC` that is "Discover" and "Requests", until the requests spec
+  adds others. There `/` redirects to `/requests`, and any other route renders the not-found page.
 - Both listeners serve the same client build. Hiding a screen is presentation only. `[CT-1]`
   decides what a caller can reach.
 - The client is an installable web app on both surfaces. Its one manifest has `start_url` `/`,
@@ -456,12 +472,18 @@ Kind: invariant · Anchor: `app/frontend/src/routes/+layout.ts#load`, `app/front
   `/settings` and `/requests/42`, which the app shell renders as the not-found page. With
   `SURFACE_PRIVATE`, the groups include "Downloads", "Indexers" and "Settings", and every route is
   visible. — demonstrates `[SO-6]`~~
-- `[VC-6.2]` `app/frontend/src/components/navigation/surface-routes.test.ts`: with
+- ~~`[VC-6.2]` `app/frontend/src/components/navigation/surface-routes.test.ts`: with
   `SURFACE_PUBLIC`, `visibleNavGroups` holds only "Requests", and `isVisibleOn` refuses `/`,
   `/settings` and `/requests/42`, which the app shell renders as the not-found page. With
   `SURFACE_PRIVATE`, the groups include "Downloads", "Indexers" and "Settings", and every route is
   visible. `app/frontend/src/routes/page.test.ts`: `/` redirects to `/requests` with
-  `SURFACE_PUBLIC` and stays put with `SURFACE_PRIVATE`. — demonstrates `[SO-6]`
+  `SURFACE_PUBLIC` and stays put with `SURFACE_PRIVATE`. — demonstrates `[SO-6]`~~
+- `[VC-6.3]` `app/frontend/src/components/navigation/surface-routes.test.ts`: with
+  `SURFACE_PUBLIC`, `visibleNavGroups` holds only "Discover" and "Requests", and `isVisibleOn`
+  refuses `/`, `/settings` and `/requests/42`, which the app shell renders as the not-found page.
+  With `SURFACE_PRIVATE`, the groups include "Downloads", "Indexers" and "Settings", and every route
+  is visible. `app/frontend/src/routes/page.test.ts`: `/` redirects to `/requests` with
+  `SURFACE_PUBLIC` and stays put with `SURFACE_PRIVATE`. — demonstrates `[SO-6.1]`
 
 ## Caveats
 
