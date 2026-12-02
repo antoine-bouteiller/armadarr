@@ -16,7 +16,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/secrets"
 )
 
-// Client holds public settings only; HasPassword is populated by the store.
+// Client holds public settings and, for a stored client, its sealed credentials.
 type Client struct {
 	ID          uuid.UUID
 	Name        string
@@ -24,6 +24,8 @@ type Client struct {
 	Enabled     bool
 	Settings    json.RawMessage
 	HasPassword bool
+
+	sealedSecrets pgtype.Text
 }
 
 var (
@@ -64,7 +66,7 @@ func (s *Store) List(ctx context.Context) ([]Client, error) {
 	}
 	clients := make([]Client, 0, len(rows))
 	for _, row := range rows {
-		clients = append(clients, publicClient(row.ID, row.Name, row.Kind, row.Enabled, row.Settings, row.HasPassword))
+		clients = append(clients, clientFromRow(row))
 	}
 	return clients, nil
 }
@@ -75,19 +77,15 @@ func (s *Store) Get(ctx context.Context, id uuid.UUID) (Client, error) {
 	if err != nil {
 		return Client{}, storeError("get download client", err)
 	}
-	return publicClient(row.ID, row.Name, row.Kind, row.Enabled, row.Settings, row.HasPassword), nil
+	return clientFromRow(row), nil
 }
 
-// OpenSecrets returns a client's plaintext credentials for opening its session, or nil if unset.
-func (s *Store) OpenSecrets(ctx context.Context, id uuid.UUID) (json.RawMessage, error) {
-	sealed, err := s.q.GetClientSecrets(ctx, id)
-	if err != nil {
-		return nil, storeError("get download client credentials", err)
-	}
-	if !sealed.Valid {
+// OpenSecrets opens credentials from a stored client snapshot, or returns nil if unset.
+func (s *Store) OpenSecrets(client Client) (json.RawMessage, error) {
+	if !client.sealedSecrets.Valid {
 		return nil, nil
 	}
-	credentials, err := s.cipher.Open(sealed.String, secretsAAD(id))
+	credentials, err := s.cipher.Open(client.sealedSecrets.String, secretsAAD(client.ID))
 	if err != nil {
 		return nil, ErrUndecryptable
 	}
@@ -107,7 +105,7 @@ func (s *Store) Create(ctx context.Context, client Client, credentials json.RawM
 	if err != nil {
 		return Client{}, storeError("create download client", err)
 	}
-	return publicClient(row.ID, row.Name, row.Kind, row.Enabled, row.Settings, row.HasPassword), nil
+	return clientFromRow(row), nil
 }
 
 // Update changes a client's settings without changing its driver kind. Nil credentials retain
@@ -120,7 +118,7 @@ func (s *Store) Update(ctx context.Context, client Client, credentials *json.Raw
 	if credentials != nil {
 		args.NewSecrets = s.seal(client.ID, *credentials)
 	}
-	var row sqlc.UpdateClientRow
+	var row sqlc.DownloadClient
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
 		kind, err := q.LockClientKind(ctx, client.ID)
@@ -136,7 +134,7 @@ func (s *Store) Update(ctx context.Context, client Client, credentials *json.Raw
 	if err != nil {
 		return Client{}, storeError("update download client", err)
 	}
-	return publicClient(row.ID, row.Name, row.Kind, row.Enabled, row.Settings, row.HasPassword), nil
+	return clientFromRow(row), nil
 }
 
 // Delete removes a client, reporting ErrNotFound if it does not exist.
@@ -151,10 +149,11 @@ func (s *Store) Delete(ctx context.Context, id uuid.UUID) error {
 	return nil
 }
 
-func publicClient(id uuid.UUID, name, kind string, enabled bool, settings string, hasPassword bool) Client {
+func clientFromRow(row sqlc.DownloadClient) Client {
 	return Client{
-		ID: id, Name: name, Kind: Kind(kind), Enabled: enabled,
-		Settings: json.RawMessage(settings), HasPassword: hasPassword,
+		ID: row.ID, Name: row.Name, Kind: Kind(row.Kind), Enabled: row.Enabled,
+		Settings: json.RawMessage(row.Settings), HasPassword: row.Secrets.Valid,
+		sealedSecrets: row.Secrets,
 	}
 }
 

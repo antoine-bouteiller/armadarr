@@ -108,7 +108,7 @@ func TestStoreCreatesClientsWithPublicSettingsAndSealedCredentials(t *testing.T)
 	if err != nil || got.ID != seedbox.ID || !got.HasPassword || string(got.Settings) != settings {
 		t.Fatalf("Get with wrong key = %+v, %v", got, err)
 	}
-	if _, err := wrongKey.OpenSecrets(t.Context(), seedbox.ID); !errors.Is(err, downloadclients.ErrUndecryptable) ||
+	if _, err := wrongKey.OpenSecrets(got); !errors.Is(err, downloadclients.ErrUndecryptable) ||
 		!errors.Is(err, secrets.ErrUndecryptable) || err.Error() != "stored credentials cannot be decrypted, enter them again" {
 		t.Fatalf("OpenSecrets with wrong key = %v", err)
 	}
@@ -129,23 +129,25 @@ func TestStoreRetainsReplacesAndClearsCredentials(t *testing.T) {
 		retained.Kind != client.Kind || retained.Enabled || !bytes.Equal(retained.Settings, client.Settings) {
 		t.Fatalf("retaining update = %+v, %v", retained, err)
 	}
-	if got, err := original.OpenSecrets(t.Context(), client.ID); err != nil || !bytes.Equal(got, oldCredentials) {
+	if got, err := original.OpenSecrets(retained); err != nil || !bytes.Equal(got, oldCredentials) {
 		t.Fatal("omitting replacement did not preserve the original credentials under their original key")
 	}
 
 	newCredentials := json.RawMessage(`{"password":"new-secret"}`)
-	if updated, err := otherKey.Update(t.Context(), retained, &newCredentials); err != nil || !updated.HasPassword {
-		t.Fatalf("replacement update = %+v, %v", updated, err)
+	replaced, err := otherKey.Update(t.Context(), retained, &newCredentials)
+	if err != nil || !replaced.HasPassword {
+		t.Fatalf("replacement update = %+v, %v", replaced, err)
 	}
-	if got, err := otherKey.OpenSecrets(t.Context(), client.ID); err != nil || !bytes.Equal(got, newCredentials) {
+	if got, err := otherKey.OpenSecrets(replaced); err != nil || !bytes.Equal(got, newCredentials) {
 		t.Fatal("replacement credentials did not open under the new key")
 	}
 
 	var emptyCredentials json.RawMessage
-	if updated, err := otherKey.Update(t.Context(), retained, &emptyCredentials); err != nil || updated.HasPassword {
-		t.Fatalf("clearing update = %+v, %v", updated, err)
+	cleared, err := otherKey.Update(t.Context(), replaced, &emptyCredentials)
+	if err != nil || cleared.HasPassword {
+		t.Fatalf("clearing update = %+v, %v", cleared, err)
 	}
-	if got, err := otherKey.OpenSecrets(t.Context(), client.ID); err != nil || got != nil {
+	if got, err := otherKey.OpenSecrets(cleared); err != nil || got != nil {
 		t.Fatalf("OpenSecrets after clear: nil = %t, error = %v", got == nil, err)
 	}
 }
@@ -184,10 +186,9 @@ func TestStoreReturnsNotFoundAfterDeletion(t *testing.T) {
 	}
 
 	_, getErr := store.Get(t.Context(), client.ID)
-	_, openErr := store.OpenSecrets(t.Context(), client.ID)
 	_, updateErr := store.Update(t.Context(), client, nil)
 	deleteErr := store.Delete(t.Context(), client.ID)
-	for method, err := range map[string]error{"Get": getErr, "OpenSecrets": openErr, "Update": updateErr, "Delete": deleteErr} {
+	for method, err := range map[string]error{"Get": getErr, "Update": updateErr, "Delete": deleteErr} {
 		if !errors.Is(err, downloadclients.ErrClientNotFound) {
 			t.Errorf("%s after deletion = %v, want ErrClientNotFound", method, err)
 		}
