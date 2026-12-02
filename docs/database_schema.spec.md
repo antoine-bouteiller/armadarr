@@ -41,7 +41,7 @@ constraints the database enforces.
 ## Design
 
 - `[PI-1]` One owner per table: a table belongs to one domain, whose store alone writes it. Other
-  domains go through that domain's service (`docs/project_foundation.spec.md` `[PI-1]`).
+  domains go through that domain's package (`docs/project_foundation.spec.md` `[PI-1]`).
 - `[PI-2]` Store what cannot be cheaply re-derived: configuration, operator decisions, history,
   and cached metadata the app filters on. Free space, the download queue, the wanted list and
   indexer backoff are computed or kept in memory.
@@ -101,20 +101,20 @@ The fenced DDL below omits the foreign-key indexes that this rule implies.
 
 Kind: boundary · Anchor: null
 
-| Domain (`app/backend/internal/domains/…`) | Migration name     | Tables                                                                                                                                           | References        |
-| ----------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
-| `downloadclients`                         | `download_clients` | `download_clients` (`docs/download_clients.spec.md` `[CT-1]`)                                                                                    | —                 |
-| `settings`                                | `settings`         | `settings`                                                                                                                                       | —                 |
-| `profiles`                                | `profiles`         | `quality_definitions`, `quality_profiles`, `custom_formats`, `quality_profile_scores`, `language_profiles`                                       | —                 |
-| `library`                                 | `library`          | `root_folders`, `movies`, `movie_alternate_titles`, `series`, `series_alternate_titles`, `seasons`, `media_files`, `episodes`, `transcode_scans` | profiles          |
-| `indexers`                                | `indexers`         | `indexer_proxies`, `indexers`, `indexer_calls`                                                                                                   | —                 |
-| `activity`                                | `activity`         | `history`, `blocklist`                                                                                                                           | library, indexers |
-| `subtitles`                               | `subtitles`        | `subtitle_providers`, `subtitle_files`, `subtitle_scans`, `subtitle_blocklist`, `missing_subtitles`, `french_profile_assignments`                | library           |
-| `users`                                   | `users`            | `users`, ~~`user_sessions`~~                                                                                                                     | —                 |
-| `requests`                                | `requests`         | `media_requests`, `media_request_seasons`                                                                                                        | users             |
+| Domain (`app/backend/internal/core/…`) | Migration name     | Tables                                                                                                                                           | References        |
+| -------------------------------------- | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------- |
+| `downloadclients`                      | `download_clients` | `download_clients` (`docs/download_clients.spec.md` `[CT-1]`)                                                                                    | —                 |
+| `settings`                             | `settings`         | `settings`                                                                                                                                       | —                 |
+| `profiles`                             | `profiles`         | `quality_definitions`, `quality_profiles`, `custom_formats`, `quality_profile_scores`, `language_profiles`                                       | —                 |
+| `library`                              | `library`          | `root_folders`, `movies`, `movie_alternate_titles`, `series`, `series_alternate_titles`, `seasons`, `media_files`, `episodes`, `transcode_scans` | profiles          |
+| `indexers`                             | `indexers`         | `indexer_proxies`, `indexers`, `indexer_calls`                                                                                                   | —                 |
+| `activity`                             | `activity`         | `history`, `blocklist`                                                                                                                           | library, indexers |
+| `subtitles`                            | `subtitles`        | `subtitle_providers`, `subtitle_files`, `subtitle_scans`, `subtitle_blocklist`, `missing_subtitles`, `french_profile_assignments`                | library           |
+| `users`                                | `users`            | `users`, ~~`user_sessions`~~                                                                                                                     | —                 |
+| `requests`                             | `requests`         | `media_requests`, `media_request_seasons`                                                                                                        | users             |
 
 `transcode_scans` belongs to `library` because both the transcoding and the subtitle features read
-it, and features cannot import each other (`docs/project_foundation.spec.md` `[CT-1]`).
+it, and services cannot import each other (`docs/project_foundation.spec.md` `[KD-15]`).
 
 ```mermaid
 erDiagram

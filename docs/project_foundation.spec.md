@@ -1,6 +1,6 @@
 ---
 title: Project Foundation
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-11-27
 module:
@@ -30,8 +30,10 @@ layout, one database access path, one way to run background work, and one API co
 server and the browser both compile against. Without these, each feature would invent its own.
 
 - `[G-1]` Make the owner and role of every source module clear from its path.
-- `[G-2]` Give every domain one database access path behind interfaces it owns, so another
-  database means another implementation of those interfaces and no change to their callers.
+- ~~`[G-2]` Give every domain one database access path behind interfaces it owns, so another
+  database means another implementation of those interfaces and no change to their callers.~~
+- `[G-2.1]` Give every domain one database access path, its store, so another database changes
+  the store's internals and none of its callers.
 - `[G-3]` Run recurring and per-key background work under a context owned by the process, so
   shutdown stops it.
 - `[G-4]` Generate the server and browser sides of the API from one definition, so a contract
@@ -51,32 +53,41 @@ server and the browser both compile against. Without these, each feature would i
   responsibility.
 - `[PI-2]` The context owns lifetime: every goroutine, connection and server started by the
   process is tied to the root context in `app/backend/cmd/armadarr` and waited for before `run` returns.
-- `[PI-3]` Dialect at the edge: only `app/backend/internal/database` and the Postgres store packages know the
-  driver. Everything else depends on store interfaces.
+- ~~`[PI-3]` Dialect at the edge: only `app/backend/internal/database` and the Postgres store packages know the
+  driver. Everything else depends on store interfaces.~~
+- `[PI-3.1]` Dialect at the edge: only `app/backend/internal/database` and the domain packages under
+  `app/backend/internal/core` know the driver. Services and everything else see domain types.
 - `[PI-4]` Contract first: an API change starts in `proto/`, and both sides regenerate from it.
 
-| Decision                      | Choice                                                                                                                                                                                                                                                                 | Rationale                                                                                                                                                                                                                                |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[KD-1]` Source partitions    | The tree in `[CT-1]`: the Go server under `app/backend/`, the client under `app/frontend/`, the contract under `proto/`. `go.mod` sits at the root.                                                                                                                    | Each app is found under `app/`. A root `go.mod` lets `app/frontend/embed.go` embed the client build, which a module rooted at `app/backend` could not reach. `app/backend/internal/` keeps the server packages private to `app/backend`. |
-| `[KD-2]` Database access      | A `pgxpool.Pool` from `app/backend/internal/database`. Each domain declares a `Store` interface in its own types, and its `postgres/` subpackage implements it (`[CT-2]`).                                                                                             | The interface is the abstraction that `[G-2]` asks for. pgx is the most complete PostgreSQL driver for Go and needs no cgo.                                                                                                              |
-| `[KD-3]` Typed queries        | Queries are SQL in `app/backend/internal/domains/<name>/postgres/queries.sql`. sqlc generates their Go functions and row types, using the migrations as the schema.                                                                                                    | Column drift fails code generation, not a runtime decode.                                                                                                                                                                                |
-| `[KD-4]` Migrations           | goose over SQL files embedded from `app/backend/internal/database/migrations/` (`[CT-4.1]`). They run at startup under a PostgreSQL advisory lock.                                                                                                                     | The binary carries its migrations. The lock makes concurrent starts safe.                                                                                                                                                                |
-| `[KD-5]` Background work      | `app/backend/internal/task` runs a recurring task until its context ends (`[CT-5]`). Per-key tasks run in a `task.Group` owned by the service that keys them.                                                                                                          | One runner gives every task the same failure, panic and shutdown behavior. `testing/synctest` tests the timing without real waits.                                                                                                       |
-| `[KD-6]` Feature shape        | A feature package exports a constructor that takes its dependencies as arguments and returns its Connect handler and, when it has background work, a `Run(ctx)` method.                                                                                                | `app/backend/cmd/armadarr` wires every feature explicitly. There is no registry and no `init()` side effect.                                                                                                                             |
-| `[KD-7]` Configuration        | `config.Load` reads the environment once at startup into a struct passed down by value. A secret `X` is also accepted as a file path in `X_FILE`.                                                                                                                      | Matches Autoscan's `*_FILE` convention for NixOS secret files, without global state.                                                                                                                                                     |
-| ~~`[KD-8]` Test databases~~   | ~~Each test gets a database cloned from a migrated template.~~                                                                                                                                                                                                         |                                                                                                                                                                                                                                          |
-| `[KD-8.1]` Test databases     | `dbtest` starts a disposable PostgreSQL cluster and gives each test its own database (`[CT-12]`).                                                                                                                                                                      | Tests run real SQL in parallel without a separate database service in CI.                                                                                                                                                                |
-| `[KD-9]` Source rules         | golangci-lint and the `vp check` lint config enforce the rules in `[CT-9]`. Each feature gets a `depguard` rule that denies its sibling features when it is created.                                                                                                   | The rules hold without review discipline, and an editor shows a break as it is typed.                                                                                                                                                    |
-| `[KD-10]` API contract        | Connect RPC defined in `proto/`. `buf generate` writes Go handlers and clients to `app/backend/internal/gen` and a TypeScript client to `app/frontend/src/gen` (`[CT-7]`).                                                                                             | Both sides compile against one definition. Connect works over HTTP/1.1, including server streaming, so the browser needs no gRPC-Web proxy.                                                                                              |
-| ~~`[KD-11]` Client~~          | ~~A Svelte 5 single-page app built by Vite+ into `app/frontend/dist/client` and embedded into the binary through `app/frontend/embed.go` (`[CT-8]`).~~                                                                                                                 | ~~One static binary serves the client and the API. Vite+ provides the build, tests, formatting and linting.~~                                                                                                                            |
-| `[KD-11.1]` Client            | A SvelteKit single-page app: `ssr = false` in the root layout, and `@sveltejs/adapter-static` writes `app/frontend/dist/client` with an `index.html` fallback page. `app/frontend/embed.go` embeds it into the binary (`[CT-8.2]`).                                    | SvelteKit owns routing, layouts, error pages and route-level `load` functions, which later carry auth guards, so the client keeps no router of its own. The client is static files, so one binary still serves it.                       |
-| `[KD-14]` Client tests        | A component's tests are play functions in its `*.stories.svelte`, which Vitest runs in headless Chromium through Storybook's Vitest plugin. Code without a DOM is tested in `*.test.ts` under Node. The dev shell provides Chromium from nixpkgs' `playwright-driver`. | Dialogs, focus, layout and themes only behave as shipped in a real browser. A story is both the visual catalogue and its test.                                                                                                           |
-| `[KD-12]` Memory              | The server sets a 256 MiB Go memory limit unless `GOMEMLIMIT` is set. An opt-in test measures the server in fresh processes against an idle and a peak budget (`[CT-10]`).                                                                                             | PostgreSQL runs in its own process, so the server's memory is almost all Go heap, which the limit and `runtime/metrics` both see. Peak RSS covers a process's whole life, which is why each run gets a fresh process.                    |
-| `[KD-13]` Credentials at rest | Postgres stores seal every stored credential with AES-256-GCM under a key derived from `ARMADARR_ENCRYPTION_KEY`, which serves no other purpose. The associated data names the value's table, column and row (`[CT-11]`).                                              | A database dump or backup holds no usable credential without the key file. qui seals its credentials the same way but derives the key from its session secret, so changing that secret makes every stored credential unreadable.         |
+| Decision                      | Choice                                                                                                                                                                                                                                                                                                                                                                                                                  | Rationale                                                                                                                                                                                                                                                      |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[KD-1]` Source partitions    | The tree in `[CT-1.1]`: the Go server under `app/backend/`, the client under `app/frontend/`, the contract under `proto/`. `go.mod` sits at the root.                                                                                                                                                                                                                                                                   | Each app is found under `app/`. A root `go.mod` lets `app/frontend/embed.go` embed the client build, which a module rooted at `app/backend` could not reach. `app/backend/internal/` keeps the server packages private to `app/backend`.                       |
+| ~~`[KD-2]` Database access~~  | ~~A `pgxpool.Pool` from `app/backend/internal/database`. Each domain declares a `Store` interface in its own types, and its `postgres/` subpackage implements it (`[CT-2]`).~~                                                                                                                                                                                                                                          |                                                                                                                                                                                                                                                                |
+| `[KD-2.1]` Database access    | A `pgxpool.Pool` from `app/backend/internal/database`. Each domain's `Store` is a concrete type over the pool. Its sqlc output sits in the domain's `internal/sqlc`, so nothing outside the domain reaches the queries or their rows (`[CT-2.1]`).                                                                                                                                                                      | Go's `internal` rule enforces `[PI-3.1]` at compile time. Only PostgreSQL ships (`[NG-3]`) and tests run real SQL (`[KD-8.1]`), so an interface would have one implementation and no fake. pgx is the most complete PostgreSQL driver for Go and needs no cgo. |
+| ~~`[KD-3]` Typed queries~~    | ~~Queries are SQL in `app/backend/internal/domains/<name>/postgres/queries.sql`. sqlc generates their Go functions and row types, using the migrations as the schema.~~                                                                                                                                                                                                                                                 |                                                                                                                                                                                                                                                                |
+| `[KD-3.1]` Typed queries      | Queries are SQL in `app/backend/internal/core/<domain>/queries.sql`. sqlc generates their Go functions and row types into the domain's `internal/sqlc`, using the migrations as the schema.                                                                                                                                                                                                                             | Column drift fails code generation, not a runtime decode.                                                                                                                                                                                                      |
+| `[KD-4]` Migrations           | goose over SQL files embedded from `app/backend/internal/database/migrations/` (`[CT-4.1]`). They run at startup under a PostgreSQL advisory lock.                                                                                                                                                                                                                                                                      | The binary carries its migrations. The lock makes concurrent starts safe.                                                                                                                                                                                      |
+| `[KD-5]` Background work      | `app/backend/internal/task` runs a recurring task until its context ends (`[CT-5]`). Per-key tasks run in a `task.Group` owned by the type that keys them, such as a domain's queue.                                                                                                                                                                                                                                    | One runner gives every task the same failure, panic and shutdown behavior. `testing/synctest` tests the timing without real waits.                                                                                                                             |
+| ~~`[KD-6]` Feature shape~~    | ~~A feature package exports a constructor that takes its dependencies as arguments and returns its Connect handler and, when it has background work, a `Run(ctx)` method.~~                                                                                                                                                                                                                                             |                                                                                                                                                                                                                                                                |
+| `[KD-6.1]` Service shape      | A service package exports a constructor that takes its dependencies as arguments and returns its Connect handlers and, when it has background work, a `Run(ctx)` method. A domain type with background work, such as a queue, has the same `Run(ctx)`.                                                                                                                                                                  | `app/backend/cmd/armadarr` wires every domain and service explicitly. There is no registry and no `init()` side effect.                                                                                                                                        |
+| `[KD-7]` Configuration        | `config.Load` reads the environment once at startup into a struct passed down by value. A secret `X` is also accepted as a file path in `X_FILE`.                                                                                                                                                                                                                                                                       | Matches Autoscan's `*_FILE` convention for NixOS secret files, without global state.                                                                                                                                                                           |
+| ~~`[KD-8]` Test databases~~   | ~~Each test gets a database cloned from a migrated template.~~                                                                                                                                                                                                                                                                                                                                                          |                                                                                                                                                                                                                                                                |
+| `[KD-8.1]` Test databases     | `dbtest` starts a disposable PostgreSQL cluster and gives each test its own database (`[CT-12]`).                                                                                                                                                                                                                                                                                                                       | Tests run real SQL in parallel without a separate database service in CI.                                                                                                                                                                                      |
+| ~~`[KD-9]` Source rules~~     | ~~golangci-lint and the `vp check` lint config enforce the rules in `[CT-9]`. Each feature gets a `depguard` rule that denies its sibling features when it is created.~~                                                                                                                                                                                                                                                |                                                                                                                                                                                                                                                                |
+| `[KD-9.1]` Source rules       | golangci-lint and the `vp check` lint config enforce the rules in `[CT-9]`. Each service gets a `depguard` rule that denies its sibling services when it is created.                                                                                                                                                                                                                                                    | The rules hold without review discipline, and an editor shows a break as it is typed.                                                                                                                                                                          |
+| `[KD-10]` API contract        | Connect RPC defined in `proto/`. `buf generate` writes Go handlers and clients to `app/backend/internal/gen` and a TypeScript client to `app/frontend/src/gen` (`[CT-7]`).                                                                                                                                                                                                                                              | Both sides compile against one definition. Connect works over HTTP/1.1, including server streaming, so the browser needs no gRPC-Web proxy.                                                                                                                    |
+| ~~`[KD-11]` Client~~          | ~~A Svelte 5 single-page app built by Vite+ into `app/frontend/dist/client` and embedded into the binary through `app/frontend/embed.go` (`[CT-8]`).~~                                                                                                                                                                                                                                                                  | ~~One static binary serves the client and the API. Vite+ provides the build, tests, formatting and linting.~~                                                                                                                                                  |
+| `[KD-11.1]` Client            | A SvelteKit single-page app: `ssr = false` in the root layout, and `@sveltejs/adapter-static` writes `app/frontend/dist/client` with an `index.html` fallback page. `app/frontend/embed.go` embeds it into the binary (`[CT-8.2]`).                                                                                                                                                                                     | SvelteKit owns routing, layouts, error pages and route-level `load` functions, which later carry auth guards, so the client keeps no router of its own. The client is static files, so one binary still serves it.                                             |
+| `[KD-14]` Client tests        | A component's tests are play functions in its `*.stories.svelte`, which Vitest runs in headless Chromium through Storybook's Vitest plugin. Code without a DOM is tested in `*.test.ts` under Node. The dev shell provides Chromium from nixpkgs' `playwright-driver`.                                                                                                                                                  | Dialogs, focus, layout and themes only behave as shipped in a real browser. A story is both the visual catalogue and its test.                                                                                                                                 |
+| `[KD-12]` Memory              | The server sets a 256 MiB Go memory limit unless `GOMEMLIMIT` is set. An opt-in test measures the server in fresh processes against an idle and a peak budget (`[CT-10]`).                                                                                                                                                                                                                                              | PostgreSQL runs in its own process, so the server's memory is almost all Go heap, which the limit and `runtime/metrics` both see. Peak RSS covers a process's whole life, which is why each run gets a fresh process.                                          |
+| `[KD-13]` Credentials at rest | Domain stores seal every stored credential with AES-256-GCM under a key derived from `ARMADARR_ENCRYPTION_KEY`, which serves no other purpose. The associated data names the value's table, column and row (`[CT-11]`).                                                                                                                                                                                                 | A database dump or backup holds no usable credential without the key file. qui seals its credentials the same way but derives the key from its session secret, so changing that secret makes every stored credential unreadable.                               |
+| `[KD-15]` Backend layers      | `app/backend/internal/core/<domain>` holds each domain of `docs/database_schema.spec.md` `[CT-2]`: its store, its types, and the logic and tasks that more than one service uses. `app/backend/internal/services/<feature>` holds what one client feature uses: its Connect handlers and the logic and tasks only it needs. It has the name of `app/frontend/src/features/<feature>`. Services never import each other. | A domain's place does not depend on how many features use it. One name leads to a feature on both sides. Logic two services need has one home, without calls between services.                                                                                 |
 
 ## Outcome
 
-- `[SO-1]` Domains read and write PostgreSQL through store interfaces, with query results typed by
+- ~~`[SO-1]` Domains read and write PostgreSQL through store interfaces, with query results typed by
+  sqlc and driver errors translated into domain errors. — demonstrated by `[VC-1.1]`~~
+- `[SO-1.1]` Domains read and write PostgreSQL through their stores, with query results typed by
   sqlc and driver errors translated into domain errors. — demonstrated by `[VC-1.1]`
 - `[SO-2]` A store method that fails halfway leaves no partial write. — demonstrated by `[VC-2.1]`
 - ~~`[SO-3]` Startup applies pending migrations once before the HTTP server listens, even when two
@@ -105,24 +116,28 @@ server and the browser both compile against. Without these, each feature would i
 
 ## Contracts
 
-### [CT-1] Source layout and import rules
+### [CT-1.1] Source layout and import rules
 
 Kind: boundary · Anchor: `.golangci.yml`
+
+~~`[CT-1]` split the backend into `domains/<name>`, with a `postgres/` subpackage implementing
+each domain's `Store` interface, and `features/<name>`.~~
 
 ```text
 app/
 ├── backend/
-│   ├── cmd/armadarr/            composition root: config, database, migrations, features, HTTP server
+│   ├── cmd/armadarr/            composition root: config, database, migrations, domains, services, HTTP server
 │   └── internal/
 │       ├── auth/                caller identity for the public and private listeners
 │       ├── config/              environment and secret files
+│       ├── core/<domain>/       one domain: its types, its store, and the logic and tasks several services share
+│       │   ├── queries.sql      the domain's SQL
+│       │   └── internal/sqlc/   sqlc output, importable only by the domain
 │       ├── database/            pgx pool, migrator, migrations/*.sql, dbtest/ for tests
-│       ├── domains/<name>/      cross-feature business services and their Store interface
-│       │   └── postgres/        the Store implementation: queries.sql, sqlc output, store.go
-│       ├── features/<name>/     Connect handlers and background tasks of one capability
 │       ├── integrations/<vendor>/ vendor HTTP clients and their response types
-│       ├── secrets/             credential encryption for the Postgres stores
+│       ├── secrets/             credential encryption for the domain stores
 │       ├── server/              HTTP composition: /api and the client
+│       ├── services/<feature>/  Connect handlers, logic and tasks of one client feature
 │       ├── task/                background task runner
 │       └── gen/                 written by buf generate
 └── frontend/                    self-contained pnpm project: package.json, vite.config.ts, tsconfig.json
@@ -131,9 +146,9 @@ app/
     ├── src/
     │   ├── app.html             document shell
     │   ├── routes/              SvelteKit routes: screens compose components, no styling
-    │   ├── components/          app shell, navigation, and ui/<category>/<component>/ (the design system)
-    │   ├── features/<name>/     one capability's components, API calls and state
-    │   ├── lib/client/          API clients, theme and other browser services
+    │   ├── components/          app shell, navigation, components several features share, and ui/<category>/<component>/ (the design system)
+    │   ├── features/<feature>/  one feature's components, API calls and state
+    │   ├── lib/                 browser services in client/, and code without a DOM that several features share
     │   ├── styles/              tokens, global CSS, fonts
     │   └── gen/                 written by buf generate
     └── embed.go                 embeds dist/client
@@ -142,13 +157,13 @@ vendor/                          Go modules written by go mod vendor
 go.mod                           one Go module for app/backend and app/frontend/embed.go
 ```
 
-| Code                                                                                            | May not import                                                                                 |
-| ----------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `app/backend/internal/integrations`                                                             | `app/backend/internal/domains`, `app/backend/internal/features`, `app/backend/internal/server` |
-| `app/backend/internal/domains`                                                                  | `app/backend/internal/features`, `app/backend/internal/server`                                 |
-| `app/backend/internal/features/X`                                                               | `app/backend/internal/features/Y`                                                              |
-| everything except `app/backend/internal/database` and `app/backend/internal/domains/*/postgres` | `github.com/jackc/pgx`                                                                         |
-| `app/frontend/src`                                                                              | a path two or more directories up; use `@/`                                                    |
+| Code                                                                              | May not import                                                                              |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `app/backend/internal/integrations`                                               | `app/backend/internal/core`, `app/backend/internal/services`, `app/backend/internal/server` |
+| `app/backend/internal/core`                                                       | `app/backend/internal/services`, `app/backend/internal/server`                              |
+| `app/backend/internal/services/X`                                                 | `app/backend/internal/services/Y`                                                           |
+| everything except `app/backend/internal/database` and `app/backend/internal/core` | `github.com/jackc/pgx`                                                                      |
+| `app/frontend/src`                                                                | a path two or more directories up; use `@/`                                                 |
 
 Go packages are single lowercase words, and Go files are snake_case. The client's files and
 folders are kebab-case, except SvelteKit's route files (`+page.svelte`, `+layout.ts`,
@@ -156,21 +171,26 @@ folders are kebab-case, except SvelteKit's route files (`+page.svelte`, `+layout
 Tests sit beside the code they test: `_test.go` for Go, and for the client `*.test.ts` and the
 play functions of `*.stories.svelte` (`[KD-14]`).
 
-### [CT-2] Database pool and stores
+### [CT-2.1] Database pool and stores
 
 Kind: api · Anchor: `app/backend/internal/database/database.go#Open`
+
+~~`[CT-2]` declared each domain's `Store` as an interface, implemented by
+`domains/<name>/postgres.New`.~~
 
 ```go
 // app/backend/internal/database/database.go
 func Open(ctx context.Context, cfg config.Postgres) (*pgxpool.Pool, error)
 
-// app/backend/internal/domains/<name>/store.go
-type Store interface { /* methods in domain types, one per atomic operation */ }
+// app/backend/internal/core/<domain>/store.go
+type Store struct{ /* pool and sqlc queries */ }
 
-// app/backend/internal/domains/<name>/postgres/store.go
-func New(pool *pgxpool.Pool) <name>.Store
+func NewStore(pool *pgxpool.Pool) *Store
 ```
 
+- Store methods take and return the domain's types, never sqlc rows. sqlc writes
+  `app/backend/internal/core/<domain>/internal/sqlc` from the domain's `queries.sql`, and Go rejects
+  an import of it from outside `core/<domain>`.
 - A store method is atomic. A method with several writes runs them in one `pgx.BeginFunc`
   transaction.
 - The Postgres store translates SQLSTATE `23505` into the domain's conflict error and no rows into
@@ -278,7 +298,7 @@ stop, and then the pool closes.~~
 ~~`[CT-6.1]` A migration failure exits the process before any server listens.~~
 
 `app/backend/cmd/armadarr` applies the memory limit (`[CT-10]`), loads the configuration, opens the
-pool, runs `Migrate`, builds domains and features, and starts their tasks before serving HTTP on
+pool, runs `Migrate`, builds domains and services, and starts their tasks before serving HTTP on
 either listener (`docs/authentication.spec.md` `[CT-1]`). A database connection or migration error
 exits the process without serving HTTP. Systemd may already have bound the private socket.
 On `SIGINT` or `SIGTERM`, the servers shut down within 30 s, the tasks stop, and then the pool
@@ -308,8 +328,9 @@ func Private(client fs.FS, v auth.Verifier, services []Service) http.Handler
 
 - ~~`/api/` routes to the Connect handlers. A feature's handler is added here when the feature lands
   (`[KD-6]`).~~
-- `/api/` routes to the Connect handlers mounted on that listener. A feature's handler joins the
-  service list that `app/backend/cmd/armadarr` passes to both when the feature lands (`[KD-6]`).
+- `/api/` routes to the Connect handlers mounted on that listener. A service package's handlers
+  join the service list that `app/backend/cmd/armadarr` passes to both when the service lands
+  (`[KD-6.1]`).
   `docs/authentication.spec.md` `[CT-1]` and `[CT-2.1]` decide which listener mounts it and how each
   authenticates.
 - ~~Any other path serves the file of that name from `client`, `/` serves `index.html`, and a
@@ -328,7 +349,7 @@ Kind: invariant · Anchor: `.golangci.yml`, `app/frontend/vite.config.ts`
 
 | Rule                                                                                               | Go                           | Client                  |
 | -------------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------- |
-| The import rules in `[CT-1]`                                                                       | `depguard`                   | `no-restricted-imports` |
+| The import rules in `[CT-1.1]`                                                                     | `depguard`                   | `no-restricted-imports` |
 | ~~File names are snake_case~~                                                                      | ~~revive `filename-format`~~ | ~~`filename-case`~~     |
 | Go file names are snake_case                                                                       | revive `filename-format`     |                         |
 | Client file names are kebab-case                                                                   |                              | `filename-case`         |
@@ -388,8 +409,8 @@ var ErrUndecryptable = errors.New("stored credential cannot be decrypted")
 
 - `aad` is `<table>.<column>:<row key>`, such as `download_clients.secrets:<id>`, so a value
   copied to another row or column fails to open.
-- Only the Postgres stores call the cipher. A store holding credentials takes the `*Cipher` as a
-  second argument to `New` (`[CT-2]`). Domains see plaintext.
+- Only the domain stores call the cipher. A store holding credentials takes the `*Cipher` as a
+  second argument to `NewStore` (`[CT-2.1]`). Its callers see plaintext.
 - `config.Load` fails when the key is missing or shorter than 32 bytes. `just dev` and the test
   helpers set a fixed development key.
 - `services.armadarr` in `flake.nix` gains `secrets.encryptionKeyFile`, mapped onto
@@ -408,7 +429,7 @@ Kind: boundary · Anchor: `app/backend/internal/database/dbtest/dbtest.go#Main`
   and a private Unix socket directory. The default test database is a clone of a migrated
   template. Migration and startup tests can request an unmigrated database. The cluster stops and
   its directory is removed when the test binary exits, even when it is killed or times out.
-- Each domain's Postgres store tests own `[VC-1.1]` and `[VC-2.1]`. Startup and memory
+- Each domain's store tests own `[VC-1.1]` and `[VC-2.1]`. Startup and memory
   tests run the real composition root with disposable database settings, a test key and the
   listener configuration each case requires. Missing tooling fails the database tests rather than
   skipping them. The Nix build includes the PostgreSQL tools and fixtures its Go check phase uses.
@@ -418,9 +439,9 @@ Kind: boundary · Anchor: `app/backend/internal/database/dbtest/dbtest.go#Main`
 - ~~`[VC-1]` Given the test cluster and a domain with a unique name column, its Postgres store
   inserts a value and reads back the same value. Inserting the name a second time returns the
   domain's conflict error, and `errors.As` finds no pgx error in it. — demonstrates `[SO-1]`~~
-- `[VC-1.1]` Given the test cluster, the Postgres store of the first domain with a unique column
+- `[VC-1.1]` Given the test cluster, the store of the first domain with a unique column
   inserts a value and reads back the same value. Inserting a duplicate returns the domain's
-  conflict error, and `errors.As` finds no pgx error in it. — demonstrates `[SO-1]`
+  conflict error, and `errors.As` finds no pgx error in it. — demonstrates `[SO-1.1]`
 - ~~`[VC-2]` Given a store method that writes two rows and fails on the second, neither row exists
   afterwards. — demonstrates `[SO-2]`~~
 - `[VC-2.1]` Given the first domain store method that writes two rows, when the second write
@@ -482,8 +503,11 @@ Kind: boundary · Anchor: `app/backend/internal/database/dbtest/dbtest.go#Main`
 
 - `[C-1]` The generated TypeScript client has no compile-time list of the errors each RPC can
   return. Callers branch on the Connect code.
-- `[C-2]` A second database needs a store implementation per domain and migrations in its own
-  dialect. `[G-2]` keeps callers unchanged, not the SQL.
+- ~~`[C-2]` A second database needs a store implementation per domain and migrations in its own
+  dialect. `[G-2]` keeps callers unchanged, not the SQL.~~
+- `[C-2.1]` A second database needs a second set of queries in each domain store, chosen when the
+  store is built, and migrations in its own dialect. `[G-2.1]` keeps callers unchanged, not the
+  SQL.
 - ~~`[C-3]` The dev shell does not provide `postgresql` yet. `[KD-8]` needs it for `initdb` and
   `pg_ctl`.~~
 - `[C-4]` `flake.nix` pins no dependency hash. Go modules are committed in `vendor/`, which

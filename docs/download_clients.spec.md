@@ -1,12 +1,12 @@
 ---
 title: Download Clients, qBittorrent Queue and Downloads Page
-status: accepted
+status: amended
 author: Antoine Bouteiller
 date: 2026-11-30
 module:
-  - app/backend/internal/domains/downloadclients
+  - app/backend/internal/core/downloadclients
   - app/backend/internal/integrations/qbittorrent
-  - app/backend/internal/features/downloadclients
+  - app/backend/internal/services/downloads
   - proto/armadarr/v1/download_clients.proto
   - app/backend/internal/database/migrations
   - app/frontend/src/features/downloads
@@ -118,7 +118,7 @@ CREATE TABLE download_clients (
 ```
 
 ```go
-// app/backend/internal/domains/downloadclients/qbittorrent/settings.go
+// app/backend/internal/core/downloadclients/qbittorrent/settings.go
 type Settings struct {
 	URL      string `json:"url"`                // WebUI base URL
 	Username string `json:"username,omitempty"`
@@ -143,7 +143,7 @@ false` on the current server.
 Kind: api · Anchor: null
 
 ```go
-// app/backend/internal/domains/downloadclients/driver.go
+// app/backend/internal/core/downloadclients/driver.go
 type Kind string
 
 const KindQbittorrent Kind = "qbittorrent"
@@ -196,14 +196,14 @@ type Error struct {
 
 Every method returns `*Error` for every client failure. The vendor HTTP client lives in
 `app/backend/internal/integrations/qbittorrent` and returns qBittorrent's own types. The driver in
-`app/backend/internal/domains/downloadclients/qbittorrent` maps them to `Item`.
+`app/backend/internal/core/downloadclients/qbittorrent` maps them to `Item`.
 
 ### [CT-3] Download item
 
 Kind: type · Anchor: null
 
 ```go
-// app/backend/internal/domains/downloadclients/item.go
+// app/backend/internal/core/downloadclients/item.go
 type Status int // Queued, Downloading, Stalled, Paused, Checking, Completed, Failed, Unknown
 
 type Item struct {
@@ -283,10 +283,10 @@ Session protocol:
 Kind: api · Anchor: null
 
 ```go
-// app/backend/internal/domains/downloadclients/queue.go
+// app/backend/internal/core/downloadclients/queue.go
 type Queue struct{ /* … */ }
 
-func NewQueue(store Store, drivers []Driver) *Queue
+func NewQueue(store *Store, drivers []Driver) *Queue
 
 // Run starts a poller for every enabled client and returns when ctx is done and every poller has stopped.
 func (q *Queue) Run(ctx context.Context) error
@@ -432,7 +432,8 @@ message AddDownloadRequest {
 | `PauseDownloads`, `ResumeDownloads`, `DeleteDownloads`                                  | also `InvalidArgument` for an empty or invalid item id list                                                                      |
 | `AddDownload`                                                                           | also `InvalidArgument` for an invalid source and for a torrent the client rejects                                                |
 
-`WatchQueue` sends a `snapshot` first and ends after `resync`.
+`WatchQueue` sends a `snapshot` first and ends after `resync`. `app/backend/internal/services/downloads`
+implements both services.
 
 ### [CT-7] Downloads page
 

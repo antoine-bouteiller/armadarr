@@ -25,29 +25,29 @@ linters:
         - name: package-naming
           arguments: [{ userDefinedBadNames: [helpers, shared] }]
     depguard:
-      # Add a rule per feature that denies every sibling feature when the feature is created.
+      # Add a rule per service that denies every sibling service when the service is created.
       rules:
         integrations:
           files: ['**/internal/integrations/**']
           deny:
-            - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/domains
+            - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/core
               desc: integrations are vendor clients and must not depend on business code
-            - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/features
+            - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/services
               desc: integrations are vendor clients and must not depend on business code
             - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/server
               desc: integrations are vendor clients and must not depend on business code
-        domains:
-          files: ['**/internal/domains/**']
+        core:
+          files: ['**/internal/core/**']
           deny:
-            - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/features
-              desc: domains are shared by features and must not depend on one
+            - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/services
+              desc: domains are shared by services and must not depend on one
             - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/server
-              desc: domains are shared by features and must not depend on one
+              desc: domains are shared by services and must not depend on one
         database-driver:
-          files: ['$all', '!**/internal/database/**', '!**/internal/domains/*/postgres/**']
+          files: ['$all', '!**/internal/database/**', '!**/internal/core/**']
           deny:
             - pkg: github.com/jackc/pgx
-              desc: only internal/database and Postgres store implementations use the driver
+              desc: only internal/database and the domain packages use the driver
   exclusions:
     generated: lax
     presets:
