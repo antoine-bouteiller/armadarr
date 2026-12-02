@@ -1,0 +1,370 @@
+package qbittorrent_test
+
+import (
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/qbittorrent"
+)
+
+const (
+	login      = "/api/v2/auth/login"
+	categories = "/api/v2/torrents/categories"
+)
+
+// sessions is a stub login service that issues a new session value on every login and
+// only accepts the latest one.
+type sessions struct {
+	mu     sync.Mutex
+	logins int
+	delay  time.Duration
+}
+
+func (s *sessions) login(w http.ResponseWriter, _ *http.Request) {
+	time.Sleep(s.delay)
+
+	s.mu.Lock()
+	s.logins++
+	value := fmt.Sprintf("token%d", s.logins)
+	s.mu.Unlock()
+
+	http.SetCookie(w, &http.Cookie{Name: "QBT_SID_9999", Value: value, Path: "/", HttpOnly: true, SameSite: http.SameSiteLaxMode}) //nolint:gosec // the stub serves plain HTTP
+	_, _ = w.Write([]byte("Ok."))
+}
+
+func (s *sessions) valid(r *http.Request) bool {
+	c, err := r.Cookie("QBT_SID_9999")
+	if err != nil {
+		return false
+	}
+
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return c.Value == fmt.Sprintf("token%d", s.logins)
+}
+
+func (s *sessions) count() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.logins
+}
+
+func TestLoginSendsCredentialsAndReusesTheCookie(t *testing.T) {
+	t.Parallel()
+
+	s := &sessions{}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST "+login, s.login)
+	mux.HandleFunc(categories, func(w http.ResponseWriter, r *http.Request) {
+		if !s.valid(r) {
+			w.WriteHeader(http.StatusForbidden)
+
+			return
+		}
+
+		writeJSON(w, map[string]any{})
+	})
+	srv, rec := newStub(t, mux)
+	c := newClient(t, srv.URL, "admin", "p@ss word")
+
+	for range 2 {
+		if _, err := c.Categories(t.Context()); err != nil {
+			t.Fatalf("Categories: %v", err)
+		}
+	}
+
+	if got := rec.count(login); got != 1 {
+		t.Fatalf("logins = %d, want 1", got)
+	}
+
+	l := rec.last(login)
+	if l.Form.Get("username") != "admin" || l.Form.Get("password") != "p@ss word" {
+		t.Fatalf("login form = %v", l.Form)
+	}
+
+	if l.Referer != srv.URL {
+		t.Fatalf("login Referer = %q, want %q", l.Referer, srv.URL)
+	}
+
+	if got := rec.last(categories).Cookies["QBT_SID_9999"]; got != "token1" {
+		t.Fatalf("cookie on request = %q, want token1", got)
+	}
+}
+
+func TestForbiddenTriggersOneLoginAndOneRetry(t *testing.T) {
+	t.Parallel()
+
+	var calls atomic.Int32
+
+	s := &sessions{}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST "+login, s.login)
+	mux.HandleFunc(maindata, func(w http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) == 1 {
+			w.WriteHeader(http.StatusForbidden)
+
+			return
+		}
+
+		writeJSON(w, map[string]any{"rid": 1, "full_update": true, "torrents": map[string]any{hashA: torrentA()}})
+	})
+	srv, rec := newStub(t, mux)
+
+	got, err := newClient(t, srv.URL, "admin", "pw").Sync(t.Context())
+	if err != nil {
+		t.Fatalf("Sync: %v", err)
+	}
+
+	if len(got) != 1 {
+		t.Fatalf("torrents = %+v", got)
+	}
+
+	want := []string{"POST " + login, "GET " + maindata, "POST " + login, "GET " + maindata}
+	if !slices.Equal(rec.summary(), want) {
+		t.Fatalf("requests = %v, want %v", rec.summary(), want)
+	}
+
+	if cookie := rec.last(maindata).Cookies["QBT_SID_9999"]; cookie != "token2" {
+		t.Fatalf("retry cookie = %q, want token2", cookie)
+	}
+}
+
+func TestRepeatedForbiddenIsUnauthorized(t *testing.T) {
+	t.Parallel()
+
+	s := &sessions{}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST "+login, s.login)
+	mux.HandleFunc(maindata, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
+	srv, rec := newStub(t, mux)
+
+	_, err := newClient(t, srv.URL, "admin", "pw").Sync(t.Context())
+	wantReason(t, err, qbittorrent.Unauthorized)
+
+	if got := rec.count(maindata); got != 2 {
+		t.Fatalf("maindata requests = %d, want 2", got)
+	}
+
+	if got := s.count(); got != 2 {
+		t.Fatalf("logins = %d, want 2", got)
+	}
+}
+
+func TestRejectedLoginIsUnauthorizedAndSendsNothingElse(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]http.HandlerFunc{
+		"wrong credentials": func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("Fails.")) },
+		"banned address":    func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) },
+	}
+
+	for name, handler := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+
+			mux := http.NewServeMux()
+			mux.HandleFunc(login, handler)
+			srv, rec := newStub(t, mux)
+
+			_, err := newClient(t, srv.URL, "admin", "hunter2").Sync(t.Context())
+			wantReason(t, err, qbittorrent.Unauthorized)
+
+			if strings.Contains(err.Error(), "hunter2") {
+				t.Fatalf("error leaks the password: %v", err)
+			}
+
+			if !slices.Equal(rec.summary(), []string{"POST " + login}) {
+				t.Fatalf("requests = %v, want only the login", rec.summary())
+			}
+		})
+	}
+}
+
+func TestNoUsernameSendsNoLogin(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc(categories, func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, map[string]any{}) })
+	srv, rec := newStub(t, mux)
+
+	if _, err := newClient(t, srv.URL, "", "").Categories(t.Context()); err != nil {
+		t.Fatalf("Categories: %v", err)
+	}
+
+	if rec.count(login) != 0 {
+		t.Fatalf("requests = %v, want no login", rec.summary())
+	}
+}
+
+func TestConcurrentCallsLogInOnce(t *testing.T) {
+	t.Parallel()
+
+	s := &sessions{delay: 30 * time.Millisecond}
+	mux := http.NewServeMux()
+	mux.HandleFunc("POST "+login, s.login)
+	mux.HandleFunc(categories, func(w http.ResponseWriter, r *http.Request) {
+		if !s.valid(r) {
+			w.WriteHeader(http.StatusForbidden)
+
+			return
+		}
+
+		writeJSON(w, map[string]any{})
+	})
+	srv, _ := newStub(t, mux)
+	c := newClient(t, srv.URL, "admin", "pw")
+
+	runConcurrently(t, 8, func() error { _, err := c.Categories(t.Context()); return err })
+
+	if got := s.count(); got != 1 {
+		t.Fatalf("logins after first burst = %d, want 1", got)
+	}
+
+	// The stub forgets the session: every caller holding the old cookie is refused, and they
+	// must share one new login.
+	s.mu.Lock()
+	s.logins++
+	s.mu.Unlock()
+
+	runConcurrently(t, 8, func() error { _, err := c.Categories(t.Context()); return err })
+
+	if got := s.count(); got != 3 {
+		t.Fatalf("logins after expiry = %d, want 3 (one shared re-login)", got)
+	}
+}
+
+func runConcurrently(t *testing.T, n int, fn func() error) {
+	t.Helper()
+
+	var wg sync.WaitGroup
+
+	errs := make(chan error, n)
+
+	for range n {
+		wg.Go(func() { errs <- fn() })
+	}
+
+	wg.Wait()
+	close(errs)
+
+	for err := range errs {
+		if err != nil {
+			t.Errorf("call failed: %v", err)
+		}
+	}
+}
+
+func TestRedirectsAreNotFollowed(t *testing.T) {
+	t.Parallel()
+
+	var elsewhere atomic.Int32
+
+	other := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { elsewhere.Add(1) }))
+	t.Cleanup(other.Close)
+
+	redirect := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Location", other.URL+r.URL.Path)
+		w.WriteHeader(http.StatusTemporaryRedirect)
+	})
+
+	for _, user := range []string{"", "admin"} {
+		t.Run("user="+user, func(t *testing.T) {
+			srv, _ := newStub(t, redirect)
+			c := newClient(t, srv.URL, user, "hunter2")
+
+			_, err := c.Sync(t.Context())
+			wantReason(t, err, qbittorrent.InvalidResponse)
+
+			err = c.Delete(t.Context(), []string{hashA}, true)
+			wantReason(t, err, qbittorrent.InvalidResponse)
+
+			if strings.Contains(err.Error(), other.URL) {
+				t.Fatalf("error exposes the redirect target: %v", err)
+			}
+
+			if got := elsewhere.Load(); got != 0 {
+				t.Fatalf("redirect target received %d requests", got)
+			}
+		})
+	}
+}
+
+func TestErrorsDoNotExposeBodiesOrInput(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc(login, func(w http.ResponseWriter, _ *http.Request) {
+		http.SetCookie(w, &http.Cookie{Name: "SID", Value: "x", HttpOnly: true, SameSite: http.SameSiteLaxMode}) //nolint:gosec // the stub serves plain HTTP
+	})
+	mux.HandleFunc(maindata, func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = w.Write([]byte("secret-body"))
+	})
+	mux.HandleFunc(categories, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("secret-garbage")) })
+	srv, _ := newStub(t, mux)
+	c := newClient(t, srv.URL+"/", "admin", "hunter2")
+
+	_, err1 := c.Sync(t.Context())
+	_, err2 := c.Categories(t.Context())
+
+	for _, err := range []error{err1, err2} {
+		if err == nil {
+			t.Fatal("expected an error")
+		}
+
+		for _, leak := range []string{"secret-body", "secret-garbage", "hunter2", srv.URL} {
+			if strings.Contains(err.Error(), leak) {
+				t.Fatalf("error %q contains %q", err, leak)
+			}
+		}
+	}
+}
+
+func TestNewRejectsUnusableBaseURL(t *testing.T) {
+	t.Parallel()
+
+	for _, raw := range []string{
+		"",
+		"qbittorrent:8080",
+		"ftp://host:21",
+		"http://",
+		"http://user:s3cret@host:8080",
+		"http://host:8080/?token=s3cret",
+		"http://host:8080/#s3cret",
+		"http://host:8080/%zz-s3cret",
+	} {
+		_, err := qbittorrent.New(qbittorrent.Config{BaseURL: raw})
+		if err == nil {
+			t.Errorf("New(%q) succeeded", raw)
+
+			continue
+		}
+
+		if strings.Contains(err.Error(), "s3cret") {
+			t.Errorf("New(%q) error exposes its input: %v", raw, err)
+		}
+	}
+}
+
+func TestNewAcceptsPathPrefix(t *testing.T) {
+	t.Parallel()
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/qbt/api/v2/torrents/categories", func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, map[string]any{}) })
+	srv, _ := newStub(t, mux)
+
+	for _, base := range []string{srv.URL + "/qbt", srv.URL + "/qbt/"} {
+		if _, err := newClient(t, base, "", "").Categories(t.Context()); err != nil {
+			t.Fatalf("Categories via %q: %v", base, err)
+		}
+	}
+}
