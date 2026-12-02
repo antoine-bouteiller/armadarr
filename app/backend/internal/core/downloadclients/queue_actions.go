@@ -1,0 +1,117 @@
+package downloadclients
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"strings"
+
+	"github.com/google/uuid"
+)
+
+var (
+	// ErrClientDisabled reports an action on a configured but disabled client.
+	ErrClientDisabled = errors.New("download client disabled")
+	// ErrClientUnavailable reports an enabled client with no running session.
+	ErrClientUnavailable = errors.New("download client unavailable")
+	// ErrInvalidAddition reports a missing or invalid torrent source.
+	ErrInvalidAddition = errors.New("invalid addition")
+)
+
+// Pause pauses the named items on the running session.
+func (q *Queue) Pause(ctx context.Context, clientID uuid.UUID, ids []string) error {
+	session, err := q.actionSession(ctx, clientID)
+	if err != nil {
+		return err
+	}
+	return session.Pause(ctx, ids)
+}
+
+// Resume resumes the named items on the running session.
+func (q *Queue) Resume(ctx context.Context, clientID uuid.UUID, ids []string) error {
+	session, err := q.actionSession(ctx, clientID)
+	if err != nil {
+		return err
+	}
+	return session.Resume(ctx, ids)
+}
+
+// Delete removes the named items on the running session, and optionally their data.
+func (q *Queue) Delete(ctx context.Context, clientID uuid.UUID, ids []string, deleteFiles bool) error {
+	session, err := q.actionSession(ctx, clientID)
+	if err != nil {
+		return err
+	}
+	return session.Delete(ctx, ids, deleteFiles)
+}
+
+// Add validates the source and adds the torrent on the running session.
+func (q *Queue) Add(ctx context.Context, clientID uuid.UUID, a Addition) error {
+	if !validAddition(a) {
+		return ErrInvalidAddition
+	}
+	session, err := q.actionSession(ctx, clientID)
+	if err != nil {
+		return err
+	}
+	return session.Add(ctx, a)
+}
+
+// Categories returns the category names on the running session.
+func (q *Queue) Categories(ctx context.Context, clientID uuid.UUID) ([]string, error) {
+	session, err := q.actionSession(ctx, clientID)
+	if err != nil {
+		return nil, err
+	}
+	return session.Categories(ctx)
+}
+
+func (q *Queue) actionSession(ctx context.Context, id uuid.UUID) (Session, error) {
+	q.mu.Lock()
+	var session Session
+	if poller := q.clients[id]; poller != nil {
+		session = poller.session
+	}
+	q.mu.Unlock()
+	if session != nil {
+		return session, nil
+	}
+	client, err := q.store.Get(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if !client.Enabled {
+		return nil, ErrClientDisabled
+	}
+	return nil, ErrClientUnavailable
+}
+
+func validAddition(a Addition) bool {
+	if a.Magnet == "" {
+		return len(a.TorrentFile) > 0 && len(a.TorrentFile) <= 8<<20
+	}
+	if len(a.TorrentFile) != 0 || strings.ContainsAny(a.Magnet, " \r\n\t") {
+		return false
+	}
+	scheme, _, ok := strings.Cut(a.Magnet, ":?")
+	if !ok || !strings.EqualFold(scheme, "magnet") {
+		return false
+	}
+	uri, err := url.Parse(a.Magnet)
+	if err != nil {
+		return false
+	}
+	params, err := url.ParseQuery(uri.RawQuery)
+	if err != nil {
+		return false
+	}
+	for _, xt := range params["xt"] {
+		if suffix, ok := strings.CutPrefix(xt, "urn:btih:"); ok && suffix != "" {
+			return true
+		}
+		if suffix, ok := strings.CutPrefix(xt, "urn:btmh:"); ok && suffix != "" {
+			return true
+		}
+	}
+	return false
+}
