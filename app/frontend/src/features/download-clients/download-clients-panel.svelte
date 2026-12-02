@@ -1,0 +1,127 @@
+<script lang="ts">
+  import type { Client } from '@connectrpc/connect'
+
+  import Button from '@/components/ui/actions/button/button.svelte'
+  import Add from '@/components/ui/data-display/icons/add.svelte'
+  import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
+  import Banner from '@/components/ui/feedback/banner/banner.svelte'
+  import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
+  import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
+  import Panel from '@/components/ui/layout/panel/panel.svelte'
+  import { ConnectionStatus } from '@/gen/armadarr/v1/download_clients_pb'
+  import type { DownloadClient, DownloadClientService, DownloadQueueService } from '@/gen/armadarr/v1/download_clients_pb'
+  import { WatchQueue } from '@/lib/client/watch-queue.svelte'
+
+  import ClientDialog from './client-dialog.svelte'
+  import type { ClientRowState } from './client-row.svelte'
+  import ClientRow from './client-row.svelte'
+  import { connectMessage } from './connect-message'
+
+  interface Props {
+    clients: Client<typeof DownloadClientService>
+    queue: Client<typeof DownloadQueueService>
+  }
+
+  const { clients, queue }: Props = $props()
+
+  const watched = $derived(new WatchQueue(queue))
+
+  let listed = $state.raw<readonly DownloadClient[]>()
+  let listFailure = $state<string>()
+  let editing = $state.raw<DownloadClient>()
+  let dialogOpen = $state(false)
+
+  const load = async () => {
+    try {
+      const response = await clients.listClients({})
+      listed = response.clients
+      listFailure = undefined
+    } catch (error) {
+      listFailure = connectMessage(error)
+    }
+  }
+
+  $effect(() => {
+    void load()
+  })
+
+  $effect(() => {
+    const controller = new AbortController()
+    void watched.watch(controller.signal)
+    return () => controller.abort()
+  })
+
+  const openDialog = (client?: DownloadClient) => {
+    editing = client
+    dialogOpen = true
+  }
+
+  const stateOf = (client: DownloadClient): ClientRowState => {
+    if (!client.enabled) {
+      return { label: 'Disabled', tone: 'idle' }
+    }
+    // A client the stream has not reported yet is still being connected, as one that was just saved.
+    const state = watched.queues.get(client.id)?.state
+    switch (state?.status) {
+      case ConnectionStatus.CONNECTED: {
+        return { label: 'Connected', tone: 'ok' }
+      }
+      case ConnectionStatus.UNREACHABLE: {
+        return { error: state.error, label: 'Unreachable', tone: 'wait' }
+      }
+      default: {
+        return { label: 'Connecting', tone: 'check' }
+      }
+    }
+  }
+</script>
+
+<Panel title="Download clients">
+  {#snippet actions()}
+    {#if listed === undefined || listed.length > 0}
+      <Button onclick={() => openDialog()} size="sm"><Add size="sm" />Add client</Button>
+    {/if}
+  {/snippet}
+  {#if listFailure !== undefined}
+    <div class="failure">
+      <Banner>
+        <p><b>Download clients could not be listed.</b></p>
+        <p>{listFailure}</p>
+      </Banner>
+      <span class="retry"><Button onclick={load}>Try again</Button></span>
+    </div>
+  {:else if listed === undefined}
+    <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
+  {:else if listed.length === 0}
+    <EmptyState title="No download client">
+      {#snippet icon()}<Monitor />{/snippet}
+      Armadarr reads downloads from qBittorrent. Add its WebUI address to see and manage the queue.
+      {#snippet action()}<Button onclick={() => openDialog()} variant="primary"><Add size="sm" />Add client</Button>{/snippet}
+    </EmptyState>
+  {:else}
+    <ul class="list">
+      {#each listed as client (client.id)}
+        <ClientRow {client} onedit={() => openDialog(client)} state={stateOf(client)} />
+      {/each}
+    </ul>
+  {/if}
+</Panel>
+
+<ClientDialog client={editing} {clients} onchange={load} bind:open={dialogOpen} />
+
+<style>
+  .list {
+    container-type: inline-size;
+  }
+
+  .failure,
+  .loading {
+    display: grid;
+    gap: var(--s-3);
+    padding: var(--s-5);
+  }
+
+  .retry {
+    justify-self: start;
+  }
+</style>
