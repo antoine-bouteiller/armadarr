@@ -6,6 +6,9 @@ connectrpc.com/connect/v2/connectgzip
 connectrpc.com/connect/v2/connecthttp
 connectrpc.com/connect/v2/connectproto
 connectrpc.com/connect/v2/internal/bufferpool
+# github.com/google/uuid v1.6.0
+## explicit
+github.com/google/uuid
 # github.com/jackc/pgpassfile v1.0.0
 ## explicit; go 1.12
 github.com/jackc/pgpassfile
