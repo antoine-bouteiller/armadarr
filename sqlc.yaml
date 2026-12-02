@@ -1,0 +1,13 @@
+version: '2'
+sql:
+  - engine: postgresql
+    schema: app/backend/internal/database/migrations
+    queries: app/backend/internal/core/downloadclients/queries.sql
+    gen:
+      go:
+        package: sqlc
+        out: app/backend/internal/core/downloadclients/internal/sqlc
+        sql_package: pgx/v5
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
