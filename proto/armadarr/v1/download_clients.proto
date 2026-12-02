@@ -1,0 +1,200 @@
+syntax = "proto3";
+
+package armadarr.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+// Manages the configured download clients.
+service DownloadClientService {
+  rpc ListClients(ListClientsRequest) returns (ListClientsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateClient(CreateClientRequest) returns (CreateClientResponse);
+  rpc UpdateClient(UpdateClientRequest) returns (UpdateClientResponse);
+  rpc DeleteClient(DeleteClientRequest) returns (DeleteClientResponse);
+}
+
+// Reads and acts on the downloads of the configured clients.
+service DownloadQueueService {
+  rpc GetQueue(GetQueueRequest) returns (GetQueueResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc WatchQueue(WatchQueueRequest) returns (stream WatchQueueResponse);
+  rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc PauseDownloads(PauseDownloadsRequest) returns (PauseDownloadsResponse);
+  rpc ResumeDownloads(ResumeDownloadsRequest) returns (ResumeDownloadsResponse);
+  rpc DeleteDownloads(DeleteDownloadsRequest) returns (DeleteDownloadsResponse);
+  rpc AddDownload(AddDownloadRequest) returns (AddDownloadResponse);
+}
+
+message DownloadClient {
+  string id = 1;
+  string name = 2;
+  bool enabled = 3;
+  oneof settings {
+    QbittorrentSettings qbittorrent = 10;
+  }
+}
+
+message QbittorrentSettings {
+  string url = 1;
+  string username = 2;
+  optional string password = 3; // write-only: never set in responses
+  bool has_password = 4; // read-only: ignored in requests
+}
+
+enum DownloadStatus {
+  DOWNLOAD_STATUS_UNSPECIFIED = 0;
+  DOWNLOAD_STATUS_QUEUED = 1;
+  DOWNLOAD_STATUS_DOWNLOADING = 2;
+  DOWNLOAD_STATUS_STALLED = 3;
+  DOWNLOAD_STATUS_PAUSED = 4;
+  DOWNLOAD_STATUS_CHECKING = 5;
+  DOWNLOAD_STATUS_COMPLETED = 6;
+  DOWNLOAD_STATUS_FAILED = 7;
+  DOWNLOAD_STATUS_UNKNOWN = 8;
+}
+
+enum ConnectionStatus {
+  CONNECTION_STATUS_UNSPECIFIED = 0;
+  CONNECTION_STATUS_CONNECTING = 1;
+  CONNECTION_STATUS_CONNECTED = 2;
+  CONNECTION_STATUS_UNREACHABLE = 3;
+}
+
+message DownloadItem {
+  string id = 1;
+  string name = 2;
+  string category = 3; // "" when none
+  DownloadStatus status = 4;
+  string message = 5; // client-reported error, "" when none
+  double progress = 6; // 0..1
+  int64 size_bytes = 7;
+  int64 remaining_bytes = 8;
+  int64 download_speed = 9; // bytes per second
+  google.protobuf.Duration eta = 10; // zero when the client reports none
+  string content_path = 11;
+  google.protobuf.Timestamp added_at = 12;
+}
+
+message ClientState {
+  ConnectionStatus status = 1;
+  string error = 2;
+}
+
+message ClientQueue {
+  string client_id = 1;
+  ClientState state = 2;
+  repeated DownloadItem items = 3;
+}
+
+message QueueSnapshot {
+  repeated ClientQueue queues = 1;
+}
+
+message ItemsChanged {
+  string client_id = 1;
+  repeated DownloadItem upserted = 2;
+  repeated string removed = 3;
+}
+
+message ClientStateChanged {
+  string client_id = 1;
+  ClientState state = 2;
+}
+
+message ClientRemoved {
+  string client_id = 1;
+}
+
+message Resync {}
+
+message ListClientsRequest {}
+
+message ListClientsResponse {
+  repeated DownloadClient clients = 1;
+}
+
+message CreateClientRequest {
+  DownloadClient client = 1;
+}
+
+message CreateClientResponse {
+  DownloadClient client = 1;
+}
+
+message UpdateClientRequest {
+  DownloadClient client = 1; // identified by client.id
+}
+
+message UpdateClientResponse {
+  DownloadClient client = 1;
+}
+
+message DeleteClientRequest {
+  string client_id = 1;
+}
+
+message DeleteClientResponse {}
+
+message GetQueueRequest {}
+
+message GetQueueResponse {
+  repeated ClientQueue queues = 1;
+}
+
+message WatchQueueRequest {}
+
+message WatchQueueResponse {
+  oneof event {
+    QueueSnapshot snapshot = 1;
+    ItemsChanged items_changed = 2;
+    ClientStateChanged client_state_changed = 3;
+    ClientRemoved client_removed = 4;
+    Resync resync = 5;
+  }
+}
+
+message ListCategoriesRequest {
+  string client_id = 1;
+}
+
+message ListCategoriesResponse {
+  repeated string categories = 1;
+}
+
+message PauseDownloadsRequest {
+  string client_id = 1;
+  repeated string item_ids = 2;
+}
+
+message PauseDownloadsResponse {}
+
+message ResumeDownloadsRequest {
+  string client_id = 1;
+  repeated string item_ids = 2;
+}
+
+message ResumeDownloadsResponse {}
+
+message DeleteDownloadsRequest {
+  string client_id = 1;
+  repeated string item_ids = 2;
+  bool delete_files = 3;
+}
+
+message DeleteDownloadsResponse {}
+
+message AddDownloadRequest {
+  string client_id = 1;
+  oneof source {
+    string magnet_uri = 2;
+    bytes torrent_file = 3;
+  }
+  string category = 4; // "" for none
+}
+
+message AddDownloadResponse {}
