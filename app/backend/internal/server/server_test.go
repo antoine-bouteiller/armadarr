@@ -1,6 +1,7 @@
 package server_test
 
 import (
+	"context"
 	"io"
 	"io/fs"
 	"net/http"
@@ -9,7 +10,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/auth"
 	armadarrv1 "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
@@ -87,30 +89,34 @@ func TestDoesNotListClientDirectories(t *testing.T) {
 
 func TestAnswersHealthCheckThroughContract(t *testing.T) {
 	srv := newServer(t)
-	client := armadarrv1connect.NewHealthServiceClient(srv.Client(), srv.URL+"/api")
+	client := armadarrv1connect.NewHealthServiceClient(connect.NewClient(connecthttp.NewTransport(srv.Client(), srv.URL+"/api")))
 
-	res, err := client.Check(t.Context(), connect.NewRequest(&armadarrv1.CheckRequest{}))
+	res, err := client.Check(t.Context(), &armadarrv1.CheckRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if got := res.Msg.GetStatus(); got != armadarrv1.Status_STATUS_OK {
+	if got := res.GetStatus(); got != armadarrv1.Status_STATUS_OK {
 		t.Fatalf("status = %v, want STATUS_OK", got)
 	}
 }
 
 func TestSurfacesMountSelectedServices(t *testing.T) {
-	const (
-		testPath     = "/armadarr.v1.TestService/"
-		mismatchPath = "/armadarr.v1.PrivateService/"
-	)
-	privateRPC := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusNoContent)
+	// The second shares a public service's name as a prefix.
+	procedures := []string{"/armadarr.v1.TestService/Read", "/" + armadarrv1connect.HealthServiceName + "Admin/Read"}
+	services := append(builtinServices(), func(s *connect.Server) {
+		for _, procedure := range procedures {
+			s.Register(connect.Method{
+				Spec: connect.Spec{Procedure: procedure},
+				Handler: func(_ context.Context, _ connect.Spec, stream connect.ServerStream) error {
+					if err := stream.Receive(&armadarrv1.CheckRequest{}); err != nil {
+						return err
+					}
+					return stream.Send(&armadarrv1.CheckResponse{})
+				},
+			})
+		}
 	})
-	services := append(builtinServices(),
-		server.Service{Name: "armadarr.v1.TestService", Path: testPath, Handler: privateRPC},
-		server.Service{Name: armadarrv1connect.HealthServiceName, Path: mismatchPath, Handler: privateRPC},
-	)
 	for _, tc := range []struct {
 		name    string
 		mount   func(client fs.FS, v auth.Verifier, services []server.Service) http.Handler
@@ -118,7 +124,7 @@ func TestSurfacesMountSelectedServices(t *testing.T) {
 		status  int
 	}{
 		{"public", server.Public, armadarrv1.Surface_SURFACE_PUBLIC, http.StatusNotFound},
-		{"private", server.Private, armadarrv1.Surface_SURFACE_PRIVATE, http.StatusNoContent},
+		{"private", server.Private, armadarrv1.Surface_SURFACE_PRIVATE, http.StatusOK},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			verifier, login, token := auth.Dev(), "dev", ""
@@ -127,39 +133,41 @@ func TestSurfacesMountSelectedServices(t *testing.T) {
 				verifier, login = access, "ana@example.com"
 				token = accessToken(t, fixture.key, "current", "RS256", fixture.claims())
 			}
-			assertion := func(headers http.Header) {
+			assertion := func(set func(key, value string)) {
 				if token != "" {
-					headers.Set("Cf-Access-Jwt-Assertion", token)
+					set("Cf-Access-Jwt-Assertion", token)
 				}
 			}
 			handler := tc.mount(fstest.MapFS{}, verifier, services)
-			for _, path := range []string{testPath, mismatchPath} {
-				req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api"+path+"Read", http.NoBody)
-				assertion(req.Header)
+			for _, procedure := range procedures {
+				req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api"+procedure, strings.NewReader("{}"))
+				req.Header.Set("Content-Type", "application/json")
+				assertion(req.Header.Set)
 				recorder := httptest.NewRecorder()
 				handler.ServeHTTP(recorder, req)
 				if recorder.Code != tc.status {
-					t.Errorf("GET %s status = %d, want %d", req.URL.Path, recorder.Code, tc.status)
+					t.Errorf("POST %s status = %d, want %d", req.URL.Path, recorder.Code, tc.status)
 				}
 			}
 			srv := httptest.NewServer(handler)
 			t.Cleanup(srv.Close)
 			base := srv.URL + "/api"
-			health := armadarrv1connect.NewHealthServiceClient(srv.Client(), base)
-			healthReq := connect.NewRequest(&armadarrv1.CheckRequest{})
-			assertion(healthReq.Header())
-			if res, err := health.Check(t.Context(), healthReq); err != nil || res.Msg.GetStatus() != armadarrv1.Status_STATUS_OK {
+			client := connect.NewClient(connecthttp.NewTransport(srv.Client(), base))
+			health := armadarrv1connect.NewHealthServiceClient(client)
+			healthCtx, healthInfo := connect.NewClientContext(t.Context())
+			assertion(healthInfo.RequestHeader().Set)
+			if res, err := health.Check(healthCtx, &armadarrv1.CheckRequest{}); err != nil || res.GetStatus() != armadarrv1.Status_STATUS_OK {
 				t.Errorf("Check = %v, %v, want STATUS_OK", res, err)
 			}
-			session := armadarrv1connect.NewSessionServiceClient(srv.Client(), base)
-			sessionReq := connect.NewRequest(&armadarrv1.GetSessionRequest{})
-			assertion(sessionReq.Header())
-			res, err := session.GetSession(t.Context(), sessionReq)
+			session := armadarrv1connect.NewSessionServiceClient(client)
+			sessionCtx, sessionInfo := connect.NewClientContext(t.Context())
+			assertion(sessionInfo.RequestHeader().Set)
+			res, err := session.GetSession(sessionCtx, &armadarrv1.GetSessionRequest{})
 			if err != nil {
 				t.Fatal(err)
 			}
-			if res.Msg.GetSurface() != tc.surface || res.Msg.GetLogin() != login {
-				t.Errorf("GetSession = %v, want %s and %s", res.Msg, tc.surface, login)
+			if res.GetSurface() != tc.surface || res.GetLogin() != login {
+				t.Errorf("GetSession = %v, want %s and %s", res, tc.surface, login)
 			}
 		})
 	}

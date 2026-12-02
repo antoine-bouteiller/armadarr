@@ -14,7 +14,8 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 	armadarrv1 "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
@@ -88,8 +89,9 @@ func TestServesHealthOnInheritedPrivateSocket(t *testing.T) {
 	}}
 	t.Cleanup(transport.CloseIdleConnections)
 	httpClient := &http.Client{Transport: transport}
-	health := armadarrv1connect.NewHealthServiceClient(httpClient, "http://armadarr.home/api")
-	session := armadarrv1connect.NewSessionServiceClient(httpClient, "http://armadarr.home/api")
+	client := connect.NewClient(connecthttp.NewTransport(httpClient, "http://armadarr.home/api"))
+	health := armadarrv1connect.NewHealthServiceClient(client)
+	session := armadarrv1connect.NewSessionServiceClient(client)
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	fail := func(what string, err error) {
@@ -98,25 +100,25 @@ func TestServesHealthOnInheritedPrivateSocket(t *testing.T) {
 		t.Fatalf("%s over inherited socket: %v (process: %v)\n%s", what, err, exitErr, &logs)
 	}
 	// Caddy has already admitted the owner, and may omit X-Forwarded-For.
-	checkReq := connect.NewRequest(&armadarrv1.CheckRequest{})
-	checkReq.Header().Set("Tailscale-User", "Ana@Example.com")
-	res, err := health.Check(ctx, checkReq)
+	checkCtx, checkInfo := connect.NewClientContext(ctx)
+	checkInfo.RequestHeader().Set("Tailscale-User", "Ana@Example.com")
+	res, err := health.Check(checkCtx, &armadarrv1.CheckRequest{})
 	if err != nil {
 		fail("Check", err)
 	}
-	if res.Msg.GetStatus() != armadarrv1.Status_STATUS_OK {
-		t.Fatalf("Check = %v, want STATUS_OK", res.Msg)
+	if res.GetStatus() != armadarrv1.Status_STATUS_OK {
+		t.Fatalf("Check = %v, want STATUS_OK", res)
 	}
-	sessionReq := connect.NewRequest(&armadarrv1.GetSessionRequest{})
-	sessionReq.Header().Set("Tailscale-User", "Ana@Example.com")
-	got, err := session.GetSession(ctx, sessionReq)
+	sessionCtx, sessionInfo := connect.NewClientContext(ctx)
+	sessionInfo.RequestHeader().Set("Tailscale-User", "Ana@Example.com")
+	got, err := session.GetSession(sessionCtx, &armadarrv1.GetSessionRequest{})
 	if err != nil {
 		fail("GetSession", err)
 	}
-	if got.Msg.GetSurface() != armadarrv1.Surface_SURFACE_PRIVATE || got.Msg.GetLogin() != "Ana@Example.com" {
-		t.Fatalf("GetSession = %v, want private and the full login", got.Msg)
+	if got.GetSurface() != armadarrv1.Surface_SURFACE_PRIVATE || got.GetLogin() != "Ana@Example.com" {
+		t.Fatalf("GetSession = %v, want private and the full login", got)
 	}
-	_, err = health.Check(ctx, connect.NewRequest(&armadarrv1.CheckRequest{}))
+	_, err = health.Check(ctx, &armadarrv1.CheckRequest{})
 	if connect.CodeOf(err) != connect.CodeUnauthenticated {
 		t.Fatalf("Check without Tailscale-User error = %v, want unauthenticated", err)
 	}

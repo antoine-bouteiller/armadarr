@@ -310,7 +310,7 @@ func Private(client fs.FS, v auth.Verifier, services []Service) http.Handler
   (`[KD-6]`).~~
 - `/api/` routes to the Connect handlers mounted on that listener. A feature's handler joins the
   service list that `app/backend/cmd/armadarr` passes to both when the feature lands (`[KD-6]`).
-  `docs/authentication.spec.md` `[CT-1]` and `[CT-2]` decide which listener mounts it and how each
+  `docs/authentication.spec.md` `[CT-1]` and `[CT-2.1]` decide which listener mounts it and how each
   authenticates.
 - ~~Any other path serves the file of that name from `client`, `/` serves `index.html`, and a
   directory or a missing file answers 404.~~

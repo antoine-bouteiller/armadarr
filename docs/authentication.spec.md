@@ -1,6 +1,6 @@
 ---
 title: Authentication
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-11-30
 module:
@@ -120,7 +120,7 @@ Kind: boundary · Anchor: `app/backend/internal/server/server.go#Public`, `app/b
 - A streaming RPC is authenticated when it starts. Revoking access or letting a token expire
   does not end a stream already open.
 
-### [CT-2] Auth package
+### ~~[CT-2] Auth package~~
 
 Kind: api · Anchor: `app/backend/internal/auth/auth.go#Require`, `app/backend/internal/server/server.go#Service`
 
@@ -171,6 +171,60 @@ var publicServices = []string{armadarrv1connect.HealthServiceName, armadarrv1con
 `app/backend/cmd/armadarr` builds one `[]server.Service` from every feature and passes it to
 both. A feature therefore never chooses its listener. Exposing a service publicly is a change to
 `publicServices`.
+
+`auth` reads no database. A feature that needs a `users` row maps `Identity.Login` to it through
+the users domain.
+
+### [CT-2.1] Auth package
+
+Kind: api · Anchor: `app/backend/internal/auth/auth.go#Require`, `app/backend/internal/server/server.go#Service`
+
+```go
+// app/backend/internal/auth/auth.go
+type Surface int
+
+const (
+	Public Surface = iota + 1
+	Private
+)
+
+type Identity struct {
+	Surface Surface
+	Login   string
+}
+
+// Verifier returns the caller's login or an error naming why the request is refused.
+type Verifier interface {
+	Verify(r *http.Request) (login string, err error)
+}
+
+// Require answers 401 when v refuses r, and otherwise calls next with the identity in the context.
+func Require(s Surface, v Verifier, next http.Handler) http.Handler
+
+func FromContext(ctx context.Context) (Identity, bool)
+
+func NewAccess(cfg config.Access, client *http.Client) Verifier // [CT-3]
+func NewCaddy(host string) Verifier                             // [CT-4.2]
+func Dev() Verifier                                             // admits every request as "dev"
+
+// app/backend/internal/server/server.go
+// Service registers a Connect service's handlers, such as armadarrv1connect.RegisterHealthServiceHandler.
+type Service func(*connect.Server)
+
+// Public mounts only the procedures under a name in publicServices and ignores the others.
+func Public(client fs.FS, v auth.Verifier, services []Service) http.Handler
+
+// Private mounts every procedure.
+func Private(client fs.FS, v auth.Verifier, services []Service) http.Handler
+
+var publicServices = []string{armadarrv1connect.HealthServiceName, armadarrv1connect.SessionServiceName}
+```
+
+`app/backend/cmd/armadarr` builds one `[]server.Service` from every feature and passes it to
+both. A feature therefore never chooses its listener. Exposing a service publicly is a change to
+`publicServices`. `Public` filters on each procedure's path, `/<service name>/<method>`, so a
+`Service` that registers several services exposes only the public ones, and a service whose name
+extends a public one, such as `armadarr.v1.HealthServiceAdmin`, stays private.
 
 `auth` reads no database. A feature that needs a `users` row maps `Identity.Login` to it through
 the users domain.

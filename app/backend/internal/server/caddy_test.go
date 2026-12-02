@@ -6,7 +6,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/auth"
 	armadarrv1 "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
@@ -23,15 +24,15 @@ func TestCaddyAdmitsOneTailscaleUserOnAdminHost(t *testing.T) {
 		handler.ServeHTTP(w, r)
 	}))
 	t.Cleanup(srv.Close)
-	client := armadarrv1connect.NewSessionServiceClient(srv.Client(), srv.URL+"/api")
-	req := connect.NewRequest(&armadarrv1.GetSessionRequest{})
-	req.Header().Set("Tailscale-User", " Ana@Example.com ") // No X-Forwarded-For: it is only for logs.
-	res, err := client.GetSession(t.Context(), req)
+	client := armadarrv1connect.NewSessionServiceClient(connect.NewClient(connecthttp.NewTransport(srv.Client(), srv.URL+"/api")))
+	ctx, info := connect.NewClientContext(t.Context())
+	info.RequestHeader().Set("Tailscale-User", " Ana@Example.com ") // No X-Forwarded-For: it is only for logs.
+	res, err := client.GetSession(ctx, &armadarrv1.GetSessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.GetSurface() != armadarrv1.Surface_SURFACE_PRIVATE || res.Msg.GetLogin() != "Ana@Example.com" {
-		t.Fatalf("GetSession = %v, want private and the full login", res.Msg)
+	if res.GetSurface() != armadarrv1.Surface_SURFACE_PRIVATE || res.GetLogin() != "Ana@Example.com" {
+		t.Fatalf("GetSession = %v, want private and the full login", res)
 	}
 }
 

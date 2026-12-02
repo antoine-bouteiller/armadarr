@@ -1,8 +1,11 @@
-# connectrpc.com/connect v1.21.1
+# connectrpc.com/connect/v2 v2.0.2
 ## explicit; go 1.26.0
-connectrpc.com/connect
-connectrpc.com/connect/cmd/protoc-gen-connect-go
-connectrpc.com/connect/internal/gen/connectext/grpc/status/v1
+connectrpc.com/connect/v2
+connectrpc.com/connect/v2/cmd/protoc-gen-connect-go
+connectrpc.com/connect/v2/connectgzip
+connectrpc.com/connect/v2/connecthttp
+connectrpc.com/connect/v2/connectproto
+connectrpc.com/connect/v2/internal/bufferpool
 # github.com/jackc/pgpassfile v1.0.0
 ## explicit; go 1.12
 github.com/jackc/pgpassfile

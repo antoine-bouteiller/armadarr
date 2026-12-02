@@ -20,7 +20,8 @@ import (
 	"testing"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 	armadarrv1 "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
@@ -109,10 +110,10 @@ func TestMemoryChild(t *testing.T) {
 	}()
 
 	base := "http://" + address
-	health := armadarrv1connect.NewHealthServiceClient(http.DefaultClient, base+"/api")
+	health := armadarrv1connect.NewHealthServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, base+"/api")))
 	waitHealthy(t, health, done)
 	for range 200 {
-		if _, err := health.Check(ctx, connect.NewRequest(&armadarrv1.CheckRequest{})); err != nil {
+		if _, err := health.Check(ctx, &armadarrv1.CheckRequest{}); err != nil {
 			t.Fatal(err)
 		}
 		getPage(t, base+"/")
@@ -157,7 +158,7 @@ func waitHealthy(t *testing.T, health armadarrv1connect.HealthServiceClient, don
 			t.Fatalf("server stopped: %v", err)
 		default:
 		}
-		_, err := health.Check(t.Context(), connect.NewRequest(&armadarrv1.CheckRequest{}))
+		_, err := health.Check(t.Context(), &armadarrv1.CheckRequest{})
 		if err == nil {
 			return
 		}

@@ -17,7 +17,8 @@ import (
 	"testing/fstest"
 	"time"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/auth"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/config"
@@ -116,15 +117,15 @@ func accessToken(t *testing.T, key *rsa.PrivateKey, kid, alg string, claims map[
 
 func requirePublicSession(t *testing.T, srv *httptest.Server, token string) {
 	t.Helper()
-	client := armadarrv1connect.NewSessionServiceClient(srv.Client(), srv.URL+"/api")
-	req := connect.NewRequest(&armadarrv1.GetSessionRequest{})
-	req.Header().Set("Cf-Access-Jwt-Assertion", token)
-	res, err := client.GetSession(t.Context(), req)
+	client := armadarrv1connect.NewSessionServiceClient(connect.NewClient(connecthttp.NewTransport(srv.Client(), srv.URL+"/api")))
+	ctx, info := connect.NewClientContext(t.Context())
+	info.RequestHeader().Set("Cf-Access-Jwt-Assertion", token)
+	res, err := client.GetSession(ctx, &armadarrv1.GetSessionRequest{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if res.Msg.GetSurface() != armadarrv1.Surface_SURFACE_PUBLIC || res.Msg.GetLogin() != "ana@example.com" {
-		t.Fatalf("GetSession = %v, want public and ana@example.com", res.Msg)
+	if res.GetSurface() != armadarrv1.Surface_SURFACE_PUBLIC || res.GetLogin() != "ana@example.com" {
+		t.Fatalf("GetSession = %v, want public and ana@example.com", res)
 	}
 }
 

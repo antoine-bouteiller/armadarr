@@ -3,7 +3,7 @@ package server
 import (
 	"context"
 
-	"connectrpc.com/connect"
+	"connectrpc.com/connect/v2"
 
 	armadarrv1 "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
@@ -11,12 +11,11 @@ import (
 
 // HealthService returns the built-in health handler.
 func HealthService() Service {
-	p, h := armadarrv1connect.NewHealthServiceHandler(healthServer{})
-	return Service{Name: armadarrv1connect.HealthServiceName, Path: p, Handler: h}
+	return func(s *connect.Server) { armadarrv1connect.RegisterHealthServiceHandler(s, healthServer{}) }
 }
 
 type healthServer struct{}
 
-func (healthServer) Check(context.Context, *connect.Request[armadarrv1.CheckRequest]) (*connect.Response[armadarrv1.CheckResponse], error) {
-	return connect.NewResponse(&armadarrv1.CheckResponse{Status: armadarrv1.Status_STATUS_OK}), nil
+func (healthServer) Check(context.Context, *armadarrv1.CheckRequest) (*armadarrv1.CheckResponse, error) {
+	return &armadarrv1.CheckResponse{Status: armadarrv1.Status_STATUS_OK}, nil
 }

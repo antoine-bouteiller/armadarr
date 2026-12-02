@@ -11,6 +11,9 @@ import (
 	"testing/fstest"
 	"time"
 
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
+
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/config"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
@@ -41,7 +44,7 @@ func start(t *testing.T, db config.Postgres) *started {
 	ctx, cancel := context.WithCancel(t.Context())
 	s := &started{
 		listeners: []string{dev, public},
-		health:    armadarrv1connect.NewHealthServiceClient(http.DefaultClient, "http://"+dev+"/api"),
+		health:    armadarrv1connect.NewHealthServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, "http://"+dev+"/api"))),
 		done:      make(chan error, 1),
 	}
 	go func() { s.done <- run(ctx, func(key string) string { return vars[key] }) }()

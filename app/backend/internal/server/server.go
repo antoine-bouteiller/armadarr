@@ -8,38 +8,47 @@ import (
 	"slices"
 	"strings"
 
+	"connectrpc.com/connect/v2"
+	"connectrpc.com/connect/v2/connecthttp"
+
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/auth"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
 )
 
-// Service is a Connect service offered for mounting.
-type Service struct {
-	Name    string // Fully qualified service name, not a request path.
-	Path    string
-	Handler http.Handler
-}
+// Service registers a Connect service's handlers.
+type Service func(*connect.Server)
 
 var publicServices = []string{armadarrv1connect.HealthServiceName, armadarrv1connect.SessionServiceName}
 
 // Public serves only the services explicitly made public, and the client.
 func Public(client fs.FS, v auth.Verifier, services []Service) http.Handler {
 	api := http.NewServeMux()
-	for _, service := range services {
-		// A public name must not authorize a different service's path.
-		if slices.Contains(publicServices, service.Name) && service.Path == "/"+service.Name+"/" {
-			api.Handle(service.Path, service.Handler)
-		}
-	}
+	connecthttp.Mount(publicMux{api}, rpcServer(services))
 	return auth.Require(auth.Public, v, surfaceHandler(client, api))
+}
+
+// publicMux drops every route outside publicServices, whichever service registered it.
+type publicMux struct{ *http.ServeMux }
+
+func (m publicMux) Handle(pattern string, handler http.Handler) {
+	if slices.ContainsFunc(publicServices, func(name string) bool { return strings.HasPrefix(pattern, "/"+name+"/") }) {
+		m.ServeMux.Handle(pattern, handler)
+	}
 }
 
 // Private serves every service, and the client.
 func Private(client fs.FS, v auth.Verifier, services []Service) http.Handler {
 	api := http.NewServeMux()
-	for _, service := range services {
-		api.Handle(service.Path, service.Handler)
-	}
+	connecthttp.Mount(api, rpcServer(services))
 	return auth.Require(auth.Private, v, surfaceHandler(client, api))
+}
+
+func rpcServer(services []Service) *connect.Server {
+	server := connect.NewServer()
+	for _, register := range services {
+		register(server)
+	}
+	return server
 }
 
 func surfaceHandler(client fs.FS, api http.Handler) http.Handler {
