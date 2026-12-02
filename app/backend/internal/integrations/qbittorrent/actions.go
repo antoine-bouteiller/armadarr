@@ -1,0 +1,202 @@
+package qbittorrent
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"mime/multipart"
+	"net/http"
+	"net/url"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// apiVersion is a WebAPI version such as 2.11.0.
+type apiVersion struct{ major, minor int }
+
+// stopsAndStarts reports whether the version renamed pause and resume to stop and start
+// (WebAPI 2.11.0, qBittorrent 5.0).
+func (v apiVersion) stopsAndStarts() bool { return v.major > 2 || (v.major == 2 && v.minor >= 11) }
+
+func parseVersion(s string) (apiVersion, error) {
+	parts := strings.Split(strings.TrimSpace(s), ".")
+	if len(parts) < 2 {
+		return apiVersion{}, errors.New("malformed WebAPI version")
+	}
+
+	major, err1 := strconv.Atoi(parts[0])
+	minor, err2 := strconv.Atoi(parts[1])
+
+	if err1 != nil || err2 != nil || major < 0 || minor < 0 {
+		return apiVersion{}, errors.New("malformed WebAPI version")
+	}
+
+	return apiVersion{major, minor}, nil
+}
+
+// webAPIVersion reads the version once per client and keeps it. A failure is not cached.
+func (c *Client) webAPIVersion(ctx context.Context) (apiVersion, error) {
+	c.versionMu.Lock()
+	defer c.versionMu.Unlock()
+
+	if c.version != nil {
+		return *c.version, nil
+	}
+
+	text, err := c.text(ctx, request{method: http.MethodGet, path: "app/webapiVersion"})
+	if err != nil {
+		return apiVersion{}, err
+	}
+
+	v, err := parseVersion(text)
+	if err != nil {
+		return apiVersion{}, &Error{Reason: InvalidResponse, Err: err}
+	}
+
+	c.version = &v
+
+	return v, nil
+}
+
+// Pause stops the torrents named by hashes. The caller guarantees each one is a plain info-hash:
+// qBittorrent reads "|" as a separator and "all" as every torrent.
+func (c *Client) Pause(ctx context.Context, hashes []string) error {
+	v, err := c.webAPIVersion(ctx)
+	if err != nil {
+		return err
+	}
+
+	path := "torrents/pause"
+	if v.stopsAndStarts() {
+		path = "torrents/stop"
+	}
+
+	return c.postHashes(ctx, path, hashes, nil)
+}
+
+// Resume starts the torrents named by hashes, under the same caller guarantee as Pause.
+func (c *Client) Resume(ctx context.Context, hashes []string) error {
+	v, err := c.webAPIVersion(ctx)
+	if err != nil {
+		return err
+	}
+
+	path := "torrents/resume"
+	if v.stopsAndStarts() {
+		path = "torrents/start"
+	}
+
+	return c.postHashes(ctx, path, hashes, nil)
+}
+
+// Delete removes the torrents named by hashes, and their files when deleteFiles is set, under
+// the same caller guarantee as Pause.
+func (c *Client) Delete(ctx context.Context, hashes []string, deleteFiles bool) error {
+	return c.postHashes(ctx, "torrents/delete", hashes, url.Values{"deleteFiles": {strconv.FormatBool(deleteFiles)}})
+}
+
+func (c *Client) postHashes(ctx context.Context, path string, hashes []string, extra url.Values) error {
+	form := url.Values{"hashes": {strings.Join(hashes, "|")}}
+	for k, v := range extra {
+		form[k] = v
+	}
+
+	_, err := c.text(ctx, request{
+		method:      http.MethodPost,
+		path:        path,
+		body:        []byte(form.Encode()),
+		contentType: "application/x-www-form-urlencoded",
+	})
+
+	return err
+}
+
+// Add sends one torrent, as a magnet link or as the bytes of a .torrent file.
+func (c *Client) Add(ctx context.Context, a Addition) error {
+	var buf bytes.Buffer
+
+	w := multipart.NewWriter(&buf)
+
+	if a.Magnet != "" {
+		if err := w.WriteField("urls", a.Magnet); err != nil {
+			return &Error{Reason: Unreachable, Err: errors.New("encode request")}
+		}
+	} else {
+		part, err := w.CreateFormFile("torrents", "upload.torrent")
+		if err != nil {
+			return &Error{Reason: Unreachable, Err: errors.New("encode request")}
+		}
+
+		if _, err := part.Write(a.TorrentFile); err != nil {
+			return &Error{Reason: Unreachable, Err: errors.New("encode request")}
+		}
+	}
+
+	if a.Category != "" {
+		if err := w.WriteField("category", a.Category); err != nil {
+			return &Error{Reason: Unreachable, Err: errors.New("encode request")}
+		}
+	}
+
+	if err := w.Close(); err != nil {
+		return &Error{Reason: Unreachable, Err: errors.New("encode request")}
+	}
+
+	resp, err := c.do(ctx, request{
+		method:      http.MethodPost,
+		path:        "torrents/add",
+		body:        buf.Bytes(),
+		contentType: w.FormDataContentType(),
+	})
+	if err != nil {
+		return err
+	}
+	defer closeBody(resp)
+
+	switch resp.StatusCode {
+	case http.StatusUnsupportedMediaType, http.StatusConflict:
+		return &Error{Reason: Rejected, Err: fmt.Errorf("torrent refused with status %d", resp.StatusCode)}
+	case http.StatusOK:
+		// Before WebAPI 2.14.0 a refusal is a 200 whose body is "Fails.".
+		b, err := io.ReadAll(io.LimitReader(resp.Body, maxDrainBytes))
+		if err != nil {
+			return &Error{Reason: Unreachable, Err: unwrapURL(err)}
+		}
+
+		if strings.TrimSpace(string(b)) == "Fails." {
+			return &Error{Reason: Rejected, Err: errors.New("torrent refused")}
+		}
+
+		return nil
+	case http.StatusAccepted:
+		return nil
+	default:
+		return unexpectedStatus(resp)
+	}
+}
+
+// Categories returns the category names, sorted.
+func (c *Client) Categories(ctx context.Context) ([]string, error) {
+	text, err := c.text(ctx, request{method: http.MethodGet, path: "torrents/categories"})
+	if err != nil {
+		return nil, err
+	}
+
+	var byName map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(text), &byName); err != nil {
+		return nil, &Error{Reason: InvalidResponse, Err: errors.New("decode categories response")}
+	}
+
+	names := make([]string, 0, len(byName))
+	for name := range byName {
+		names = append(names, name)
+	}
+
+	slices.Sort(names)
+
+	return names, nil
+}
