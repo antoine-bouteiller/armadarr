@@ -1,0 +1,112 @@
+<script lang="ts">
+  import { page } from '$app/state'
+  import type { Component, Snippet } from 'svelte'
+
+  import { isCurrentPath } from '@/components/navigation/current-path'
+  import type { IconProps } from '@/components/ui/data-display/icons/icon-types'
+  import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
+
+  import { settingsAreas } from './areas'
+
+  // Kept out of areas.ts, which the index route's load reads, so that file stays plain data.
+  const icons = new Map<string, Component<IconProps>>([['/settings/download-clients', Monitor]])
+
+  const { children }: { children: Snippet } = $props()
+</script>
+
+<header class="head">
+  <h1>Settings</h1>
+  <p>Changes apply at once, without a restart.</p>
+</header>
+<div class="settings">
+  <nav aria-label="Settings" class="menu">
+    {#each settingsAreas as area (area.href)}
+      {@const Icon = icons.get(area.href)}
+      <a aria-current={isCurrentPath(page.url.pathname, area.href) ? 'page' : undefined} href={area.href}>
+        {#if Icon}<Icon size="sm" />{/if}
+        {area.label}
+      </a>
+    {/each}
+  </nav>
+  <div class="area">{@render children()}</div>
+</div>
+
+<style>
+  .head {
+    margin-bottom: var(--s-6);
+  }
+
+  h1 {
+    font: var(--t-title1);
+    letter-spacing: var(--t-title1-track);
+  }
+
+  .head p {
+    margin-top: var(--s-1);
+    color: var(--text-muted);
+  }
+
+  .settings {
+    display: grid;
+    grid-template-columns: 200px minmax(0, 1fr);
+    gap: var(--s-6);
+    align-items: start;
+  }
+
+  .menu {
+    position: sticky;
+    top: calc(var(--shell-top-inset, 0px) + var(--s-6));
+    display: grid;
+    gap: 2px;
+  }
+
+  .menu a {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    height: 34px;
+    padding: 0 var(--s-3);
+    border-radius: var(--r-btn);
+    color: var(--text-muted);
+    font: var(--t-subhead);
+    transition:
+      background-color var(--dur-fast),
+      color var(--dur-fast);
+  }
+
+  .menu a:hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+
+  .menu a[aria-current='page'] {
+    background: var(--surface-1);
+    color: var(--text);
+    box-shadow: var(--shadow-card);
+  }
+
+  .menu a[aria-current='page'] :global(svg) {
+    color: var(--accent-text);
+  }
+
+  .area {
+    min-width: 0;
+  }
+
+  @media (max-width: 860px) {
+    h1 {
+      font: var(--t-title2);
+      letter-spacing: var(--t-title2-track);
+    }
+
+    .settings {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .menu {
+      position: static;
+      display: flex;
+      flex-wrap: wrap;
+    }
+  }
+</style>

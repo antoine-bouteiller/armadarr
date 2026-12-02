@@ -1,0 +1,202 @@
+<script lang="ts">
+  import { create } from '@bufbuild/protobuf'
+  import type { Client } from '@connectrpc/connect'
+
+  import Button from '@/components/ui/actions/button/button.svelte'
+  import Trash from '@/components/ui/data-display/icons/trash.svelte'
+  import CheckRow from '@/components/ui/forms/check-row/check-row.svelte'
+  import TextField from '@/components/ui/forms/text-field/text-field.svelte'
+  import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
+  import { DownloadClientSchema, QbittorrentSettingsSchema } from '@/gen/armadarr/v1/download_clients_pb'
+  import type { DownloadClient, DownloadClientService } from '@/gen/armadarr/v1/download_clients_pb'
+
+  import { connectMessage } from './connect-message'
+
+  interface Props {
+    /** The client to edit, or none to add one. */
+    client?: DownloadClient
+    clients: Client<typeof DownloadClientService>
+    /** Called after a client was added, changed or deleted. */
+    onchange: () => void
+    open?: boolean
+  }
+
+  let { client, clients, onchange, open = $bindable(false) }: Props = $props()
+
+  let name = $state('')
+  let url = $state('')
+  let username = $state('')
+  let password = $state('')
+  let enabled = $state(true)
+  let failure = $state<string>()
+  let saving = $state(false)
+
+  let confirming = $state(false)
+  let deleteFailure = $state<string>()
+  let deleting = $state(false)
+
+  const stored = $derived(client?.settings.case === 'qbittorrent' ? client.settings.value : undefined)
+  const valid = $derived(name.trim() !== '' && (url.trim().startsWith('http://') || url.trim().startsWith('https://')))
+
+  // Counts openings and closings.
+  // A request answered after a dismissal or a reopening belongs to an earlier opening.
+  // It may refresh the list, never the dialog on screen.
+  let opening = 0
+
+  // Every opening starts from the client's stored values, never from an earlier edit.
+  $effect(() => {
+    opening += 1
+    if (!open) {
+      return
+    }
+    saving = false
+    deleting = false
+    name = client?.name ?? ''
+    url = stored?.url ?? ''
+    username = stored?.username ?? ''
+    password = ''
+    enabled = client?.enabled ?? true
+    failure = undefined
+  })
+
+  const save = async () => {
+    const mine = opening
+    saving = true
+    failure = undefined
+    // A password left empty is omitted, so the server keeps the stored one.
+    const settings = create(QbittorrentSettingsSchema, {
+      password: password === '' ? undefined : password,
+      url: url.trim(),
+      username: username.trim(),
+    })
+    const next = create(DownloadClientSchema, {
+      enabled,
+      id: client?.id ?? '',
+      name: name.trim(),
+      settings: { case: 'qbittorrent', value: settings },
+    })
+    try {
+      await (client === undefined ? clients.createClient({ client: next }) : clients.updateClient({ client: next }))
+      onchange()
+      if (mine === opening) {
+        open = false
+      }
+    } catch (error) {
+      if (mine === opening) {
+        failure = connectMessage(error)
+      }
+    } finally {
+      if (mine === opening) {
+        saving = false
+      }
+    }
+  }
+
+  const ask = () => {
+    deleteFailure = undefined
+    confirming = true
+  }
+
+  const remove = async () => {
+    if (client === undefined) {
+      return
+    }
+    const mine = opening
+    deleting = true
+    deleteFailure = undefined
+    try {
+      await clients.deleteClient({ clientId: client.id })
+      onchange()
+      if (mine === opening) {
+        confirming = false
+        open = false
+      }
+    } catch (error) {
+      if (mine === opening) {
+        deleteFailure = connectMessage(error)
+      }
+    } finally {
+      if (mine === opening) {
+        deleting = false
+      }
+    }
+  }
+</script>
+
+<Dialog bind:open title={client === undefined ? 'Add download client' : `Edit ${client.name}`}>
+  <TextField autocomplete="off" label="Name" bind:value={name} />
+  <TextField
+    autocomplete="off"
+    hint="The address Armadarr's server reaches, not your browser."
+    label="qBittorrent WebUI URL"
+    mono
+    placeholder="http://localhost:8080"
+    spellcheck={false}
+    bind:value={url}
+  />
+  <div class="credentials">
+    <TextField autocomplete="off" label="Username" bind:value={username} />
+    <!-- TextField has no `type` prop yet; the spread keeps the secret masked. -->
+    <TextField
+      {...{ type: 'password' }}
+      autocomplete="new-password"
+      label="Password"
+      placeholder={stored?.hasPassword ? 'Stored · leave empty to keep it' : ''}
+      bind:value={password}
+    />
+  </div>
+  <p class="note">Leave the username empty when qBittorrent skips login for Armadarr's host.</p>
+  <CheckRow
+    description="Armadarr polls an enabled client every 2 s. A disabled client keeps its settings and shows no downloads."
+    title="Enabled"
+    bind:checked={enabled}
+  />
+  {#if failure}<p class="failure" role="alert">{failure}</p>{/if}
+  {#snippet footer()}
+    {#if client !== undefined}
+      <span class="start"><Button onclick={ask} variant="ghost"><Trash size="sm" />Delete</Button></span>
+    {/if}
+    <Button onclick={() => (open = false)} variant="ghost">Cancel</Button>
+    <Button disabled={!valid || saving} onclick={save} variant="primary">{client === undefined ? 'Add client' : 'Save'}</Button>
+  {/snippet}
+</Dialog>
+
+<Dialog bind:open={confirming} closeButton={false} title={client === undefined ? 'Delete client?' : `Delete ${client.name}?`}>
+  <p class="note">Armadarr stops polling it and forgets its settings and password. Torrents and files on the client stay as they are.</p>
+  {#if deleteFailure}<p class="failure" role="alert">{deleteFailure}</p>{/if}
+  {#snippet footer()}
+    <Button onclick={() => (confirming = false)} variant="ghost">Cancel</Button>
+    <Button disabled={deleting} onclick={remove} variant="danger">Delete</Button>
+  {/snippet}
+</Dialog>
+
+<style>
+  .credentials {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--s-3);
+  }
+
+  .note {
+    color: var(--text-muted);
+    font: var(--t-footnote);
+    letter-spacing: var(--t-footnote-track);
+  }
+
+  .failure {
+    color: var(--fail);
+    font: var(--t-footnote);
+    letter-spacing: var(--t-footnote-track);
+    overflow-wrap: anywhere;
+  }
+
+  .start {
+    margin-right: auto;
+  }
+
+  @media (max-width: 640px) {
+    .credentials {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
