@@ -102,6 +102,9 @@ func TestVersionIsNotCachedWhenItFails(t *testing.T) {
 	if err := c.Pause(t.Context(), []string{hashA}); err != nil {
 		t.Fatalf("Pause after recovery: %v", err)
 	}
+	if got := rec.last("/api/v2/torrents/stop"); got.Method != http.MethodPost || got.Form.Get("hashes") != hashA {
+		t.Fatalf("pause after recovery did not stop the requested hash: %+v", got)
+	}
 }
 
 func TestDeleteSendsHashesAndDeleteFiles(t *testing.T) {
@@ -201,8 +204,8 @@ func TestAddFileSendsOneTorrentPart(t *testing.T) {
 	}
 
 	req := rec.last(add)
-	if string(req.Files["torrents"]) != string(content) || len(req.Files) != 1 {
-		t.Fatalf("files = %v", req.Files)
+	if req.Method != http.MethodPost || req.FileParts != 1 || string(req.Files["torrents"]) != string(content) {
+		t.Fatalf("expected one torrents part in POST: method %s, parts %d, files %v", req.Method, req.FileParts, req.Files)
 	}
 
 	if _, ok := req.Form["category"]; ok {
