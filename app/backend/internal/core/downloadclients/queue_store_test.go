@@ -1,0 +1,173 @@
+package downloadclients
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"maps"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/secrets"
+)
+
+func TestQueueLoadsPersistedClientsAndShutsDown(t *testing.T) {
+	store := newQueueTestStore(t)
+	otherCipher, err := secrets.New(bytes.Repeat([]byte{1}, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherStore := NewStore(store.pool, otherCipher)
+	const password = `{"password":"test-password"}`
+	plain := createQueueTestClient(t, store, "plain", true, nil)
+	sealed := createQueueTestClient(t, store, "sealed", true, json.RawMessage(password))
+	broken := createQueueTestClient(t, otherStore, "broken", true, json.RawMessage(password))
+	disabled := createQueueTestClient(t, store, "disabled", false, nil)
+
+	opened := map[string]string{}
+	pollCanceled := make(chan struct{}, 2)
+	pollStarted := make(chan struct{}, 2)
+	waitToExit := make(chan struct{})
+	release := sync.OnceFunc(func() { close(waitToExit) })
+	q := NewQueue(store, []Driver{queueDriver{open: func(settings, credentials json.RawMessage) (Session, error) {
+		opened[string(settings)] = string(credentials)
+		return queueSession{poll: func(ctx context.Context) ([]Item, error) {
+			pollStarted <- struct{}{}
+			<-ctx.Done()
+			pollCanceled <- struct{}{}
+			<-waitToExit
+			return nil, ctx.Err()
+		}}, nil
+	}}})
+	watchCtx := t.Context()
+	ctx, cancel := context.WithTimeout(watchCtx, 5*time.Second)
+	done := make(chan error, 1)
+	t.Cleanup(func() {
+		cancel()
+		release()
+		if err := <-done; err != nil {
+			t.Errorf("Run during cleanup: %v", err)
+		}
+	})
+	go func() {
+		defer close(done)
+		done <- q.Run(ctx)
+	}()
+	select {
+	case <-q.Ready():
+	case err := <-done:
+		t.Fatalf("Run returned before readiness: %v", err)
+	case <-ctx.Done():
+		t.Fatal("pollers not initialized before timeout")
+	}
+	wantOpened := map[string]string{string(plain.Settings): "", string(sealed.Settings): password}
+	if !maps.Equal(opened, wantOpened) {
+		t.Fatal("driver did not open exactly the enabled clients with readable credentials")
+	}
+
+	snapshot, events := q.Subscribe(watchCtx)
+	wantStates := map[uuid.UUID]ClientState{
+		plain.ID:  {Status: Connecting},
+		sealed.ID: {Status: Connecting},
+		broken.ID: {Status: ConnectionUnreachable, Error: "stored credentials cannot be decrypted, enter them again"},
+	}
+	states := make(map[uuid.UUID]ClientState, len(snapshot))
+	for _, row := range snapshot {
+		states[row.ClientID] = row.State
+	}
+	if !maps.Equal(states, wantStates) {
+		t.Fatalf("startup states = %+v, want %+v", states, wantStates)
+	}
+	for _, tc := range []struct {
+		id   uuid.UUID
+		want error
+	}{
+		{disabled.ID, ErrClientDisabled},
+		{broken.ID, ErrClientUnavailable},
+		{uuid.Nil, ErrClientNotFound},
+	} {
+		if err := q.Pause(ctx, tc.id, []string{"x"}); !errors.Is(err, tc.want) {
+			t.Fatalf("action on client %s: got %v, want %v", tc.id, err, tc.want)
+		}
+	}
+	for range 2 {
+		select {
+		case <-pollStarted:
+		case <-ctx.Done():
+			t.Fatal("healthy sessions did not start polling")
+		}
+	}
+
+	cancel()
+	for range 2 {
+		select {
+		case <-pollCanceled:
+		case <-time.After(5 * time.Second):
+			t.Fatal("root cancellation did not reach every poller")
+		}
+	}
+	select {
+	case err := <-done:
+		t.Fatalf("Run returned before its pollers stopped: %v", err)
+	default:
+	}
+	release()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Run after cancellation: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run did not stop")
+	}
+	assertEventsClosed(t, events)
+	_, late := q.Subscribe(watchCtx)
+	assertEventsClosed(t, late)
+}
+
+func TestQueueStartupErrorDoesNotSignalReady(t *testing.T) {
+	store := newQueueTestStore(t)
+	store.pool.Close()
+	q := NewQueue(store, nil)
+	_, events := q.Subscribe(t.Context())
+	if err := q.Run(t.Context()); err == nil {
+		t.Fatal("Run did not report failed client listing")
+	}
+	select {
+	case <-q.Ready():
+		t.Fatal("failed startup signalled readiness")
+	default:
+	}
+	assertEventsClosed(t, events)
+}
+
+func newQueueTestStore(t *testing.T) *Store {
+	t.Helper()
+	pool, err := database.Open(t.Context(), dbtest.New(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	cipher, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return NewStore(pool, cipher)
+}
+
+func createQueueTestClient(t *testing.T, store *Store, name string, enabled bool, credentials json.RawMessage) Client {
+	t.Helper()
+	client, err := store.Create(t.Context(), Client{
+		Name: name, Enabled: enabled, Kind: KindQbittorrent, Settings: json.RawMessage(`"` + name + `"`),
+	}, credentials)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return client
+}

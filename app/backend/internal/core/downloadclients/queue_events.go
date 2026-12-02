@@ -1,0 +1,127 @@
+package downloadclients
+
+import (
+	"context"
+	"slices"
+
+	"github.com/google/uuid"
+)
+
+// ConnectionStatus describes a client's last connection attempt.
+type ConnectionStatus int
+
+// Queue connection statuses.
+const (
+	Connecting ConnectionStatus = iota + 1
+	Connected
+	ConnectionUnreachable
+)
+
+// ClientState reports the connection status and, on failure, its error message.
+type ClientState struct {
+	Status ConnectionStatus
+	Error  string
+}
+
+// ClientQueue is the latest known state and items for one enabled client.
+type ClientQueue struct {
+	ClientID uuid.UUID
+	State    ClientState
+	Items    []Item
+}
+
+// Event is one of ItemsChanged, ClientStateChanged, ClientRemoved or Resync.
+type Event interface{ isEvent() }
+
+// ItemsChanged contains only upserts and removals since the previous successful poll.
+type ItemsChanged struct {
+	ClientID uuid.UUID
+	Upserted []Item
+	Removed  []string
+}
+
+// ClientStateChanged reports a change in connection status or error message.
+type ClientStateChanged struct {
+	ClientID uuid.UUID
+	State    ClientState
+}
+
+// ClientRemoved reports that a disabled or deleted client no longer has a queue view.
+type ClientRemoved struct{ ClientID uuid.UUID }
+
+// Resync tells a slow subscriber to subscribe again for a fresh snapshot.
+type Resync struct{}
+
+func (ItemsChanged) isEvent()       {}
+func (ClientStateChanged) isEvent() {}
+func (ClientRemoved) isEvent()      {}
+func (Resync) isEvent()             {}
+
+// Subscribe atomically returns the snapshot and a stream of events after it. The channel closes
+// after Resync, when ctx is done, or when the queue shuts down.
+func (q *Queue) Subscribe(ctx context.Context) ([]ClientQueue, <-chan Event) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	events := make(chan Event, 256)
+	if q.closed || ctx.Err() != nil {
+		close(events)
+	} else {
+		q.subscribers[events] = context.AfterFunc(ctx, func() {
+			q.mu.Lock()
+			defer q.mu.Unlock()
+			q.unsubscribe(events)
+		})
+	}
+	return q.snapshot(), events
+}
+
+// publish and unsubscribe are called with mu held. Only publishers send on these channels,
+// so a send after observing available space cannot block.
+func (q *Queue) publish(event Event) {
+	for events := range q.subscribers {
+		if len(events) == cap(events) {
+			discardEvents(events)
+			events <- Resync{}
+			q.unsubscribe(events)
+			continue
+		}
+		if change, ok := event.(ItemsChanged); ok {
+			change.Upserted = slices.Clone(change.Upserted)
+			change.Removed = slices.Clone(change.Removed)
+			events <- change
+		} else {
+			events <- event
+		}
+	}
+}
+
+func (q *Queue) unsubscribe(events chan Event) {
+	if stop, ok := q.subscribers[events]; ok {
+		delete(q.subscribers, events)
+		stop()
+		close(events)
+	}
+}
+
+func (q *Queue) closeSubscriptions() {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	q.closed = true
+	for events := range q.subscribers {
+		discardEvents(events)
+		q.unsubscribe(events)
+	}
+	for _, poller := range q.clients {
+		poller.session = nil
+	}
+}
+
+func discardEvents(events <-chan Event) {
+	for {
+		select {
+		case <-events:
+		default:
+			return
+		}
+	}
+}
