@@ -1,6 +1,6 @@
 ---
 title: Download Clients, qBittorrent Queue and Downloads Page
-status: amended
+status: implementing
 author: Antoine Bouteiller
 date: 2026-11-30
 module:
@@ -504,14 +504,14 @@ clients through `ListClients` and reads each enabled client's state through `Wat
 - `[VC-1]` Given a stub qBittorrent that answers `rid=0` with a full update of torrents A and B,
   then `rid=1` with A's state changed to `stalledDL` and B in `torrents_removed`: the second `Poll`
   returns only A, with status `Stalled` and A's other fields unchanged, and the stub received
-  `rid=0` then `rid=1`. — demonstrates `[SO-2]`
+  `rid=0` then `rid=1`. — demonstrates `[SO-2.1]`
 - `[VC-2]` For each row of the `[CT-4]` state table, plus `"someFutureState"`, a single-torrent
   full update produces the listed status. A torrent with `eta: 8640000` and `category: ""` yields
   `ETA` 0 and `Category` "". — demonstrates `[SO-3]`
 - `[VC-3]` Given a stub that issues the cookie `QBT_SID_9999` at login and answers one `maindata`
   call with `403`: the session logs in again, retries with `QBT_SID_9999`, and the poll succeeds.
   When `403` repeats, the poll fails with `Unauthorized`. After any failed poll, the next request
-  carries `rid=0`. — demonstrates `[SO-2]`
+  carries `rid=0`. — demonstrates `[SO-2.1]`
 - `[VC-4]` Given a client created with a password, `ListClients` returns `has_password: true` and
   no password. An `UpdateClient` without a password followed by a forced login sends the original
   password to the stub. — demonstrates `[SO-7.1]`
