@@ -95,15 +95,19 @@ func useMigrations(t *testing.T, fsys fs.FS) {
 	t.Helper()
 	orig := migrate
 	t.Cleanup(func() { migrate = orig })
-	migrate = bindFS(database.MigrateFS, fsys)
+	migrate = appendMigrations(orig, database.MigrateFS, fsys)
 }
 
-// bindFS fixes the migrations of m, without the test naming the driver's pool type.
-func bindFS[P any](m func(context.Context, P, fs.FS) error, fsys fs.FS) func(context.Context, P) error {
-	return func(ctx context.Context, pool P) error { return m(ctx, pool, fsys) }
+func appendMigrations[P any](base func(context.Context, P) error, extra func(context.Context, P, fs.FS) error, fsys fs.FS) func(context.Context, P) error {
+	return func(ctx context.Context, pool P) error {
+		if err := base(ctx, pool); err != nil {
+			return err
+		}
+		return extra(ctx, pool, fsys)
+	}
 }
 
-func TestServesHealthOnFreshDatabaseWithoutMigrations(t *testing.T) {
+func TestServesHealthOnFreshDatabase(t *testing.T) {
 	s := start(t, dbtest.NewUnmigrated(t))
 
 	waitHealthy(t, s.health, s.done)
@@ -133,7 +137,7 @@ func TestServesOnlyAfterPendingMigrationCommits(t *testing.T) {
 	if _, err := holder.Exec(t.Context(), "SELECT pg_advisory_lock($1)", fixtureLock); err != nil {
 		t.Fatal(err)
 	}
-	useMigrations(t, fstest.MapFS{"00001_held.sql": {Data: fmt.Appendf(nil, `-- +goose Up
+	useMigrations(t, fstest.MapFS{"99999_held.sql": {Data: fmt.Appendf(nil, `-- +goose Up
 SELECT pg_advisory_xact_lock(%d);
 CREATE TABLE fixture (id int);
 INSERT INTO fixture VALUES (1);
@@ -169,7 +173,7 @@ INSERT INTO fixture VALUES (1);
 }
 
 func TestExitsWhenMigrationFails(t *testing.T) {
-	useMigrations(t, fstest.MapFS{"00001_failing.sql": {Data: []byte("-- +goose Up\nSELECT 1/0;\n")}})
+	useMigrations(t, fstest.MapFS{"99999_failing.sql": {Data: []byte("-- +goose Up\nSELECT 1/0;\n")}})
 	s := start(t, dbtest.NewUnmigrated(t))
 
 	if err := s.exitError(t); !strings.Contains(err.Error(), "migrate") {

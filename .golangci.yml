@@ -43,6 +43,14 @@ linters:
               desc: domains are shared by services and must not depend on one
             - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/server
               desc: domains are shared by services and must not depend on one
+        downloads-service:
+          list-mode: lax
+          files: ['**/internal/services/downloads/**']
+          allow:
+            - github.com/antoine-bouteiller/armadarr/app/backend/internal/services/downloads
+          deny:
+            - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/services
+              desc: services must not import sibling services
         database-driver:
           files: ['$all', '!**/internal/database/**', '!**/internal/core/**']
           deny:

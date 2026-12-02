@@ -103,7 +103,12 @@ func TestAnswersHealthCheckThroughContract(t *testing.T) {
 
 func TestSurfacesMountSelectedServices(t *testing.T) {
 	// The second shares a public service's name as a prefix.
-	procedures := []string{"/armadarr.v1.TestService/Read", "/" + armadarrv1connect.HealthServiceName + "Admin/Read"}
+	procedures := []string{
+		"/armadarr.v1.TestService/Read",
+		"/" + armadarrv1connect.HealthServiceName + "Admin/Read",
+		armadarrv1connect.DownloadClientServiceListClientsProcedure,
+		armadarrv1connect.DownloadQueueServiceDeleteDownloadsProcedure,
+	}
 	services := append(builtinServices(), func(s *connect.Server) {
 		for _, procedure := range procedures {
 			s.Register(connect.Method{
