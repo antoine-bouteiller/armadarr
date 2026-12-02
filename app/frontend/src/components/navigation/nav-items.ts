@@ -18,6 +18,9 @@ export interface NavItem {
   label: string
 }
 
+/** The tab bar shows the first four of these that the surface can see, in this order. */
+export const tabHrefs: readonly NavItem['href'][] = ['/', '/movies', '/series', '/downloads', '/requests']
+
 export const navGroups: readonly { items: readonly NavItem[]; label?: string }[] = [
   {
     items: [

@@ -51,6 +51,7 @@
 <style>
   dialog {
     width: min(480px, calc(100vw - 32px));
+    margin: auto;
     padding: 0;
     border: 0;
     border-radius: var(--r-modal);
@@ -98,5 +99,27 @@
     justify-content: flex-end;
     gap: var(--s-2);
     padding: 0 var(--s-5) var(--s-5);
+  }
+
+  @media (max-width: 640px) {
+    dialog {
+      width: 100vw;
+      max-width: none;
+      max-height: 90dvh;
+      margin: auto 0 0;
+      padding-bottom: env(safe-area-inset-bottom);
+      border-radius: var(--r-modal) var(--r-modal) 0 0;
+    }
+
+    dialog[open] {
+      animation-name: rise;
+    }
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(24px);
+    }
   }
 </style>

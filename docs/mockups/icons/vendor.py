@@ -27,6 +27,7 @@ ICONS = {
     'home': 'Home01',
     'inbox': 'Inbox',
     'magnet': 'Magnet',
+    'menu': 'Menu01',
     'monitor': 'Computer',
     'moon': 'Moon02',
     'pause': 'Pause',

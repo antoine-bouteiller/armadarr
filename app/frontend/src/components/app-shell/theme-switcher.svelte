@@ -5,11 +5,13 @@
   import Sun from '@/components/ui/data-display/icons/sun.svelte'
   import { setTheme, theme } from '@/lib/client/theme.svelte'
 
+  const { iconOnly = true }: { iconOnly?: boolean } = $props()
+
   const options = [
     { icon: Sun, label: 'Light', value: 'light' },
-    { icon: Monitor, label: 'Follow the system', value: 'system' },
+    { ariaLabel: 'Follow the system', icon: Monitor, label: 'System', value: 'system' },
     { icon: Moon, label: 'Dark', value: 'dark' },
   ] as const
 </script>
 
-<SegmentedControl aria-label="Theme" iconOnly {options} width="full" bind:value={() => theme.preference, setTheme} />
+<SegmentedControl aria-label="Theme" {iconOnly} {options} width="full" bind:value={() => theme.preference, setTheme} />

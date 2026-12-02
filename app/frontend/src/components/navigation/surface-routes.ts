@@ -1,5 +1,7 @@
 import { Surface } from '@/gen/armadarr/v1/session_pb'
 
+import { navGroups, tabHrefs } from './nav-items'
+
 const requests = '/requests'
 
 // Service access is enforced by the listener, not by the route allowlist.
@@ -7,3 +9,15 @@ export const isVisibleOn = (surface: Surface, path: string) => surface === Surfa
 
 export const startLink = (surface: Surface) =>
   surface === Surface.PRIVATE ? { href: '/', label: 'Go to Today' } : { href: requests, label: 'Go to Requests' }
+
+export const visibleNavGroups = (surface: Surface) =>
+  navGroups
+    .map((group) => ({ ...group, items: group.items.filter((item) => isVisibleOn(surface, item.href)) }))
+    .filter((group) => group.items.length > 0)
+
+/** Splits the visible nav items between the tab bar and its More dialog. */
+export const tabBarItems = (surface: Surface) => {
+  const items = visibleNavGroups(surface).flatMap((group) => group.items)
+  const tabs = tabHrefs.flatMap((href) => items.filter((item) => item.href === href)).slice(0, 4)
+  return { more: items.filter((item) => !tabs.includes(item)), tabs }
+}

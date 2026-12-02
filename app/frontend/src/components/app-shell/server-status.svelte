@@ -1,16 +1,12 @@
 <script lang="ts">
-  import type { Client } from '@connectrpc/connect'
-
   import { Status } from '@/gen/armadarr/v1/health_pb'
-  import type { HealthService } from '@/gen/armadarr/v1/health_pb'
+  import type { CheckResponse } from '@/gen/armadarr/v1/health_pb'
 
-  const { health }: { health: Client<typeof HealthService> } = $props()
-
-  const check = $derived(health.check({}))
+  const { check }: { check: Promise<CheckResponse> } = $props()
 </script>
 
 {#snippet line(tone: 'idle' | 'ok' | 'fail', label: string)}
-  <p class={['server', tone]} role="status" title={label}><span class="label">{label}</span></p>
+  <p class={['server', tone]} role="status">{label}</p>
 {/snippet}
 
 {#await check}
@@ -54,21 +50,5 @@
 
   .fail {
     --tone: var(--fail);
-  }
-
-  @media (max-width: 860px) {
-    .server {
-      justify-content: center;
-      padding: 0;
-    }
-
-    .label {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
   }
 </style>

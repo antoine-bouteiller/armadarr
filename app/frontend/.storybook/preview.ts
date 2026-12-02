@@ -2,6 +2,8 @@ import type { Preview } from '@storybook/sveltekit'
 
 import '@/styles/global.css'
 
+import { viewports } from './viewports'
+
 const preview: Preview = {
   decorators: [
     (story, { globals: { theme } }) => {
@@ -17,7 +19,7 @@ const preview: Preview = {
     },
   },
   initialGlobals: { theme: 'light' },
-  parameters: { layout: 'centered' },
+  parameters: { layout: 'centered', viewport: { options: viewports } },
 }
 
 export default preview

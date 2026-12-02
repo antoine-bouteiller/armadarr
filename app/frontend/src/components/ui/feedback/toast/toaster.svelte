@@ -11,7 +11,7 @@
 <style>
   .toasts {
     position: fixed;
-    top: calc(var(--topbar) + var(--s-3));
+    top: calc(var(--shell-top-inset, 0px) + var(--s-3));
     right: var(--s-5);
     z-index: var(--z-toast);
     display: grid;
@@ -34,6 +34,16 @@
   .error {
     background: var(--danger-fill);
     color: #fff;
+  }
+
+  @media (max-width: 860px) {
+    .toasts {
+      inset: auto var(--s-3) calc(var(--shell-bottom-inset, 0px) + var(--s-3));
+    }
+
+    .toast {
+      overflow-wrap: anywhere;
+    }
   }
 
   @keyframes pop {

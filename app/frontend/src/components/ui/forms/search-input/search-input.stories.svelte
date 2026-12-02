@@ -1,5 +1,6 @@
 <script module lang="ts">
   import StorySection from '@storybook-helpers/story-section.svelte'
+  import { desktop } from '@storybook-helpers/viewports'
   import { defineMeta } from '@storybook/addon-svelte-csf'
   import { expect, userEvent, within } from 'storybook/test'
 
@@ -22,6 +23,7 @@
 <Story
   name="Interaction"
   tags={['!dev']}
+  globals={desktop}
   args={{ label: 'Filter by name', placeholder: 'Filter by name', shortcut: '⌘K', value: '' }}
   play={async ({ canvasElement }) => {
     const input = within(canvasElement).getByRole('textbox', { name: 'Filter by name' })

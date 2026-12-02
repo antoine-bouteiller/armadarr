@@ -1,5 +1,6 @@
 <script module lang="ts">
   import StorySection from '@storybook-helpers/story-section.svelte'
+  import { phone, widthOf } from '@storybook-helpers/viewports'
   import { defineMeta } from '@storybook/addon-svelte-csf'
   import { expect, userEvent, waitFor, within } from 'storybook/test'
 
@@ -52,6 +53,32 @@
   {#snippet template()}
     <Button onclick={() => (open = true)}>Open dialog</Button>
     <span>{open ? 'open' : 'closed'}</span>
+    <Dialog bind:open title="Add torrent">
+      <p>Paste a magnet link to start downloading.</p>
+    </Dialog>
+  {/snippet}
+</Story>
+
+<Story
+  name="Phone sheet"
+  tags={['!dev']}
+  globals={phone}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(canvas.getByRole('button', { name: 'Open dialog' }))
+    const dialog = await canvas.findByRole('dialog', { name: 'Add torrent' })
+    await expect(window.innerWidth).toBe(widthOf('phone'))
+    await waitFor(() => {
+      const rect = dialog.getBoundingClientRect()
+      expect(rect.left).toBeCloseTo(0)
+      expect(rect.width).toBeCloseTo(window.innerWidth)
+      expect(rect.bottom).toBeCloseTo(window.innerHeight)
+    })
+    await userEvent.click(canvas.getByRole('button', { name: 'Close' }))
+  }}
+>
+  {#snippet template()}
+    <Button onclick={() => (open = true)}>Open dialog</Button>
     <Dialog bind:open title="Add torrent">
       <p>Paste a magnet link to start downloading.</p>
     </Dialog>

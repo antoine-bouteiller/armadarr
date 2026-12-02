@@ -1,5 +1,6 @@
 <script module lang="ts">
   import StorySection from '@storybook-helpers/story-section.svelte'
+  import { phone, widthOf } from '@storybook-helpers/viewports'
   import { defineMeta } from '@storybook/addon-svelte-csf'
   import { expect, userEvent, waitFor, within } from 'storybook/test'
 
@@ -38,7 +39,41 @@
   {/snippet}
 </Story>
 
+<Story
+  name="Phone toasts"
+  asChild
+  tags={['!dev']}
+  globals={phone}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(window.innerWidth).toBe(widthOf('phone'))
+    await userEvent.click(canvas.getByRole('button', { name: 'Show toasts' }))
+    await waitFor(() => {
+      const added = canvas.getByText('Torrent added').getBoundingClientRect()
+      const failed = canvas.getByText('Could not add torrent').getBoundingClientRect()
+      expect(added.left).toBe(12)
+      expect(added.right).toBe(window.innerWidth - 12)
+      expect(added.bottom).toBeLessThan(failed.top)
+      expect(failed.bottom).toBe(window.innerHeight - 60 - 12)
+    })
+  }}
+>
+  <div class="phone">
+    <Button
+      onclick={() => {
+        showToast('Torrent added')
+        showToast('Could not add torrent', 'error')
+      }}>Show toasts</Button
+    >
+    <Toaster />
+  </div>
+</Story>
+
 <style>
+  .phone {
+    --shell-bottom-inset: 60px;
+  }
+
   .row {
     display: flex;
     gap: 12px;

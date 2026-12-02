@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="description" content="Armadarr UI mockup: shell, Today, Movies and Downloads." />
+<meta name="description" content="Armadarr UI mockup: shell, Today, Movies, Downloads and Settings." />
 <title>Armadarr · UI mockup</title>
 <link rel="icon" type="image/svg+xml" href="../../app/frontend/static/icon.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -232,7 +232,7 @@ input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var
 .dl-toolbar { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin-bottom: var(--s-4); }
 .dl-toolbar .search { margin: 0; max-width: 280px; height: 36px; }
 
-.table-wrap { border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--surface-1); overflow-x: clip; }
+.table-wrap { container: dl-table / inline-size; border: 1px solid var(--line); border-radius: var(--r-panel); background: var(--surface-1); overflow-x: clip; }
 table { width: 100%; border-collapse: separate; border-spacing: 0; }
 th, td { padding: 0 var(--s-3); text-align: left; white-space: nowrap; }
 th:first-child, td:first-child { padding-left: var(--s-4); }
@@ -279,7 +279,7 @@ th.num { text-align: right; }
   transform: translate(-50%, 0); transition: transform var(--dur) var(--ease-out), opacity var(--dur) var(--ease-out);
 }
 .actionbar[hidden] { display: flex; transform: translate(-50%, calc(100% + var(--s-8))); opacity: 0; pointer-events: none; transition-timing-function: var(--ease-in); transition-duration: var(--dur-fast); }
-.actionbar .count { font: var(--t-subhead); font-weight: 600; margin-right: var(--s-2); }
+.actionbar .count { font: var(--t-subhead); font-weight: 600; margin-right: var(--s-2); white-space: nowrap; }
 .actionbar .sep { width: 1px; height: 20px; background: var(--line-strong); margin: 0 var(--s-1); }
 
 /* ---------- Dialogs and toasts ---------- */
@@ -308,6 +308,38 @@ dialog::backdrop { background: var(--scrim); }
 .toast { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--r-btn); background: var(--text); color: var(--bg); box-shadow: var(--shadow-lift); font: var(--t-subhead); animation: pop var(--dur) var(--ease-out); }
 .toast.error { background: var(--danger-fill); color: #fff; }
 
+/* ---------- Settings ---------- */
+.settings { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: var(--s-6); align-items: start; }
+.subnav { position: sticky; top: calc(var(--topbar) + var(--s-6)); display: grid; gap: 2px; }
+.subnav a { display: flex; align-items: center; gap: var(--s-3); height: 34px; padding: 0 var(--s-3); border-radius: var(--r-btn); color: var(--text-muted); font: var(--t-subhead); transition: background-color var(--dur-fast), color var(--dur-fast); }
+.subnav a:hover { background: var(--surface-2); color: var(--text); }
+.subnav a[aria-current='page'] { background: var(--surface-1); color: var(--text); box-shadow: var(--shadow-card); }
+.subnav a[aria-current='page'] .icon { color: var(--accent-text); }
+.client-list li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto; align-items: center; gap: var(--s-3) var(--s-4); padding: var(--s-4) var(--s-5); }
+.client-list li + li { border-top: 1px solid var(--line); }
+.client-list .dot { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--c-soft); color: var(--c); }
+.client-list b { font: var(--t-subhead); font-weight: 600; margin-right: var(--s-2); }
+.client-list p { margin-top: 2px; color: var(--text-muted); }
+.client-list .err { font: var(--t-footnote); color: var(--fail); overflow-wrap: anywhere; }
+.dlg-foot .start { margin-right: auto; }
+
+/* ---------- Phone navigation ---------- */
+.topbar-brand, .tabbar { display: none; }
+.tabbar a {
+  position: relative; display: grid; justify-items: center; align-content: center; gap: 3px; min-width: 0;
+  font: var(--t-caption); color: var(--text-muted); transition: color var(--dur-fast);
+}
+.tabbar a[aria-current='page'] { color: var(--accent-text); }
+.tabbar .count { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; display: grid; place-items: center; border-radius: var(--r-pill); background: var(--surface-3); color: var(--text-muted); font: var(--t-caption); }
+.tabbar .count:empty { display: none; }
+.tabbar .dot { position: absolute; top: 6px; left: calc(50% + 8px); width: 8px; height: 8px; border-radius: 50%; background: var(--wait); }
+.sheet-nav a { display: flex; align-items: center; gap: var(--s-3); height: 44px; padding: 0 var(--s-3); border-radius: var(--r-btn); color: var(--text-muted); font: var(--t-subhead); }
+.sheet-nav a[aria-current='page'] { background: var(--surface-2); color: var(--text); }
+.sheet-nav a[aria-current='page'] .icon { color: var(--accent-text); }
+.sheet-nav .count { margin-left: auto; font: var(--t-caption); min-width: 20px; height: 20px; padding: 0 6px; display: grid; place-items: center; border-radius: var(--r-pill); background: var(--surface-3); color: var(--text-muted); }
+.sheet-nav .count.alert { background: var(--wait-soft); color: var(--wait); }
+.sheet-foot { display: grid; gap: var(--s-3); border-top: 1px solid var(--line); padding-top: var(--s-4); }
+
 .placeholder { display: grid; place-items: center; gap: var(--s-3); min-height: 50vh; text-align: center; color: var(--text-muted); }
 .placeholder .icon { width: 36px; height: 36px; color: var(--text-faint); }
 .placeholder h1 { font: var(--t-title2); color: var(--text); }
@@ -317,17 +349,84 @@ dialog::backdrop { background: var(--scrim); }
   .today { grid-template-columns: 1fr; }
   .dl-head { grid-template-columns: 1fr; }
 }
+/* Narrow screens: the sidebar gives way to a bottom tab bar. */
 @media (max-width: 860px) {
-  .app { grid-template-columns: var(--rail) 1fr; }
-  .brand span, .nav-label, .nav a span, .nav .count, .sidebar-foot .server span, .sidebar .seg { display: none; }
-  .nav a { justify-content: center; padding: 0; }
-  .actionbar { left: calc(50% + var(--rail) / 2); }
-  .table-wrap { overflow-x: auto; }
-  table { min-width: 820px; }
-  thead th { top: 0; }
+  :root { --tabbar: 60px; }
+  .app { display: block; }
+  .sidebar { display: none; }
+  .topbar { gap: var(--s-3); }
+  .topbar-brand { display: flex; }
+  .topbar-brand svg { width: 28px; height: 28px; border-radius: 7px; }
+  .topbar .search { margin: 0; max-width: none; }
+  .topbar .kbd { display: none; }
+  .tabbar {
+    position: fixed; inset: auto 0 0; z-index: var(--z-topbar); display: grid; grid-template-columns: repeat(5, 1fr);
+    height: calc(var(--tabbar) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
+    background: color-mix(in oklab, var(--bg) 85%, transparent); backdrop-filter: blur(14px) saturate(140%); border-top: 1px solid var(--line);
+  }
+  .view { padding: var(--s-6) var(--gutter) calc(var(--tabbar) + var(--s-12)); }
+  .toasts { top: auto; bottom: calc(var(--tabbar) + var(--s-3) + env(safe-area-inset-bottom)); left: var(--s-3); right: var(--s-3); }
+  .settings { grid-template-columns: 1fr; }
+  .subnav { position: static; display: flex; flex-wrap: wrap; }
+  .actionbar { left: 50%; bottom: calc(var(--tabbar) + var(--s-3) + env(safe-area-inset-bottom)); }
+  .actionbar[hidden] { transform: translate(-50%, calc(100% + var(--tabbar) + var(--s-8))); }
   .wake-inline { grid-template-columns: auto 1fr; }
   .wake-inline svg { width: 100%; }
 }
+/* Phone: the sidebar becomes a bottom tab bar, tables become cards and dialogs become sheets. */
+@media (max-width: 640px) {
+  .page-head h1, .dl-head h1 { font: var(--t-title2); letter-spacing: var(--t-title2-track); }
+
+  .todo li { grid-template-columns: 32px 1fr; }
+  .todo li .btn { grid-column: 2; justify-self: start; }
+  .agenda li { grid-template-columns: 72px 1fr; }
+  .agenda li > :last-child { grid-column: 2; font: var(--t-footnote); }
+
+  .pills { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); scrollbar-width: none; }
+  .dl-toolbar .pills { order: 3; flex: 1 0 100%; }
+  .dl-toolbar .search { max-width: none; flex: 1; }
+  .dl-toolbar .spacer { display: none; }
+  .actionbar { left: var(--s-3); right: var(--s-3); bottom: calc(var(--tabbar) + var(--s-3) + env(safe-area-inset-bottom)); transform: none; flex-wrap: wrap; padding: var(--s-2) var(--s-2) var(--s-2) var(--s-4); }
+  .actionbar[hidden] { transform: translateY(calc(100% + var(--tabbar) + var(--s-8))); }
+  .actionbar .count { flex: 1 0 calc(100% - 96px); order: -2; }
+  .actionbar #btn-clear { order: -1; }
+  .actionbar .sep { display: none; }
+  .actionbar .btn:not(#btn-clear) { flex: 1 1 0; }
+
+  .client-list li { grid-template-columns: 32px minmax(0, 1fr) auto; align-items: start; }
+  .client-list li > .status { grid-column: 2; grid-row: 2; }
+  .client-list li > .btn { grid-column: 3; grid-row: 1; }
+
+  dialog { width: 100%; max-width: none; max-height: 90dvh; margin: auto 0 0; border-radius: var(--r-modal) var(--r-modal) 0 0; padding-bottom: env(safe-area-inset-bottom); }
+  dialog[open] { animation: rise var(--dur) var(--ease-out); }
+  .two { grid-template-columns: 1fr; }
+}
+/* Below this width the name column would shrink to a few characters, so each download becomes a card. */
+@container dl-table (max-width: 900px) {
+  table, tbody { display: block; }
+  thead tr { display: flex; align-items: center; height: 44px; }
+  thead th { position: static; display: none; height: auto; background: none; border: 0; }
+  thead { display: block; position: sticky; top: var(--topbar); z-index: 1; background: var(--surface-2); border-bottom: 1px solid var(--line); border-radius: var(--r-panel) var(--r-panel) 0 0; }
+  thead th.c-check { display: flex; align-items: center; gap: var(--s-3); padding-left: var(--s-4); }
+  thead th.c-check::after { content: 'Select all'; font: var(--t-footnote); color: var(--text-muted); }
+  tbody tr { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--s-3); padding: var(--s-3) var(--s-4) var(--s-3) 48px; border-bottom: 1px solid var(--line); }
+  tbody tr:last-child { border-bottom: 0; }
+  tbody td, tbody td:first-child, tbody td:last-child { height: auto; padding: 0; border: 0; }
+  tbody td.c-check { position: absolute; left: var(--s-4); top: var(--s-3); width: auto; }
+  .c-name { flex: 1 0 100%; max-width: 100%; }
+  .c-name .title { white-space: normal; overflow-wrap: anywhere; }
+  .c-progress { flex: 1 0 100%; width: auto; order: 1; }
+  .status-cell, td.num, td.c-client { order: 2; }
+  .status-cell small { display: inline; margin-left: var(--s-2); }
+  td.num, td.c-client { font: var(--t-footnote); color: var(--text-muted); }
+  td[data-label]::before { content: attr(data-label) ' '; color: var(--text-faint); }
+  td.blank, td.c-added { display: none; }
+  .skeleton { padding-left: var(--s-4); }
+  .skeleton td { flex: 1 0 100%; }
+  .skeleton td:empty { display: none; }
+
+}
+@keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
 </style>
 </head>
@@ -353,6 +452,7 @@ dialog::backdrop { background: var(--scrim); }
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.9896V14.5C3 17.7998 3 19.4497 4.02513 20.4749C5.05025 21.5 6.70017 21.5 10 21.5H14C17.2998 21.5 18.9497 21.5 19.9749 20.4749C21 19.4497 21 17.7998 21 14.5V11.9896C21 10.3083 21 9.46773 20.6441 8.74005C20.2882 8.01237 19.6247 7.49628 18.2976 6.46411L16.2976 4.90855C14.2331 3.30285 13.2009 2.5 12 2.5C10.7991 2.5 9.76689 3.30285 7.70242 4.90855L5.70241 6.46411C4.37533 7.49628 3.71179 8.01237 3.3559 8.74005C3 9.46773 3 10.3083 3 11.9896Z"/></symbol>
   <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z"/><path d="M21.5 13.5H16.5743C15.7322 13.5 15.0706 14.2036 14.6995 14.9472C14.2963 15.7551 13.4889 16.5 12 16.5C10.5111 16.5 9.70373 15.7551 9.30054 14.9472C8.92942 14.2036 8.26777 13.5 7.42566 13.5H2.5"/></symbol>
   <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M3.925 2.5H9.15C9.15 2.5 8.2 7.7 8.2 10.1C8.2 13.1 10.1 15.5 12 15.5C13.9 15.5 15.8 13.1 15.8 10.1C15.8 7.7 14.85 2.5 14.85 2.5H20.075C20.075 2.5 21.5 7.13842 21.5 11.5C21.5 17 17.7 21.5 12 21.5C6.3 21.5 2.5 17 2.5 11.5C2.5 7.13842 3.925 2.5 3.925 2.5Z"/><path d="M2.97266 7.25H8.19766M15.7977 7.25L21.0227 7.25"/></symbol>
+  <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5L20 5"/><path d="M4 12L20 12"/><path d="M4 19L20 19"/></symbol>
   <symbol id="i-monitor" viewBox="0 0 24 24"><path d="M14 21H16M14 21C13.1716 21 12.5 20.3284 12.5 19.5V17L12 17M14 21H10M10 21H8M10 21C10.8284 21 11.5 20.3284 11.5 19.5V17L12 17M12 17V21"/><path d="M16 3H8C5.17157 3 3.75736 3 2.87868 3.87868C2 4.75736 2 6.17157 2 9V11C2 13.8284 2 15.2426 2.87868 16.1213C3.75736 17 5.17157 17 8 17H16C18.8284 17 20.2426 17 21.1213 16.1213C22 15.2426 22 13.8284 22 11V9C22 6.17157 22 4.75736 21.1213 3.87868C20.2426 3 18.8284 3 16 3Z"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21.5 14.0784C20.3003 14.7189 18.9301 15.0821 17.4751 15.0821C12.7491 15.0821 8.91792 11.2509 8.91792 6.52485C8.91792 5.06986 9.28105 3.69968 9.92163 2.5C5.66765 3.49698 2.5 7.31513 2.5 11.8731C2.5 17.1899 6.8101 21.5 12.1269 21.5C16.6849 21.5 20.503 18.3324 21.5 14.0784Z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M4 7C4 5.58579 4 4.87868 4.43934 4.43934C4.87868 4 5.58579 4 7 4C8.41421 4 9.12132 4 9.56066 4.43934C10 4.87868 10 5.58579 10 7V17C10 18.4142 10 19.1213 9.56066 19.5607C9.12132 20 8.41421 20 7 20C5.58579 20 4.87868 20 4.43934 19.5607C4 19.1213 4 18.4142 4 17V7Z"/><path d="M14 7C14 5.58579 14 4.87868 14.4393 4.43934C14.8787 4 15.5858 4 17 4C18.4142 4 19.1213 4 19.5607 4.43934C20 4.87868 20 5.58579 20 7V17C20 18.4142 20 19.1213 19.5607 19.5607C19.1213 20 18.4142 20 17 20C15.5858 20 14.8787 20 14.4393 19.5607C14 19.1213 14 18.4142 14 17V7Z"/></symbol>
@@ -403,6 +503,7 @@ dialog::backdrop { background: var(--scrim); }
 
   <div class="main">
     <header class="topbar">
+      <a class="topbar-brand" href="#today" aria-label="Armadarr, Today"><svg aria-hidden="true"><use href="#i-logo"/></svg></a>
       <label class="search"><svg class="icon"><use href="#i-search"/></svg><span class="sr-only">Search</span><input placeholder="Search movies, series and people" /><span class="kbd">⌘K</span></label>
     </header>
 
@@ -470,7 +571,7 @@ dialog::backdrop { background: var(--scrim); }
 
       <div class="banner" id="client-banner" hidden>
         <svg class="icon"><use href="#i-alert"/></svg>
-        <div><p><b>Seedbox is unreachable:</b> dial tcp 10.0.0.12:8080: connection refused.</p><p>Retrying in 8 s. Its last known downloads stay in the list, dimmed, and can't be changed until it's back.</p></div>
+        <div><p id="banner-text"></p><p>Retrying in 8 s. Its last known downloads stay in the list, dimmed, and can't be changed until it's back. <a class="link" href="#settings/download-clients">Edit client</a></p></div>
       </div>
 
       <div class="dl-toolbar">
@@ -526,8 +627,25 @@ dialog::backdrop { background: var(--scrim); }
       <div class="poster-grid" id="movie-grid"></div>
     </main>
 
+    <!-- Settings -->
+    <main class="view" id="view-settings">
+      <div class="page-head">
+        <div><h1>Settings</h1><p class="lede">Changes apply at once, without a restart.</p></div>
+      </div>
+      <div class="settings">
+        <nav class="subnav" aria-label="Settings">
+          <a href="#settings/download-clients"><svg class="icon sm"><use href="#i-server"/></svg>Download clients</a>
+        </nav>
+        <section class="panel" aria-labelledby="dc-title">
+          <div class="panel-head"><h2 id="dc-title">Download clients</h2><span class="spacer"></span><button class="btn sm" id="btn-add-client"><svg class="icon sm"><use href="#i-add"/></svg>Add client</button></div>
+          <ul class="client-list" id="client-list"></ul>
+          <div class="empty" id="clients-empty" hidden><svg class="icon"><use href="#i-server"/></svg><b>No download client</b><p>Armadarr reads downloads from qBittorrent. Add its WebUI address to see and manage the queue.</p><button class="btn primary" data-add-client><svg class="icon sm"><use href="#i-add"/></svg>Add client</button></div>
+        </section>
+      </div>
+    </main>
+
     <main class="view" id="view-placeholder">
-      <div class="placeholder"><svg class="icon"><use href="#i-sliders"/></svg><h1 id="ph-title"></h1><p>Not mocked yet. Today, Movies and Downloads are.</p></div>
+      <div class="placeholder"><svg class="icon"><use href="#i-sliders"/></svg><h1 id="ph-title"></h1><p>Not mocked yet. Today, Movies, Downloads and Settings are.</p></div>
     </main>
     </div>
   </div>
@@ -566,6 +684,62 @@ dialog::backdrop { background: var(--scrim); }
   </form>
 </dialog>
 
+<dialog id="client-dialog" aria-labelledby="client-title">
+  <form method="dialog" id="client-form">
+    <div class="dlg-head"><h2 id="client-title">Add download client</h2><button class="btn ghost icon-only" value="cancel" formnovalidate aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <label class="field"><span>Name</span><input class="input" id="c-name" autocomplete="off" autofocus /></label>
+      <label class="field"><span>qBittorrent WebUI URL</span><input class="input mono" id="c-url" placeholder="http://localhost:8080" autocomplete="off" spellcheck="false" /><small class="hint">The address Armadarr's server reaches, not your browser.</small></label>
+      <div class="two">
+        <label class="field"><span>Username</span><input class="input" id="c-user" autocomplete="off" /></label>
+        <label class="field"><span>Password</span><input class="input" type="password" id="c-pass" autocomplete="new-password" /></label>
+      </div>
+      <small class="hint">Leave the username empty when qBittorrent skips login for Armadarr's host.</small>
+      <label class="check-row"><input type="checkbox" id="c-enabled" /><span><b>Enabled</b><span>Armadarr polls an enabled client every 2 s. A disabled client keeps its settings and shows no downloads.</span></span></label>
+      <small class="hint error" id="c-error" role="alert" hidden></small>
+    </div>
+    <div class="dlg-foot"><button type="button" class="btn ghost start" id="c-delete"><svg class="icon sm"><use href="#i-trash"/></svg>Delete</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button type="button" class="btn primary" id="c-save">Add client</button></div>
+  </form>
+</dialog>
+
+<dialog id="delete-client-dialog" aria-labelledby="delc-title">
+  <form method="dialog">
+    <div class="dlg-head"><h2 id="delc-title">Delete client?</h2></div>
+    <div class="dlg-body"><p class="muted">Armadarr stops polling it and forgets its settings and password. Torrents and files on the client stay as they are.</p></div>
+    <div class="dlg-foot"><button class="btn ghost" value="cancel" autofocus>Cancel</button><button class="btn danger" value="delete">Delete</button></div>
+  </form>
+</dialog>
+
+<nav class="tabbar" aria-label="Main">
+  <a href="#today"><svg class="icon"><use href="#i-home"/></svg>Today</a>
+  <a href="#movies"><svg class="icon"><use href="#i-film"/></svg>Movies</a>
+  <a href="#series"><svg class="icon"><use href="#i-tv"/></svg>Series</a>
+  <a href="#downloads"><svg class="icon"><use href="#i-download"/></svg>Downloads<b class="count" id="tab-dl-count"></b></a>
+  <a href="#more" id="tab-more" data-more><svg class="icon"><use href="#i-menu"/></svg>More<span class="dot" title="Something needs you"></span></a>
+</nav>
+
+<dialog id="more-sheet" aria-labelledby="more-title">
+  <div class="dlg-head"><h2 id="more-title">More</h2><button class="btn ghost icon-only" aria-label="Close" data-close><svg class="icon"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <nav class="sheet-nav" aria-label="More">
+      <a href="#calendar"><svg class="icon"><use href="#i-calendar"/></svg>Calendar</a>
+      <a href="#requests"><svg class="icon"><use href="#i-inbox"/></svg>Requests<b class="count">3</b></a>
+      <a href="#subtitles"><svg class="icon"><use href="#i-captions"/></svg>Subtitles<b class="count alert">7</b></a>
+      <a href="#indexers"><svg class="icon"><use href="#i-radar"/></svg>Indexers</a>
+      <a href="#activity"><svg class="icon"><use href="#i-history"/></svg>Activity</a>
+      <a href="#settings"><svg class="icon"><use href="#i-sliders"/></svg>Settings</a>
+    </nav>
+    <div class="sheet-foot">
+      <div class="seg" role="group" aria-label="Theme">
+        <button data-theme-set="light"><svg class="icon sm"><use href="#i-sun"/></svg>Light</button>
+        <button data-theme-set="auto"><svg class="icon sm"><use href="#i-monitor"/></svg>System</button>
+        <button data-theme-set="dark"><svg class="icon sm"><use href="#i-moon"/></svg>Dark</button>
+      </div>
+      <div class="server"><span class="status st-completed"></span><span>Server connected · v0.1.0</span></div>
+    </div>
+  </div>
+</dialog>
+
 <div class="toasts" aria-live="polite" id="toasts"></div>
 
 <script>
@@ -597,9 +771,11 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /* ---------- Data ---------- */
 const clients = [
-  { id: 'qb', name: 'qBittorrent', status: 'connected', enabled: true },
-  { id: 'sb', name: 'Seedbox', status: 'unreachable', enabled: true },
+  { id: 'qb', name: 'qBittorrent', url: 'http://localhost:8080', username: '', hasPassword: false, enabled: true, status: 'connected', error: '' },
+  { id: 'sb', name: 'Seedbox', url: 'http://10.0.0.12:8080', username: 'admin', hasPassword: true, enabled: true, status: 'unreachable', error: 'dial tcp 10.0.0.12:8080: connection refused' },
+  { id: 'nas', name: 'Old NAS', url: 'http://nas.local:8080', username: 'admin', hasPassword: true, enabled: false, status: 'disabled', error: '' },
 ]
+const CONN = { connected: ['Connected', 'st-completed'], connecting: ['Connecting', 'st-checking'], unreachable: ['Unreachable', 'st-stalled'], disabled: ['Disabled', 'st-paused'] }
 const STATUS = { downloading: 'Downloading', queued: 'Queued', stalled: 'Stalled', paused: 'Paused', checking: 'Checking', completed: 'Completed', failed: 'Failed' }
 const GB = 1e9, MB = 1e6
 let items = [
@@ -634,14 +810,20 @@ function drawChart(svg, w, h) {
 }
 
 /* ---------- Routing ---------- */
-const mocked = ['today', 'downloads', 'movies']
+const mocked = ['today', 'downloads', 'movies', 'settings']
 let firstDownloads = true
+// /settings has no content of its own: it opens its first area.
+const SETTINGS_HOME = '#settings/download-clients'
 function route() {
   const page = location.hash.slice(1) || 'today'
+  if (page === 'settings') return location.replace(SETTINGS_HOME)
+  const section = page.split('/')[0]
   $$('.view').forEach((v) => v.classList.remove('active'))
-  if (mocked.includes(page)) $('#view-' + page).classList.add('active')
-  else { $('#ph-title').textContent = page[0].toUpperCase() + page.slice(1); $('#view-placeholder').classList.add('active') }
-  $$('.nav a').forEach((a) => (a.getAttribute('href') === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
+  if (mocked.includes(section)) $('#view-' + section).classList.add('active')
+  else { $('#ph-title').textContent = section[0].toUpperCase() + section.slice(1); $('#view-placeholder').classList.add('active') }
+  $$('.nav a, .tabbar a, .sheet-nav a').forEach((a) => (a.getAttribute('href') === '#' + section ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
+  if ($$('.sheet-nav a').some((a) => a.getAttribute('href') === '#' + section)) $('#tab-more').setAttribute('aria-current', 'page')
+  $$('.subnav a').forEach((a) => (a.getAttribute('href') === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
   $('#actionbar').hidden = page !== 'downloads' || selected.size === 0
   if (page === 'downloads' && firstDownloads) {
     firstDownloads = false
@@ -669,11 +851,16 @@ function renderPills() {
 }
 
 function renderClients() {
-  $('#client-chips').innerHTML = clients
-    .map((c) => `<span class="client-chip"><svg class="icon sm"><use href="#i-server"/></svg><b>${c.name}</b><span class="status ${c.status === 'connected' ? 'st-completed' : 'st-stalled'}">${c.status === 'connected' ? 'Connected' : 'Unreachable'}</span></span>`)
+  const on = clients.filter((c) => c.enabled)
+  $('#client-chips').innerHTML = on
+    .map((c) => `<span class="client-chip"><svg class="icon sm"><use href="#i-server"/></svg><b>${c.name}</b><span class="status ${CONN[c.status][1]}">${CONN[c.status][0]}</span></span>`)
     .join('')
-  $('#client-banner').hidden = clients.every((c) => c.status === 'connected')
-  $('#add-client').innerHTML = clients.filter((c) => c.enabled).map((c) => `<option value="${c.id}">${c.name}${c.status === 'connected' ? '' : ' (unreachable)'}</option>`).join('')
+  const down = on.find((c) => c.status === 'unreachable')
+  $('#client-banner').hidden = !down
+  if (down) $('#banner-text').innerHTML = `<b>${down.name} is unreachable:</b> ${down.error}.`
+  $('#add-client').innerHTML = on.map((c) => `<option value="${c.id}">${c.name}${c.status === 'connected' ? '' : ' (unreachable)'}</option>`).join('')
+  $('#btn-add').disabled = on.length === 0
+  renderSettings()
 }
 
 function row(it) {
@@ -686,13 +873,13 @@ function row(it) {
   return `<tr data-id="${it.id}" aria-selected="${selected.has(it.id)}" class="${stale(it) ? 'stale' : ''}">
     <td class="c-check"><input type="checkbox" ${selected.has(it.id) ? 'checked' : ''} ${stale(it) ? 'disabled' : ''} aria-label="Select ${it.name}" /></td>
     <td class="c-name"><div class="title" title="${it.name}">${it.name}</div><div class="sub">${sub}</div></td>
-    <td class="muted">${clientOf(it).name}</td>
+    <td class="muted c-client">${clientOf(it).name}</td>
     <td class="c-progress st-${it.status}"><div class="row"><div class="bar" style="--p:${pct}%"><i></i></div><span class="pct">${pct}%</span></div></td>
     <td class="status-cell"><span class="status st-${it.status}">${STATUS[it.status]}</span>${note}</td>
     <td class="num">${bytes(it.size)}</td>
-    <td class="num">${it.speed ? bytes(it.speed) + '/s' : '—'}</td>
-    <td class="num">${eta(left)}</td>
-    <td class="num">${ago(it.added)}</td>
+    <td class="num ${it.speed ? '' : 'blank'}">${it.speed ? bytes(it.speed) + '/s' : '—'}</td>
+    <td class="num ${left ? '' : 'blank'}" data-label="ETA">${eta(left)}</td>
+    <td class="num c-added">${ago(it.added)}</td>
   </tr>`
 }
 
@@ -706,7 +893,9 @@ function renderTable() {
   const empty = $('#dl-empty')
   empty.hidden = rows.length > 0
   if (!rows.length) {
-    empty.innerHTML = items.length === 0
+    empty.innerHTML = !clients.some((c) => c.enabled)
+      ? `<svg class="icon"><use href="#i-server"/></svg><b>${clients.length ? 'No enabled download client' : 'No download client'}</b><p>${clients.length ? 'Enable a client in Settings' : 'Add qBittorrent in Settings'} to see and manage its downloads here.</p><a class="btn primary" href="#settings/download-clients">Open settings</a>`
+      : items.length === 0
       ? `<svg class="icon"><use href="#i-download"/></svg><b>No downloads</b><p>Grabs from your library land here. You can also add a torrent by magnet link or file.</p><button class="btn primary" data-empty="add"><svg class="icon sm"><use href="#i-add"/></svg>Add torrent</button>`
       : `<svg class="icon"><use href="#i-search"/></svg><b>Nothing matches</b><p>No ${filter === 'all' ? '' : STATUS[filter].toLowerCase() + ' '}downloads${query ? ` with “${query}” in the name` : ''}.</p><button class="btn" data-empty="clear">Clear filters</button>`
   }
@@ -728,6 +917,7 @@ function renderSummary() {
   $('#dl-speed').textContent = `${num} ${unit}/s`
   $('#dl-active').textContent = `${active.length} downloading · ${live().filter((i) => i.status === 'queued').length} queued`
   $('#nav-dl-count').textContent = active.length || ''
+  $('#tab-dl-count').textContent = active.length || ''
   $('#today-speed').textContent = num
   $('#today-speed-unit').textContent = `${unit}/s · ${active.length} downloading`
   drawChart($('#dl-chart'), 300, 40)
@@ -744,7 +934,7 @@ function renderSummary() {
 function renderTodo() {
   const todo = [
     ...items.filter((i) => i.status === 'failed').map((i) => ({ st: 'failed', icon: 'alert', title: `${i.name.split('.').slice(0, 3).join(' ')} failed`, text: `${i.message}. ${clientOf(i).name} stopped it at ${Math.round(i.progress * 100)}%.`, action: 'Open', href: '#downloads' })),
-    ...clients.filter((c) => c.status !== 'connected').map((c) => ({ st: 'stalled', icon: 'server', title: `${c.name} is unreachable`, text: 'Connection refused since 14:02. Its downloads are not updating.', action: 'Check', href: '#settings' })),
+    ...clients.filter((c) => c.status === 'unreachable').map((c) => ({ st: 'stalled', icon: 'server', title: `${c.name} is unreachable`, text: 'Connection refused since 14:02. Its downloads are not updating.', action: 'Check', href: '#settings/download-clients' })),
     ...items.filter((i) => i.status === 'stalled').map((i) => ({ st: 'stalled', icon: 'clock', title: `${i.name.split('.').slice(0, 3).join(' ')} is stalled`, text: `No peers at ${Math.round(i.progress * 100)}% on ${clientOf(i).name}. Queue cleanup removes it if nothing changes.`, action: 'Open', href: '#downloads' })),
     { st: 'checking', icon: 'inbox', title: '3 requests to approve', text: 'Léa asked for Mickey 17 and The Brutalist, Hugo for Silo season 2. The oldest is 2 days old.', action: 'Review', href: '#requests' },
     { st: 'failed', icon: 'captions', title: '7 subtitles judged invalid', text: 'Out of sync with the audio after repair. 2 more languages missing for over 3 days.', action: 'Review', href: '#subtitles' },
@@ -870,6 +1060,92 @@ $('#add-dialog').addEventListener('close', () => {
   const name = source === 'file' ? file.name.replace(/\.torrent$/, '') : decodeURIComponent(($('#magnet').value.match(/dn=([^&]+)/) ?? [, 'New torrent'])[1]).replace(/\+/g, '.')
   toast(`Added to ${client.name}${cat ? ' in ' + cat : ''}`)
   setTimeout(() => { items.unshift({ id: hash(name + Date.now()), client: client.id, name, category: cat, status: 'checking', progress: 0, size: 1.4 * GB, speed: 0, added: 0, message: '' }); render() }, 1200)
+})
+
+/* ---------- Settings: download clients ---------- */
+let editing = null
+const parked = {}
+function renderSettings() {
+  $('#client-list').innerHTML = [...clients].sort((a, b) => a.name.localeCompare(b.name)).map((c) => {
+    const [label, tone] = CONN[c.status]
+    const login = c.username ? `${c.username}${c.hasPassword ? ' · password stored' : ''}` : 'no login'
+    return `<li class="${tone}"><span class="dot"><svg class="icon sm"><use href="#i-server"/></svg></span><div><b>${c.name}</b><span class="tag">qBittorrent</span><p class="mono ellipsis">${c.url} · ${login}</p>${c.error ? `<p class="err">${c.error}</p>` : ''}</div><span class="status ${tone}">${label}</span><button class="btn sm" data-edit="${c.id}">Edit</button></li>`
+  }).join('')
+  $('#client-list').hidden = clients.length === 0
+  $('#clients-empty').hidden = clients.length > 0
+}
+function refresh() {
+  selected.forEach((id) => items.some((i) => i.id === id) || selected.delete(id))
+  renderClients(); render()
+}
+function clientError(text, field) {
+  $('#c-error').hidden = !text
+  $('#c-error').textContent = text
+  $$('#client-form .input').forEach((i) => i.setAttribute('aria-invalid', String(i === field)))
+}
+const validateClient = () => { $('#c-save').disabled = !$('#c-name').value.trim() || !/^https?:\/\/\S+$/.test($('#c-url').value.trim()) }
+function openClient(c) {
+  editing = c
+  $('#client-form').reset()
+  $('#client-title').textContent = c ? `Edit ${c.name}` : 'Add download client'
+  $('#c-name').value = c?.name ?? ''
+  $('#c-url').value = c?.url ?? ''
+  $('#c-user').value = c?.username ?? ''
+  // Write-only: the stored password is never sent back (download_clients.spec.md [KD-10]).
+  $('#c-pass').placeholder = c?.hasPassword ? 'Stored · leave empty to keep it' : ''
+  $('#c-enabled').checked = c ? c.enabled : true
+  $('#c-delete').hidden = !c
+  $('#c-save').textContent = c ? 'Save' : 'Add client'
+  clientError('')
+  validateClient()
+  $('#client-dialog').showModal()
+}
+// Saving restarts the client's poller: Connecting until its first poll answers (download_clients.spec.md [KD-5]).
+function restart(c) {
+  c.error = ''
+  if (!c.enabled) {
+    c.status = 'disabled'
+    parked[c.id] = items.filter((i) => i.client === c.id)
+    items = items.filter((i) => i.client !== c.id)
+    return refresh()
+  }
+  c.status = 'connecting'
+  refresh()
+  setTimeout(() => { c.status = 'connected'; items.push(...(parked[c.id] ?? [])); delete parked[c.id]; refresh() }, 1500)
+}
+$('#client-form').addEventListener('input', validateClient)
+$('#btn-add-client').addEventListener('click', () => openClient(null))
+$('#clients-empty').addEventListener('click', (e) => { if (e.target.closest('[data-add-client]')) openClient(null) })
+$('#client-list').addEventListener('click', (e) => { const b = e.target.closest('[data-edit]'); if (b) openClient(clients.find((c) => c.id === b.dataset.edit)) })
+$('#c-save').addEventListener('click', () => {
+  const name = $('#c-name').value.trim()
+  if (clients.some((c) => c !== editing && c.name === name)) { clientError(`A download client named “${name}” already exists.`, $('#c-name')); return }
+  const c = editing ?? { id: hash(name + Date.now()).slice(0, 8), hasPassword: false }
+  Object.assign(c, { name, url: $('#c-url').value.trim(), username: $('#c-user').value.trim(), enabled: $('#c-enabled').checked })
+  if ($('#c-pass').value) c.hasPassword = true
+  if (!editing) clients.push(c)
+  $('#client-dialog').close()
+  toast(`${editing ? 'Saved' : 'Added'} ${name}`)
+  restart(c)
+})
+$('#c-delete').addEventListener('click', () => {
+  $('#client-dialog').close()
+  $('#delc-title').textContent = `Delete ${editing.name}?`
+  $('#delete-client-dialog').showModal()
+})
+$('#delete-client-dialog').addEventListener('close', () => {
+  if ($('#delete-client-dialog').returnValue !== 'delete') return
+  clients.splice(clients.indexOf(editing), 1)
+  items = items.filter((i) => i.client !== editing.id)
+  delete parked[editing.id]
+  toast(`Deleted ${editing.name}`)
+  refresh()
+})
+
+/* ---------- Phone: More sheet ---------- */
+$('#tab-more').addEventListener('click', (e) => { e.preventDefault(); $('#more-sheet').showModal() })
+$('#more-sheet').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget || e.target.closest('a, [data-close]')) $('#more-sheet').close()
 })
 
 /* ---------- Live polling, every 2 s like the real poller ---------- */

@@ -3,6 +3,10 @@
     align?: 'end' | 'start'
     key: string
     label: string
+    /** Full cells each get a line before the wrapping inline cells. Default: inline. */
+    stacked?: 'full' | 'hidden' | 'inline'
+    /** Prefixes an inline cell with its column label in the stacked layout. */
+    stackedLabel?: boolean
     width?: 'fill' | 'shrink'
   }
 </script>
@@ -64,36 +68,44 @@
 </script>
 
 <div class="wrap">
-  <table aria-busy={loading} aria-label={ariaLabel}>
-    <thead>
-      <tr>
+  <!-- svelte-ignore a11y_no_redundant_roles (Retain table semantics when stacked CSS changes display.) -->
+  <table aria-busy={loading} aria-label={ariaLabel} role="table">
+    <!-- svelte-ignore a11y_no_redundant_roles (Retain table semantics in the stacked layout.) -->
+    <thead role="rowgroup">
+      <!-- svelte-ignore a11y_no_redundant_roles (Retain table semantics in the stacked layout.) -->
+      <tr role="row">
         {#if selected !== undefined}
-          <th class="check">
-            <input
-              aria-label="Select all"
-              checked={allSelected}
-              disabled={loading || selectableKeys.length === 0}
-              indeterminate={selectedCount > 0 && !allSelected}
-              onchange={toggleAll}
-              type="checkbox"
-            />
+          <th class="check" role="columnheader" scope="col">
+            <label class="select-all">
+              <input
+                aria-label="Select all"
+                checked={allSelected}
+                disabled={loading || selectableKeys.length === 0}
+                indeterminate={selectedCount > 0 && !allSelected}
+                onchange={toggleAll}
+                type="checkbox"
+              />
+              <span>Select all</span>
+            </label>
           </th>
         {/if}
         {#each columns as column (column.key)}
-          <th class={[column.align === 'end' && 'end', column.width === 'fill' && 'fill']} scope="col">{column.label}</th>
+          <th class={[column.align === 'end' && 'end', column.width === 'fill' && 'fill']} role="columnheader" scope="col">{column.label}</th>
         {/each}
       </tr>
     </thead>
-    <tbody>
+    <!-- svelte-ignore a11y_no_redundant_roles (Retain table semantics in the stacked layout.) -->
+    <tbody role="rowgroup">
       {#if loading}
         {#each { length: SKELETON_ROWS }, index}
-          <tr>
+          <!-- svelte-ignore a11y_no_redundant_roles (Retain table semantics in the stacked layout.) -->
+          <tr class="loading" role="row">
             {#if selected !== undefined}
-              <td class="check"></td>
+              <td class="check" role="cell"></td>
             {/if}
             {#each columns as column (column.key)}
-              <td class={[column.align === 'end' && 'end', column.width === 'fill' && 'fill']}>
-                <Skeleton width={skeletonWidth(column, index)} />
+              <td class={[column.width === 'fill' && 'fill', column.stacked ?? 'inline']} role="cell">
+                <div class="skeleton" style:--skeleton-width={skeletonWidth(column, index)}><Skeleton /></div>
               </td>
             {/each}
           </tr>
@@ -103,6 +115,7 @@
           {@const key = rowKey(row)}
           {@const selectable = isSelectable(row)}
           {@const isSelected = selected?.includes(key) ?? false}
+          <!-- svelte-ignore a11y_no_redundant_roles (Retain table semantics in the stacked layout.) -->
           <tr
             class={{ selectable: selected !== undefined && selectable, selected: isSelected, stale: selected !== undefined && !selectable }}
             onclick={selected !== undefined && selectable
@@ -112,14 +125,19 @@
                   }
                 }
               : undefined}
+            role="row"
           >
             {#if selected !== undefined}
-              <td class="check">
+              <td class="check" role="cell">
                 <input aria-label="Select {rowLabel(row)}" checked={isSelected} disabled={!selectable} onchange={() => toggle(key)} type="checkbox" />
               </td>
             {/if}
             {#each columns as column (column.key)}
-              <td class={[column.align === 'end' && 'end', column.width === 'fill' && 'fill']}>{@render cell(row, column)}</td>
+              <td
+                class={[column.align === 'end' && 'end', column.width === 'fill' && 'fill', column.stacked ?? 'inline']}
+                data-label={column.stackedLabel ? column.label : undefined}
+                role="cell">{@render cell(row, column)}</td
+              >
             {/each}
           </tr>
         {/each}
@@ -133,6 +151,7 @@
 
 <style>
   .wrap {
+    container: table-wrap / inline-size;
     border: 1px solid var(--line);
     border-radius: var(--r-panel);
     background: var(--surface-1);
@@ -164,7 +183,7 @@
 
   thead th {
     position: sticky;
-    top: var(--topbar);
+    top: var(--shell-top-inset, 0px);
     z-index: 1;
     height: 40px;
     border-bottom: 1px solid var(--line);
@@ -220,11 +239,21 @@
     width: 44px;
   }
 
-  .fill {
-    width: 100%;
-    max-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
+  .select-all span {
+    display: none;
+  }
+
+  .skeleton {
+    width: var(--skeleton-width);
+  }
+
+  @container table-wrap (width > 900px) {
+    .fill {
+      width: 100%;
+      max-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   }
 
   td.end,
@@ -254,5 +283,121 @@
     gap: var(--s-3);
     padding: var(--s-12) var(--s-4);
     text-align: center;
+  }
+
+  @container table-wrap (max-width: 900px) {
+    table,
+    thead,
+    tbody {
+      display: block;
+    }
+
+    thead {
+      position: sticky;
+      top: var(--shell-top-inset, 0px);
+      z-index: 1;
+      border-bottom: 1px solid var(--line);
+      border-radius: var(--r-panel) var(--r-panel) 0 0;
+      background: var(--surface-2);
+    }
+
+    thead:not(:has(.check)),
+    thead th:not(.check) {
+      display: none;
+    }
+
+    thead tr {
+      display: flex;
+      align-items: center;
+      min-height: 44px;
+    }
+
+    thead .check {
+      position: static;
+      width: auto;
+      height: auto;
+      padding: 0 var(--s-4);
+      border: 0;
+      background: none;
+    }
+
+    .select-all {
+      display: flex;
+      align-items: center;
+      gap: var(--s-3);
+    }
+
+    .select-all span {
+      display: inline;
+    }
+
+    tbody tr {
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px var(--s-3);
+      padding: var(--s-3) var(--s-4);
+      border-bottom: 1px solid var(--line);
+    }
+
+    tbody tr:last-child {
+      border-bottom: 0;
+    }
+
+    tbody tr:not(.loading):has(.check) {
+      padding-left: var(--s-12);
+    }
+
+    tbody td {
+      width: auto;
+      min-width: 0;
+      max-width: 100%;
+      height: auto;
+      padding: 0;
+      border: 0;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
+
+    tbody td:first-child,
+    tbody td:last-child {
+      padding: 0;
+    }
+
+    tbody td.end {
+      text-align: start;
+    }
+
+    tbody td.check {
+      position: absolute;
+      top: var(--s-3);
+      left: var(--s-4);
+    }
+
+    .full {
+      flex: 0 0 100%;
+    }
+
+    .inline {
+      order: 1;
+      color: var(--text-muted);
+      font: var(--t-footnote);
+    }
+
+    .inline[data-label]::before {
+      content: attr(data-label) ' ';
+      color: var(--text-faint);
+    }
+
+    .hidden,
+    .inline:empty,
+    .loading td:not(.full) {
+      display: none;
+    }
+
+    .skeleton {
+      width: 100%;
+    }
   }
 </style>

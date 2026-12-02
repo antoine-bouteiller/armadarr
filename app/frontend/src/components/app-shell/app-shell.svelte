@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Client } from '@connectrpc/connect'
   import type { Snippet } from 'svelte'
+  import { MediaQuery } from 'svelte/reactivity'
 
   import { isVisibleOn } from '@/components/navigation/surface-routes'
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
@@ -10,6 +11,7 @@
   import NotFound from './not-found.svelte'
   import ServerStatus from './server-status.svelte'
   import Sidebar from './sidebar.svelte'
+  import TabBar from './tab-bar.svelte'
   import ThemeSwitcher from './theme-switcher.svelte'
   import Topbar from './topbar.svelte'
 
@@ -23,6 +25,8 @@
   const { children, currentPath, health, surface }: Props = $props()
 
   const visible = $derived(isVisibleOn(surface, currentPath))
+  const check = $derived(health.check({}))
+  const narrow = new MediaQuery('(max-width: 860px)')
 </script>
 
 <svelte:head>
@@ -32,12 +36,12 @@
 <div class="app">
   <Sidebar {currentPath} {surface}>
     {#snippet footer()}
-      <div class="theme"><ThemeSwitcher /></div>
-      <ServerStatus {health} />
+      <ThemeSwitcher />
+      <ServerStatus {check} />
     {/snippet}
   </Sidebar>
   <div class="main">
-    <Topbar />
+    <Topbar {surface} />
     <main class="content" id="content" tabindex="-1">
       {#if visible}
         {@render children()}
@@ -46,15 +50,20 @@
       {/if}
     </main>
   </div>
+  {#if narrow.current}<TabBar {check} {currentPath} {surface} />{/if}
 </div>
 <Toaster />
 
 <style>
-  .app {
-    /* ActionBar centres itself on the content area with this offset. */
+  :global(:root):has(.app) {
     --shell-sidebar-width: var(--sidebar);
+    --shell-top-inset: var(--topbar);
+    --shell-bottom-inset: 0px;
+  }
+
+  .app {
     display: grid;
-    grid-template-columns: var(--sidebar) 1fr;
+    grid-template-columns: var(--shell-sidebar-width) minmax(0, 1fr);
     min-height: 100dvh;
   }
 
@@ -88,13 +97,17 @@
   }
 
   @media (max-width: 860px) {
-    .app {
-      --shell-sidebar-width: var(--rail);
-      grid-template-columns: var(--rail) 1fr;
+    :global(:root):has(.app) {
+      --shell-sidebar-width: 0px;
+      --shell-bottom-inset: calc(var(--tabbar) + env(safe-area-inset-bottom));
     }
 
-    .theme {
-      display: none;
+    .app {
+      display: block;
+    }
+
+    .content {
+      padding-block: var(--s-6) calc(var(--shell-bottom-inset) + var(--s-12));
     }
   }
 </style>

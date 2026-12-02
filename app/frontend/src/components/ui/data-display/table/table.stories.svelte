@@ -1,5 +1,6 @@
 <script module lang="ts">
   import StorySection from '@storybook-helpers/story-section.svelte'
+  import { desktop, phone, widthOf } from '@storybook-helpers/viewports'
   import { defineMeta } from '@storybook/addon-svelte-csf'
   import { expect, userEvent, within } from 'storybook/test'
 
@@ -19,10 +20,12 @@
   }
 
   const columns: TableColumn[] = [
-    { key: 'name', label: 'Name', width: 'fill' },
-    { key: 'progress', label: 'Progress' },
+    { key: 'name', label: 'Name', stacked: 'full', width: 'fill' },
+    { key: 'progress', label: 'Progress', stacked: 'full' },
     { key: 'status', label: 'Status' },
-    { align: 'end', key: 'size', label: 'Size' },
+    { align: 'end', key: 'size', label: 'Size', stackedLabel: true },
+    { key: 'id', label: 'ID', stacked: 'hidden' },
+    { key: 'note', label: 'Note', stackedLabel: true },
   ]
 
   const rows: Download[] = [
@@ -35,12 +38,13 @@
   const rowLabel = (row: Download) => row.name
   const isSelectable = (row: Download) => !row.stale
 
-  const { Story } = defineMeta({ component: Table, title: 'Data Display/Table' })
+  const { Story } = defineMeta({ component: Table, parameters: { layout: 'padded' }, title: 'Data Display/Table' })
 </script>
 
 <script lang="ts">
   let overviewSelected = $state<string[]>(['a'])
   let interactiveSelected = $state<string[]>([])
+  let phoneSelected = $state<string[]>([])
 </script>
 
 {#snippet cell(row: Download, column: TableColumn)}
@@ -50,8 +54,10 @@
     <ProgressBar aria-label="{row.name} progress" value={row.progress} />
   {:else if column.key === 'status'}
     <Status label={row.status} tone="info" />
-  {:else}
+  {:else if column.key === 'size'}
     {row.size}
+  {:else if column.key === 'id'}
+    ID: {row.id}
   {/if}
 {/snippet}
 
@@ -83,6 +89,7 @@
   asChild
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    await expect(canvas.getByRole('columnheader', { name: 'Name' })).toBeVisible()
     const all = canvas.getByRole('checkbox', { name: 'Select all' })
     const dune = canvas.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024.2160p' })
     const silo = canvas.getByRole('checkbox', { name: 'Select Silo.S02E04.1080p' })
@@ -128,7 +135,58 @@
   <Table aria-label="Empty" {cell} {columns} {empty} {rowKey} rows={[]} />
 </Story>
 
+<Story
+  name="Phone rows"
+  asChild
+  tags={['!dev']}
+  globals={phone}
+  play={async ({ canvasElement }) => {
+    const table = within(within(canvasElement).getByRole('table', { name: 'Phone downloads' }))
+    await expect(window.innerWidth).toBe(widthOf('phone'))
+    await expect(table.queryByRole('columnheader', { name: 'Name' })).toBeNull()
+    await expect(table.getByText('Select all')).toBeVisible()
+    const row = within(table.getByRole('row', { name: /Dune\.Part\.Two/ }))
+    await expect(row.getByText('ID: a')).not.toBeVisible()
+    const size = row.getByText('18.4 GB')
+    await expect(getComputedStyle(size, '::before').content).toContain('Size')
+    await expect(row.getAllByRole('cell')).toHaveLength(5)
+    const checkbox = row.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024.2160p' })
+    await userEvent.click(checkbox)
+    await expect(checkbox).toBeChecked()
+    await expect(table.getByRole('checkbox', { name: 'Select all' })).toHaveProperty('indeterminate', true)
+  }}
+>
+  <Table aria-label="Phone downloads" bind:selected={phoneSelected} {cell} {columns} {rowKey} {rowLabel} {rows} />
+</Story>
+
+<Story
+  name="Loading in a narrow container"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const table = within(within(canvasElement).getByRole('table', { name: 'Loading narrow downloads' }))
+    await expect(window.innerWidth).toBe(widthOf('desktop'))
+    await expect(table.queryByRole('columnheader', { name: 'Name' })).toBeNull()
+    const [row] = table.getAllByRole('row')
+    const cells = within(row).getAllByRole('cell')
+    await expect(cells).toHaveLength(2)
+    const [name, progress] = cells.map((cell) => cell.getBoundingClientRect())
+    await expect(name.width).toBeCloseTo(row.getBoundingClientRect().width - 32)
+    await expect(progress.width).toBeCloseTo(name.width)
+    await expect(name.bottom).toBeLessThan(progress.top)
+  }}
+>
+  <div class="narrow">
+    <Table aria-label="Loading narrow downloads" {cell} {columns} loading {rowKey} rows={[]} />
+  </div>
+</Story>
+
 <style>
+  .narrow {
+    width: min(100%, 800px);
+  }
+
   .stack {
     display: grid;
     gap: 32px;

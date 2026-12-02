@@ -63,4 +63,19 @@
     color: inherit;
     opacity: 0.8;
   }
+
+  @media (max-width: 640px) {
+    .pills {
+      min-width: 0;
+      max-width: 100%;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .pill {
+      flex: none;
+      white-space: nowrap;
+    }
+  }
 </style>

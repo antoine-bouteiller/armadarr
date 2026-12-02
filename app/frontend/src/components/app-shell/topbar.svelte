@@ -1,5 +1,9 @@
 <script lang="ts">
+  import { startLink } from '@/components/navigation/surface-routes'
   import SearchInput from '@/components/ui/forms/search-input/search-input.svelte'
+  import type { Surface } from '@/gen/armadarr/v1/session_pb'
+
+  const { surface }: { surface: Surface } = $props()
 
   let search = $state<HTMLInputElement | null>(null)
 
@@ -14,6 +18,9 @@
 <svelte:window onkeydown={focusSearch} />
 
 <header class="topbar">
+  <a aria-label="Armadarr" class="brand" href={startLink(surface).href}>
+    <img alt="" height="28" src="/icon.svg" width="28" />
+  </a>
   <div class="search">
     <SearchInput label="Search" placeholder="Search movies, series and people" shortcut="⌘K" bind:ref={search} />
   </div>
@@ -36,6 +43,26 @@
   .search {
     display: flex;
     flex: 1;
+    min-width: 0;
     justify-content: center;
+  }
+
+  .brand {
+    display: none;
+  }
+
+  .brand img {
+    border-radius: 7px;
+  }
+
+  @media (max-width: 860px) {
+    .topbar {
+      gap: var(--s-3);
+    }
+
+    .brand {
+      display: flex;
+      flex: none;
+    }
   }
 </style>

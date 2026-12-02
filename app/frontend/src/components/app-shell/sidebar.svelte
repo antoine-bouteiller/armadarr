@@ -2,23 +2,18 @@
   import type { Snippet } from 'svelte'
 
   import { isCurrentPath } from '@/components/navigation/current-path'
-  import { navGroups } from '@/components/navigation/nav-items'
-  import { isVisibleOn, startLink } from '@/components/navigation/surface-routes'
+  import { startLink, visibleNavGroups } from '@/components/navigation/surface-routes'
   import type { Surface } from '@/gen/armadarr/v1/session_pb'
 
   const { currentPath, footer, surface }: { currentPath: string; footer: Snippet; surface: Surface } = $props()
 
-  const groups = $derived(
-    navGroups
-      .map((group) => ({ ...group, items: group.items.filter((item) => isVisibleOn(surface, item.href)) }))
-      .filter((group) => group.items.length > 0)
-  )
+  const groups = $derived(visibleNavGroups(surface))
 </script>
 
 <aside class="sidebar">
   <a class="brand" href={startLink(surface).href}>
     <img alt="" height="28" src="/icon.svg" width="28" />
-    <span class="label">Armadarr</span>
+    <span>Armadarr</span>
   </a>
   <nav aria-label="Main" class="nav">
     {#each groups as group, index (index)}
@@ -27,7 +22,7 @@
         {#each group.items as item (item.href)}
           <a aria-current={isCurrentPath(currentPath, item.href) ? 'page' : undefined} class="item" href={item.href} title={item.label}>
             <item.icon />
-            <span class="label">{item.label}</span>
+            <span>{item.label}</span>
           </a>
         {/each}
       </div>
@@ -117,22 +112,8 @@
   }
 
   @media (max-width: 860px) {
-    .item {
-      justify-content: center;
-      padding: 0;
-    }
-
-    .group-label {
+    .sidebar {
       display: none;
-    }
-
-    .label {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
     }
   }
 </style>

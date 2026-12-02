@@ -20,7 +20,7 @@
   <span class="visually-hidden">{label}</span>
   <input {...rest} bind:this={ref} bind:value />
   {#if shortcut}
-    <span aria-hidden="true"><Kbd>{shortcut}</Kbd></span>
+    <span aria-hidden="true" class="shortcut"><Kbd>{shortcut}</Kbd></span>
   {/if}
 </label>
 
@@ -74,5 +74,15 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+
+  @media (max-width: 860px) {
+    .search:not(.sm) {
+      max-width: none;
+    }
+
+    .shortcut {
+      display: none;
+    }
   }
 </style>

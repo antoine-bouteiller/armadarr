@@ -18,6 +18,7 @@
   import Home from './home.svelte'
   import Inbox from './inbox.svelte'
   import Magnet from './magnet.svelte'
+  import Menu from './menu.svelte'
   import Monitor from './monitor.svelte'
   import Moon from './moon.svelte'
   import Pause from './pause.svelte'
@@ -49,6 +50,7 @@
     ['home', Home],
     ['inbox', Inbox],
     ['magnet', Magnet],
+    ['menu', Menu],
     ['monitor', Monitor],
     ['moon', Moon],
     ['pause', Pause],
@@ -119,5 +121,11 @@
     display: flex;
     align-items: center;
     gap: 16px;
+  }
+
+  @media (max-width: 640px) {
+    .gallery {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 </style>

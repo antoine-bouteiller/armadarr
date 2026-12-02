@@ -4,6 +4,7 @@
   import type { IconProps } from '@/components/ui/data-display/icons/icon-types'
 
   interface Option {
+    ariaLabel?: string
     icon?: Component<IconProps>
     label: string
     value: T
@@ -24,10 +25,11 @@
 <div aria-label={ariaLabel} class={['group', width]} role="group">
   {#each options as option (option.value)}
     <button
+      aria-label={option.ariaLabel}
       aria-pressed={option.value === value}
       class="segment"
       onclick={() => (value = option.value)}
-      title={iconOnly ? option.label : undefined}
+      title={iconOnly ? (option.ariaLabel ?? option.label) : undefined}
       type="button"
     >
       {#if option.icon}<option.icon size="sm" />{/if}

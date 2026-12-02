@@ -96,7 +96,7 @@ flowchart LR
 - `[SO-5.1]` Without `ARMADARR_DEV_LISTEN`, the server serves the private surface on the systemd
   socket named `private`. — demonstrated by `[VC-5.3]`
 - `[SO-6]` On the public surface the client shows only the request screens. — demonstrated by
-  `[VC-6]`
+  `[VC-6.1]`
 
 ## Contracts
 
@@ -395,10 +395,15 @@ Kind: invariant · Anchor: `app/frontend/src/routes/+layout.ts#load`, `app/front
   file descriptor 3, `LISTEN_FDS=1`, `LISTEN_FDNAMES=private` and no login list or tailscaled
   socket. `HealthService.Check` through that socket returns `STATUS_OK` with a valid identity
   header. — demonstrates `[SO-5.1]`
-- `[VC-6]` The app shell's stories render over a router transport whose `GetSession` returns
+- ~~`[VC-6]` The app shell's stories render over a router transport whose `GetSession` returns
   `SURFACE_PUBLIC`: the sidebar shows "Requests" and none of "Downloads", "Indexers" or
   "Settings", and `/settings` renders the not-found page. With `SURFACE_PRIVATE` the sidebar shows
-  all three. — demonstrates `[SO-6]`
+  all three. — demonstrates `[SO-6]`~~
+- `[VC-6.1]` `app/frontend/src/components/navigation/surface-routes.test.ts`: with
+  `SURFACE_PUBLIC`, `visibleNavGroups` holds only "Requests", and `isVisibleOn` refuses `/`,
+  `/settings` and `/requests/42`, which the app shell renders as the not-found page. With
+  `SURFACE_PRIVATE`, the groups include "Downloads", "Indexers" and "Settings", and every route is
+  visible. — demonstrates `[SO-6]`
 
 ## Caveats
 
