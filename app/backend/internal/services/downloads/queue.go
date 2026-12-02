@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -73,7 +74,11 @@ func encodeState(state downloadclients.ClientState) *pb.ClientState {
 	case downloadclients.ConnectionUnreachable:
 		status = pb.ConnectionStatus_CONNECTION_STATUS_UNREACHABLE
 	}
-	return &pb.ClientState{Status: status, Error: state.Error}
+	var sessionID string
+	if state.SessionID != uuid.Nil {
+		sessionID = state.SessionID.String()
+	}
+	return &pb.ClientState{Status: status, Error: state.Error, SessionId: sessionID}
 }
 
 func encodeItems(items []downloadclients.Item) []*pb.DownloadItem {

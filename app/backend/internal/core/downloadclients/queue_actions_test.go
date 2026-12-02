@@ -4,16 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"testing"
 	"testing/synctest"
 
 	"github.com/google/uuid"
 )
 
-func TestQueueReplacementKeepsInFlightAction(t *testing.T) {
+func TestQueueReplacementKeepsInFlightDelete(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		pollStarted := make(chan struct{})
 		pollCanceled := make(chan struct{})
+		pollReplacement := make(chan struct{})
 		actionStarted := make(chan struct{})
 		finishAction := make(chan struct{})
 		oldSession := queueSession{
@@ -23,7 +25,7 @@ func TestQueueReplacementKeepsInFlightAction(t *testing.T) {
 				close(pollCanceled)
 				return []Item{{ID: "obsolete"}}, nil
 			},
-			pause: func(ctx context.Context, _ []string) error {
+			delete: func(ctx context.Context, _ []string, _ bool) error {
 				close(actionStarted)
 				select {
 				case <-finishAction:
@@ -34,9 +36,17 @@ func TestQueueReplacementKeepsInFlightAction(t *testing.T) {
 			},
 		}
 		typed := &Error{Reason: Unauthorized, Err: errors.New("sign in again")}
+		newItem := Item{ID: "replacement"}
 		newSession := queueSession{
-			poll:  func(context.Context) ([]Item, error) { return nil, nil },
-			pause: func(context.Context, []string) error { return typed },
+			poll: func(ctx context.Context) ([]Item, error) {
+				select {
+				case <-pollReplacement:
+					return []Item{newItem}, nil
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				}
+			},
+			delete: func(context.Context, []string, bool) error { return typed },
 		}
 		q := NewQueue(nil, []Driver{queueDriver{open: func(settings, _ json.RawMessage) (Session, error) {
 			if string(settings) == `"old"` {
@@ -50,10 +60,14 @@ func TestQueueReplacementKeepsInFlightAction(t *testing.T) {
 		go q.run(ctx, []Client{client})
 		<-q.Ready()
 		<-pollStarted
-		_, events := q.Subscribe(ctx)
+		snapshot, events := q.Subscribe(ctx)
+		oldState := snapshot[0].State
+		if oldState.Status != Connecting || oldState.SessionID == uuid.Nil {
+			t.Fatalf("old session state = %+v, want Connecting with a session ID", oldState)
+		}
 
 		actionDone := make(chan error, 1)
-		go func() { actionDone <- q.Pause(ctx, client.ID, []string{"x"}) }()
+		go func() { actionDone <- q.Delete(ctx, client.ID, oldState.SessionID, []string{"x"}, true) }()
 		<-actionStarted
 		client.Settings = json.RawMessage(`"new"`)
 		q.Start(client)
@@ -62,13 +76,28 @@ func TestQueueReplacementKeepsInFlightAction(t *testing.T) {
 		default:
 			t.Fatal("Start returned without stopping the previous poll")
 		}
-		synctest.Wait()
-		if err := q.Pause(ctx, client.ID, []string{"x"}); !errors.Is(err, typed) {
-			t.Fatalf("action on new session: got %v, want typed driver error", err)
+		stateEvent := nextQueueEvent(t, events)
+		got, ok := stateEvent.(ClientStateChanged)
+		newID := got.State.SessionID
+		if !ok || got.ClientID != client.ID || got.State.Status != Connecting || newID == oldState.SessionID || newID == uuid.Nil {
+			t.Fatalf("replacement must publish a new session ID even while Connecting: got %+v", stateEvent)
 		}
-		want := ClientStateChanged{ClientID: client.ID, State: ClientState{Status: Connected}}
+		if err := q.Delete(ctx, client.ID, oldState.SessionID, []string{"x"}, true); !errors.Is(err, ErrSessionChanged) {
+			t.Fatalf("delete with stale ID while replacement is Connecting: got %v, want %v", err, ErrSessionChanged)
+		}
+		close(pollReplacement)
+		synctest.Wait()
+		if err := q.Delete(ctx, client.ID, newID, []string{"x"}, true); !errors.Is(err, typed) {
+			t.Fatalf("delete on new session: got %v, want typed driver error", err)
+		}
+		diff := nextQueueEvent(t, events)
+		if got, ok := diff.(ItemsChanged); !ok || got.ClientID != client.ID ||
+			!slices.Equal(got.Upserted, []Item{newItem}) || len(got.Removed) != 0 {
+			t.Fatalf("replacement must publish its items before Connected: got %+v", diff)
+		}
+		want := ClientStateChanged{ClientID: client.ID, State: ClientState{Status: Connected, SessionID: newID}}
 		if got := nextQueueEvent(t, events); got != want {
-			t.Fatalf("first event after replacement: got %+v, want %+v", got, want)
+			t.Fatalf("state after replacement poll: got %+v, want %+v", got, want)
 		}
 		select {
 		case err := <-actionDone:

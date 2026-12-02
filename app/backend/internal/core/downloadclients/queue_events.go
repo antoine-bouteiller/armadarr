@@ -17,10 +17,11 @@ const (
 	ConnectionUnreachable
 )
 
-// ClientState reports the connection status and, on failure, its error message.
+// ClientState reports the poller session, connection status and any connection error.
 type ClientState struct {
-	Status ConnectionStatus
-	Error  string
+	Status    ConnectionStatus
+	Error     string
+	SessionID uuid.UUID // zero if no session was opened
 }
 
 // ClientQueue is the latest known state and items for one enabled client.
@@ -40,7 +41,7 @@ type ItemsChanged struct {
 	Removed  []string
 }
 
-// ClientStateChanged reports a change in connection status or error message.
+// ClientStateChanged reports a change in the client state.
 type ClientStateChanged struct {
 	ClientID uuid.UUID
 	State    ClientState

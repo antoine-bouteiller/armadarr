@@ -3,6 +3,9 @@ package downloads
 import (
 	"context"
 
+	"connectrpc.com/connect/v2"
+	"github.com/google/uuid"
+
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 )
@@ -50,7 +53,11 @@ func (s *Service) DeleteDownloads(ctx context.Context, req *pb.DeleteDownloadsRe
 	if err != nil {
 		return nil, err
 	}
-	if err := s.queue.Delete(ctx, id, req.GetItemIds(), req.GetDeleteFiles()); err != nil {
+	sessionID, err := uuid.Parse(req.GetSessionId())
+	if err != nil || sessionID == uuid.Nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "invalid download client session ID")
+	}
+	if err := s.queue.Delete(ctx, id, sessionID, req.GetItemIds(), req.GetDeleteFiles()); err != nil {
 		return nil, rpcError(err)
 	}
 	return &pb.DeleteDownloadsResponse{}, nil

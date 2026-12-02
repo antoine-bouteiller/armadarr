@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { create } from '@bufbuild/protobuf'
   import type { MessageInitShape } from '@bufbuild/protobuf'
-  import { ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
+  import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
   import { desktop, phone, widthOf } from '@storybook-helpers/viewports'
   import { defineMeta } from '@storybook/addon-svelte-csf'
   import { expect, userEvent, waitFor, within } from 'storybook/test'
@@ -79,16 +79,34 @@
     failWith?: string
     /** The queue stream fails at once. */
     streamDown?: boolean
-    queues?: { clientId: string; items: ClientQueue['items']; state?: { error?: string; status: ConnectionStatus } }[]
+    queues?: ScenarioQueue[]
   }
 
+  interface ScenarioQueue {
+    clientId: string
+    items: ClientQueue['items']
+    /** Defaults to the client's first session. */
+    state?: { error?: string; sessionId?: string; status: ConnectionStatus }
+  }
+
+  /** The session ID a mocked client runs unless a scenario replaces it. */
+  const sessionOf = (clientId: string, generation = 1) => `session-${clientId}-${generation}`
+
+  const toSnapshot = (queued: ScenarioQueue[]) =>
+    queued.map(({ state = { status: ConnectionStatus.CONNECTED }, ...queue }) => ({
+      ...queue,
+      state: { ...state, sessionId: state.sessionId ?? sessionOf(queue.clientId) },
+    }))
+
   /** The generated services over a router transport, and what the actions were asked to do. */
-  const scenario = ({ clients = [qbittorrent, seedbox], failWith, queues, streamDown = false }: Scenario = {}) => {
+  const scenario = ({ clients: initialClients = [qbittorrent, seedbox], failWith, queues, streamDown = false }: Scenario = {}) => {
     const calls = {
       add: [] as { category: string; clientId: string; magnet?: string; torrentBytes?: number }[],
-      delete: [] as { clientId: string; deleteFiles: boolean; itemIds: string[] }[],
+      delete: [] as { clientId: string; deleteFiles: boolean; itemIds: string[]; sessionId: string }[],
+      list: 0,
       pause: [] as { clientId: string; itemIds: string[] }[],
     }
+    let clients = initialClients
     // Events the story sends after the snapshot.
     const outbox: WatchQueueEvent[] = []
     let wake: (() => void) | undefined = undefined
@@ -101,18 +119,25 @@
         throw new ConnectError(failWith)
       }
     }
-    const snapshot = (
+    let snapshot = toSnapshot(
       queues ?? [
         { clientId: qbittorrent.id, items: downloadsOf() },
         { clientId: seedbox.id, items: seedboxDownloads() },
       ]
-    ).map(({ state = { status: ConnectionStatus.CONNECTED }, ...queue }) => ({ ...queue, state }))
+    )
+    /** The session each client runs now, which `DeleteDownloads` requires, as the real service does. */
+    const running = () => new Map(snapshot.map((queue) => [queue.clientId, queue.state.sessionId]))
     return {
       calls,
       downloadClient: createClient(
         DownloadClientService,
         createRouterTransport(({ service }) => {
-          service(DownloadClientService, { listClients: () => ({ clients }) })
+          service(DownloadClientService, {
+            listClients: () => {
+              calls.list += 1
+              return { clients }
+            },
+          })
         })
       ),
       downloadQueue: createClient(
@@ -131,7 +156,18 @@
             },
             deleteDownloads: (request) => {
               fail()
-              calls.delete.push({ clientId: request.clientId, deleteFiles: request.deleteFiles, itemIds: request.itemIds })
+              if (request.sessionId === '') {
+                throw new ConnectError('the session ID is missing', Code.InvalidArgument)
+              }
+              if (request.sessionId !== running().get(request.clientId)) {
+                throw new ConnectError('the download client was restarted or reconfigured', Code.FailedPrecondition)
+              }
+              calls.delete.push({
+                clientId: request.clientId,
+                deleteFiles: request.deleteFiles,
+                itemIds: request.itemIds,
+                sessionId: request.sessionId,
+              })
               return {}
             },
             listCategories: () => ({ categories: ['movies', 'tv'] }),
@@ -160,6 +196,14 @@
         })
       ),
       push,
+      /** A client list change made elsewhere, which the page learns only by asking again. */
+      setClients: (next: DownloadClient[]) => {
+        clients = next
+      },
+      /** What the next stream starts from, after a replacement session: send `resync` to make the page read it. */
+      setSnapshot: (next: ScenarioQueue[]) => {
+        snapshot = toSnapshot(next)
+      },
     }
   }
 
@@ -183,6 +227,8 @@
   const stacked = scenario()
   const streamDown = scenario({ clients: [], streamDown: true })
   const becomingUnreachable = scenario()
+  const elsewhere = scenario()
+  const replaced = scenario()
   const oneDisabled = scenario({
     clients: [qbittorrent, client('client-b', 'Seedbox', false)],
     queues: [{ clientId: qbittorrent.id, items: downloadsOf() }],
@@ -296,7 +342,9 @@
     const dialog = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent?' }))
     await expect(dialog.getByRole('checkbox', { name: /Also delete files/ })).not.toBeChecked()
     await userEvent.click(dialog.getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(selecting.calls.delete).toEqual([{ clientId: 'client-a', deleteFiles: false, itemIds: ['a1'] }]))
+    await waitFor(() =>
+      expect(selecting.calls.delete).toEqual([{ clientId: 'client-a', deleteFiles: false, itemIds: ['a1'], sessionId: 'session-client-a-1' }])
+    )
     await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
 
     await userEvent.click(canvas.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024' }))
@@ -304,7 +352,9 @@
     const again = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent?' }))
     await userEvent.click(again.getByRole('checkbox', { name: /Also delete files/ }))
     await userEvent.click(again.getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(selecting.calls.delete.at(-1)).toEqual({ clientId: 'client-a', deleteFiles: true, itemIds: ['a1'] }))
+    await waitFor(() =>
+      expect(selecting.calls.delete.at(-1)).toEqual({ clientId: 'client-a', deleteFiles: true, itemIds: ['a1'], sessionId: 'session-client-a-1' })
+    )
   }}
 >
   {@render page(selecting)}
@@ -331,6 +381,109 @@
   }}
 >
   {@render page(becomingUnreachable)}
+</Story>
+
+<Story
+  name="Client changed elsewhere"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const addButton = () => canvas.getByRole('button', { name: 'Add torrent' })
+    await expect(await canvas.findByRole('checkbox', { name: 'Select Perfect.Days.2023' })).toBeVisible()
+    await expect(elsewhere.calls.list).toBe(1)
+
+    // Another client disables Seedbox: the queue drops it and the page reads the list again.
+    elsewhere.setClients([qbittorrent, client('client-b', 'Seedbox', false)])
+    elsewhere.push({ case: 'clientRemoved', value: { clientId: 'client-b' } })
+    await waitFor(() => expect(canvas.queryByRole('checkbox', { name: 'Select Perfect.Days.2023' })).toBeNull())
+    await waitFor(() => expect(canvas.getByRole('list', { name: 'Download clients' }).children).toHaveLength(1))
+    await expect(addButton()).toBeEnabled()
+
+    // It enables Seedbox again, a client the page already knows.
+    elsewhere.setClients([qbittorrent, seedbox])
+    elsewhere.push({
+      case: 'clientStateChanged',
+      value: { clientId: 'client-b', state: { sessionId: sessionOf('client-b', 2), status: ConnectionStatus.CONNECTED } },
+    })
+    elsewhere.push({ case: 'itemsChanged', value: { clientId: 'client-b', removed: [], upserted: seedboxDownloads() } })
+    await expect(await canvas.findByRole('checkbox', { name: 'Select Perfect.Days.2023' })).toBeVisible()
+    await waitFor(() => expect(canvas.getByRole('list', { name: 'Download clients' }).children).toHaveLength(2))
+
+    // An item event does not read the list.
+    const reads = elsewhere.calls.list
+    elsewhere.push({ case: 'itemsChanged', value: { clientId: 'client-a', removed: [], upserted: [item('a3', 'Andor.S02E01')] } })
+    await expect(await canvas.findByRole('checkbox', { name: 'Select Andor.S02E01' })).toBeVisible()
+    await expect(elsewhere.calls.list).toBe(reads)
+
+    // It deletes Seedbox: the table stays, for the one client left.
+    elsewhere.setClients([qbittorrent])
+    elsewhere.push({ case: 'clientRemoved', value: { clientId: 'client-b' } })
+    await waitFor(() => expect(canvas.queryByRole('checkbox', { name: 'Select Perfect.Days.2023' })).toBeNull())
+    await expect(canvas.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024' })).toBeVisible()
+
+    // It deletes the last client: the no-client state replaces the table, and Add is disabled.
+    elsewhere.setClients([])
+    elsewhere.push({ case: 'clientRemoved', value: { clientId: 'client-a' } })
+    await expect(await canvas.findByRole('heading', { name: 'No download client' })).toBeVisible()
+    await expect(canvas.queryByRole('table')).toBeNull()
+    await expect(addButton()).toBeDisabled()
+
+    // It adds a client with nothing to download: the empty table state, and Add is available.
+    elsewhere.setClients([qbittorrent])
+    elsewhere.push({
+      case: 'clientStateChanged',
+      value: { clientId: 'client-a', state: { sessionId: sessionOf('client-a', 3), status: ConnectionStatus.CONNECTED } },
+    })
+    await expect(await canvas.findByRole('heading', { name: 'No downloads' })).toBeVisible()
+    await expect(addButton()).toBeEnabled()
+  }}
+>
+  {@render page(elsewhere)}
+</Story>
+
+<Story
+  name="Stale delete confirmation"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('checkbox', { name: 'Select Dune.Part.Two.2024' }))
+    await userEvent.click(within(canvas.getByRole('toolbar', { name: 'Selected downloads' })).getByRole('button', { name: 'Delete' }))
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent?' }))
+    await expect(dialog.getByRole('button', { name: 'Delete' })).toBeEnabled()
+
+    // Qbittorrent runs a new session, on another host, which has a torrent with the same item ID.
+    replaced.setSnapshot([
+      {
+        clientId: 'client-a',
+        items: [item('a1', 'Dune.Part.Two.2024 (other host)')],
+        state: { sessionId: sessionOf('client-a', 2), status: ConnectionStatus.CONNECTED },
+      },
+      { clientId: 'client-b', items: seedboxDownloads() },
+    ])
+    replaced.push({ case: 'resync', value: {} })
+    await expect(await dialog.findByRole('alert')).toHaveTextContent('qBittorrent was restarted or reconfigured.')
+    await expect(dialog.getByRole('button', { name: 'Delete' })).toBeDisabled()
+    // The torrent is still selected and listed, under the same ID.
+    await expect(canvas.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024 (other host)' })).toBeChecked()
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+    await expect(replaced.calls.delete).toEqual([])
+
+    // A new confirmation carries the new session.
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+    await userEvent.click(within(canvas.getByRole('toolbar', { name: 'Selected downloads' })).getByRole('button', { name: 'Delete' }))
+    const again = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent?' }))
+    await userEvent.click(again.getByRole('button', { name: 'Delete' }))
+    await waitFor(() =>
+      expect(replaced.calls.delete).toEqual([{ clientId: 'client-a', deleteFiles: false, itemIds: ['a1'], sessionId: 'session-client-a-2' }])
+    )
+  }}
+>
+  {@render page(replaced)}
 </Story>
 
 <Story

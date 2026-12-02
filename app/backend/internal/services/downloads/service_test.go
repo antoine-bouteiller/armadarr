@@ -11,6 +11,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
+	"github.com/google/uuid"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
@@ -174,6 +175,40 @@ func TestAddDownloadForwardsFileAtSizeLimit(t *testing.T) {
 		}
 	default:
 		t.Fatal("session did not receive the addition")
+	}
+}
+
+func TestDeleteDownloadsValidatesSessionIDAndPreservesClientErrors(t *testing.T) {
+	t.Parallel()
+	store := testStore(t)
+	client, err := store.Create(t.Context(), downloadclients.Client{
+		Name: "box", Kind: downloadclients.KindQbittorrent, Enabled: false,
+		Settings: json.RawMessage(`{"url":"http://seedbox.test"}`),
+	}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	api := armadarrv1connect.NewDownloadQueueServiceClient(serveDownloads(t, store, staticDriver{}))
+	sessionID := uuid.NewString()
+	for _, tc := range []struct {
+		name      string
+		clientID  string
+		sessionID string
+		want      connect.Code
+	}{
+		{"malformed session ID", client.ID.String(), "not a UUID", connect.CodeInvalidArgument},
+		{"zero session ID", client.ID.String(), uuid.Nil.String(), connect.CodeInvalidArgument},
+		{"disabled client", client.ID.String(), sessionID, connect.CodeUnavailable},
+		{"unknown client", uuid.NewString(), sessionID, connect.CodeNotFound},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := api.DeleteDownloads(t.Context(), &pb.DeleteDownloadsRequest{
+				ClientId: tc.clientID, SessionId: tc.sessionID, ItemIds: []string{"item"},
+			})
+			if connect.CodeOf(err) != tc.want {
+				t.Fatalf("DeleteDownloads: got %v, want %v", err, tc.want)
+			}
+		})
 	}
 }
 

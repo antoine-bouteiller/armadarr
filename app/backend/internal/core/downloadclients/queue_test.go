@@ -24,14 +24,14 @@ func (d queueDriver) Open(settings, credentials json.RawMessage) (Session, error
 
 type queueSession struct {
 	Session
-	poll  func(context.Context) ([]Item, error)
-	pause func(context.Context, []string) error
-	add   func(context.Context, Addition) error
+	poll   func(context.Context) ([]Item, error)
+	delete func(context.Context, []string, bool) error
+	add    func(context.Context, Addition) error
 }
 
 func (s queueSession) Poll(ctx context.Context) ([]Item, error) { return s.poll(ctx) }
-func (s queueSession) Pause(ctx context.Context, ids []string) error {
-	return s.pause(ctx, ids)
+func (s queueSession) Delete(ctx context.Context, ids []string, deleteFiles bool) error {
+	return s.delete(ctx, ids, deleteFiles)
 }
 func (s queueSession) Add(ctx context.Context, a Addition) error { return s.add(ctx, a) }
 
@@ -59,10 +59,14 @@ func TestQueuePollBackoff(t *testing.T) {
 					}
 				}}
 				q, client := runQueue(t, session)
-				assertClientQueue(t, q, client.ID, ClientState{Status: Connected}, Item{ID: "old"})
+				sessionID := q.Snapshot()[0].State.SessionID
+				if sessionID == uuid.Nil {
+					t.Fatal("opened session has no ID")
+				}
+				assertClientQueue(t, q, client.ID, ClientState{Status: Connected, SessionID: sessionID}, Item{ID: "old"})
 				time.Sleep(2 * time.Second)
 				synctest.Wait()
-				assertClientQueue(t, q, client.ID, ClientState{Status: ConnectionUnreachable, Error: "stub down"}, Item{ID: "old"})
+				assertClientQueue(t, q, client.ID, ClientState{Status: ConnectionUnreachable, Error: "stub down", SessionID: sessionID}, Item{ID: "old"})
 
 				for i, wait := range tc.waits {
 					time.Sleep(wait*time.Second - time.Nanosecond)
@@ -75,7 +79,7 @@ func TestQueuePollBackoff(t *testing.T) {
 						t.Fatalf("after retry %d (%s): got %d polls, want %d", i+1, wait*time.Second, calls, i+3)
 					}
 				}
-				assertClientQueue(t, q, client.ID, ClientState{Status: Connected}, item)
+				assertClientQueue(t, q, client.ID, ClientState{Status: Connected, SessionID: sessionID}, item)
 				time.Sleep(2 * time.Second)
 				synctest.Wait()
 				if calls := int(polls.Load()); calls != len(tc.waits)+3 {

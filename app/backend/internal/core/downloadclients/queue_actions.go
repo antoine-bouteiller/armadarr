@@ -14,6 +14,8 @@ var (
 	ErrClientDisabled = errors.New("download client disabled")
 	// ErrClientUnavailable reports an enabled client with no running session.
 	ErrClientUnavailable = errors.New("download client unavailable")
+	// ErrSessionChanged reports a delete whose expected session no longer matches.
+	ErrSessionChanged = errors.New("download client session changed")
 	// ErrInvalidAddition reports a missing or invalid torrent source.
 	ErrInvalidAddition = errors.New("invalid addition")
 )
@@ -36,11 +38,20 @@ func (q *Queue) Resume(ctx context.Context, clientID uuid.UUID, ids []string) er
 	return session.Resume(ctx, ids)
 }
 
-// Delete removes the named items on the running session, and optionally their data.
-func (q *Queue) Delete(ctx context.Context, clientID uuid.UUID, ids []string, deleteFiles bool) error {
-	session, err := q.actionSession(ctx, clientID)
-	if err != nil {
-		return err
+// Delete removes the named items and optionally their data if the running session matches sessionID.
+func (q *Queue) Delete(ctx context.Context, clientID, sessionID uuid.UUID, ids []string, deleteFiles bool) error {
+	q.mu.Lock()
+	var session Session
+	if poller := q.clients[clientID]; poller != nil {
+		if sessionID == uuid.Nil || poller.state.SessionID != sessionID {
+			q.mu.Unlock()
+			return ErrSessionChanged
+		}
+		session = poller.session
+	}
+	q.mu.Unlock()
+	if session == nil {
+		return q.inactiveClientError(ctx, clientID)
 	}
 	return session.Delete(ctx, ids, deleteFiles)
 }
@@ -76,14 +87,18 @@ func (q *Queue) actionSession(ctx context.Context, id uuid.UUID) (Session, error
 	if session != nil {
 		return session, nil
 	}
+	return nil, q.inactiveClientError(ctx, id)
+}
+
+func (q *Queue) inactiveClientError(ctx context.Context, id uuid.UUID) error {
 	client, err := q.store.Get(ctx, id)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	if !client.Enabled {
-		return nil, ErrClientDisabled
+		return ErrClientDisabled
 	}
-	return nil, ErrClientUnavailable
+	return ErrClientUnavailable
 }
 
 func validAddition(a Addition) bool {

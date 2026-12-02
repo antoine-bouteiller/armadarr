@@ -46,6 +46,8 @@ func rpcError(err error) error {
 		return connect.NewError(connect.CodeUnavailable, downloadclients.ErrClientDisabled.Error())
 	case errors.Is(err, downloadclients.ErrClientUnavailable):
 		return connect.NewError(connect.CodeUnavailable, downloadclients.ErrClientUnavailable.Error())
+	case errors.Is(err, downloadclients.ErrSessionChanged):
+		return connect.NewError(connect.CodeFailedPrecondition, downloadclients.ErrSessionChanged.Error())
 	}
 	// Unexpected store errors can contain SQL, connection settings, or credential data.
 	return connect.NewError(connect.CodeInternal, "download service failed")

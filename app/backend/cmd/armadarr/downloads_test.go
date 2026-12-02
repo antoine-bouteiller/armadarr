@@ -527,3 +527,71 @@ func TestAddDownloadAcceptsEightMiBOverConnectJSON(t *testing.T) {
 		t.Fatalf("AddDownload at the file limit = %v; stub received %d bytes, want %d", err, bytesReceived.Load(), limit)
 	}
 }
+
+func TestDeleteCannotUseAReplacementSession(t *testing.T) {
+	t.Parallel()
+	type deletion struct {
+		hashes, deleteFiles string
+	}
+	stub := func(name string) (string, <-chan deletion) {
+		calls := make(chan deletion, 3)
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/api/v2/sync/maindata":
+				fmt.Fprintf(w, `{"rid":1,"full_update":true,"torrents":{"%s":{"name":%q,"state":"stoppedDL"}}}`, testHash, name)
+			case "/api/v2/torrents/delete":
+				select {
+				case calls <- deletion{r.FormValue("hashes"), r.FormValue("deleteFiles")}:
+				default:
+					t.Error("more deletes than RPCs")
+				}
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		t.Cleanup(server.Close)
+		return server.URL, calls
+	}
+	oldURL, oldCalls := stub("old torrent")
+	newURL, newCalls := stub("replacement torrent")
+	rpc, _ := startDownloads(t, dbtest.New(t), testEncryptionKey)
+	client := createDownloadClient(t, rpc, qbittorrentSettings("Seedbox", oldURL, true))
+	oldSession := waitForQueue(t, rpc, downloadQueueHasOne("old torrent"))[0].GetState().GetSessionId()
+	client.GetQbittorrent().Url = newURL
+	if _, err := rpc.clients.UpdateClient(t.Context(), &pb.UpdateClientRequest{Client: client}); err != nil {
+		t.Fatal(err)
+	}
+	newSession := waitForQueue(t, rpc, downloadQueueHasOne("replacement torrent"))[0].GetState().GetSessionId()
+	if oldSession == "" || newSession == "" || oldSession == newSession {
+		t.Fatalf("expected different session IDs, got %q and %q", oldSession, newSession)
+	}
+	request := &pb.DeleteDownloadsRequest{ClientId: client.GetId(), ItemIds: []string{testHash}, DeleteFiles: true}
+	if _, err := rpc.queue.DeleteDownloads(t.Context(), request); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("missing session: got %v, want InvalidArgument", err)
+	}
+	request.SessionId = oldSession
+	if _, err := rpc.queue.DeleteDownloads(t.Context(), request); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Fatalf("replaced session: got %v, want FailedPrecondition", err)
+	}
+	select {
+	case call := <-oldCalls:
+		t.Fatalf("old host unexpectedly received a delete: %+v", call)
+	case call := <-newCalls:
+		t.Fatalf("replacement host unexpectedly received a stale delete: %+v", call)
+	default:
+	}
+	request.SessionId = newSession
+	if _, err := rpc.queue.DeleteDownloads(t.Context(), request); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case call := <-oldCalls:
+		t.Fatalf("old host unexpectedly received a delete: %+v", call)
+	case call := <-newCalls:
+		if call != (deletion{hashes: testHash, deleteFiles: "true"}) {
+			t.Fatalf("delete targeted the wrong torrent or omitted deleteFiles: %+v", call)
+		}
+	default:
+		t.Fatal("replacement host did not receive the valid delete")
+	}
+}

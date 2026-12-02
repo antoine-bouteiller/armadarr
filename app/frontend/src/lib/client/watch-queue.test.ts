@@ -79,7 +79,7 @@ test('keeps the items an itemsChanged event did not touch', async () => {
   const { client } = fakeClient({
     end: 'hang',
     events: [
-      snapshot({ clientId: 'a', items: [item('1'), item('2')] }),
+      snapshot({ clientId: 'a', items: [item('1'), item('2'), item('4', 'untouched')] }),
       { case: 'itemsChanged', value: { clientId: 'a', removed: ['1'], upserted: [item('3'), item('2', 'renamed')] } },
     ],
   })
@@ -87,7 +87,7 @@ test('keeps the items an itemsChanged event did not touch', async () => {
   const { controller, done } = run(queue)
   await vi.waitFor(() => expect(queue.queues.get('a')?.items.has('1')).toBe(false))
 
-  expect([...(queue.queues.get('a')?.items.values() ?? [])].map((entry) => entry.name)).toEqual(['renamed', '3'])
+  expect([...(queue.queues.get('a')?.items.values() ?? [])].map((entry) => entry.name)).toEqual(['renamed', 'untouched', '3'])
   controller.abort()
   await done
 })
