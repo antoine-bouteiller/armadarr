@@ -1,6 +1,6 @@
 ---
 title: Download Clients, qBittorrent Queue and Downloads Page
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-11-30
 module:
@@ -611,9 +611,13 @@ clients through `ListClients` and reads each enabled client's state through `Wat
   in-process consumers read the same state.
 - ~~`[C-4]` The admin API has no authentication (`docs/project_foundation.spec.md` `[NG-1]`), so
   anyone who reaches it can change client URLs and credentials.~~
-- `[C-4.1]` `DownloadClientService` and `DownloadQueueService` are not public services, so only
+- ~~`[C-4.1]` `DownloadClientService` and `DownloadQueueService` are not public services, so only
   the private listener serves them, to the owner Caddy admits over Tailscale
   (`docs/authentication.spec.md` `[G-2.2]`). Adding either to `publicServices` would let anyone
+  Cloudflare Access admits change client credentials and delete downloaded files.~~
+- `[C-4.2]` `DownloadClientService` and `DownloadQueueService` are not public services, so only
+  the private listener serves them, to whoever Caddy admits over Tailscale
+  (`docs/authentication.spec.md` `[G-2.3]`). Adding either to `publicServices` would let anyone
   Cloudflare Access admits change client credentials and delete downloaded files.
 - `[C-5]` `WatchQueue` sends nothing while the queue is unchanged. A proxy with an idle timeout
   closes the stream, and the client reconnects and receives a new snapshot.

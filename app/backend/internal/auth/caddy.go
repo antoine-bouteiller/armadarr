@@ -9,7 +9,7 @@ import (
 
 type caddy struct{ host string }
 
-// NewCaddy trusts the Tailscale-User login that Caddy sets after admitting the owner.
+// NewCaddy trusts the Tailscale-User login that Caddy sets after authenticating the caller.
 // Use it only on the private Unix socket, which only Caddy can reach.
 func NewCaddy(host string) Verifier { return caddy{host: host} }
 

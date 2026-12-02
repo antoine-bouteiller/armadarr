@@ -36,8 +36,10 @@ keeps no password of its own.
 
 - `[G-1]` Serve the request surface to people Cloudflare Access admits, and nothing else: no admin
   service is reachable through the public entry point, whoever the caller is.
-- `[G-2.2]` Let Caddy admit only the configured owner, authenticated over Tailscale, to the
-  admin surface.
+- ~~`[G-2.2]` Let Caddy admit only the configured owner, authenticated over Tailscale, to the
+  admin surface.~~
+- `[G-2.3]` Serve the admin surface only to callers Caddy authenticated over Tailscale. Who Caddy
+  admits is the deployment's policy, not Armadarr's.
 - `[G-3.1]` Only a verified Access token or a Caddy identity assertion over the protected private
   socket can establish who a caller is. Loopback or an HTTP header alone grants nothing.
 - `[NG-1]` Containing code execution in the process. Both surfaces share one process, one database
@@ -70,15 +72,16 @@ flowchart LR
   caddy -.->|WhoIs| tsd[tailscaled LocalAPI]
 ```
 
-| Decision                       | Choice                                                                                                                                                                                        | Rationale                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[KD-1]` Topology              | One process with two listeners (`[CT-1]`). One listener serving both proxies, and two processes with separate OS users and database roles, were rejected.                                     | Separate handler sets already stop an Access misconfiguration or a missing role check from exposing admin services. A second listener ties each verifier to the one proxy that can connect to it. With one listener, the verifier would be chosen from the request's `Host` and headers, so admin access would depend on how Cloudflare forwards them, and a loopback port would let any local process forge `X-Forwarded-For`. A second process would only add `[NG-1]`, at the cost of per-table grants kept in step with every migration and a hand-off for approved requests. Since the handler sets are split, a later split into two processes is a deployment change. |
-| `[KD-2]` Public authentication | The Access token in the `Cf-Access-Jwt-Assertion` header, verified in the app with the standard library and RS256 only (`[CT-3]`).                                                            | Cloudflare recommends the header over the `CF_Authorization` cookie, which is not always passed. Accepting one algorithm rules out algorithm confusion. The check is a few dozen lines of `crypto/rsa`, so it needs no JOSE dependency in `vendor/`.                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| `[KD-3]` Public membership     | The Access policy alone decides who signs in. The app keeps no allowlist for the public surface and identifies a user by the token's `email`.                                                 | A second list would duplicate the policy. A user unknown to the app starts with `auto_approve` false (`docs/database_schema.spec.md` `[CT-9.1]`), so an identity admitted by a loose policy can only file pending requests.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `[KD-4.2]` Admin admission     | Caddy authenticates the caller with `tailscale_auth`, admits only the configured owner's full login, and asserts that login on the private socket (`[CT-4.2]`). Armadarr makes no WhoIs call. | The private route uses the same trusted-proxy boundary as a Caddy route backed by an external authenticator. There is no second identity lookup or admin membership list in Armadarr.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `[KD-5.1]` Private transport   | systemd creates the Unix socket as `root:<caddy group>` with mode `0660`. Caddy overwrites the upstream identity header and sets `X-Forwarded-For` to the direct peer address for logging.    | The Caddy route, not a client-supplied header or the app's HTTP peer address, establishes identity. The socket must not be reused by routes that skip Caddy's checks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `[KD-6]` Development           | `ARMADARR_DEV_LISTEN` replaces the private socket with a loopback TCP address that admits every request as the login `dev` (`[CT-5.2]`).                                                      | `just dev`, the Vite proxy and the memory test need the admin surface without systemd, Caddy or tailscaled. The variable's name says it is for development, and a non-loopback address is refused.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `[KD-7]` Cross-origin requests | Both listeners are wrapped in `http.CrossOriginProtection`.                                                                                                                                   | A browser carries both identities to any page that targets the app: the Access cookie, and the device's tailnet address. Connect already refuses form content types; this also covers a later handler that is not Connect.                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Decision                       | Choice                                                                                                                                                                                                                                        | Rationale                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[KD-1]` Topology              | One process with two listeners (`[CT-1]`). One listener serving both proxies, and two processes with separate OS users and database roles, were rejected.                                                                                     | Separate handler sets already stop an Access misconfiguration or a missing role check from exposing admin services. A second listener ties each verifier to the one proxy that can connect to it. With one listener, the verifier would be chosen from the request's `Host` and headers, so admin access would depend on how Cloudflare forwards them, and a loopback port would let any local process forge `X-Forwarded-For`. A second process would only add `[NG-1]`, at the cost of per-table grants kept in step with every migration and a hand-off for approved requests. Since the handler sets are split, a later split into two processes is a deployment change. |
+| `[KD-2]` Public authentication | The Access token in the `Cf-Access-Jwt-Assertion` header, verified in the app with the standard library and RS256 only (`[CT-3]`).                                                                                                            | Cloudflare recommends the header over the `CF_Authorization` cookie, which is not always passed. Accepting one algorithm rules out algorithm confusion. The check is a few dozen lines of `crypto/rsa`, so it needs no JOSE dependency in `vendor/`.                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `[KD-3]` Public membership     | The Access policy alone decides who signs in. The app keeps no allowlist for the public surface and identifies a user by the token's `email`.                                                                                                 | A second list would duplicate the policy. A user unknown to the app starts with `auto_approve` false (`docs/database_schema.spec.md` `[CT-9.1]`), so an identity admitted by a loose policy can only file pending requests.                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| ~~`[KD-4.2]` Admin admission~~ | ~~Caddy authenticates the caller with `tailscale_auth`, admits only the configured owner's full login, and asserts that login on the private socket (`[CT-4.2]`). Armadarr makes no WhoIs call.~~                                             | ~~The private route uses the same trusted-proxy boundary as a Caddy route backed by an external authenticator. There is no second identity lookup or admin membership list in Armadarr.~~                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `[KD-4.3]` Admin admission     | Caddy authenticates the caller with `tailscale_auth`, applies the deployment's admission policy, and asserts the authenticated full login on the private socket (`[CT-4.3]`). Armadarr makes no WhoIs call and compares the login to no list. | The private route uses the same trusted-proxy boundary as a Caddy route backed by an external authenticator. Who may administer is deployment policy, so there is no second identity lookup or admin membership list in Armadarr.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `[KD-5.1]` Private transport   | systemd creates the Unix socket as `root:<caddy group>` with mode `0660`. Caddy overwrites the upstream identity header and sets `X-Forwarded-For` to the direct peer address for logging.                                                    | The Caddy route, not a client-supplied header or the app's HTTP peer address, establishes identity. The socket must not be reused by routes that skip Caddy's checks.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `[KD-6]` Development           | `ARMADARR_DEV_LISTEN` replaces the private socket with a loopback TCP address that admits every request as the login `dev` (`[CT-5.2]`).                                                                                                      | `just dev`, the Vite proxy and the memory test need the admin surface without systemd, Caddy or tailscaled. The variable's name says it is for development, and a non-loopback address is refused.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `[KD-7]` Cross-origin requests | Both listeners are wrapped in `http.CrossOriginProtection`.                                                                                                                                                                                   | A browser carries both identities to any page that targets the app: the Access cookie, and the device's tailnet address. Connect already refuses form content types; this also covers a later handler that is not Connect.                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ## Outcome
 
@@ -204,7 +207,7 @@ func Require(s Surface, v Verifier, next http.Handler) http.Handler
 func FromContext(ctx context.Context) (Identity, bool)
 
 func NewAccess(cfg config.Access, client *http.Client) Verifier // [CT-3]
-func NewCaddy(host string) Verifier                             // [CT-4.2]
+func NewCaddy(host string) Verifier                             // [CT-4.3]
 func Dev() Verifier                                             // admits every request as "dev"
 
 // app/backend/internal/server/server.go
@@ -246,7 +249,7 @@ The key set is the `keys` array of `<team domain>/cdn-cgi/access/certs`, with en
 minute. A fetch times out after 10 s and reads at most 64 KiB. A failed fetch keeps the previous
 keys. With no keys, every token is refused.
 
-### [CT-4.2] Private Caddy handoff
+### ~~[CT-4.2] Private Caddy handoff~~
 
 Kind: boundary · Anchor: `app/backend/internal/auth/caddy.go#NewCaddy`, `app/backend/cmd/armadarr/main.go#run`
 
@@ -259,6 +262,39 @@ requires the `caddy-tailscale` plugin. In order, the route:
 2. Runs `tailscale_auth` against the direct peer, not a forwarded client IP. It stops if
    tailscaled cannot authenticate the peer.
 3. Compares the login produced by the plugin to the configured owner's exact full login.
+4. Preserves the request host. It replaces `Tailscale-User` with the authenticated full login and
+   `X-Forwarded-For` with the direct peer address. Trusted proxy settings on other routes do not
+   affect either value.
+
+After those checks, Caddy forwards via:
+
+```caddyfile
+reverse_proxy unix//run/armadarr-private.sock {
+	header_up Tailscale-User {http.auth.user.tailscale_user}
+	header_up X-Forwarded-For {remote_host}
+}
+```
+
+The verifier on the inherited Unix socket requires `Host`, without a port, to equal
+`ARMADARR_ADMIN_HOST`. It accepts exactly one `Tailscale-User` value, trimmed of surrounding
+whitespace, and refuses empty values or values containing a comma. The full login becomes
+`Identity.Login`. `X-Forwarded-For` is optional and used only for refusal logs. The public
+listener and development listener do not use the identity header.
+
+### [CT-4.3] Private Caddy handoff
+
+Kind: boundary · Anchor: `app/backend/internal/auth/caddy.go#NewCaddy`, `app/backend/cmd/armadarr/main.go#run`
+
+Only the dedicated private Caddy virtual host proxies to `/run/armadarr-private.sock`. Caddy
+requires the `caddy-tailscale` plugin. In order, the route:
+
+1. Requires a direct tailnet connection and rejects traffic from the server itself, including
+   loopback and the server's own Tailscale IPs. It uses the direct peer address, not an address
+   derived from a request header.
+2. Runs `tailscale_auth` against the direct peer, not a forwarded client IP. It stops if
+   tailscaled cannot authenticate the peer.
+3. Applies the deployment's admission policy, if any. Every caller the route forwards gets full
+   admin rights. Armadarr does not check which login Caddy admits.
 4. Preserves the request host. It replaces `Tailscale-User` with the authenticated full login and
    `X-Forwarded-For` with the direct peer address. Trusted proxy settings on other routes do not
    affect either value.
@@ -407,15 +443,23 @@ Kind: invariant · Anchor: `app/frontend/src/routes/+layout.ts#load`, `app/front
 
 ## Caveats
 
-- `[C-1.1]` Code execution in the process reaches the encryption key, every credential and the
+- ~~`[C-1.1]` Code execution in the process reaches the encryption key, every credential and the
   library. Root, a process in Caddy's socket group, or a Caddy route that skips authentication
-  can assert an arbitrary login. The private socket trusts Caddy to enforce admission.
+  can assert an arbitrary login. The private socket trusts Caddy to enforce admission.~~
+- `[C-1.2]` Code execution in the process reaches the encryption key, every credential and the
+  library. Root, a process in Caddy's socket group, or a Caddy route that skips authentication
+  can assert an arbitrary login. Anyone the Caddy route admits gets full admin rights, so a
+  route without an admission policy makes every authenticated tailnet user an admin.
 - `[C-2]` The Access policy is the public surface's only membership list (`[KD-3]`). It must name
   emails or an email domain. A rule admitting any email with a one-time PIN admits the internet.
-- `[C-4.2]` The Armadarr tests exercise the socket handoff, not the deployed Caddy policy. On
+- ~~`[C-4.2]` The Armadarr tests exercise the socket handoff, not the deployed Caddy policy. On
   the deployment, check that the owner is admitted and that a non-owner with network access,
   a request from the server itself, and a client-supplied identity header from an unauthorized
-  caller are refused.
+  caller are refused.~~
+- `[C-4.3]` The Armadarr tests exercise the socket handoff, not the deployed Caddy route. On the
+  deployment, check that an intended caller is admitted, that a request from the server itself
+  and a caller tailscaled cannot authenticate are refused, and that a client-supplied
+  `Tailscale-User` header does not replace the authenticated login.
 - `[C-5.1]` If tailscaled is down, Caddy refuses private traffic. Armadarr does not provide a
   bypass.
 - `[C-6]` The memory test sets `ARMADARR_DEV_LISTEN` for its child processes so `[CT-10]` of
