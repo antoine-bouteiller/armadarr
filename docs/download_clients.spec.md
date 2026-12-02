@@ -1,6 +1,6 @@
 ---
 title: Download Clients, qBittorrent Queue and Downloads Page
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-11-30
 module:
@@ -122,7 +122,7 @@ torrents, and add one by hand.
 
 ### [CT-1] Client settings
 
-Kind: schema · Anchor: null
+Kind: schema · Anchor: `app/backend/internal/database/migrations/00001_download_clients.sql`, `app/backend/internal/core/downloadclients/store.go#Store`, `app/backend/internal/core/downloadclients/qbittorrent/settings.go#Settings`
 
 ```sql
 -- app/backend/internal/database/migrations/00001_download_clients.sql
@@ -160,7 +160,7 @@ false` on the current server.
 
 ### [CT-2] Driver interface
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/core/downloadclients/driver.go#Driver`, `app/backend/internal/core/downloadclients/driver.go#Session`
 
 ```go
 // app/backend/internal/core/downloadclients/driver.go
@@ -220,7 +220,7 @@ Every method returns `*Error` for every client failure. The vendor HTTP client l
 
 ### [CT-3] Download item
 
-Kind: type · Anchor: null
+Kind: type · Anchor: `app/backend/internal/core/downloadclients/item.go#Item`, `proto/armadarr/v1/download_clients.proto#DownloadItem`
 
 ```go
 // app/backend/internal/core/downloadclients/item.go
@@ -247,7 +247,7 @@ type Item struct {
 
 ### [CT-4] qBittorrent mapping
 
-Kind: invariant · Anchor: null
+Kind: invariant · Anchor: `app/backend/internal/core/downloadclients/qbittorrent/driver.go#toItem`, `app/backend/internal/integrations/qbittorrent/sync.go#Sync`, `app/backend/internal/integrations/qbittorrent/actions.go`
 
 | qBittorrent `state`                                                       | Status        |
 | ------------------------------------------------------------------------- | ------------- |
@@ -301,7 +301,7 @@ Session protocol:
 
 ### [CT-5] Queue service and events
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/core/downloadclients/queue.go#Queue`, `app/backend/internal/core/downloadclients/queue_events.go#Subscribe`
 
 ```go
 // app/backend/internal/core/downloadclients/queue.go
@@ -372,7 +372,7 @@ type Resync struct{}
 
 ### [CT-6] API
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `proto/armadarr/v1/download_clients.proto`, `app/backend/internal/services/downloads/service.go#Service`
 
 ```proto
 // proto/armadarr/v1/download_clients.proto
@@ -471,7 +471,7 @@ renders `/downloads` and every route under `/settings` as not found (`docs/authe
 
 ### [CT-7] Downloads page
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/frontend/src/routes/downloads/+page.svelte`, `app/frontend/src/features/downloads/downloads.svelte`
 
 The page is `app/frontend/src/routes/downloads/+page.svelte`, composed from components in
 `app/frontend/src/features/downloads/`. It reads the queue only through `WatchQueue`, and client
@@ -491,7 +491,7 @@ names and `enabled` through `ListClients`.
 
 ### [CT-8] Download clients settings
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/frontend/src/routes/settings/+layout.svelte`, `app/frontend/src/routes/settings/download-clients/+page.svelte`
 
 `app/frontend/src/routes/settings/+layout.svelte` renders the section menu next to the current
 area, and `app/frontend/src/routes/settings/+page.ts` redirects to `/settings/download-clients`
