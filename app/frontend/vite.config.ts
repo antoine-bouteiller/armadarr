@@ -24,6 +24,7 @@ export default defineConfig({
       'no-restricted-imports': ['error', { patterns: [parentImportRestriction] }],
     },
   },
+  optimizeDeps: { include: ['@bufbuild/protobuf/wkt'] },
   plugins: [
     sveltekit({
       // The fallback page answers every client route; the Go server serves it for paths that are not files.

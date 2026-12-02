@@ -1,0 +1,534 @@
+<script module lang="ts">
+  import { create } from '@bufbuild/protobuf'
+  import type { MessageInitShape } from '@bufbuild/protobuf'
+  import { ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
+  import { desktop, phone, widthOf } from '@storybook-helpers/viewports'
+  import { defineMeta } from '@storybook/addon-svelte-csf'
+  import { expect, userEvent, waitFor, within } from 'storybook/test'
+
+  import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
+  import {
+    ConnectionStatus,
+    DownloadClientService,
+    DownloadItemSchema,
+    DownloadQueueService,
+    DownloadStatus,
+    WatchQueueResponseSchema,
+  } from '@/gen/armadarr/v1/download_clients_pb'
+  import type { ClientQueue, DownloadClient } from '@/gen/armadarr/v1/download_clients_pb'
+
+  import Downloads from './downloads.svelte'
+
+  const { Story } = defineMeta({ component: Downloads, parameters: { layout: 'fullscreen' }, title: 'Features/Downloads' })
+
+  const releaseTime = 1_781_524_800n
+
+  interface ItemInit {
+    addedAt?: bigint
+    category?: string
+    downloadSpeed?: bigint
+    etaSeconds?: bigint
+    message?: string
+    progress?: number
+    status?: DownloadStatus
+  }
+
+  const item = (id: string, name: string, { addedAt = releaseTime, etaSeconds, ...init }: ItemInit = {}) =>
+    create(DownloadItemSchema, {
+      addedAt: { seconds: addedAt },
+      category: 'tv',
+      eta: etaSeconds === undefined ? undefined : { seconds: etaSeconds },
+      id,
+      name,
+      progress: 0.5,
+      sizeBytes: 3_200_000_000n,
+      status: DownloadStatus.DOWNLOADING,
+      ...init,
+    })
+
+  const client = (id: string, name: string, enabled = true): DownloadClient => ({
+    $typeName: 'armadarr.v1.DownloadClient',
+    enabled,
+    id,
+    name,
+    settings: {
+      case: 'qbittorrent',
+      value: { $typeName: 'armadarr.v1.QbittorrentSettings', hasPassword: false, url: 'http://localhost:8080', username: '' },
+    },
+  })
+
+  const qbittorrent = client('client-a', 'qBittorrent')
+  const seedbox = client('client-b', 'Seedbox')
+
+  const downloadsOf = () => [
+    item('a1', 'Dune.Part.Two.2024', {
+      addedAt: releaseTime + 60n,
+      downloadSpeed: 18_400_000n,
+      etaSeconds: 3660n,
+      progress: 0.62,
+    }),
+    item('a2', 'Severance.S02E07', { message: 'No space left on device', status: DownloadStatus.FAILED }),
+  ]
+  const seedboxDownloads = () => [item('b1', 'Perfect.Days.2023', { category: 'movies', status: DownloadStatus.PAUSED })]
+
+  type WatchQueueEvent = MessageInitShape<typeof WatchQueueResponseSchema>['event']
+
+  interface Scenario {
+    clients?: DownloadClient[]
+    /** Every action fails with this message. */
+    failWith?: string
+    /** The queue stream fails at once. */
+    streamDown?: boolean
+    queues?: { clientId: string; items: ClientQueue['items']; state?: { error?: string; status: ConnectionStatus } }[]
+  }
+
+  /** The generated services over a router transport, and what the actions were asked to do. */
+  const scenario = ({ clients = [qbittorrent, seedbox], failWith, queues, streamDown = false }: Scenario = {}) => {
+    const calls = {
+      add: [] as { category: string; clientId: string; magnet?: string; torrentBytes?: number }[],
+      delete: [] as { clientId: string; deleteFiles: boolean; itemIds: string[] }[],
+      pause: [] as { clientId: string; itemIds: string[] }[],
+    }
+    // Events the story sends after the snapshot.
+    const outbox: WatchQueueEvent[] = []
+    let wake: (() => void) | undefined = undefined
+    const push = (event: WatchQueueEvent) => {
+      outbox.push(event)
+      wake?.()
+    }
+    const fail = () => {
+      if (failWith !== undefined) {
+        throw new ConnectError(failWith)
+      }
+    }
+    const snapshot = (
+      queues ?? [
+        { clientId: qbittorrent.id, items: downloadsOf() },
+        { clientId: seedbox.id, items: seedboxDownloads() },
+      ]
+    ).map(({ state = { status: ConnectionStatus.CONNECTED }, ...queue }) => ({ ...queue, state }))
+    return {
+      calls,
+      downloadClient: createClient(
+        DownloadClientService,
+        createRouterTransport(({ service }) => {
+          service(DownloadClientService, { listClients: () => ({ clients }) })
+        })
+      ),
+      downloadQueue: createClient(
+        DownloadQueueService,
+        createRouterTransport(({ service }) => {
+          service(DownloadQueueService, {
+            addDownload: (request) => {
+              fail()
+              calls.add.push({
+                category: request.category,
+                clientId: request.clientId,
+                magnet: request.source.case === 'magnetUri' ? request.source.value : undefined,
+                torrentBytes: request.source.case === 'torrentFile' ? request.source.value.length : undefined,
+              })
+              return {}
+            },
+            deleteDownloads: (request) => {
+              fail()
+              calls.delete.push({ clientId: request.clientId, deleteFiles: request.deleteFiles, itemIds: request.itemIds })
+              return {}
+            },
+            listCategories: () => ({ categories: ['movies', 'tv'] }),
+            pauseDownloads: (request) => {
+              fail()
+              calls.pause.push({ clientId: request.clientId, itemIds: request.itemIds })
+              return {}
+            },
+            async *watchQueue(_request, context) {
+              if (streamDown) {
+                throw new ConnectError('stream down')
+              }
+              yield { event: { case: 'snapshot', value: { queues: snapshot } } }
+              while (!context.signal.aborted) {
+                for (const event of outbox.splice(0)) {
+                  yield { event }
+                }
+                // eslint-disable-next-line no-await-in-loop -- the stream waits for the next event the story sends
+                await new Promise<void>((resolve) => {
+                  wake = resolve
+                  context.signal.addEventListener('abort', () => resolve(), { once: true })
+                })
+              }
+            },
+          })
+        })
+      ),
+      push,
+    }
+  }
+
+  const overview = scenario()
+  const unreachable = scenario({
+    queues: [
+      { clientId: qbittorrent.id, items: downloadsOf() },
+      {
+        clientId: seedbox.id,
+        items: seedboxDownloads(),
+        state: { error: 'dial tcp 10.0.0.12:8080: connection refused', status: ConnectionStatus.UNREACHABLE },
+      },
+    ],
+  })
+  const selecting = scenario()
+  const adding = scenario()
+  const failing = scenario({ failWith: 'client down' })
+  const noClient = scenario({ clients: [] })
+  const nothingEnabled = scenario({ clients: [client('client-a', 'qBittorrent', false)], queues: [] })
+  const empty = scenario({ clients: [qbittorrent], queues: [{ clientId: qbittorrent.id, items: [] }] })
+  const stacked = scenario()
+  const streamDown = scenario({ clients: [], streamDown: true })
+  const becomingUnreachable = scenario()
+  const oneDisabled = scenario({
+    clients: [qbittorrent, client('client-b', 'Seedbox', false)],
+    queues: [{ clientId: qbittorrent.id, items: downloadsOf() }],
+  })
+</script>
+
+{#snippet page(harness: ReturnType<typeof scenario>)}
+  <div class="frame">
+    <Downloads downloadClient={harness.downloadClient} downloadQueue={harness.downloadQueue} />
+  </div>
+  <Toaster />
+{/snippet}
+
+<Story name="Overview" asChild globals={desktop}>
+  {@render page(overview)}
+</Story>
+
+<Story name="Unreachable client" asChild globals={desktop}>
+  {@render page(unreachable)}
+</Story>
+
+<Story name="Without a client" asChild globals={desktop}>
+  {@render page(noClient)}
+</Story>
+
+<Story
+  name="Table"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const table = within(await canvas.findByRole('table', { name: 'Downloads' }))
+    await waitFor(() => expect(table.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024' })).toBeVisible())
+    await expect(window.innerWidth).toBe(widthOf('desktop'))
+    await expect(table.getAllByRole('columnheader').map((header) => header.textContent?.trim())).toEqual([
+      'Select all',
+      'Name',
+      'Client',
+      'Progress',
+      'Status',
+      'Size',
+      'Speed',
+      'ETA',
+      'Added',
+    ])
+    const dune = within(table.getByRole('row', { name: /Dune\.Part\.Two/ }))
+    await expect(dune.getByRole('progressbar', { name: 'Dune.Part.Two.2024 progress' })).toHaveAttribute('aria-valuenow', '62')
+    await expect(dune.getByText('Downloading')).toBeVisible()
+    await expect(dune.getByText('3.2 GB')).toBeVisible()
+    await expect(dune.getByText('18 MB/s')).toBeVisible()
+    await expect(dune.getByText('1 h 1 min')).toBeVisible()
+    await expect(dune.getByText('tv')).toBeVisible()
+    await expect(dune.getByText('qBittorrent')).toBeVisible()
+    await expect(dune.getByText(/2026/)).toBeVisible()
+    const failed = within(table.getByRole('row', { name: /Severance/ }))
+    await expect(failed.getByText('No space left on device')).toBeVisible()
+    await expect(failed.getByText('tv')).toBeVisible()
+    const client = within(canvas.getByRole('list', { name: 'Download clients' }))
+    await expect(client.getAllByRole('listitem').map((chip) => chip.textContent?.replaceAll(/\s+/g, ' ').trim())).toEqual([
+      'qBittorrent Connected',
+      'Seedbox Connected',
+    ])
+  }}
+>
+  {@render page(overview)}
+</Story>
+
+<Story
+  name="Unreachable client banner"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const banner = await canvas.findByRole('status')
+    await expect(banner).toHaveTextContent('Seedbox is unreachable: dial tcp 10.0.0.12:8080: connection refused')
+    await expect(within(banner).getByRole('link', { name: 'Edit client' })).toHaveAttribute('href', '/settings/download-clients')
+    const stale = await canvas.findByRole('checkbox', { name: 'Select Perfect.Days.2023' })
+    await expect(stale).toBeDisabled()
+    await expect(canvas.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024' })).toBeEnabled()
+    await expect(canvas.getByText('Last known state')).toBeVisible()
+  }}
+>
+  {@render page(unreachable)}
+</Story>
+
+<Story
+  name="Pause and delete"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('checkbox', { name: 'Select all' }))
+    const bar = within(await canvas.findByRole('toolbar', { name: 'Selected downloads' }))
+    await waitFor(() => expect(bar.getByText('3 selected')).toBeVisible())
+
+    await userEvent.click(bar.getByRole('button', { name: 'Pause' }))
+    await waitFor(() => expect(selecting.calls.pause).toHaveLength(2))
+    await expect(
+      selecting.calls.pause.map((call) => ({ ...call, itemIds: call.itemIds.toSorted() })).toSorted((a, b) => a.clientId.localeCompare(b.clientId))
+    ).toEqual([
+      { clientId: 'client-a', itemIds: ['a1', 'a2'] },
+      { clientId: 'client-b', itemIds: ['b1'] },
+    ])
+    await waitFor(() => expect(canvas.queryByRole('toolbar', { name: 'Selected downloads' })).toBeNull())
+
+    await userEvent.click(canvas.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024' }))
+    await userEvent.click(bar.getByRole('button', { name: 'Delete' }))
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent?' }))
+    await expect(dialog.getByRole('checkbox', { name: /Also delete files/ })).not.toBeChecked()
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(selecting.calls.delete).toEqual([{ clientId: 'client-a', deleteFiles: false, itemIds: ['a1'] }]))
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+
+    await userEvent.click(canvas.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024' }))
+    await userEvent.click(bar.getByRole('button', { name: 'Delete' }))
+    const again = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent?' }))
+    await userEvent.click(again.getByRole('checkbox', { name: /Also delete files/ }))
+    await userEvent.click(again.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(selecting.calls.delete.at(-1)).toEqual({ clientId: 'client-a', deleteFiles: true, itemIds: ['a1'] }))
+  }}
+>
+  {@render page(selecting)}
+</Story>
+
+<Story
+  name="Client becomes unreachable"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('checkbox', { name: 'Select all' }))
+    const bar = within(await canvas.findByRole('toolbar', { name: 'Selected downloads' }))
+    await waitFor(() => expect(bar.getByText('3 selected')).toBeVisible())
+
+    becomingUnreachable.push({
+      case: 'clientStateChanged',
+      value: { clientId: 'client-b', state: { error: 'connection refused', status: ConnectionStatus.UNREACHABLE } },
+    })
+    await waitFor(() => expect(bar.getByText('2 selected')).toBeVisible())
+    await userEvent.click(bar.getByRole('button', { name: 'Pause' }))
+    await waitFor(() => expect(becomingUnreachable.calls.pause).toEqual([{ clientId: 'client-a', itemIds: expect.arrayContaining(['a1', 'a2']) }]))
+  }}
+>
+  {@render page(becomingUnreachable)}
+</Story>
+
+<Story
+  name="Failed action"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('checkbox', { name: 'Select Dune.Part.Two.2024' }))
+    const bar = within(canvas.getByRole('toolbar', { name: 'Selected downloads' }))
+    await userEvent.click(bar.getByRole('button', { name: 'Pause' }))
+    await waitFor(async () => expect(await canvas.findByText('client down')).toBeVisible())
+    await waitFor(() => expect(bar.getByText('1 selected')).toBeVisible())
+    await expect(canvas.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024' })).toBeChecked()
+
+    await userEvent.click(bar.getByRole('button', { name: 'Delete' }))
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent?' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+    await expect(await dialog.findByRole('alert')).toHaveTextContent('client down')
+    await waitFor(() => expect(canvas.getByRole('dialog', { name: 'Delete 1 torrent?' })).toBeVisible())
+    await waitFor(() => expect(bar.getByText('1 selected')).toBeVisible())
+  }}
+>
+  {@render page(failing)}
+</Story>
+
+<Story
+  name="Add torrent"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: 'Add torrent' }))
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Add torrent' }))
+    const add = dialog.getByRole('button', { name: 'Add' })
+    await expect(add).toBeDisabled()
+
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Magnet link' }), 'https://example.org/x.torrent')
+    await expect(dialog.getByText(/HTTP links aren't accepted\. Download/)).toBeVisible()
+    await expect(add).toBeDisabled()
+
+    await userEvent.clear(dialog.getByRole('textbox', { name: 'Magnet link' }))
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Magnet link' }), 'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567')
+    await userEvent.selectOptions(dialog.getByLabelText('Client'), 'Seedbox')
+    await dialog.findByRole('option', { name: 'tv' })
+    await userEvent.selectOptions(dialog.getByLabelText('Category'), 'tv')
+    await userEvent.click(add)
+    await waitFor(() =>
+      expect(adding.calls.add).toEqual([
+        { category: 'tv', clientId: 'client-b', magnet: 'magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567' },
+      ])
+    )
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+  }}
+>
+  {@render page(adding)}
+</Story>
+
+<Story
+  name="Add torrent file"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: 'Add torrent' }))
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Add torrent' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Torrent file' }))
+    const input = canvasElement.querySelector<HTMLInputElement>('input[type="file"]')
+    if (input === null) {
+      throw new Error('the file picker is missing')
+    }
+
+    const tooBig = new File([new Uint8Array(8 * 1024 * 1024 + 1)], 'big.torrent')
+    await userEvent.upload(input, tooBig, { applyAccept: false })
+    await expect(dialog.getByRole('alert')).toHaveTextContent('big.torrent is 8 MiB, above the 8 MiB limit.')
+    await expect(dialog.getByRole('button', { name: 'Add' })).toBeDisabled()
+
+    await userEvent.upload(input, new File([new Uint8Array(12)], 'small.torrent'), { applyAccept: false })
+    await userEvent.click(dialog.getByRole('button', { name: 'Add' }))
+    await waitFor(() => expect(adding.calls.add.at(-1)).toEqual({ category: '', clientId: 'client-a', torrentBytes: 12 }))
+  }}
+>
+  {@render page(adding)}
+</Story>
+
+<Story
+  name="No client"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByRole('link', { name: 'Open settings' })).toHaveAttribute('href', '/settings/download-clients')
+    await expect(canvas.getByRole('heading', { name: 'No download client' })).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Add torrent' })).toBeDisabled()
+    await expect(canvas.queryByRole('table')).toBeNull()
+  }}
+>
+  {@render page(noClient)}
+</Story>
+
+<Story
+  name="Queue stream down"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByRole('heading', { name: 'No download client' })).toBeVisible()
+    await expect(canvas.getByRole('link', { name: 'Open settings' })).toHaveAttribute('href', '/settings/download-clients')
+    await expect(canvas.getByRole('button', { name: 'Add torrent' })).toBeDisabled()
+  }}
+>
+  {@render page(streamDown)}
+</Story>
+
+<Story
+  name="Disabled client"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByRole('columnheader', { name: 'Client' })).toBeVisible()
+    await expect(canvas.getByRole('list', { name: 'Download clients' }).children).toHaveLength(1)
+    await expect(canvas.queryByText('Seedbox')).toBeNull()
+  }}
+>
+  {@render page(oneDisabled)}
+</Story>
+
+<Story
+  name="No enabled client"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByRole('heading', { name: 'No enabled download client' })).toBeVisible()
+    await expect(canvas.getByRole('link', { name: 'Open settings' })).toHaveAttribute('href', '/settings/download-clients')
+    await expect(canvas.getByRole('button', { name: 'Add torrent' })).toBeDisabled()
+  }}
+>
+  {@render page(nothingEnabled)}
+</Story>
+
+<Story
+  name="No downloads"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByRole('heading', { name: 'No downloads' })).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Add torrent' })).toBeEnabled()
+    await expect(canvas.queryByRole('columnheader', { name: 'Client' })).toBeNull()
+  }}
+>
+  {@render page(empty)}
+</Story>
+
+<Story
+  name="Phone rows"
+  asChild
+  tags={['!dev']}
+  globals={phone}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const table = within(await canvas.findByRole('table', { name: 'Downloads' }))
+    const row = within(await table.findByRole('row', { name: /Dune\.Part\.Two/ }))
+    await expect(window.innerWidth).toBe(widthOf('phone'))
+    await expect(table.getByText('Select all')).toBeVisible()
+    await expect(table.queryByRole('columnheader', { name: 'Name' })).toBeNull()
+    await expect(row.getByText(/2026/)).not.toBeVisible()
+    await expect(getComputedStyle(row.getByText('1 h 1 min'), '::before').content).toContain('ETA')
+    await expect(row.getByText('18 MB/s')).toBeVisible()
+    await expect(row.getByRole('progressbar')).toBeVisible()
+
+    // A paused torrent has no speed and no estimate, so those cells take no room, and neither does the added date:
+    // only the checkbox, name, client, progress, status and size cells are left.
+    const paused = within(table.getByRole('row', { name: /Perfect\.Days/ }))
+    await expect(paused.getAllByRole('cell')).toHaveLength(6)
+
+    await userEvent.click(row.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024' }))
+    const bar = canvas.getByRole('toolbar', { name: 'Selected downloads' })
+    await waitFor(() => expect(within(bar).getByRole('button', { name: 'Clear' })).toBeVisible())
+    await userEvent.click(within(bar).getByRole('button', { name: 'Clear' }))
+    await waitFor(() => expect(canvas.queryByRole('toolbar', { name: 'Selected downloads' })).toBeNull())
+  }}
+>
+  {@render page(stacked)}
+</Story>
+
+<style>
+  .frame {
+    padding: var(--s-6) var(--gutter);
+  }
+</style>

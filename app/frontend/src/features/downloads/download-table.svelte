@@ -1,0 +1,132 @@
+<script module lang="ts">
+  import type { DownloadItem } from '@/gen/armadarr/v1/download_clients_pb'
+
+  export interface DownloadRow {
+    clientId: string
+    clientName: string
+    item: DownloadItem
+    /** Its client is unreachable, so the item is the last one known and cannot be changed. */
+    stale: boolean
+  }
+
+  export const rowKey = (row: DownloadRow) => `${row.clientId}/${row.item.id}`
+</script>
+
+<script lang="ts">
+  import type { Snippet } from 'svelte'
+
+  import ProgressBar from '@/components/ui/data-display/progress-bar/progress-bar.svelte'
+  import Status from '@/components/ui/data-display/status/status.svelte'
+  import Table from '@/components/ui/data-display/table/table.svelte'
+  import type { TableColumn } from '@/components/ui/data-display/table/table.svelte'
+  import Tag from '@/components/ui/data-display/tag/tag.svelte'
+
+  import { formatAdded, formatBytes, formatEta, formatSpeed } from './format'
+  import { downloadStatus } from './status'
+
+  interface Props {
+    empty: Snippet
+    loading: boolean
+    rows: DownloadRow[]
+    selected: string[]
+    showClient: boolean
+  }
+
+  let { empty, loading, rows, selected = $bindable(), showClient }: Props = $props()
+
+  const columns = $derived<TableColumn[]>([
+    { key: 'name', label: 'Name', stacked: 'full', width: 'fill' },
+    ...(showClient ? [{ key: 'client', label: 'Client' } satisfies TableColumn] : []),
+    { key: 'progress', label: 'Progress', stacked: 'full' },
+    { key: 'status', label: 'Status' },
+    { align: 'end', key: 'size', label: 'Size' },
+    { align: 'end', key: 'speed', label: 'Speed' },
+    { align: 'end', key: 'eta', label: 'ETA', stackedLabel: true },
+    { align: 'end', key: 'added', label: 'Added', stacked: 'hidden' },
+  ])
+</script>
+
+{#snippet cell(row: DownloadRow, column: TableColumn)}
+  {@const item = row.item}
+  {@const presentation = downloadStatus(item.status)}
+  {#if column.key === 'name'}
+    <div class="title" title={item.name}>{item.name}</div>
+    {#if item.category || item.message}
+      <div class="sub">
+        {#if item.category}<Tag>{item.category}</Tag>{/if}
+        {#if item.message}<span class="message">{item.message}</span>{/if}
+      </div>
+    {/if}
+  {:else if column.key === 'client'}
+    {row.clientName}
+  {:else if column.key === 'progress'}
+    <div class="progress">
+      <div class="bar">
+        <ProgressBar aria-label="{item.name} progress" tone={presentation.tone === 'idle' ? undefined : presentation.tone} value={item.progress} />
+      </div>
+      <span class="percent">{Math.round(item.progress * 100)}%</span>
+    </div>
+  {:else if column.key === 'status'}
+    <Status detail={row.stale ? 'Last known state' : undefined} label={presentation.label} tone={presentation.tone} />
+  {:else if column.key === 'size'}
+    {formatBytes(item.sizeBytes)}
+  {:else if column.key === 'speed'}
+    {formatSpeed(item.downloadSpeed)}
+  {:else if column.key === 'eta'}
+    {formatEta(item.eta)}
+  {:else if column.key === 'added'}
+    {formatAdded(item.addedAt)}
+  {/if}
+{/snippet}
+
+<Table
+  aria-label="Downloads"
+  bind:selected
+  {cell}
+  {columns}
+  {empty}
+  isSelectable={(row) => !row.stale}
+  {loading}
+  rowLabel={(row) => row.item.name}
+  {rowKey}
+  {rows}
+/>
+
+<style>
+  .title {
+    overflow: hidden;
+    color: var(--text);
+    font-weight: 600;
+    text-overflow: ellipsis;
+  }
+
+  .sub {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    margin-top: 3px;
+  }
+
+  .message {
+    color: var(--fail);
+    font: var(--t-footnote);
+  }
+
+  .progress {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    min-width: 140px;
+  }
+
+  .bar {
+    flex: 1;
+  }
+
+  .percent {
+    width: 38px;
+    color: var(--text-muted);
+    font: var(--t-footnote);
+    text-align: right;
+  }
+</style>
