@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/cookiejar"
 	"net/url"
@@ -38,7 +39,7 @@ type Client struct {
 	password string
 	http     *http.Client
 
-	authMu  sync.Mutex // serializes logins
+	authSem chan struct{} // holds one token while a login runs
 	stateMu sync.Mutex
 	loginID uint64 // number of successful logins
 
@@ -64,6 +65,7 @@ func New(cfg Config) (*Client, error) {
 	}
 
 	return &Client{
+		authSem:  make(chan struct{}, 1),
 		base:     base,
 		referer:  base.String(),
 		username: cfg.Username,
@@ -123,7 +125,7 @@ func (c *Client) send(ctx context.Context, r request) (*http.Response, error) {
 
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return nil, &Error{Reason: Unreachable, Err: unwrapURL(err)}
+		return nil, &Error{Reason: Unreachable, Err: sanitizeTransport(err)}
 	}
 
 	return resp, nil
@@ -198,8 +200,12 @@ func (c *Client) currentLogin() uint64 {
 // authenticate logs in unless another caller already did since seen, and returns the current
 // login number.
 func (c *Client) authenticate(ctx context.Context, seen uint64) (uint64, error) {
-	c.authMu.Lock()
-	defer c.authMu.Unlock()
+	select {
+	case c.authSem <- struct{}{}:
+		defer func() { <-c.authSem }()
+	case <-ctx.Done():
+		return 0, &Error{Reason: Unreachable, Err: ctx.Err()}
+	}
 
 	if now := c.currentLogin(); now != seen {
 		return now, nil
@@ -262,4 +268,24 @@ func unwrapURL(err error) error {
 	}
 
 	return err
+}
+
+// sanitizeTransport reduces a transport error to a cause that cannot echo response content.
+// net/http formats a malformed redirect Location into its error text, so only context
+// causes and network errors are kept; anything else becomes a generic error.
+func sanitizeTransport(err error) error {
+	err = unwrapURL(err)
+
+	var ne net.Error
+
+	switch {
+	case errors.Is(err, context.Canceled):
+		return context.Canceled
+	case errors.Is(err, context.DeadlineExceeded):
+		return context.DeadlineExceeded
+	case errors.As(err, &ne), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+		return err
+	default:
+		return errors.New("request failed")
+	}
 }

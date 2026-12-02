@@ -2,6 +2,7 @@ package qbittorrent_test
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"slices"
 	"sync/atomic"
@@ -161,6 +162,13 @@ func TestSyncFailureResetsRid(t *testing.T) {
 	}{
 		{"server error", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusInternalServerError) }, qbittorrent.InvalidResponse},
 		{"malformed json", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"rid":`)) }, qbittorrent.InvalidResponse},
+		{"null body", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`null`)) }, qbittorrent.InvalidResponse},
+		{"missing rid", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"full_update":true}`)) }, qbittorrent.InvalidResponse},
+		{"negative rid", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"rid":-1}`)) }, qbittorrent.InvalidResponse},
+		{"null torrent", func(w http.ResponseWriter, _ *http.Request) {
+			_, _ = w.Write([]byte(`{"rid":8,"torrents":{"` + hashA + `":null}}`))
+		}, qbittorrent.InvalidResponse},
+		{"trailing JSON", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`{"rid":8}{"rid":9}`)) }, qbittorrent.InvalidResponse},
 		{"not json", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`<html>`)) }, qbittorrent.InvalidResponse},
 		{"forbidden without login", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }, qbittorrent.Unauthorized},
 		{"dropped connection", func(w http.ResponseWriter, _ *http.Request) {
@@ -253,4 +261,8 @@ func TestSyncHonoursContext(t *testing.T) {
 
 	_, err := c.Sync(ctx)
 	wantReason(t, err, qbittorrent.Unreachable)
+
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want it to wrap context.Canceled", err)
+	}
 }

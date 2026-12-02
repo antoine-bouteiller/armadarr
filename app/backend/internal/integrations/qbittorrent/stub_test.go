@@ -21,13 +21,14 @@ const (
 
 // request is what the stub saw of one HTTP request.
 type request struct {
-	Method  string
-	Path    string
-	Referer string
-	Query   url.Values
-	Form    url.Values
-	Cookies map[string]string
-	Files   map[string][]byte
+	Method    string
+	Path      string
+	Referer   string
+	Query     url.Values
+	Form      url.Values
+	Cookies   map[string]string
+	Files     map[string][]byte
+	FileParts int
 }
 
 func (r request) String() string { return r.Method + " " + r.Path }
@@ -101,6 +102,7 @@ func newStub(t *testing.T, handler http.Handler) (*httptest.Server, *recorder) {
 		if r.MultipartForm != nil {
 			seen.Form = url.Values(r.MultipartForm.Value)
 			for name, parts := range r.MultipartForm.File {
+				seen.FileParts += len(parts)
 				f, err := parts[0].Open()
 				if err != nil {
 					t.Errorf("open part: %v", err)

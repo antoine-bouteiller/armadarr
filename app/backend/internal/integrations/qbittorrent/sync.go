@@ -29,17 +29,21 @@ func decodeTorrentUpdates(data json.RawMessage, previous map[string]Torrent) (ma
 			return nil, err
 		}
 		hash, _ := key.(string)
-		t := previous[hash]
-		if err := dec.Decode(&t); err != nil {
+		torrent := previous[hash]
+		updated := &torrent
+		if err := dec.Decode(&updated); err != nil {
 			return nil, err
 		}
-		updates[hash] = t
+		if updated == nil {
+			return nil, errors.New("torrent is not an object")
+		}
+		updates[hash] = *updated
 	}
 	return updates, nil
 }
 
 type syncResponse struct {
-	RID        int             `json:"rid"`
+	RID        *int            `json:"rid"`
 	FullUpdate bool            `json:"full_update"`
 	Torrents   json.RawMessage `json:"torrents"`
 	Removed    []string        `json:"torrents_removed"`
@@ -89,8 +93,15 @@ func (c *Client) fetchSync(ctx context.Context) (map[string]Torrent, int, error)
 	}
 
 	var body syncResponse
-	if err := json.NewDecoder(io.LimitReader(resp.Body, maxBodyBytes)).Decode(&body); err != nil {
+	dec := json.NewDecoder(io.LimitReader(resp.Body, maxBodyBytes))
+	if err := dec.Decode(&body); err != nil {
 		return nil, 0, &Error{Reason: InvalidResponse, Err: fmt.Errorf("decode sync response: %w", unwrapURL(err))}
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return nil, 0, &Error{Reason: InvalidResponse, Err: errors.New("unexpected data after sync response")}
+	}
+	if body.RID == nil || *body.RID < 0 {
+		return nil, 0, &Error{Reason: InvalidResponse, Err: errors.New("sync response has no valid rid")}
 	}
 
 	previous := c.torrents
@@ -102,7 +113,7 @@ func (c *Client) fetchSync(ctx context.Context) (map[string]Torrent, int, error)
 		return nil, 0, &Error{Reason: InvalidResponse, Err: fmt.Errorf("decode torrent updates: %w", err)}
 	}
 	if body.FullUpdate {
-		return updates, body.RID, nil
+		return updates, *body.RID, nil
 	}
 	if previous == nil {
 		previous = updates
@@ -114,5 +125,5 @@ func (c *Client) fetchSync(ctx context.Context) (map[string]Torrent, int, error)
 	for _, hash := range body.Removed {
 		delete(previous, hash)
 	}
-	return previous, body.RID, nil
+	return previous, *body.RID, nil
 }

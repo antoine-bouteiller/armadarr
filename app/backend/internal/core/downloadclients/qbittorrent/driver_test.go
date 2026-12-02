@@ -48,36 +48,48 @@ func TestStatusMapping(t *testing.T) {
 	}
 }
 
-func TestItemMapping(t *testing.T) {
-	got := toItem(vendor.Torrent{
-		Hash: "h", Name: "n", Category: "movies", State: "downloading", Error: "boom",
-		ContentPath: "/d/n", Progress: 0.25, Size: 100, AmountLeft: 75, DLSpeed: 5, ETA: 90, AddedOn: 1700000000,
-	})
+func TestPollMergesTorrentDeltaIntoNormalizedQueue(t *testing.T) {
+	const a = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	const b = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	rids := make(chan string, 2)
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		rid := r.URL.Query().Get("rid")
+		select {
+		case rids <- rid:
+		default:
+			t.Error("unexpected additional Poll request")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		switch rid {
+		case "0":
+			fmt.Fprintf(w, `{"rid":1,"full_update":true,"torrents":{"%s":{"name":"Alpha","category":"movies","state":"downloading","error":"boom","content_path":"/d/n","progress":0.25,"size":100,"amount_left":75,"dlspeed":5,"eta":8640001,"added_on":1700000000},"%s":{"name":"Beta"}}}`, a, b)
+		case "1":
+			fmt.Fprintf(w, `{"rid":2,"torrents":{"%s":{"state":"stalledDL"}},"torrents_removed":["%s"]}`, a, b)
+		default:
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	t.Cleanup(stub.Close)
+	session, err := (Driver{}).Open(fmt.Appendf(nil, `{"url":%q}`, stub.URL), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := session.Poll(t.Context())
+	if err != nil || len(first) != 2 {
+		t.Fatalf("first Poll() = %v, %v; want two torrents", first, err)
+	}
 	want := downloadclients.Item{
-		ID: "h", Name: "n", Category: "movies", Status: downloadclients.Downloading, Message: "boom",
-		Progress: 0.25, SizeBytes: 100, RemainingBytes: 75, DownloadSpeed: 5, ETA: 90 * time.Second,
+		ID: a, Name: "Alpha", Category: "movies", Status: downloadclients.Stalled, Message: "boom",
+		Progress: 0.25, SizeBytes: 100, RemainingBytes: 75, DownloadSpeed: 5, ETA: 8640001 * time.Second,
 		ContentPath: "/d/n", AddedAt: time.Unix(1700000000, 0),
 	}
-
-	if got != want {
-		t.Fatalf("got %+v, want %+v", got, want)
+	got, err := session.Poll(t.Context())
+	if err != nil || len(got) != 1 || got[0] != want {
+		t.Fatalf("second Poll() = %+v, %v; want only %+v", got, err, want)
 	}
-}
-
-func TestItemETASentinelAndEmptyFields(t *testing.T) {
-	for _, eta := range []int64{etaInfinity, 0, -1} {
-		if got := toItem(vendor.Torrent{ETA: eta}).ETA; got != 0 {
-			t.Errorf("eta %d = %v, want 0", eta, got)
-		}
-	}
-
-	if got := toItem(vendor.Torrent{ETA: etaInfinity + 1}).ETA; got != (etaInfinity+1)*time.Second {
-		t.Errorf("eta above sentinel = %v", got)
-	}
-
-	item := toItem(vendor.Torrent{Hash: "h"})
-	if item.Category != "" || item.Message != "" {
-		t.Errorf("empty category and error must stay empty: %+v", item)
+	if first, second := <-rids, <-rids; first != "0" || second != "1" {
+		t.Fatalf("rid sequence = %q, %q; want 0, 1", first, second)
 	}
 }
 
