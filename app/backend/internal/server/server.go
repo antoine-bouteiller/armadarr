@@ -39,8 +39,16 @@ func (m publicMux) Handle(pattern string, handler http.Handler) {
 // Private serves every service, and the client.
 func Private(client fs.FS, v auth.Verifier, services []Service) http.Handler {
 	api := http.NewServeMux()
-	connecthttp.Mount(api, rpcServer(services))
+	connecthttp.Mount(api, rpcServer(services), connecthttp.WithConditionalOptions(privateOptions))
 	return auth.Require(auth.Private, v, surfaceHandler(client, api))
+}
+
+func privateOptions(spec connect.Spec) []connecthttp.Option {
+	if spec.Procedure == armadarrv1connect.DownloadQueueServiceAddDownloadProcedure {
+		// Connect JSON encodes the 8 MiB torrent file as base64.
+		return []connecthttp.Option{connecthttp.WithReadMaxBytes(12 << 20)}
+	}
+	return nil
 }
 
 func rpcServer(services []Service) *connect.Server {

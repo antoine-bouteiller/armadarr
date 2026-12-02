@@ -17,8 +17,12 @@ import (
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/auth"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/config"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients/qbittorrent"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/secrets"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/server"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/downloads"
 	"github.com/antoine-bouteiller/armadarr/app/frontend"
 )
 
@@ -65,7 +69,15 @@ func run(ctx context.Context, getenv func(string) string) error {
 		return err
 	}
 
-	services := []server.Service{server.HealthService(), server.SessionService()}
+	cipher, err := secrets.New(cfg.EncryptionKey)
+	if err != nil {
+		return err
+	}
+	store := downloadclients.NewStore(pool, cipher)
+	drivers := []downloadclients.Driver{qbittorrent.Driver{}}
+	queue := downloadclients.NewQueue(store, drivers)
+	downloadsService := downloads.New(store, queue, drivers)
+	services := []server.Service{server.HealthService(), server.SessionService(), downloadsService.Register}
 	private, err := openPrivate(ctx, cfg)
 	if err != nil {
 		return err
@@ -90,7 +102,18 @@ func run(ctx context.Context, getenv func(string) string) error {
 		access := auth.NewAccess(cfg.Access, &http.Client{Transport: transport})
 		listeners = append(listeners, surfaceListener{"public", public, server.Public(client, access, services)})
 	}
-	return serve(ctx, listeners)
+	queueCtx, cancelQueue := context.WithCancel(ctx)
+	defer cancelQueue()
+	queueDone := make(chan error, 1)
+	go func() { queueDone <- queue.Run(queueCtx) }()
+	select {
+	case err := <-queueDone:
+		return err
+	case <-queue.Ready():
+	}
+	err = serve(ctx, listeners)
+	cancelQueue()
+	return errors.Join(err, <-queueDone)
 }
 
 func openPrivate(ctx context.Context, cfg config.Config) (net.Listener, error) {
