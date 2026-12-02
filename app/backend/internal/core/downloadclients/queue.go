@@ -109,7 +109,7 @@ func (q *Queue) Start(client Client) {
 
 // start runs with lifecycle held, never with mu held when changing tasks.
 func (q *Queue) start(client Client) {
-	session, err := q.openSession(q.ctx, client)
+	session, err := q.openSession(client)
 	q.group.Stop(client.ID)
 
 	q.mu.Lock()
@@ -139,7 +139,7 @@ func (q *Queue) start(client Client) {
 	}
 }
 
-func (q *Queue) openSession(ctx context.Context, client Client) (Session, error) {
+func (q *Queue) openSession(client Client) (Session, error) {
 	driver, ok := q.drivers[client.Kind]
 	if !ok {
 		return nil, fmt.Errorf("unknown download client kind %q", client.Kind)
@@ -147,7 +147,7 @@ func (q *Queue) openSession(ctx context.Context, client Client) (Session, error)
 	if !client.HasPassword {
 		return driver.Open(client.Settings, nil)
 	}
-	credentials, err := q.store.OpenSecrets(ctx, client.ID)
+	credentials, err := q.store.OpenSecrets(client)
 	if err != nil {
 		return nil, err
 	}

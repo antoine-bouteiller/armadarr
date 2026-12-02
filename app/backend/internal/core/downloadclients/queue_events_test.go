@@ -71,8 +71,12 @@ func TestQueueResyncsSlowSubscriber(t *testing.T) {
 				_, atCapacity = q.Subscribe(t.Context())
 			}
 		}
-		if event := nextQueueEvent(t, atCapacity); event == (Resync{}) {
-			t.Fatal("subscriber received Resync at 256 events, before overflow")
+		for i := int64(2); i <= 257; i++ {
+			want := Item{ID: "x", DownloadSpeed: i + 1}
+			change, ok := nextQueueEvent(t, atCapacity).(ItemsChanged)
+			if !ok || change.ClientID != client.ID || !slices.Equal(change.Upserted, []Item{want}) {
+				t.Fatalf("buffered event %d = %+v, want %+v", i, change, want)
+			}
 		}
 		if event := nextQueueEvent(t, slow); event != (Resync{}) {
 			t.Fatalf("first event for slow subscriber = %+v, want Resync", event)

@@ -15,7 +15,7 @@ import (
 const createClient = `-- name: CreateClient :one
 INSERT INTO download_clients (id, name, kind, enabled, settings, secrets)
 VALUES ($1, $2, $3, $4, $5, $6)
-RETURNING id, name, kind, enabled, settings, (secrets IS NOT NULL)::boolean AS has_password
+RETURNING id, name, kind, enabled, settings, secrets
 `
 
 type CreateClientParams struct {
@@ -27,16 +27,7 @@ type CreateClientParams struct {
 	Secrets  pgtype.Text
 }
 
-type CreateClientRow struct {
-	ID          uuid.UUID
-	Name        string
-	Kind        string
-	Enabled     bool
-	Settings    string
-	HasPassword bool
-}
-
-func (q *Queries) CreateClient(ctx context.Context, arg CreateClientParams) (CreateClientRow, error) {
+func (q *Queries) CreateClient(ctx context.Context, arg CreateClientParams) (DownloadClient, error) {
 	row := q.db.QueryRow(ctx, createClient,
 		arg.ID,
 		arg.Name,
@@ -45,14 +36,14 @@ func (q *Queries) CreateClient(ctx context.Context, arg CreateClientParams) (Cre
 		arg.Settings,
 		arg.Secrets,
 	)
-	var i CreateClientRow
+	var i DownloadClient
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Kind,
 		&i.Enabled,
 		&i.Settings,
-		&i.HasPassword,
+		&i.Secrets,
 	)
 	return i, err
 }
@@ -70,74 +61,45 @@ func (q *Queries) DeleteClient(ctx context.Context, id uuid.UUID) (int64, error)
 }
 
 const getClient = `-- name: GetClient :one
-SELECT id, name, kind, enabled, settings, (secrets IS NOT NULL)::boolean AS has_password
+SELECT id, name, kind, enabled, settings, secrets
 FROM download_clients WHERE id = $1
 `
 
-type GetClientRow struct {
-	ID          uuid.UUID
-	Name        string
-	Kind        string
-	Enabled     bool
-	Settings    string
-	HasPassword bool
-}
-
-func (q *Queries) GetClient(ctx context.Context, id uuid.UUID) (GetClientRow, error) {
+func (q *Queries) GetClient(ctx context.Context, id uuid.UUID) (DownloadClient, error) {
 	row := q.db.QueryRow(ctx, getClient, id)
-	var i GetClientRow
+	var i DownloadClient
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Kind,
 		&i.Enabled,
 		&i.Settings,
-		&i.HasPassword,
+		&i.Secrets,
 	)
 	return i, err
 }
 
-const getClientSecrets = `-- name: GetClientSecrets :one
-SELECT secrets FROM download_clients WHERE id = $1
-`
-
-func (q *Queries) GetClientSecrets(ctx context.Context, id uuid.UUID) (pgtype.Text, error) {
-	row := q.db.QueryRow(ctx, getClientSecrets, id)
-	var secrets pgtype.Text
-	err := row.Scan(&secrets)
-	return secrets, err
-}
-
 const listClients = `-- name: ListClients :many
-SELECT id, name, kind, enabled, settings, (secrets IS NOT NULL)::boolean AS has_password
+SELECT id, name, kind, enabled, settings, secrets
 FROM download_clients ORDER BY name
 `
 
-type ListClientsRow struct {
-	ID          uuid.UUID
-	Name        string
-	Kind        string
-	Enabled     bool
-	Settings    string
-	HasPassword bool
-}
-
-func (q *Queries) ListClients(ctx context.Context) ([]ListClientsRow, error) {
+func (q *Queries) ListClients(ctx context.Context) ([]DownloadClient, error) {
 	rows, err := q.db.Query(ctx, listClients)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []ListClientsRow
+	var items []DownloadClient
 	for rows.Next() {
-		var i ListClientsRow
+		var i DownloadClient
 		if err := rows.Scan(
 			&i.ID,
 			&i.Name,
 			&i.Kind,
 			&i.Enabled,
 			&i.Settings,
-			&i.HasPassword,
+			&i.Secrets,
 		); err != nil {
 			return nil, err
 		}
@@ -165,7 +127,7 @@ UPDATE download_clients
 SET name = $2, enabled = $3, settings = $4,
     secrets = CASE WHEN $5::boolean THEN $6 ELSE secrets END
 WHERE id = $1
-RETURNING id, name, kind, enabled, settings, (secrets IS NOT NULL)::boolean AS has_password
+RETURNING id, name, kind, enabled, settings, secrets
 `
 
 type UpdateClientParams struct {
@@ -177,16 +139,7 @@ type UpdateClientParams struct {
 	NewSecrets     pgtype.Text
 }
 
-type UpdateClientRow struct {
-	ID          uuid.UUID
-	Name        string
-	Kind        string
-	Enabled     bool
-	Settings    string
-	HasPassword bool
-}
-
-func (q *Queries) UpdateClient(ctx context.Context, arg UpdateClientParams) (UpdateClientRow, error) {
+func (q *Queries) UpdateClient(ctx context.Context, arg UpdateClientParams) (DownloadClient, error) {
 	row := q.db.QueryRow(ctx, updateClient,
 		arg.ID,
 		arg.Name,
@@ -195,14 +148,14 @@ func (q *Queries) UpdateClient(ctx context.Context, arg UpdateClientParams) (Upd
 		arg.ReplaceSecrets,
 		arg.NewSecrets,
 	)
-	var i UpdateClientRow
+	var i DownloadClient
 	err := row.Scan(
 		&i.ID,
 		&i.Name,
 		&i.Kind,
 		&i.Enabled,
 		&i.Settings,
-		&i.HasPassword,
+		&i.Secrets,
 	)
 	return i, err
 }

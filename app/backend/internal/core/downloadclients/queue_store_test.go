@@ -8,6 +8,7 @@ import (
 	"maps"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
@@ -129,6 +130,32 @@ func TestQueueLoadsPersistedClientsAndShutsDown(t *testing.T) {
 	assertEventsClosed(t, events)
 	_, late := q.Subscribe(watchCtx)
 	assertEventsClosed(t, late)
+}
+
+func TestQueuePollsFromLoadedCredentialsWithoutDatabase(t *testing.T) {
+	store := newQueueTestStore(t)
+	const password = `{"password":"test-password"}`
+	client := createQueueTestClient(t, store, "sealed", true, json.RawMessage(password))
+	clients, err := store.List(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.pool.Close()
+
+	synctest.Test(t, func(t *testing.T) {
+		q := NewQueue(store, []Driver{queueDriver{open: func(settings, credentials json.RawMessage) (Session, error) {
+			if !bytes.Equal(settings, client.Settings) || string(credentials) != password {
+				return nil, errors.New("driver did not receive settings and credentials from the loaded client")
+			}
+			return queueSession{poll: func(context.Context) ([]Item, error) { return nil, nil }}, nil
+		}}})
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		go q.run(ctx, clients)
+		<-q.Ready()
+		synctest.Wait()
+		assertClientQueue(t, q, client.ID, ClientState{Status: Connected})
+	})
 }
 
 func TestQueueStartupErrorDoesNotSignalReady(t *testing.T) {
