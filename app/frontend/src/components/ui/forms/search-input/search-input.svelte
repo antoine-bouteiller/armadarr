@@ -39,7 +39,8 @@
     color: var(--text-muted);
     transition:
       border-color var(--dur-fast),
-      background-color var(--dur-fast);
+      background-color var(--dur-fast),
+      box-shadow var(--dur-fast);
   }
 
   .sm {
@@ -52,11 +53,16 @@
     background: var(--surface-1);
   }
 
+  .search:has(input:focus-visible) {
+    box-shadow: var(--focus-ring);
+  }
+
   input {
     flex: 1;
     min-width: 0;
     border: 0;
     outline: 0;
+    box-shadow: none;
     background: none;
     color: var(--text);
   }
