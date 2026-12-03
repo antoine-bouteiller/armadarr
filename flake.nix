@@ -196,6 +196,7 @@
 
           # The NixOS module's ExecStart relies on this.
           meta.mainProgram = "armadarr";
+          meta.license = lib.licenses.gpl3Only;
         };
       in {
         default = armadarr;
