@@ -108,6 +108,8 @@ func TestSurfacesMountSelectedServices(t *testing.T) {
 		"/" + armadarrv1connect.HealthServiceName + "Admin/Read",
 		armadarrv1connect.DownloadClientServiceListClientsProcedure,
 		armadarrv1connect.DownloadQueueServiceDeleteDownloadsProcedure,
+		armadarrv1connect.ProfileServiceListQualityProfilesProcedure,
+		armadarrv1connect.ProfileSyncServiceUpdateSyncSettingsProcedure,
 	}
 	services := append(builtinServices(), func(s *connect.Server) {
 		for _, procedure := range procedures {
