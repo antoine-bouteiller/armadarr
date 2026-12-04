@@ -1,6 +1,6 @@
 ---
 title: Profiles and TRaSH Guide Sync
-status: accepted
+status: implementing
 author: Antoine Bouteiller
 date: 2026-12-03
 module:
