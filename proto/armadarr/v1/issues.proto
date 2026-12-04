@@ -1,0 +1,44 @@
+syntax = "proto3";
+
+package armadarr.v1;
+
+import "google/protobuf/timestamp.proto";
+
+service IssueService {
+  rpc ListIssues(ListIssuesRequest) returns (ListIssuesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc DismissIssue(DismissIssueRequest) returns (DismissIssueResponse);
+  rpc RestoreIssue(RestoreIssueRequest) returns (RestoreIssueResponse);
+}
+
+message Issue {
+  string id = 1;
+  string source = 2;
+  string subject = 3;
+  string reason = 4;
+  string message = 5;
+  google.protobuf.Timestamp first_seen_at = 6;
+  optional google.protobuf.Timestamp dismissed_at = 7;
+  string scope = 8;
+}
+
+message ListIssuesRequest {
+  bool include_dismissed = 1;
+}
+
+message ListIssuesResponse {
+  repeated Issue issues = 1;
+}
+
+message DismissIssueRequest {
+  string id = 1;
+}
+
+message DismissIssueResponse {}
+
+message RestoreIssueRequest {
+  string id = 1;
+}
+
+message RestoreIssueResponse {}

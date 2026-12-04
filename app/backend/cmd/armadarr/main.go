@@ -19,10 +19,13 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/config"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients/qbittorrent"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/secrets"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/server"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/downloads"
+	issueservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/issues"
+	taskservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/frontend"
 )
 
@@ -77,7 +80,12 @@ func run(ctx context.Context, getenv func(string) string) error {
 	drivers := []downloadclients.Driver{qbittorrent.Driver{}}
 	queue := downloadclients.NewQueue(store, drivers)
 	downloadsService := downloads.New(store, queue, drivers)
-	services := []server.Service{server.HealthService(), server.SessionService(), downloadsService.Register}
+	taskStore := tasks.NewStore(pool)
+	manager := tasks.NewManager(taskStore)
+	services := []server.Service{
+		server.HealthService(), server.SessionService(), downloadsService.Register,
+		taskservice.New(manager).Register, issueservice.New(taskStore).Register,
+	}
 	private, err := openPrivate(ctx, cfg)
 	if err != nil {
 		return err
@@ -102,18 +110,24 @@ func run(ctx context.Context, getenv func(string) string) error {
 		access := auth.NewAccess(cfg.Access, &http.Client{Transport: transport})
 		listeners = append(listeners, surfaceListener{"public", public, server.Public(client, access, services)})
 	}
-	queueCtx, cancelQueue := context.WithCancel(ctx)
-	defer cancelQueue()
+	workCtx, cancelWork := context.WithCancel(ctx)
+	defer cancelWork()
+	managerDone := make(chan error, 1)
+	go func() {
+		managerDone <- manager.Run(workCtx)
+		cancelWork()
+	}()
 	queueDone := make(chan error, 1)
-	go func() { queueDone <- queue.Run(queueCtx) }()
+	go func() { queueDone <- queue.Run(workCtx) }()
 	select {
 	case err := <-queueDone:
-		return err
+		cancelWork()
+		return errors.Join(err, <-managerDone)
 	case <-queue.Ready():
 	}
-	err = serve(ctx, listeners)
-	cancelQueue()
-	return errors.Join(err, <-queueDone)
+	err = serve(workCtx, listeners)
+	cancelWork()
+	return errors.Join(err, <-queueDone, <-managerDone)
 }
 
 func openPrivate(ctx context.Context, cfg config.Config) (net.Listener, error) {

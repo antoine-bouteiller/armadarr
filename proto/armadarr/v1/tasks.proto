@@ -1,0 +1,43 @@
+syntax = "proto3";
+
+package armadarr.v1;
+
+import "armadarr/v1/issues.proto";
+import "google/protobuf/timestamp.proto";
+
+service TaskService {
+  rpc ListTasks(ListTasksRequest) returns (ListTasksResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RunTask(RunTaskRequest) returns (RunTaskResponse);
+}
+
+enum TaskState {
+  TASK_STATE_UNSPECIFIED = 0;
+  TASK_STATE_IDLE = 1;
+  TASK_STATE_PENDING = 2;
+  TASK_STATE_RUNNING = 3;
+}
+
+message Task {
+  string name = 1;
+  TaskState state = 2;
+  bool queued = 3;
+  google.protobuf.Timestamp started_at = 4;
+  google.protobuf.Timestamp finished_at = 5;
+  int32 failures = 6;
+  Issue failure = 7;
+  google.protobuf.Timestamp next_at = 8;
+}
+
+message ListTasksRequest {}
+
+message ListTasksResponse {
+  repeated Task tasks = 1;
+}
+
+message RunTaskRequest {
+  string name = 1;
+}
+
+message RunTaskResponse {}

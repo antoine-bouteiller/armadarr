@@ -62,6 +62,24 @@ linters:
           deny:
             - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/services
               desc: services must not import sibling services
+        tasks-service:
+          list-mode: lax
+          files: ['**/internal/services/tasks/**']
+          allow:
+            - github.com/antoine-bouteiller/armadarr/app/backend/internal/services/internal
+            - github.com/antoine-bouteiller/armadarr/app/backend/internal/services/tasks
+          deny:
+            - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/services
+              desc: services must not import sibling services
+        issues-service:
+          list-mode: lax
+          files: ['**/internal/services/issues/**']
+          allow:
+            - github.com/antoine-bouteiller/armadarr/app/backend/internal/services/internal
+            - github.com/antoine-bouteiller/armadarr/app/backend/internal/services/issues
+          deny:
+            - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/services
+              desc: services must not import sibling services
         database-driver:
           files: ['$all', '!**/internal/database/**', '!**/internal/core/**']
           deny:
