@@ -1,6 +1,6 @@
 ---
 title: Release Parsing and Episode Matching
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-03
 module:
@@ -54,13 +54,13 @@ that turns parsed episode numbers into catalog episodes.
 - `[SO-2]` A parsed episode name maps to exactly the catalog episodes it names, or to none. —
   demonstrated by `[VC-3]`
 - `[SO-3]` No name makes a parse run much longer than its 250 ms budget, and a parse reports every
-  pattern that timed out. — demonstrated by `[VC-4]`
+  pattern that timed out. — demonstrated by `[VC-4.1]`
 
 ## Contracts
 
 ### [CT-1] Parsing
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/core/parser/parser.go#ParseMovie`, `app/backend/internal/core/parser/parser.go#ParseEpisode`, `app/backend/internal/core/parser/parser.go#ParseEpisodePath`, `app/backend/internal/core/parser/parser.go#CleanTitle`, `app/backend/internal/core/parser/parser.go#Qualities`
 
 ```go
 // app/backend/internal/core/parser/parser.go
@@ -113,7 +113,7 @@ func Qualities(kind MediaKind) []string
 
 ### [CT-2] Episode matching
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/core/parser/match.go#MatchEpisodes`
 
 ```go
 // app/backend/internal/core/parser/match.go
@@ -135,7 +135,7 @@ The library scan reports `ErrNoMatch` as `unmatched_file` (`docs/library.spec.md
 
 ### [CT-3] Pattern compilation
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/core/parser/compile.go#Compile`, `app/backend/internal/core/parser/internal/rx/rx.go#Compile`
 
 ```go
 // app/backend/internal/core/parser/compile.go
@@ -173,11 +173,18 @@ to the parser only. A custom format evaluation is bounded by `MatchTimeout` per 
   `2026-01-05` (`aired_at` `2026-01-06T12:00:00Z`): `S01E02E03` returns E2 and E3. `S01E03E04`
   returns `ErrNoMatch`. Absolute 3 returns E3 for `anime` and `ErrNoMatch` for `standard`. Air date
   `2026-01-05` returns E2 for `daily`. — demonstrates `[SO-2]`
-- `[VC-4]` With a test-registered pattern `^(a+)+$` placed before the episode patterns,
+- ~~`[VC-4]` With a test-registered pattern `^(a+)+$` placed before the episode patterns,
   `ParseEpisode` of 40 `a` characters followed by `b`, then `.S01E01.mkv`, returns within 100 ms,
   parses season 1 episode 1 from the later patterns, and lists the test pattern in `TimedOut`.
   With 40 copies of that pattern registered, a parse returns within 400 ms and lists `budget` in
-  `TimedOut`. — demonstrates `[SO-3]`
+  `TimedOut`. — demonstrates `[SO-3]`~~
+- `[VC-4.1]` With a test-registered pattern `^(a+)+$` placed before the episode patterns,
+  `ParseEpisode` of 22 `a` characters followed by `b`, then `.S01E01.mkv`, returns within 100 ms,
+  parses season 1 episode 1 from the later patterns, and lists the test pattern in `TimedOut`.
+  With 40 copies of that pattern registered, a parse returns within 400 ms and lists `budget` in
+  `TimedOut`. Sonarr rejects a name that starts with 24 or more letters and digits as a hashed
+  release before trying any title pattern, so the 41-character prefix of `[VC-4]` never reaches
+  the test pattern; 23 characters still backtrack for about 100 ms. — demonstrates `[SO-3]`
 
 ## Caveats
 
@@ -187,10 +194,22 @@ to the parser only. A custom format evaluation is bounded by `MatchTimeout` per 
   at the time it is written, and later fixes are ported by hand.
 - `[C-3]` `Real` is parsed but no column stores it, so a `REAL.PROPER` and a `PROPER` of the same
   file look the same in the library.
-- `[C-4]` regexp2 checks deadlines against a clock that ticks every check period and adds one
+- ~~`[C-4]` regexp2 checks deadlines against a clock that ticks every check period and adds one
   period to each deadline, so a timed-out match runs for 15 to 20 ms. `SetTimeoutCheckPeriod` is
   global, and its clock goroutine wakes every 5 ms only while a deadline is pending. The budget is
-  checked between patterns, so a parse can exceed 250 ms by one match.
+  checked between patterns, so a parse can exceed 250 ms by one match.~~
+- `[C-4.1]` regexp2 checks deadlines against a clock that ticks every check period and adds one
+  period to each deadline, so a timed-out match runs for 15 to 20 ms. `SetTimeoutCheckPeriod` is
+  global, and its clock goroutine wakes every 5 ms until 1 s after the last deadline. The budget is
+  checked before every match, including each match of a pattern that matches many times, so a
+  parse can exceed 250 ms by one match.
 - `[C-5]` The 10 ms limit and the 250 ms budget are not measured against real names. A slow machine
   that pushes a legitimate match past 10 ms makes that pattern miss and records `parse_timeout`
   (`docs/library.spec.md` `[CT-2]`).
+- `[C-6]` The limits are wall-clock time. When more parses run at once than there are CPUs, a
+  waiting goroutine's legitimate match can pass 10 ms and miss: 64 parallel parses on 10 CPUs timed
+  out about 1 parse in 100, and 10 timed out none. Callers run at most `GOMAXPROCS` parses at
+  once. regexp2's clock goroutine also lags under load and can report a timeout microseconds into a
+  match; a match that reports a timeout before 10 ms have passed runs again, up to three times.
+- `[C-7]` Radarr formats a reversed name's `char[]` into the title, so Radarr fails to parse a
+  name written backwards. The port reverses it as Sonarr does, and parses it.
