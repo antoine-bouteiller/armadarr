@@ -72,7 +72,7 @@ func (ProfileMediaKind) EnumDescriptor() ([]byte, []int) {
 
 type QualityProfileSummary struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	TrashId       string                 `protobuf:"bytes,2,opt,name=trash_id,json=trashId,proto3" json:"trash_id,omitempty"`
 	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	TitleCount    uint64                 `protobuf:"varint,4,opt,name=title_count,json=titleCount,proto3" json:"title_count,omitempty"`
@@ -110,11 +110,11 @@ func (*QualityProfileSummary) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *QualityProfileSummary) GetId() string {
+func (x *QualityProfileSummary) GetId() int32 {
 	if x != nil {
 		return x.Id
 	}
-	return ""
+	return 0
 }
 
 func (x *QualityProfileSummary) GetTrashId() string {
@@ -456,7 +456,7 @@ func (x *ListQualityProfilesResponse) GetProfiles() []*QualityProfileSummary {
 
 type GetQualityProfileRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -491,11 +491,11 @@ func (*GetQualityProfileRequest) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *GetQualityProfileRequest) GetId() string {
+func (x *GetQualityProfileRequest) GetId() int32 {
 	if x != nil {
 		return x.Id
 	}
-	return ""
+	return 0
 }
 
 type GetQualityProfileResponse struct {
@@ -1902,7 +1902,7 @@ const file_armadarr_v1_profiles_proto_rawDesc = "" +
 	"\n" +
 	"\x1aarmadarr/v1/profiles.proto\x12\varmadarr.v1\x1a\x17armadarr/v1/tasks.proto\"w\n" +
 	"\x15QualityProfileSummary\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x19\n" +
+	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x19\n" +
 	"\btrash_id\x18\x02 \x01(\tR\atrashId\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1f\n" +
 	"\vtitle_count\x18\x04 \x01(\x04R\n" +
@@ -1932,7 +1932,7 @@ const file_armadarr_v1_profiles_proto_rawDesc = "" +
 	"\x1bListQualityProfilesResponse\x12>\n" +
 	"\bprofiles\x18\x01 \x03(\v2\".armadarr.v1.QualityProfileSummaryR\bprofiles\"*\n" +
 	"\x18GetQualityProfileRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"R\n" +
+	"\x02id\x18\x01 \x01(\x05R\x02id\"R\n" +
 	"\x19GetQualityProfileResponse\x125\n" +
 	"\aprofile\x18\x01 \x01(\v2\x1b.armadarr.v1.QualityProfileR\aprofile\"]\n" +
 	"\n" +

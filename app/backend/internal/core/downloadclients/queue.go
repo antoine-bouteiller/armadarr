@@ -1,12 +1,13 @@
 package downloadclients
 
 import (
-	"bytes"
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -33,10 +34,10 @@ type Queue struct {
 	// for polls, which must be able to acquire mu to finish.
 	lifecycle sync.Mutex
 	ctx       context.Context
-	group     *task.Group[uuid.UUID]
+	group     *task.Group[int32]
 
 	mu          sync.Mutex
-	clients     map[uuid.UUID]*clientPoller
+	clients     map[int32]*clientPoller
 	subscribers map[chan Event]func() bool
 	closed      bool
 }
@@ -58,7 +59,7 @@ func NewQueue(store *Store, drivers []Driver, issues *tasks.Reporter) *Queue {
 	}
 	return &Queue{
 		store: store, drivers: byKind, issues: issues, ready: make(chan struct{}),
-		clients: make(map[uuid.UUID]*clientPoller), subscribers: make(map[chan Event]func() bool),
+		clients: make(map[int32]*clientPoller), subscribers: make(map[chan Event]func() bool),
 	}
 }
 
@@ -79,7 +80,7 @@ func (q *Queue) Run(ctx context.Context) error {
 }
 
 func (q *Queue) run(ctx context.Context, clients []Client) {
-	group := task.NewGroup[uuid.UUID](ctx)
+	group := task.NewGroup[int32](ctx)
 	q.lifecycle.Lock()
 	q.ctx, q.group = ctx, group
 	for _, client := range clients {
@@ -153,7 +154,7 @@ func (q *Queue) start(client Client) {
 
 	if session != nil {
 		q.group.Start(client.ID, task.Task{
-			Name: "download client " + client.ID.String(), Every: pollInterval, Backoff: pollBackoff,
+			Name: "download client " + strconv.Itoa(int(client.ID)), Every: pollInterval, Backoff: pollBackoff,
 			Run: func(ctx context.Context) error { return q.poll(ctx, client, poller, session) },
 		})
 	}
@@ -175,7 +176,7 @@ func (q *Queue) openSession(client Client) (Session, error) {
 }
 
 // Stop cancels the client's poller, waits for it to finish, and removes its view from the queue.
-func (q *Queue) Stop(id uuid.UUID) {
+func (q *Queue) Stop(id int32) {
 	q.lifecycle.Lock()
 	defer q.lifecycle.Unlock()
 	if q.group != nil {
@@ -235,28 +236,28 @@ func (q *Queue) poll(ctx context.Context, client Client, poller *clientPoller, s
 
 func (q *Queue) reportFailure(ctx context.Context, client Client, reason tasks.IssueReason, err error) {
 	q.reconcileIssues(ctx, client.ID, []tasks.Issue{{
-		Subject: client.ID.String(), Reason: reason, Message: client.Name + ": " + err.Error(),
+		Subject: strconv.Itoa(int(client.ID)), Reason: reason, Message: client.Name + ": " + err.Error(),
 	}})
 }
 
-func (q *Queue) reconcileIssues(ctx context.Context, id uuid.UUID, issues []tasks.Issue) {
+func (q *Queue) reconcileIssues(ctx context.Context, id int32, issues []tasks.Issue) {
 	if q.issues == nil {
 		return
 	}
-	if err := q.issues.Reconcile(ctx, id.String(), issues); err != nil && !errors.Is(err, context.Canceled) {
+	if err := q.issues.Reconcile(ctx, strconv.Itoa(int(id)), issues); err != nil && !errors.Is(err, context.Canceled) {
 		slog.ErrorContext(ctx, "download client issues not reconciled", "client", id, "error", err)
 	}
 }
 
 // setState, updateItems and snapshot are called with mu held.
-func (q *Queue) setState(id uuid.UUID, poller *clientPoller, state ClientState) {
+func (q *Queue) setState(id int32, poller *clientPoller, state ClientState) {
 	if poller.state != state {
 		poller.state = state
 		q.publish(ClientStateChanged{ClientID: id, State: state})
 	}
 }
 
-func (q *Queue) updateItems(id uuid.UUID, poller *clientPoller, items []Item) {
+func (q *Queue) updateItems(id int32, poller *clientPoller, items []Item) {
 	next := make(map[string]Item, len(items))
 	for _, item := range items {
 		next[item.ID] = item
@@ -302,7 +303,7 @@ func (q *Queue) snapshot() []ClientQueue {
 		sortItems(queue.Items)
 		snapshot = append(snapshot, queue)
 	}
-	slices.SortFunc(snapshot, func(a, b ClientQueue) int { return bytes.Compare(a.ClientID[:], b.ClientID[:]) })
+	slices.SortFunc(snapshot, func(a, b ClientQueue) int { return cmp.Compare(a.ClientID, b.ClientID) })
 	return snapshot
 }
 

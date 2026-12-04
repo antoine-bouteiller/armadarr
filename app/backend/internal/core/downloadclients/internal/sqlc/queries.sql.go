@@ -8,33 +8,28 @@ package sqlc
 import (
 	"context"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 const createClient = `-- name: CreateClient :one
-INSERT INTO download_clients (id, name, kind, enabled, settings, secrets)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO download_clients (name, kind, enabled, settings)
+VALUES ($1, $2, $3, $4)
 RETURNING id, name, kind, enabled, settings, secrets
 `
 
 type CreateClientParams struct {
-	ID       uuid.UUID
 	Name     string
 	Kind     string
 	Enabled  bool
 	Settings string
-	Secrets  pgtype.Text
 }
 
 func (q *Queries) CreateClient(ctx context.Context, arg CreateClientParams) (DownloadClient, error) {
 	row := q.db.QueryRow(ctx, createClient,
-		arg.ID,
 		arg.Name,
 		arg.Kind,
 		arg.Enabled,
 		arg.Settings,
-		arg.Secrets,
 	)
 	var i DownloadClient
 	err := row.Scan(
@@ -52,7 +47,7 @@ const deleteClient = `-- name: DeleteClient :execrows
 DELETE FROM download_clients WHERE id = $1
 `
 
-func (q *Queries) DeleteClient(ctx context.Context, id uuid.UUID) (int64, error) {
+func (q *Queries) DeleteClient(ctx context.Context, id int32) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteClient, id)
 	if err != nil {
 		return 0, err
@@ -65,7 +60,7 @@ SELECT id, name, kind, enabled, settings, secrets
 FROM download_clients WHERE id = $1
 `
 
-func (q *Queries) GetClient(ctx context.Context, id uuid.UUID) (DownloadClient, error) {
+func (q *Queries) GetClient(ctx context.Context, id int32) (DownloadClient, error) {
 	row := q.db.QueryRow(ctx, getClient, id)
 	var i DownloadClient
 	err := row.Scan(
@@ -115,11 +110,35 @@ const lockClientKind = `-- name: LockClientKind :one
 SELECT kind FROM download_clients WHERE id = $1 FOR UPDATE
 `
 
-func (q *Queries) LockClientKind(ctx context.Context, id uuid.UUID) (string, error) {
+func (q *Queries) LockClientKind(ctx context.Context, id int32) (string, error) {
 	row := q.db.QueryRow(ctx, lockClientKind, id)
 	var kind string
 	err := row.Scan(&kind)
 	return kind, err
+}
+
+const setClientSecrets = `-- name: SetClientSecrets :one
+UPDATE download_clients SET secrets = $2 WHERE id = $1
+RETURNING id, name, kind, enabled, settings, secrets
+`
+
+type SetClientSecretsParams struct {
+	ID      int32
+	Secrets pgtype.Text
+}
+
+func (q *Queries) SetClientSecrets(ctx context.Context, arg SetClientSecretsParams) (DownloadClient, error) {
+	row := q.db.QueryRow(ctx, setClientSecrets, arg.ID, arg.Secrets)
+	var i DownloadClient
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Kind,
+		&i.Enabled,
+		&i.Settings,
+		&i.Secrets,
+	)
+	return i, err
 }
 
 const updateClient = `-- name: UpdateClient :one
@@ -131,7 +150,7 @@ RETURNING id, name, kind, enabled, settings, secrets
 `
 
 type UpdateClientParams struct {
-	ID             uuid.UUID
+	ID             int32
 	Name           string
 	Enabled        bool
 	Settings       string

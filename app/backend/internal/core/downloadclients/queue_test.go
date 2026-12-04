@@ -94,7 +94,7 @@ func TestQueuePollBackoff(t *testing.T) {
 func runQueue(t *testing.T, session Session) (*Queue, Client) {
 	t.Helper()
 	queue := NewQueue(nil, []Driver{queueDriver{open: func(_, _ json.RawMessage) (Session, error) { return session, nil }}}, nil)
-	client := Client{ID: uuid.MustParse("018fca2c-e0d5-711b-a690-e887339ea581"), Kind: KindQbittorrent, Enabled: true}
+	client := Client{ID: 1, Kind: KindQbittorrent, Enabled: true}
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	go queue.run(ctx, []Client{client})
@@ -103,10 +103,10 @@ func runQueue(t *testing.T, session Session) (*Queue, Client) {
 	return queue, client
 }
 
-func assertClientQueue(t *testing.T, q *Queue, id uuid.UUID, state ClientState, items ...Item) {
+func assertClientQueue(t *testing.T, q *Queue, id int32, state ClientState, items ...Item) {
 	t.Helper()
 	snapshot := q.Snapshot()
 	if len(snapshot) != 1 || snapshot[0].ClientID != id || snapshot[0].State != state || !slices.Equal(snapshot[0].Items, items) {
-		t.Fatalf("snapshot = %+v, want client %s with %+v and items %+v", snapshot, id, state, items)
+		t.Fatalf("snapshot = %+v, want client %d with %+v and items %+v", snapshot, id, state, items)
 	}
 }

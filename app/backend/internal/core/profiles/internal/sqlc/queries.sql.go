@@ -7,8 +7,6 @@ package sqlc
 
 import (
 	"context"
-
-	"github.com/google/uuid"
 )
 
 const deleteFormatsOutsideSelection = `-- name: DeleteFormatsOutsideSelection :exec
@@ -29,19 +27,19 @@ const deleteProfile = `-- name: DeleteProfile :exec
 DELETE FROM quality_profiles WHERE id = $1
 `
 
-func (q *Queries) DeleteProfile(ctx context.Context, id uuid.UUID) error {
+func (q *Queries) DeleteProfile(ctx context.Context, id int32) error {
 	_, err := q.db.Exec(ctx, deleteProfile, id)
 	return err
 }
 
 const deleteScoresOutsideSelection = `-- name: DeleteScoresOutsideSelection :exec
 DELETE FROM quality_profile_scores
-WHERE quality_profile_id = $1 AND NOT (custom_format_id = ANY($2::uuid[]))
+WHERE quality_profile_id = $1 AND NOT (custom_format_id = ANY($2::integer[]))
 `
 
 type DeleteScoresOutsideSelectionParams struct {
-	QualityProfileID uuid.UUID
-	FormatIds        []uuid.UUID
+	QualityProfileID int32
+	FormatIds        []int32
 }
 
 func (q *Queries) DeleteScoresOutsideSelection(ctx context.Context, arg DeleteScoresOutsideSelectionParams) error {
@@ -84,7 +82,7 @@ ORDER BY name, trash_id
 `
 
 type ListProfilesRow struct {
-	ID         uuid.UUID
+	ID         int32
 	TrashID    string
 	Name       string
 	TitleCount int64
@@ -120,7 +118,7 @@ SELECT id, trash_id, name FROM custom_formats WHERE media_kind = $1 ORDER BY tra
 `
 
 type ListStoredFormatsRow struct {
-	ID      uuid.UUID
+	ID      int32
 	TrashID string
 	Name    string
 }
@@ -150,7 +148,7 @@ SELECT id, trash_id, name FROM quality_profiles WHERE media_kind = $1 ORDER BY t
 `
 
 type ListStoredProfilesRow struct {
-	ID      uuid.UUID
+	ID      int32
 	TrashID string
 	Name    string
 }
@@ -192,7 +190,7 @@ type ListUsedProfilesOutsideSelectionParams struct {
 }
 
 type ListUsedProfilesOutsideSelectionRow struct {
-	ID         uuid.UUID
+	ID         int32
 	TrashID    string
 	Name       string
 	TitleCount int64
@@ -227,7 +225,7 @@ const moveFormatName = `-- name: MoveFormatName :exec
 UPDATE custom_formats SET name = trash_id WHERE id = $1 AND name <> trash_id
 `
 
-func (q *Queries) MoveFormatName(ctx context.Context, id uuid.UUID) error {
+func (q *Queries) MoveFormatName(ctx context.Context, id int32) error {
 	_, err := q.db.Exec(ctx, moveFormatName, id)
 	return err
 }
@@ -236,7 +234,7 @@ const moveProfileName = `-- name: MoveProfileName :exec
 UPDATE quality_profiles SET name = trash_id WHERE id = $1 AND name <> trash_id
 `
 
-func (q *Queries) MoveProfileName(ctx context.Context, id uuid.UUID) error {
+func (q *Queries) MoveProfileName(ctx context.Context, id int32) error {
 	_, err := q.db.Exec(ctx, moveProfileName, id)
 	return err
 }
@@ -280,7 +278,7 @@ WHERE id = $1
 `
 
 type ReadProfileRow struct {
-	ID                    uuid.UUID
+	ID                    int32
 	MediaKind             MediaKind
 	Name                  string
 	UpgradeAllowed        bool
@@ -293,7 +291,7 @@ type ReadProfileRow struct {
 	TitleCount            int64
 }
 
-func (q *Queries) ReadProfile(ctx context.Context, id uuid.UUID) (ReadProfileRow, error) {
+func (q *Queries) ReadProfile(ctx context.Context, id int32) (ReadProfileRow, error) {
 	row := q.db.QueryRow(ctx, readProfile, id)
 	var i ReadProfileRow
 	err := row.Scan(
@@ -326,7 +324,7 @@ type ReadScoredFormatsRow struct {
 	Score   int32
 }
 
-func (q *Queries) ReadScoredFormats(ctx context.Context, qualityProfileID uuid.UUID) ([]ReadScoredFormatsRow, error) {
+func (q *Queries) ReadScoredFormats(ctx context.Context, qualityProfileID int32) ([]ReadScoredFormatsRow, error) {
 	rows, err := q.db.Query(ctx, readScoredFormats, qualityProfileID)
 	if err != nil {
 		return nil, err
@@ -347,12 +345,12 @@ func (q *Queries) ReadScoredFormats(ctx context.Context, qualityProfileID uuid.U
 }
 
 const upsertFormat = `-- name: UpsertFormat :exec
-INSERT INTO custom_formats (id, media_kind, trash_id, name, include_in_rename, specifications)
-SELECT $1::uuid, $2::media_kind, $3::text, $4::text, $5::boolean, $6::text
+INSERT INTO custom_formats (media_kind, trash_id, name, include_in_rename, specifications)
+SELECT $1::media_kind, $2::text, $3::text, $4::boolean, $5::text
 WHERE NOT EXISTS (
     SELECT 1 FROM custom_formats
-    WHERE media_kind = $2 AND trash_id = $3
-      AND (name, include_in_rename, specifications) IS NOT DISTINCT FROM ($4, $5, $6)
+    WHERE media_kind = $1 AND trash_id = $2
+      AND (name, include_in_rename, specifications) IS NOT DISTINCT FROM ($3, $4, $5)
 )
 ON CONFLICT (media_kind, trash_id) DO UPDATE SET
     name = EXCLUDED.name,
@@ -363,7 +361,6 @@ WHERE (custom_formats.name, custom_formats.include_in_rename, custom_formats.spe
 `
 
 type UpsertFormatParams struct {
-	ID              uuid.UUID
 	MediaKind       MediaKind
 	TrashID         string
 	Name            string
@@ -373,7 +370,6 @@ type UpsertFormatParams struct {
 
 func (q *Queries) UpsertFormat(ctx context.Context, arg UpsertFormatParams) error {
 	_, err := q.db.Exec(ctx, upsertFormat,
-		arg.ID,
 		arg.MediaKind,
 		arg.TrashID,
 		arg.Name,
@@ -418,16 +414,16 @@ func (q *Queries) UpsertGuideIndex(ctx context.Context, arg UpsertGuideIndexPara
 
 const upsertProfile = `-- name: UpsertProfile :exec
 INSERT INTO quality_profiles (
-    id, media_kind, trash_id, name, upgrade_allowed, items, cutoff,
+    media_kind, trash_id, name, upgrade_allowed, items, cutoff,
     min_format_score, cutoff_format_score, min_upgrade_format_score
 )
-SELECT $1::uuid, $2::media_kind, $3::text, $4::text, $5::boolean, $6::text, $7::text,
-       $8::integer, $9::integer, $10::integer
+SELECT $1::media_kind, $2::text, $3::text, $4::boolean, $5::text, $6::text,
+       $7::integer, $8::integer, $9::integer
 WHERE NOT EXISTS (
     SELECT 1 FROM quality_profiles
-    WHERE media_kind = $2 AND trash_id = $3
+    WHERE media_kind = $1 AND trash_id = $2
       AND (name, upgrade_allowed, items, cutoff, min_format_score, cutoff_format_score, min_upgrade_format_score)
-          IS NOT DISTINCT FROM ($4, $5, $6, $7, $8, $9, $10)
+          IS NOT DISTINCT FROM ($3, $4, $5, $6, $7, $8, $9)
 )
 ON CONFLICT (media_kind, trash_id) DO UPDATE SET
     name = EXCLUDED.name,
@@ -447,7 +443,6 @@ WHERE (
 `
 
 type UpsertProfileParams struct {
-	ID                    uuid.UUID
 	MediaKind             MediaKind
 	TrashID               string
 	Name                  string
@@ -461,7 +456,6 @@ type UpsertProfileParams struct {
 
 func (q *Queries) UpsertProfile(ctx context.Context, arg UpsertProfileParams) error {
 	_, err := q.db.Exec(ctx, upsertProfile,
-		arg.ID,
 		arg.MediaKind,
 		arg.TrashID,
 		arg.Name,
@@ -477,7 +471,7 @@ func (q *Queries) UpsertProfile(ctx context.Context, arg UpsertProfileParams) er
 
 const upsertScore = `-- name: UpsertScore :exec
 INSERT INTO quality_profile_scores (quality_profile_id, custom_format_id, score)
-SELECT $1::uuid, $2::uuid, $3::integer
+SELECT $1::integer, $2::integer, $3::integer
 WHERE NOT EXISTS (
     SELECT 1 FROM quality_profile_scores WHERE quality_profile_id = $1 AND custom_format_id = $2 AND score = $3
 )
@@ -486,8 +480,8 @@ WHERE quality_profile_scores.score IS DISTINCT FROM EXCLUDED.score
 `
 
 type UpsertScoreParams struct {
-	QualityProfileID uuid.UUID
-	CustomFormatID   uuid.UUID
+	QualityProfileID int32
+	CustomFormatID   int32
 	Score            int32
 }
 

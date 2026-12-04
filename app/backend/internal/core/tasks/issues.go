@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -22,7 +21,7 @@ type Issue struct {
 
 // StoredIssue is an Issue as stored for a source and scope.
 type StoredIssue struct {
-	ID     uuid.UUID
+	ID     int32
 	Source IssueSource
 	Scope  string
 	Issue
@@ -73,7 +72,7 @@ func (s *Store) reconcileScope(ctx context.Context, source IssueSource, scope st
 func reconcileIn(ctx context.Context, queries *sqlc.Queries, source IssueSource, scope string, issues []Issue) error {
 	// Slices are never nil: a nil array reaches SQL as NULL, which matches no row.
 	count := len(issues)
-	ids, subjects := make([]uuid.UUID, 0, count), make([]string, 0, count)
+	subjects := make([]string, 0, count)
 	reasons, messages := make([]string, 0, count), make([]string, 0, count)
 	seen := make(map[string]bool, count)
 	for _, issue := range issues {
@@ -81,11 +80,7 @@ func reconcileIn(ctx context.Context, queries *sqlc.Queries, source IssueSource,
 			return fmt.Errorf("reconcile %s %q: subject %q is named twice", source, scope, issue.Subject)
 		}
 		seen[issue.Subject] = true
-		id, err := uuid.NewV7()
-		if err != nil {
-			return fmt.Errorf("generate issue ID: %w", err)
-		}
-		ids, subjects = append(ids, id), append(subjects, issue.Subject)
+		subjects = append(subjects, issue.Subject)
 		reasons, messages = append(reasons, string(issue.Reason)), append(messages, issue.Message)
 	}
 	if err := queries.LockScope(ctx, sqlc.LockScopeParams{Source: string(source), Scope: scope}); err != nil {
@@ -100,7 +95,7 @@ func reconcileIn(ctx context.Context, queries *sqlc.Queries, source IssueSource,
 		return nil
 	}
 	if err := queries.UpsertIssues(ctx, sqlc.UpsertIssuesParams{
-		Ids: ids, Source: sqlc.IssueSource(source), Scope: scope, Subjects: subjects,
+		Source: sqlc.IssueSource(source), Scope: scope, Subjects: subjects,
 		Reasons: reasons, Messages: messages, SeenAt: time.Now(),
 	}); err != nil {
 		return fmt.Errorf("reconcile %s %q: %w", source, scope, err)
@@ -118,7 +113,7 @@ func (s *Store) ListIssues(ctx context.Context, includeDismissed bool) ([]Stored
 }
 
 // DismissIssue hides an issue from the default list and from notification while it lasts.
-func (s *Store) DismissIssue(ctx context.Context, id uuid.UUID) error {
+func (s *Store) DismissIssue(ctx context.Context, id int32) error {
 	count, err := s.queries.DismissIssue(ctx, sqlc.DismissIssueParams{ID: id, DismissedAt: ptr(time.Now())})
 	if err != nil {
 		return fmt.Errorf("dismiss issue: %w", err)
@@ -130,7 +125,7 @@ func (s *Store) DismissIssue(ctx context.Context, id uuid.UUID) error {
 }
 
 // RestoreIssue undoes DismissIssue.
-func (s *Store) RestoreIssue(ctx context.Context, id uuid.UUID) error {
+func (s *Store) RestoreIssue(ctx context.Context, id int32) error {
 	count, err := s.queries.RestoreIssue(ctx, id)
 	if err != nil {
 		return fmt.Errorf("restore issue: %w", err)
@@ -152,7 +147,7 @@ func (s *Store) PendingIssues(ctx context.Context) ([]StoredIssue, error) {
 
 // MarkNotified sets NotifiedAt of an issue still first seen at firstSeenAt. It changes nothing,
 // without error, for an issue gone or changed since.
-func (s *Store) MarkNotified(ctx context.Context, id uuid.UUID, firstSeenAt time.Time) error {
+func (s *Store) MarkNotified(ctx context.Context, id int32, firstSeenAt time.Time) error {
 	if err := s.queries.MarkNotified(ctx, sqlc.MarkNotifiedParams{ID: id, FirstSeenAt: firstSeenAt, NotifiedAt: ptr(time.Now())}); err != nil {
 		return fmt.Errorf("mark issue notified: %w", err)
 	}

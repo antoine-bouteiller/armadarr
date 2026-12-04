@@ -26,7 +26,7 @@ type ClientState struct {
 
 // ClientQueue is the latest known state and items for one enabled client.
 type ClientQueue struct {
-	ClientID uuid.UUID
+	ClientID int32
 	State    ClientState
 	Items    []Item
 }
@@ -36,19 +36,19 @@ type Event interface{ isEvent() }
 
 // ItemsChanged contains only upserts and removals since the previous successful poll.
 type ItemsChanged struct {
-	ClientID uuid.UUID
+	ClientID int32
 	Upserted []Item
 	Removed  []string
 }
 
 // ClientStateChanged reports a change in the client state.
 type ClientStateChanged struct {
-	ClientID uuid.UUID
+	ClientID int32
 	State    ClientState
 }
 
 // ClientRemoved reports that a disabled or deleted client no longer has a queue view.
-type ClientRemoved struct{ ClientID uuid.UUID }
+type ClientRemoved struct{ ClientID int32 }
 
 // Resync tells a slow subscriber to subscribe again for a fresh snapshot.
 type Resync struct{}

@@ -73,9 +73,12 @@
       return
     }
     handledEdit = url
-    const client = listed.find((candidate) => candidate.id === edit)
-    if (client !== undefined) {
-      openDialog(client)
+    const id = Number(edit)
+    if (Number.isInteger(id) && id > 0) {
+      const client = listed.find((candidate) => candidate.id === id)
+      if (client !== undefined) {
+        openDialog(client)
+      }
     }
     const clean = new URL(url.href)
     clean.searchParams.delete('edit')

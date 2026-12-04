@@ -5,7 +5,7 @@ import { ClientStateSchema } from '@/gen/armadarr/v1/download_clients_pb'
 import type { ClientState, DownloadItem, DownloadQueueService, WatchQueueResponse } from '@/gen/armadarr/v1/download_clients_pb'
 
 export interface WatchedClient {
-  readonly clientId: string
+  readonly clientId: number
   readonly items: ReadonlyMap<string, DownloadItem>
   readonly state: ClientState
 }
@@ -35,7 +35,7 @@ export class WatchQueue {
   /** Snapshots applied so far. It grows on every connection, so it also tells that the queue was read again. */
   snapshots = $state(0)
   /** The clients the queue knows, by id. Replaced, never changed in place. */
-  queues = $state.raw<ReadonlyMap<string, WatchedClient>>(new Map())
+  queues = $state.raw<ReadonlyMap<number, WatchedClient>>(new Map())
 
   readonly #client: Client<typeof DownloadQueueService>
 
@@ -124,7 +124,7 @@ export class WatchQueue {
     }
   }
 
-  #queueOf(clientId: string): WatchedClient {
+  #queueOf(clientId: number): WatchedClient {
     return this.queues.get(clientId) ?? { clientId, items: new Map(), state: create(ClientStateSchema) }
   }
 

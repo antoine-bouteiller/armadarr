@@ -33,14 +33,14 @@ func (s *Service) WatchQueue(ctx context.Context, _ *pb.WatchQueueRequest, strea
 		switch event := event.(type) {
 		case downloadclients.ItemsChanged:
 			msg.Event = &pb.WatchQueueResponse_ItemsChanged{ItemsChanged: &pb.ItemsChanged{
-				ClientId: event.ClientID.String(), Upserted: encodeItems(event.Upserted), Removed: event.Removed,
+				ClientId: event.ClientID, Upserted: encodeItems(event.Upserted), Removed: event.Removed,
 			}}
 		case downloadclients.ClientStateChanged:
 			msg.Event = &pb.WatchQueueResponse_ClientStateChanged{ClientStateChanged: &pb.ClientStateChanged{
-				ClientId: event.ClientID.String(), State: encodeState(event.State),
+				ClientId: event.ClientID, State: encodeState(event.State),
 			}}
 		case downloadclients.ClientRemoved:
-			msg.Event = &pb.WatchQueueResponse_ClientRemoved{ClientRemoved: &pb.ClientRemoved{ClientId: event.ClientID.String()}}
+			msg.Event = &pb.WatchQueueResponse_ClientRemoved{ClientRemoved: &pb.ClientRemoved{ClientId: event.ClientID}}
 		case downloadclients.Resync:
 			msg.Event = &pb.WatchQueueResponse_Resync{Resync: &pb.Resync{}}
 			return stream.Send(msg)
@@ -58,7 +58,7 @@ func encodeQueues(queues []downloadclients.ClientQueue) []*pb.ClientQueue {
 	result := make([]*pb.ClientQueue, 0, len(queues))
 	for _, queue := range queues {
 		result = append(result, &pb.ClientQueue{
-			ClientId: queue.ClientID.String(), State: encodeState(queue.State), Items: encodeItems(queue.Items),
+			ClientId: queue.ClientID, State: encodeState(queue.State), Items: encodeItems(queue.Items),
 		})
 	}
 	return result

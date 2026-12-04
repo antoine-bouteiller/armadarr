@@ -5,12 +5,11 @@
 package sqlc
 
 import (
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
 type DownloadClient struct {
-	ID       uuid.UUID
+	ID       int32
 	Name     string
 	Kind     string
 	Enabled  bool

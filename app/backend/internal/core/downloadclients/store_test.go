@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -32,8 +31,8 @@ func openPool(t *testing.T) *pgxpool.Pool {
 func TestMigrationRejectsUnsealedCredentials(t *testing.T) {
 	pool := openPool(t)
 	if _, err := pool.Exec(t.Context(), `
-		INSERT INTO download_clients (id, name, kind, enabled, settings)
-		VALUES ('018fca2c-e0d5-711b-a690-e887339ea581', 'Test', 'qbittorrent', false, '{}')`); err != nil {
+		INSERT INTO download_clients (name, kind, enabled, settings)
+		VALUES ('Test', 'qbittorrent', false, '{}')`); err != nil {
 		t.Fatal(err)
 	}
 	_, err := pool.Exec(t.Context(), `UPDATE download_clients SET secrets = '{"password":"plaintext"}'`)
@@ -71,9 +70,6 @@ func TestStoreCreatesClientsWithPublicSettingsAndSealedCredentials(t *testing.T)
 	credentials := json.RawMessage(`{"password":"hunter2"}`)
 	seedbox := createClient(t, store, "Seedbox", credentials)
 	nas := createClient(t, store, "NAS", nil)
-	if seedbox.ID.Version() != 7 || seedbox.ID.Variant() != uuid.RFC4122 || nas.ID.Version() != 7 || seedbox.ID == nas.ID {
-		t.Fatalf("client IDs are not distinct UUIDv7 values: %s, %s", seedbox.ID, nas.ID)
-	}
 	if seedbox.Kind != downloadclients.KindQbittorrent || !seedbox.Enabled || !seedbox.HasPassword || nas.HasPassword {
 		t.Fatalf("unexpected create results: %+v, %+v", seedbox, nas)
 	}
@@ -89,7 +85,7 @@ func TestStoreCreatesClientsWithPublicSettingsAndSealedCredentials(t *testing.T)
 	if sealed == nil || !strings.HasPrefix(*sealed, "v1:") || strings.Contains(*sealed, "hunter2") {
 		t.Fatal("stored credentials are not sealed")
 	}
-	plaintext, err := cipher.Open(*sealed, "download_clients.secrets:"+seedbox.ID.String())
+	plaintext, err := cipher.Open(*sealed, "download_clients.secrets:1")
 	if err != nil || !bytes.Equal(plaintext, credentials) {
 		t.Fatal("stored credentials did not open under the client row's namespace")
 	}
@@ -111,6 +107,40 @@ func TestStoreCreatesClientsWithPublicSettingsAndSealedCredentials(t *testing.T)
 	if _, err := wrongKey.OpenSecrets(got); !errors.Is(err, downloadclients.ErrUndecryptable) ||
 		!errors.Is(err, secrets.ErrUndecryptable) || err.Error() != "stored credentials cannot be decrypted, enter them again" {
 		t.Fatalf("OpenSecrets with wrong key = %v", err)
+	}
+}
+
+func TestStoreBindsCredentialsToAssignedClientID(t *testing.T) {
+	pool := openPool(t)
+	store := downloadclients.NewStore(pool, newCipher(t, 1))
+	first := json.RawMessage(`{"password":"first"}`)
+	second := json.RawMessage(`{"password":"second"}`)
+	seedbox := createClient(t, store, "Seedbox", first)
+	nas := createClient(t, store, "NAS", second)
+	if seedbox.ID != 1 || nas.ID != 2 {
+		t.Fatalf("client IDs = %d, %d, want 1, 2", seedbox.ID, nas.ID)
+	}
+	for _, fixture := range []struct {
+		client downloadclients.Client
+		want   json.RawMessage
+	}{{seedbox, first}, {nas, second}} {
+		if got, err := store.OpenSecrets(fixture.client); err != nil || !bytes.Equal(got, fixture.want) {
+			t.Fatalf("client %d credentials did not open: %v", fixture.client.ID, err)
+		}
+	}
+
+	if _, err := pool.Exec(t.Context(), `UPDATE download_clients AS target SET secrets = source.secrets
+		FROM download_clients AS source WHERE target.id <> source.id`); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []int32{seedbox.ID, nas.ID} {
+		client, err := store.Get(t.Context(), id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.OpenSecrets(client); !errors.Is(err, downloadclients.ErrUndecryptable) {
+			t.Errorf("client %d credentials after swap = %v, want ErrUndecryptable", id, err)
+		}
 	}
 }
 

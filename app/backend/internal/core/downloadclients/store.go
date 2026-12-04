@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
@@ -18,7 +18,7 @@ import (
 
 // Client holds public settings and, for a stored client, its sealed credentials.
 type Client struct {
-	ID          uuid.UUID
+	ID          int32
 	Name        string
 	Kind        Kind
 	Enabled     bool
@@ -72,7 +72,7 @@ func (s *Store) List(ctx context.Context) ([]Client, error) {
 }
 
 // Get returns a client without opening its credentials.
-func (s *Store) Get(ctx context.Context, id uuid.UUID) (Client, error) {
+func (s *Store) Get(ctx context.Context, id int32) (Client, error) {
 	row, err := s.q.GetClient(ctx, id)
 	if err != nil {
 		return Client{}, storeError("get download client", err)
@@ -92,15 +92,20 @@ func (s *Store) OpenSecrets(client Client) (json.RawMessage, error) {
 	return credentials, nil
 }
 
-// Create assigns a UUIDv7 to client. Empty credentials mean no credentials are stored.
+// Create inserts a client and seals credentials to the assigned ID. Empty credentials mean no credentials are stored.
 func (s *Store) Create(ctx context.Context, client Client, credentials json.RawMessage) (Client, error) {
-	id, err := uuid.NewV7()
-	if err != nil {
-		return Client{}, fmt.Errorf("generate download client ID: %w", err)
-	}
-	row, err := s.q.CreateClient(ctx, sqlc.CreateClientParams{
-		ID: id, Name: client.Name, Kind: string(client.Kind), Enabled: client.Enabled,
-		Settings: string(client.Settings), Secrets: s.seal(id, credentials),
+	var row sqlc.DownloadClient
+	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		queries := s.q.WithTx(tx)
+		var err error
+		row, err = queries.CreateClient(ctx, sqlc.CreateClientParams{
+			Name: client.Name, Kind: string(client.Kind), Enabled: client.Enabled, Settings: string(client.Settings),
+		})
+		if err != nil || len(credentials) == 0 {
+			return err
+		}
+		row, err = queries.SetClientSecrets(ctx, sqlc.SetClientSecretsParams{ID: row.ID, Secrets: s.seal(row.ID, credentials)})
+		return err
 	})
 	if err != nil {
 		return Client{}, storeError("create download client", err)
@@ -138,7 +143,7 @@ func (s *Store) Update(ctx context.Context, client Client, credentials *json.Raw
 }
 
 // Delete removes a client, reporting ErrNotFound if it does not exist.
-func (s *Store) Delete(ctx context.Context, id uuid.UUID) error {
+func (s *Store) Delete(ctx context.Context, id int32) error {
 	count, err := s.q.DeleteClient(ctx, id)
 	if err != nil {
 		return storeError("delete download client", err)
@@ -157,14 +162,14 @@ func clientFromRow(row sqlc.DownloadClient) Client {
 	}
 }
 
-func (s *Store) seal(id uuid.UUID, credentials json.RawMessage) pgtype.Text {
+func (s *Store) seal(id int32, credentials json.RawMessage) pgtype.Text {
 	if len(credentials) == 0 {
 		return pgtype.Text{}
 	}
 	return pgtype.Text{String: s.cipher.Seal(credentials, secretsAAD(id)), Valid: true}
 }
 
-func secretsAAD(id uuid.UUID) string { return "download_clients.secrets:" + id.String() }
+func secretsAAD(id int32) string { return "download_clients.secrets:" + strconv.Itoa(int(id)) }
 
 func storeError(operation string, err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {

@@ -112,8 +112,8 @@ func TestGetQueueEncodesDomainItem(t *testing.T) {
 			t.Fatal(err)
 		}
 		queues := res.GetQueues()
-		if len(queues) != 1 || queues[0].GetClientId() != client.ID.String() {
-			t.Fatalf("expected only client %s, got %v", client.ID, queues)
+		if len(queues) != 1 || queues[0].GetClientId() != client.ID {
+			t.Fatalf("expected only client %d, got %v", client.ID, queues)
 		}
 		if items := queues[0].GetItems(); len(items) == 1 {
 			got := items[0]
@@ -163,7 +163,7 @@ func TestAddDownloadForwardsFileAtSizeLimit(t *testing.T) {
 	file := make([]byte, 8<<20)
 	file[0], file[len(file)-1] = 0xb1, 0x92
 	if _, err := api.AddDownload(t.Context(), &pb.AddDownloadRequest{
-		ClientId: client.ID.String(), Category: "movies",
+		ClientId: client.ID, Category: "movies",
 		Source: &pb.AddDownloadRequest_TorrentFile{TorrentFile: file},
 	}); err != nil {
 		t.Fatal(err)
@@ -192,14 +192,14 @@ func TestDeleteDownloadsValidatesSessionIDAndPreservesClientErrors(t *testing.T)
 	sessionID := uuid.NewString()
 	for _, tc := range []struct {
 		name      string
-		clientID  string
+		clientID  int32
 		sessionID string
 		want      connect.Code
 	}{
-		{"malformed session ID", client.ID.String(), "not a UUID", connect.CodeInvalidArgument},
-		{"zero session ID", client.ID.String(), uuid.Nil.String(), connect.CodeInvalidArgument},
-		{"disabled client", client.ID.String(), sessionID, connect.CodeUnavailable},
-		{"unknown client", uuid.NewString(), sessionID, connect.CodeNotFound},
+		{"malformed session ID", client.ID, "not a UUID", connect.CodeInvalidArgument},
+		{"zero session ID", client.ID, uuid.Nil.String(), connect.CodeInvalidArgument},
+		{"disabled client", client.ID, sessionID, connect.CodeUnavailable},
+		{"unknown client", 999, sessionID, connect.CodeNotFound},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := api.DeleteDownloads(t.Context(), &pb.DeleteDownloadsRequest{
@@ -225,7 +225,7 @@ func TestListCategoriesMapsUpstreamTimeoutToUnavailable(t *testing.T) {
 	api := armadarrv1connect.NewDownloadQueueServiceClient(serveDownloads(t, store, staticDriver{actionSession{
 		categoryErr: &downloadclients.Error{Reason: downloadclients.Unreachable, Err: context.DeadlineExceeded},
 	}}))
-	_, err = api.ListCategories(t.Context(), &pb.ListCategoriesRequest{ClientId: client.ID.String()})
+	_, err = api.ListCategories(t.Context(), &pb.ListCategoriesRequest{ClientId: client.ID})
 	if connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("ListCategories: got %v, want Unavailable for upstream timeout", err)
 	}

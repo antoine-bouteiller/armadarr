@@ -10,8 +10,12 @@ FROM download_clients WHERE id = $1;
 SELECT kind FROM download_clients WHERE id = $1 FOR UPDATE;
 
 -- name: CreateClient :one
-INSERT INTO download_clients (id, name, kind, enabled, settings, secrets)
-VALUES ($1, $2, $3, $4, $5, $6)
+INSERT INTO download_clients (name, kind, enabled, settings)
+VALUES ($1, $2, $3, $4)
+RETURNING id, name, kind, enabled, settings, secrets;
+
+-- name: SetClientSecrets :one
+UPDATE download_clients SET secrets = $2 WHERE id = $1
 RETURNING id, name, kind, enabled, settings, secrets;
 
 -- name: UpdateClient :one

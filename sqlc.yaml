@@ -9,9 +9,6 @@ sql:
         out: app/backend/internal/core/downloadclients/internal/sqlc
         sql_package: pgx/v5
         omit_unused_structs: true
-        overrides:
-          - db_type: uuid
-            go_type: github.com/google/uuid.UUID
   - engine: postgresql
     schema: app/backend/internal/database/migrations
     queries: app/backend/internal/core/tasks/queries.sql
@@ -21,8 +18,6 @@ sql:
         out: app/backend/internal/core/tasks/internal/sqlc
         sql_package: pgx/v5
         overrides:
-          - db_type: uuid
-            go_type: github.com/google/uuid.UUID
           - db_type: timestamptz
             go_type: time.Time
           - db_type: timestamptz
@@ -50,6 +45,3 @@ sql:
         sql_package: pgx/v5
         emit_pointers_for_null_types: true
         omit_unused_structs: true
-        overrides:
-          - db_type: uuid
-            go_type: github.com/google/uuid.UUID

@@ -54,7 +54,7 @@ func TestQueueReplacementKeepsInFlightDelete(t *testing.T) {
 			}
 			return newSession, nil
 		}}}, nil)
-		client := Client{ID: uuid.New(), Enabled: true, Kind: KindQbittorrent, Settings: json.RawMessage(`"old"`)}
+		client := Client{ID: 1, Enabled: true, Kind: KindQbittorrent, Settings: json.RawMessage(`"old"`)}
 		ctx, cancel := context.WithCancel(t.Context())
 		t.Cleanup(cancel)
 		go queue.run(ctx, []Client{client})

@@ -5,12 +5,10 @@ import (
 	"slices"
 	"testing"
 	"time"
-
-	"github.com/google/uuid"
 )
 
-func testCatalog() ([]CatalogEpisode, [4]uuid.UUID) {
-	ids := [4]uuid.UUID{{}, uuid.New(), uuid.New(), uuid.New()}
+func testCatalog() ([]CatalogEpisode, [4]int32) {
+	ids := [4]int32{0, 1, 2, 3}
 	aired := time.Date(2026, 1, 6, 12, 0, 0, 0, time.UTC)
 	return []CatalogEpisode{
 		{ID: ids[1], Season: 1, Number: 1, Absolute: 1},
@@ -25,17 +23,17 @@ func TestMatchEpisodes(t *testing.T) {
 		name       string
 		seriesType string
 		episode    Episode
-		want       []uuid.UUID
+		want       []int32
 	}{
-		{"every episode of a multi-episode name", "standard", Episode{Season: 1, Episodes: []int{2, 3}}, []uuid.UUID{ids[2], ids[3]}},
+		{"every episode of a multi-episode name", "standard", Episode{Season: 1, Episodes: []int{2, 3}}, []int32{ids[2], ids[3]}},
 		{"one episode missing from the catalog", "standard", Episode{Season: 1, Episodes: []int{3, 4}}, nil},
-		{"absolute number of an anime series", "anime", Episode{Absolutes: []int{3}}, []uuid.UUID{ids[3]}},
+		{"absolute number of an anime series", "anime", Episode{Absolutes: []int{3}}, []int32{ids[3]}},
 		{"absolute number of a standard series", "standard", Episode{Absolutes: []int{3}}, nil},
-		{"air date of a daily series", "daily", Episode{AirDate: "2026-01-05"}, []uuid.UUID{ids[2]}},
+		{"air date of a daily series", "daily", Episode{AirDate: "2026-01-05"}, []int32{ids[2]}},
 		{"air date of a standard series", "standard", Episode{AirDate: "2026-01-05"}, nil},
-		{"anime name without absolute numbers falls back to season and episode", "anime", Episode{Season: 1, Episodes: []int{1}}, []uuid.UUID{ids[1]}},
-		{"anime absolute missing falls back to season and episode", "anime", Episode{Season: 1, Episodes: []int{1}, Absolutes: []int{9}}, []uuid.UUID{ids[1]}},
-		{"daily date missing falls back to season and episode", "daily", Episode{AirDate: "2026-02-01", Season: 1, Episodes: []int{3}}, []uuid.UUID{ids[3]}},
+		{"anime name without absolute numbers falls back to season and episode", "anime", Episode{Season: 1, Episodes: []int{1}}, []int32{ids[1]}},
+		{"anime absolute missing falls back to season and episode", "anime", Episode{Season: 1, Episodes: []int{1}, Absolutes: []int{9}}, []int32{ids[1]}},
+		{"daily date missing falls back to season and episode", "daily", Episode{AirDate: "2026-02-01", Season: 1, Episodes: []int{3}}, []int32{ids[3]}},
 		{"episode of another season", "standard", Episode{Season: 2, Episodes: []int{1}}, nil},
 		{"full season names no episode", "standard", Episode{Season: 1, FullSeason: true}, nil},
 	}
@@ -58,8 +56,8 @@ func TestMatchEpisodes(t *testing.T) {
 func TestMatchEpisodesRejectsAmbiguousAirDate(t *testing.T) {
 	aired := time.Date(2026, 1, 6, 12, 0, 0, 0, time.UTC)
 	catalog := []CatalogEpisode{
-		{ID: uuid.New(), Season: 1, Number: 1, AiredAt: &aired},
-		{ID: uuid.New(), Season: 1, Number: 2, AiredAt: &aired},
+		{ID: 1, Season: 1, Number: 1, AiredAt: &aired},
+		{ID: 2, Season: 1, Number: 2, AiredAt: &aired},
 	}
 	if _, err := MatchEpisodes("daily", Episode{AirDate: "2026-01-05"}, catalog); !errors.Is(err, ErrNoMatch) {
 		t.Fatalf("err = %v, want ErrNoMatch", err)
@@ -67,7 +65,7 @@ func TestMatchEpisodesRejectsAmbiguousAirDate(t *testing.T) {
 }
 
 func TestMatchEpisodesIgnoresEpisodesWithoutAbsoluteNumber(t *testing.T) {
-	catalog := []CatalogEpisode{{ID: uuid.New(), Season: 0, Number: 1}}
+	catalog := []CatalogEpisode{{ID: 1, Season: 0, Number: 1}}
 	if _, err := MatchEpisodes("anime", Episode{Absolutes: []int{0}}, catalog); !errors.Is(err, ErrNoMatch) {
 		t.Fatalf("err = %v, want ErrNoMatch", err)
 	}

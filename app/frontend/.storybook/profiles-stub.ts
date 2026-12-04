@@ -106,7 +106,7 @@ export const guideFixture: GuideInit = {
 export type SettingsInit = MessageInitShape<typeof ProfileSyncSettingsSchema>
 type ProfileInit = MessageInitShape<typeof QualityProfileSchema>
 
-export const syncedProfile = (id: string, trashId: string, name: string, titleCount: number, mediaKind = ProfileMediaKind.MOVIE): ProfileInit => ({
+export const syncedProfile = (id: number, trashId: string, name: string, titleCount: number, mediaKind = ProfileMediaKind.MOVIE): ProfileInit => ({
   cutoff: 'WEB 1080p',
   cutoffFormatScore: 1000,
   formats: [
@@ -138,7 +138,7 @@ export const task = (init: MessageInitShape<typeof TaskSchema> = {}): Task =>
 
 export const guideFailure = create(IssueSchema, {
   firstSeenAt: at(-3 * minute),
-  id: 'guide-sync',
+  id: 7,
   message: 'GET https://codeload.github.com/TRaSH-Guides/Guides: 503 Service Unavailable',
   reason: 'guide_unavailable',
   scope: 'run',
@@ -189,7 +189,7 @@ export const stubProfiles = ({ guide, guideFailures = 0, profiles = {}, settings
       titleCount: BigInt(counts.get(profile.summary?.trashId ?? '') ?? Number(profile.summary?.titleCount ?? 0n)),
     })),
   }))
-  const getQualityProfile = fn(async ({ id }: { id: string }) => {
+  const getQualityProfile = fn(async ({ id }: { id: number }) => {
     const found = [...(profiles.movie ?? []), ...(profiles.series ?? [])].find((profile) => profile.summary?.id === id)
     if (found === undefined) {
       throw new ConnectError('quality profile not found', Code.NotFound)

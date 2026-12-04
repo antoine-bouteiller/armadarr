@@ -21,7 +21,7 @@ var (
 )
 
 // Pause pauses the named items on the running session.
-func (q *Queue) Pause(ctx context.Context, clientID uuid.UUID, ids []string) error {
+func (q *Queue) Pause(ctx context.Context, clientID int32, ids []string) error {
 	session, err := q.actionSession(ctx, clientID)
 	if err != nil {
 		return err
@@ -30,7 +30,7 @@ func (q *Queue) Pause(ctx context.Context, clientID uuid.UUID, ids []string) err
 }
 
 // Resume resumes the named items on the running session.
-func (q *Queue) Resume(ctx context.Context, clientID uuid.UUID, ids []string) error {
+func (q *Queue) Resume(ctx context.Context, clientID int32, ids []string) error {
 	session, err := q.actionSession(ctx, clientID)
 	if err != nil {
 		return err
@@ -39,7 +39,7 @@ func (q *Queue) Resume(ctx context.Context, clientID uuid.UUID, ids []string) er
 }
 
 // Delete removes the named items and optionally their data if the running session matches sessionID.
-func (q *Queue) Delete(ctx context.Context, clientID, sessionID uuid.UUID, ids []string, deleteFiles bool) error {
+func (q *Queue) Delete(ctx context.Context, clientID int32, sessionID uuid.UUID, ids []string, deleteFiles bool) error {
 	q.mu.Lock()
 	var session Session
 	if poller := q.clients[clientID]; poller != nil {
@@ -57,7 +57,7 @@ func (q *Queue) Delete(ctx context.Context, clientID, sessionID uuid.UUID, ids [
 }
 
 // Add validates the source and adds the torrent on the running session.
-func (q *Queue) Add(ctx context.Context, clientID uuid.UUID, addition Addition) error {
+func (q *Queue) Add(ctx context.Context, clientID int32, addition Addition) error {
 	if !validAddition(addition) {
 		return ErrInvalidAddition
 	}
@@ -69,7 +69,7 @@ func (q *Queue) Add(ctx context.Context, clientID uuid.UUID, addition Addition) 
 }
 
 // Categories returns the category names on the running session.
-func (q *Queue) Categories(ctx context.Context, clientID uuid.UUID) ([]string, error) {
+func (q *Queue) Categories(ctx context.Context, clientID int32) ([]string, error) {
 	session, err := q.actionSession(ctx, clientID)
 	if err != nil {
 		return nil, err
@@ -77,7 +77,7 @@ func (q *Queue) Categories(ctx context.Context, clientID uuid.UUID) ([]string, e
 	return session.Categories(ctx)
 }
 
-func (q *Queue) actionSession(ctx context.Context, id uuid.UUID) (Session, error) {
+func (q *Queue) actionSession(ctx context.Context, id int32) (Session, error) {
 	q.mu.Lock()
 	var session Session
 	if poller := q.clients[id]; poller != nil {
@@ -90,7 +90,7 @@ func (q *Queue) actionSession(ctx context.Context, id uuid.UUID) (Session, error
 	return nil, q.inactiveClientError(ctx, id)
 }
 
-func (q *Queue) inactiveClientError(ctx context.Context, id uuid.UUID) error {
+func (q *Queue) inactiveClientError(ctx context.Context, id int32) error {
 	client, err := q.store.Get(ctx, id)
 	if err != nil {
 		return err

@@ -43,10 +43,19 @@ WHERE source = $1 AND scope = $2 AND subject <> ALL(sqlc.arg(subjects)::text[]);
 -- A row already holding the issue's reason and message is left untouched, so repeating a reconcile
 -- writes nothing. A changed reason clears dismissal and notification and advances the timestamp
 -- used by MarkNotified even when the clock has not advanced.
-INSERT INTO issues (id, source, scope, subject, reason, message, first_seen_at)
-SELECT unnest(sqlc.arg(ids)::uuid[]), sqlc.arg(source)::issue_source, sqlc.arg(scope)::text,
-       unnest(sqlc.arg(subjects)::text[]), unnest(sqlc.arg(reasons)::text[])::issue_reason,
-       unnest(sqlc.arg(messages)::text[]), sqlc.arg(seen_at)::timestamptz
+INSERT INTO issues (source, scope, subject, reason, message, first_seen_at)
+SELECT sqlc.arg(source)::issue_source, sqlc.arg(scope)::text,
+       incoming.subject, incoming.reason, incoming.message, sqlc.arg(seen_at)::timestamptz
+FROM (
+    SELECT unnest(sqlc.arg(subjects)::text[]) AS subject,
+           unnest(sqlc.arg(reasons)::text[])::issue_reason AS reason,
+           unnest(sqlc.arg(messages)::text[]) AS message
+) AS incoming
+WHERE NOT EXISTS (
+    SELECT 1 FROM issues
+    WHERE source = sqlc.arg(source) AND scope = sqlc.arg(scope) AND subject = incoming.subject
+      AND reason = incoming.reason AND message = incoming.message
+)
 ON CONFLICT (source, scope, subject) DO UPDATE
 SET reason = EXCLUDED.reason,
     message = EXCLUDED.message,

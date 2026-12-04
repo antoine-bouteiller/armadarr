@@ -26,7 +26,7 @@
   interface TaskFields {
     /** How long ago the last run finished, and how long it took. Never ran when unset. */
     last?: { ago: number; took: number }
-    failure?: { id: string; message: string; reason: string }
+    failure?: { id: number; message: string; reason: string }
     name: string
     /** How long until the next run. Unset while pending or running. */
     next?: number
@@ -50,7 +50,7 @@
     })
 
   const guideFailure = {
-    id: 'guide-sync',
+    id: 7,
     message: 'GET https://codeload.github.com/TRaSH-Guides/Guides: 503 Service Unavailable',
     reason: 'guide_unavailable',
   }
@@ -170,7 +170,7 @@
     await expect(sync.getByText(guideFailure.message)).toBeVisible()
     await expect(getComputedStyle(sync.getByText(guideFailure.message)).color).toBe(tokenColor('--fail', 'color'))
     await expect(sync.getByRole('link', { name: 'Open profiles' })).toHaveAttribute('href', '/settings/profiles')
-    await expect(sync.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#guide-sync')
+    await expect(sync.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#7')
     await expect(sync.getByRole('button', { name: 'Run now: TRaSH guide sync' })).toBeEnabled()
 
     const scan = rowOf(canvas, 'Library scan')

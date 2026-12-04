@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { page } from '$app/state'
   import { create } from '@bufbuild/protobuf'
   import { timestampFromDate } from '@bufbuild/protobuf/wkt'
   import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
@@ -18,7 +19,7 @@
 
   interface IssueFields {
     dismissed?: boolean
-    id: string
+    id: number
     message: string
     minutes: number
     reason?: string
@@ -40,16 +41,16 @@
     })
 
   const unreachable = issueFixture({
-    id: 'i-client',
+    id: 1,
     message: 'Seedbox is unreachable: dial tcp 10.0.0.12:8080: connection refused',
     minutes: 12,
     reason: 'client_unreachable',
-    scope: 'c1',
+    scope: '7',
     source: 'downloads.poller',
-    subject: 'c1',
+    subject: '7',
   })
   const guide = issueFixture({
-    id: 'i-guide',
+    id: 2,
     message: 'GET https://codeload.github.com/TRaSH-Guides/Guides/tar.gz/refs/heads/master: 503 Service Unavailable',
     minutes: 3 * 60,
     reason: 'guide_unavailable',
@@ -57,7 +58,7 @@
     subject: 'guide',
   })
   const scanFailure = issueFixture({
-    id: 'i-scan',
+    id: 3,
     message: 'root folder /mnt/media is not mounted',
     minutes: 2 * 24 * 60,
     reason: 'root_unavailable',
@@ -65,7 +66,7 @@
     subject: '/mnt/media',
   })
   const unlabeled = issueFixture({
-    id: 'i-other',
+    id: 4,
     message: 'something odd',
     minutes: 5 * 24 * 60,
     source: 'example.source',
@@ -73,7 +74,7 @@
   })
   const dismissed = issueFixture({
     dismissed: true,
-    id: 'i-notes',
+    id: 7,
     message: 'No {tmdb-N} token in Notes',
     minutes: 60,
     reason: 'missing_token',
@@ -98,18 +99,18 @@
         .filter((issue) => includeDismissed || issue.dismissedAt === undefined)
         .toSorted((first, second) => Number(second.firstSeenAt?.seconds ?? 0n) - Number(first.firstSeenAt?.seconds ?? 0n)),
     }))
-    const setDismissed = (id: string, on: boolean) => {
+    const setDismissed = (id: number, on: boolean) => {
       const current = stored.find((issue) => issue.id === id)
       if (current === undefined) {
         throw new ConnectError('issue not found', Code.NotFound)
       }
       stored = stored.map((issue) => (issue === current ? create(IssueSchema, { ...issue, dismissedAt: on ? minutesAgo(0) : undefined }) : issue))
     }
-    const dismissIssue = fn(async ({ id }: { id: string }) => {
+    const dismissIssue = fn(async ({ id }: { id: number }) => {
       setDismissed(id, true)
       return {}
     })
-    const restoreIssue = fn(async ({ id }: { id: string }) => {
+    const restoreIssue = fn(async ({ id }: { id: number }) => {
       setDismissed(id, false)
       return {}
     })
@@ -123,7 +124,7 @@
       dismissIssue,
       listIssues,
       /** The source reconciles its scope empty: the issue is gone. */
-      remove(id: string) {
+      remove(id: number) {
         stored = stored.filter((issue) => issue.id !== id)
       },
       reset() {
@@ -180,7 +181,7 @@
 
   const filler = Array.from({ length: 14 }, (_unused, index) =>
     issueFixture({
-      id: `filler-${index}`,
+      id: 100 + index,
       message: `Filler problem ${index}`,
       minutes: 1000 + index,
       source: 'library.scan',
@@ -189,7 +190,7 @@
   )
   const lastOfMany = issueFixture({
     dismissed: true,
-    id: 'i-far',
+    id: 8,
     message: 'The oldest dismissed problem',
     minutes: 100_000,
     source: 'library.scan',
@@ -198,15 +199,15 @@
   const long = stubIssues({ issues: [...filler, lastOfMany] })
 
   const noteIssue = issueFixture({
-    id: 'n-1',
+    id: 9,
     message: 'Seedbox is unreachable: connection refused',
     minutes: 2,
     reason: 'client_unreachable',
-    scope: 'c1',
+    scope: '7',
     source: 'downloads.poller',
-    subject: 'c1',
+    subject: '7',
   })
-  const dismissedNote = issueFixture({ dismissed: true, id: 'n-2', message: 'A dismissed problem', minutes: 2, source: 'library.scan', subject: 's' })
+  const dismissedNote = issueFixture({ dismissed: true, id: 10, message: 'A dismissed problem', minutes: 2, source: 'library.scan', subject: 's' })
 </script>
 
 <Story name="Overview" asChild beforeEach={() => overview.reset()}>
@@ -230,9 +231,9 @@
     await expect(canvas.getByRole('checkbox', { name: 'Show dismissed' })).not.toBeChecked()
 
     const client = rowOf(canvas, unreachable.message)
-    await expect(client.getByText('c1')).toBeVisible()
+    await expect(client.getByText('7')).toBeVisible()
     await expect(client.getByText('Download clients · 12 min ago')).toBeVisible()
-    await expect(client.getByRole('link', { name: 'Edit client' })).toHaveAttribute('href', '/settings/download-clients?edit=c1')
+    await expect(client.getByRole('link', { name: 'Edit client' })).toHaveAttribute('href', '/settings/download-clients?edit=7')
     await expect(client.getByRole('button', { name: 'Dismiss' })).toBeVisible()
 
     const sync = rowOf(canvas, guide.message)
@@ -262,6 +263,7 @@
   tags={['!dev']}
   globals={desktop}
   beforeEach={() => targeted.reset()}
+  parameters={{ sveltekit_experimental: { state: { page: { url: new URL('/issues#7', location.origin) } } } }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const row = await waitFor(() => rowOf(canvas, dismissed.message))
@@ -275,7 +277,7 @@
     await expect(marked).toHaveLength(1)
   }}
 >
-  <Issues client={targeted.client} target={dismissed.id} />
+  <Issues client={targeted.client} target={page.url.hash.slice(1)} />
 </Story>
 
 <Story
@@ -294,7 +296,7 @@
     await expect(canvas.getByText(unreachable.message)).toBeVisible()
   }}
 >
-  <Issues client={targetedActive.client} target={guide.id} />
+  <Issues client={targetedActive.client} target={String(guide.id)} />
 </Story>
 
 <Story
@@ -329,7 +331,7 @@
     })
   }}
 >
-  <Issues client={long.client} target={lastOfMany.id} />
+  <Issues client={long.client} target={String(lastOfMany.id)} />
 </Story>
 
 <Story
@@ -512,11 +514,11 @@
     const canvas = within(canvasElement)
     const note = within(canvas.getByText('Seedbox is unreachable: connection refused').closest('div') as HTMLElement)
     await expect(note.getByText('Its last known downloads stay dimmed.')).toBeVisible()
-    await expect(note.getByRole('link', { name: 'Edit client' })).toHaveAttribute('href', '/settings/download-clients?edit=c1')
-    await expect(note.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#i-note')
+    await expect(note.getByRole('link', { name: 'Edit client' })).toHaveAttribute('href', '/settings/download-clients?edit=7')
+    await expect(note.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#11')
   }}
 >
-  <IssueDisplay detail="Its last known downloads stay dimmed." issue={create(IssueSchema, { ...noteIssue, id: 'i-note' })} />
+  <IssueDisplay detail="Its last known downloads stay dimmed." issue={create(IssueSchema, { ...noteIssue, id: 11 })} />
 </Story>
 
 <Story
@@ -540,7 +542,7 @@
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(canvas.getByText(dismissedNote.message)).toBeVisible()
-    await expect(canvas.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#n-2')
+    await expect(canvas.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#10')
     await expect(canvas.queryByText('Dismissed')).toBeNull()
   }}
 >

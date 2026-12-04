@@ -28,7 +28,7 @@ func TestUpdateClientExplicitEmptyPasswordClearsIt(t *testing.T) {
 	api := armadarrv1connect.NewDownloadClientServiceClient(serveDownloads(t, store, qbittorrent.Driver{}))
 	var empty string
 	res, err := api.UpdateClient(t.Context(), &pb.UpdateClientRequest{Client: &pb.DownloadClient{
-		Id: client.ID.String(), Name: client.Name,
+		Id: client.ID, Name: client.Name,
 		Settings: &pb.DownloadClient_Qbittorrent{Qbittorrent: &pb.QbittorrentSettings{
 			Url: "http://seedbox.test", Username: "admin", Password: &empty, HasPassword: true,
 		}},
@@ -87,7 +87,7 @@ func TestDeleteClientCannotCommitDuringSessionReplacement(t *testing.T) {
 	updated := make(chan error, 1)
 	go func() {
 		_, err := api.UpdateClient(ctx, &pb.UpdateClientRequest{Client: &pb.DownloadClient{
-			Id: client.ID.String(), Name: client.Name, Enabled: true,
+			Id: client.ID, Name: client.Name, Enabled: true,
 			Settings: &pb.DownloadClient_Qbittorrent{Qbittorrent: &pb.QbittorrentSettings{Url: "http://seedbox.test"}},
 		}})
 		updated <- err
@@ -102,7 +102,7 @@ func TestDeleteClientCannotCommitDuringSessionReplacement(t *testing.T) {
 
 	deleteCtx, cancelDelete := context.WithTimeout(ctx, 300*time.Millisecond)
 	defer cancelDelete()
-	_, err = api.DeleteClient(deleteCtx, &pb.DeleteClientRequest{ClientId: client.ID.String()})
+	_, err = api.DeleteClient(deleteCtx, &pb.DeleteClientRequest{ClientId: client.ID})
 	if connect.CodeOf(err) != connect.CodeDeadlineExceeded {
 		t.Fatalf("delete while a session is being replaced: got %v, want DeadlineExceeded", err)
 	}

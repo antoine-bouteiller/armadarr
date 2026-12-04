@@ -5,18 +5,9 @@ import (
 	"errors"
 
 	"connectrpc.com/connect/v2"
-	"github.com/google/uuid"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
 )
-
-func parseClientID(value string) (uuid.UUID, error) {
-	id, err := uuid.Parse(value)
-	if err != nil {
-		return uuid.Nil, connect.NewError(connect.CodeInvalidArgument, "invalid download client ID")
-	}
-	return id, nil
-}
 
 func rpcError(err error) error {
 	// An upstream timeout is a client failure, not the RPC's own deadline.

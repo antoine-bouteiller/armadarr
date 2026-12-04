@@ -144,7 +144,7 @@ func (ConnectionStatus) EnumDescriptor() ([]byte, []int) {
 
 type DownloadClient struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
-	Id      string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id      int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name    string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	Enabled bool                   `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
 	// Types that are valid to be assigned to Settings:
@@ -185,11 +185,11 @@ func (*DownloadClient) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *DownloadClient) GetId() string {
+func (x *DownloadClient) GetId() int32 {
 	if x != nil {
 		return x.Id
 	}
-	return ""
+	return 0
 }
 
 func (x *DownloadClient) GetName() string {
@@ -494,7 +494,7 @@ func (x *ClientState) GetSessionId() string {
 
 type ClientQueue struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientId      int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	State         *ClientState           `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
 	Items         []*DownloadItem        `protobuf:"bytes,3,rep,name=items,proto3" json:"items,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -531,11 +531,11 @@ func (*ClientQueue) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *ClientQueue) GetClientId() string {
+func (x *ClientQueue) GetClientId() int32 {
 	if x != nil {
 		return x.ClientId
 	}
-	return ""
+	return 0
 }
 
 func (x *ClientQueue) GetState() *ClientState {
@@ -598,7 +598,7 @@ func (x *QueueSnapshot) GetQueues() []*ClientQueue {
 
 type ItemsChanged struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientId      int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	Upserted      []*DownloadItem        `protobuf:"bytes,2,rep,name=upserted,proto3" json:"upserted,omitempty"`
 	Removed       []string               `protobuf:"bytes,3,rep,name=removed,proto3" json:"removed,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -635,11 +635,11 @@ func (*ItemsChanged) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{6}
 }
 
-func (x *ItemsChanged) GetClientId() string {
+func (x *ItemsChanged) GetClientId() int32 {
 	if x != nil {
 		return x.ClientId
 	}
-	return ""
+	return 0
 }
 
 func (x *ItemsChanged) GetUpserted() []*DownloadItem {
@@ -658,7 +658,7 @@ func (x *ItemsChanged) GetRemoved() []string {
 
 type ClientStateChanged struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientId      int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	State         *ClientState           `protobuf:"bytes,2,opt,name=state,proto3" json:"state,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -694,11 +694,11 @@ func (*ClientStateChanged) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{7}
 }
 
-func (x *ClientStateChanged) GetClientId() string {
+func (x *ClientStateChanged) GetClientId() int32 {
 	if x != nil {
 		return x.ClientId
 	}
-	return ""
+	return 0
 }
 
 func (x *ClientStateChanged) GetState() *ClientState {
@@ -710,7 +710,7 @@ func (x *ClientStateChanged) GetState() *ClientState {
 
 type ClientRemoved struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientId      int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -745,11 +745,11 @@ func (*ClientRemoved) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{8}
 }
 
-func (x *ClientRemoved) GetClientId() string {
+func (x *ClientRemoved) GetClientId() int32 {
 	if x != nil {
 		return x.ClientId
 	}
-	return ""
+	return 0
 }
 
 type Resync struct {
@@ -1046,7 +1046,7 @@ func (x *UpdateClientResponse) GetClient() *DownloadClient {
 
 type DeleteClientRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientId      int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1081,11 +1081,11 @@ func (*DeleteClientRequest) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{16}
 }
 
-func (x *DeleteClientRequest) GetClientId() string {
+func (x *DeleteClientRequest) GetClientId() int32 {
 	if x != nil {
 		return x.ClientId
 	}
-	return ""
+	return 0
 }
 
 type DeleteClientResponse struct {
@@ -1372,7 +1372,7 @@ func (*WatchQueueResponse_Resync) isWatchQueueResponse_Event() {}
 
 type ListCategoriesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientId      int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1407,11 +1407,11 @@ func (*ListCategoriesRequest) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{22}
 }
 
-func (x *ListCategoriesRequest) GetClientId() string {
+func (x *ListCategoriesRequest) GetClientId() int32 {
 	if x != nil {
 		return x.ClientId
 	}
-	return ""
+	return 0
 }
 
 type ListCategoriesResponse struct {
@@ -1460,7 +1460,7 @@ func (x *ListCategoriesResponse) GetCategories() []string {
 
 type PauseDownloadsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientId      int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	ItemIds       []string               `protobuf:"bytes,2,rep,name=item_ids,json=itemIds,proto3" json:"item_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1496,11 +1496,11 @@ func (*PauseDownloadsRequest) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{24}
 }
 
-func (x *PauseDownloadsRequest) GetClientId() string {
+func (x *PauseDownloadsRequest) GetClientId() int32 {
 	if x != nil {
 		return x.ClientId
 	}
-	return ""
+	return 0
 }
 
 func (x *PauseDownloadsRequest) GetItemIds() []string {
@@ -1548,7 +1548,7 @@ func (*PauseDownloadsResponse) Descriptor() ([]byte, []int) {
 
 type ResumeDownloadsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientId      int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	ItemIds       []string               `protobuf:"bytes,2,rep,name=item_ids,json=itemIds,proto3" json:"item_ids,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1584,11 +1584,11 @@ func (*ResumeDownloadsRequest) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{26}
 }
 
-func (x *ResumeDownloadsRequest) GetClientId() string {
+func (x *ResumeDownloadsRequest) GetClientId() int32 {
 	if x != nil {
 		return x.ClientId
 	}
-	return ""
+	return 0
 }
 
 func (x *ResumeDownloadsRequest) GetItemIds() []string {
@@ -1636,7 +1636,7 @@ func (*ResumeDownloadsResponse) Descriptor() ([]byte, []int) {
 
 type DeleteDownloadsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ClientId      string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientId      int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	ItemIds       []string               `protobuf:"bytes,2,rep,name=item_ids,json=itemIds,proto3" json:"item_ids,omitempty"`
 	DeleteFiles   bool                   `protobuf:"varint,3,opt,name=delete_files,json=deleteFiles,proto3" json:"delete_files,omitempty"`
 	SessionId     string                 `protobuf:"bytes,4,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"` // the session shown when the deletion was confirmed
@@ -1674,11 +1674,11 @@ func (*DeleteDownloadsRequest) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{28}
 }
 
-func (x *DeleteDownloadsRequest) GetClientId() string {
+func (x *DeleteDownloadsRequest) GetClientId() int32 {
 	if x != nil {
 		return x.ClientId
 	}
-	return ""
+	return 0
 }
 
 func (x *DeleteDownloadsRequest) GetItemIds() []string {
@@ -1740,7 +1740,7 @@ func (*DeleteDownloadsResponse) Descriptor() ([]byte, []int) {
 
 type AddDownloadRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
-	ClientId string                 `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ClientId int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	// Types that are valid to be assigned to Source:
 	//
 	//	*AddDownloadRequest_MagnetUri
@@ -1781,11 +1781,11 @@ func (*AddDownloadRequest) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{30}
 }
 
-func (x *AddDownloadRequest) GetClientId() string {
+func (x *AddDownloadRequest) GetClientId() int32 {
 	if x != nil {
 		return x.ClientId
 	}
-	return ""
+	return 0
 }
 
 func (x *AddDownloadRequest) GetSource() isAddDownloadRequest_Source {
@@ -1878,7 +1878,7 @@ const file_armadarr_v1_download_clients_proto_rawDesc = "" +
 	"\n" +
 	"\"armadarr/v1/download_clients.proto\x12\varmadarr.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa0\x01\n" +
 	"\x0eDownloadClient\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
+	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
 	"\aenabled\x18\x03 \x01(\bR\aenabled\x12D\n" +
 	"\vqbittorrent\x18\n" +
@@ -1912,20 +1912,20 @@ const file_armadarr_v1_download_clients_proto_rawDesc = "" +
 	"\n" +
 	"session_id\x18\x03 \x01(\tR\tsessionId\"\x8b\x01\n" +
 	"\vClientQueue\x12\x1b\n" +
-	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12.\n" +
+	"\tclient_id\x18\x01 \x01(\x05R\bclientId\x12.\n" +
 	"\x05state\x18\x02 \x01(\v2\x18.armadarr.v1.ClientStateR\x05state\x12/\n" +
 	"\x05items\x18\x03 \x03(\v2\x19.armadarr.v1.DownloadItemR\x05items\"A\n" +
 	"\rQueueSnapshot\x120\n" +
 	"\x06queues\x18\x01 \x03(\v2\x18.armadarr.v1.ClientQueueR\x06queues\"|\n" +
 	"\fItemsChanged\x12\x1b\n" +
-	"\tclient_id\x18\x01 \x01(\tR\bclientId\x125\n" +
+	"\tclient_id\x18\x01 \x01(\x05R\bclientId\x125\n" +
 	"\bupserted\x18\x02 \x03(\v2\x19.armadarr.v1.DownloadItemR\bupserted\x12\x18\n" +
 	"\aremoved\x18\x03 \x03(\tR\aremoved\"a\n" +
 	"\x12ClientStateChanged\x12\x1b\n" +
-	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12.\n" +
+	"\tclient_id\x18\x01 \x01(\x05R\bclientId\x12.\n" +
 	"\x05state\x18\x02 \x01(\v2\x18.armadarr.v1.ClientStateR\x05state\",\n" +
 	"\rClientRemoved\x12\x1b\n" +
-	"\tclient_id\x18\x01 \x01(\tR\bclientId\"\b\n" +
+	"\tclient_id\x18\x01 \x01(\x05R\bclientId\"\b\n" +
 	"\x06Resync\"\x14\n" +
 	"\x12ListClientsRequest\"L\n" +
 	"\x13ListClientsResponse\x125\n" +
@@ -1939,7 +1939,7 @@ const file_armadarr_v1_download_clients_proto_rawDesc = "" +
 	"\x14UpdateClientResponse\x123\n" +
 	"\x06client\x18\x01 \x01(\v2\x1b.armadarr.v1.DownloadClientR\x06client\"2\n" +
 	"\x13DeleteClientRequest\x12\x1b\n" +
-	"\tclient_id\x18\x01 \x01(\tR\bclientId\"\x16\n" +
+	"\tclient_id\x18\x01 \x01(\x05R\bclientId\"\x16\n" +
 	"\x14DeleteClientResponse\"\x11\n" +
 	"\x0fGetQueueRequest\"D\n" +
 	"\x10GetQueueResponse\x120\n" +
@@ -1953,28 +1953,28 @@ const file_armadarr_v1_download_clients_proto_rawDesc = "" +
 	"\x06resync\x18\x05 \x01(\v2\x13.armadarr.v1.ResyncH\x00R\x06resyncB\a\n" +
 	"\x05event\"4\n" +
 	"\x15ListCategoriesRequest\x12\x1b\n" +
-	"\tclient_id\x18\x01 \x01(\tR\bclientId\"8\n" +
+	"\tclient_id\x18\x01 \x01(\x05R\bclientId\"8\n" +
 	"\x16ListCategoriesResponse\x12\x1e\n" +
 	"\n" +
 	"categories\x18\x01 \x03(\tR\n" +
 	"categories\"O\n" +
 	"\x15PauseDownloadsRequest\x12\x1b\n" +
-	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x19\n" +
+	"\tclient_id\x18\x01 \x01(\x05R\bclientId\x12\x19\n" +
 	"\bitem_ids\x18\x02 \x03(\tR\aitemIds\"\x18\n" +
 	"\x16PauseDownloadsResponse\"P\n" +
 	"\x16ResumeDownloadsRequest\x12\x1b\n" +
-	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x19\n" +
+	"\tclient_id\x18\x01 \x01(\x05R\bclientId\x12\x19\n" +
 	"\bitem_ids\x18\x02 \x03(\tR\aitemIds\"\x19\n" +
 	"\x17ResumeDownloadsResponse\"\x92\x01\n" +
 	"\x16DeleteDownloadsRequest\x12\x1b\n" +
-	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x19\n" +
+	"\tclient_id\x18\x01 \x01(\x05R\bclientId\x12\x19\n" +
 	"\bitem_ids\x18\x02 \x03(\tR\aitemIds\x12!\n" +
 	"\fdelete_files\x18\x03 \x01(\bR\vdeleteFiles\x12\x1d\n" +
 	"\n" +
 	"session_id\x18\x04 \x01(\tR\tsessionId\"\x19\n" +
 	"\x17DeleteDownloadsResponse\"\x9d\x01\n" +
 	"\x12AddDownloadRequest\x12\x1b\n" +
-	"\tclient_id\x18\x01 \x01(\tR\bclientId\x12\x1f\n" +
+	"\tclient_id\x18\x01 \x01(\x05R\bclientId\x12\x1f\n" +
 	"\n" +
 	"magnet_uri\x18\x02 \x01(\tH\x00R\tmagnetUri\x12#\n" +
 	"\ftorrent_file\x18\x03 \x01(\fH\x00R\vtorrentFile\x12\x1a\n" +

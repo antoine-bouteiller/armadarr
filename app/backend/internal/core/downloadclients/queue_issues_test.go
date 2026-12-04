@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"strconv"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -103,14 +104,14 @@ func TestPollerIssuesNeedTwoFailuresAndClearOnRecoveryOrRemoval(t *testing.T) {
 				failPoll(seedboxPolls, "connection refused")
 				failPoll(nasPolls, "network outage")
 				synctest.Wait()
-				both := map[string]string{seedbox.ID.String(): "Seedbox: connection refused", nas.ID.String(): "NAS: network outage"}
+				both := map[string]string{strconv.Itoa(int(seedbox.ID)): "Seedbox: connection refused", strconv.Itoa(int(nas.ID)): "NAS: network outage"}
 				listIssues(both)
 
 				time.Sleep(4 * time.Second)
 				synctest.Wait()
 				(<-seedboxPolls).result <- nil
 				synctest.Wait()
-				nasOnly := map[string]string{nas.ID.String(): "NAS: network outage"}
+				nasOnly := map[string]string{strconv.Itoa(int(nas.ID)): "NAS: network outage"}
 				listIssues(nasOnly)
 
 				for retry := range 2 {
@@ -146,7 +147,7 @@ func TestRemovalClearsAnIssueAfterTheQueueHasStopped(t *testing.T) {
 	client := createQueueTestClient(t, store, "Off", false, nil)
 	issues := tasks.NewStore(store.pool)
 	reporter := issues.Reporter("downloads.poller")
-	scope := client.ID.String()
+	scope := strconv.Itoa(int(client.ID))
 	if err := reporter.Reconcile(t.Context(), scope, []tasks.Issue{{
 		Subject: scope, Reason: "client_misconfigured", Message: "Off: credentials missing",
 	}}); err != nil {

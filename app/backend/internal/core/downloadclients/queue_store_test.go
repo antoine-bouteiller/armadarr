@@ -74,16 +74,16 @@ func TestQueueLoadsPersistedClientsAndShutsDown(t *testing.T) {
 	}
 
 	snapshot, events := queue.Subscribe(watchCtx)
-	wantStates := map[uuid.UUID]ClientState{
+	wantStates := map[int32]ClientState{
 		plain.ID:  {Status: Connecting},
 		sealed.ID: {Status: Connecting},
 		broken.ID: {Status: ConnectionUnreachable, Error: "stored credentials cannot be decrypted, enter them again"},
 	}
-	states := make(map[uuid.UUID]ClientState, len(snapshot))
+	states := make(map[int32]ClientState, len(snapshot))
 	for _, row := range snapshot {
 		if row.ClientID == plain.ID || row.ClientID == sealed.ID {
 			if row.State.SessionID == uuid.Nil {
-				t.Fatalf("opened session for %s has no ID", row.ClientID)
+				t.Fatalf("opened session for %d has no ID", row.ClientID)
 			}
 			state := wantStates[row.ClientID]
 			state.SessionID = row.State.SessionID
@@ -95,15 +95,15 @@ func TestQueueLoadsPersistedClientsAndShutsDown(t *testing.T) {
 		t.Fatalf("startup states = %+v, want %+v", states, wantStates)
 	}
 	for _, tc := range []struct {
-		id   uuid.UUID
+		id   int32
 		want error
 	}{
 		{disabled.ID, ErrClientDisabled},
 		{broken.ID, ErrClientUnavailable},
-		{uuid.Nil, ErrClientNotFound},
+		{0, ErrClientNotFound},
 	} {
 		if err := queue.Pause(ctx, tc.id, []string{"x"}); !errors.Is(err, tc.want) {
-			t.Fatalf("action on client %s: got %v, want %v", tc.id, err, tc.want)
+			t.Fatalf("action on client %d: got %v, want %v", tc.id, err, tc.want)
 		}
 	}
 	for range 2 {

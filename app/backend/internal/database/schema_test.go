@@ -1,12 +1,34 @@
 package database_test
 
 import (
+	"errors"
 	"testing"
 
-	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 )
+
+func TestDownloadClientIDsAreAssignedByDatabase(t *testing.T) {
+	pool := open(t, dbtest.New(t))
+	_, err := pool.Exec(t.Context(), `INSERT INTO download_clients (id, name, kind, enabled, settings)
+		VALUES (1, 'Explicit', 'qbittorrent', false, '{}')`)
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "428C9" {
+		t.Fatalf("explicit ID: got %v, want SQLSTATE 428C9", err)
+	}
+
+	for i, name := range []string{"First", "Second"} {
+		var id int32
+		if err := pool.QueryRow(t.Context(), `INSERT INTO download_clients (name, kind, enabled, settings)
+			VALUES ($1, 'qbittorrent', false, '{}') RETURNING id`, name).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		if want := int32(i + 1); id != want {
+			t.Fatalf("ID for %s = %d, want %d", name, id, want)
+		}
+	}
+}
 
 func TestSharedTypes(t *testing.T) {
 	pool := open(t, dbtest.New(t))
@@ -59,12 +81,12 @@ func TestProfilesTablesRequireTrashIDAndKeepNamesUniquePerKind(t *testing.T) {
 	}
 	profile := func(kind, name string, trashID any) error {
 		return exec(`INSERT INTO quality_profiles
-			(id, media_kind, name, upgrade_allowed, items, cutoff, min_format_score, cutoff_format_score, min_upgrade_format_score, trash_id)
-			VALUES ($1, $2, $3, true, '[]', 'x', 0, 0, 0, $4)`, uuid.New(), kind, name, trashID)
+			(media_kind, name, upgrade_allowed, items, cutoff, min_format_score, cutoff_format_score, min_upgrade_format_score, trash_id)
+			VALUES ($1, $2, true, '[]', 'x', 0, 0, 0, $3)`, kind, name, trashID)
 	}
 	format := func(kind, name string, trashID any) error {
-		return exec(`INSERT INTO custom_formats (id, media_kind, name, include_in_rename, specifications, trash_id)
-			VALUES ($1, $2, $3, false, '[]', $4)`, uuid.New(), kind, name, trashID)
+		return exec(`INSERT INTO custom_formats (media_kind, name, include_in_rename, specifications, trash_id)
+			VALUES ($1, $2, false, '[]', $3)`, kind, name, trashID)
 	}
 
 	if err := profile("movie", "HD", nil); err == nil {
@@ -95,18 +117,13 @@ func TestProfilesTablesRequireTrashIDAndKeepNamesUniquePerKind(t *testing.T) {
 
 func TestScoresFollowTheirProfileAndFormat(t *testing.T) {
 	pool := open(t, dbtest.New(t))
-	profileID, formatID := uuid.New(), uuid.New()
-	for _, fixture := range []struct {
-		sql  string
-		args []any
-	}{
-		{`INSERT INTO quality_profiles VALUES ($1, 'movie', 'HD', true, '[]', 'x', 0, 0, 0, 't')`, []any{profileID}},
-		{`INSERT INTO custom_formats VALUES ($1, 'movie', 'x265', false, '[]', 'c')`, []any{formatID}},
-		{`INSERT INTO quality_profile_scores VALUES ($1, $2, 50)`, []any{profileID, formatID}},
-	} {
-		if _, err := pool.Exec(t.Context(), fixture.sql, fixture.args...); err != nil {
-			t.Fatal(err)
-		}
+	profileID := scalar[int32](t, pool, `INSERT INTO quality_profiles
+		(media_kind, name, upgrade_allowed, items, cutoff, min_format_score, cutoff_format_score, min_upgrade_format_score, trash_id)
+		VALUES ('movie', 'HD', true, '[]', 'x', 0, 0, 0, 't') RETURNING id`)
+	formatID := scalar[int32](t, pool, `INSERT INTO custom_formats (media_kind, name, include_in_rename, specifications, trash_id)
+		VALUES ('movie', 'x265', false, '[]', 'c') RETURNING id`)
+	if _, err := pool.Exec(t.Context(), `INSERT INTO quality_profile_scores VALUES ($1, $2, 50)`, profileID, formatID); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := pool.Exec(t.Context(), "DELETE FROM custom_formats WHERE id = $1", formatID); err != nil {
 		t.Fatal(err)
@@ -135,8 +152,8 @@ func TestProfilesMigrationExtendsTaskAndIssueEnums(t *testing.T) {
 
 func TestQualityProfileTitleCount(t *testing.T) {
 	pool := open(t, dbtest.New(t))
-	id, other := uuid.New(), uuid.New()
-	count := func(kind string, profile uuid.UUID) int64 {
+	const id, other int32 = 1, 2
+	count := func(kind string, profile int32) int64 {
 		t.Helper()
 		var n int64
 		if err := pool.QueryRow(t.Context(), "SELECT quality_profile_title_count($1::media_kind, $2)", kind, profile).Scan(&n); err != nil {
@@ -154,8 +171,8 @@ func TestQualityProfileTitleCount(t *testing.T) {
 
 	// Minimal stand-ins for the library's tables: only the column the helper reads.
 	for _, q := range []string{
-		"CREATE TABLE movies (quality_profile_id uuid NOT NULL)",
-		"CREATE TABLE series (quality_profile_id uuid NOT NULL)",
+		"CREATE TABLE movies (quality_profile_id integer NOT NULL)",
+		"CREATE TABLE series (quality_profile_id integer NOT NULL)",
 	} {
 		if _, err := pool.Exec(t.Context(), q); err != nil {
 			t.Fatal(err)
@@ -163,7 +180,7 @@ func TestQualityProfileTitleCount(t *testing.T) {
 	}
 	for _, fixture := range []struct {
 		table string
-		id    uuid.UUID
+		id    int32
 		n     int
 	}{{"movies", id, 2}, {"movies", other, 1}, {"series", id, 3}} {
 		for range fixture.n {
@@ -179,7 +196,7 @@ func TestQualityProfileTitleCount(t *testing.T) {
 	if n := count("series", id); n != 3 {
 		t.Fatalf("series count = %d, want 3", n)
 	}
-	if n := count("movie", uuid.New()); n != 0 {
+	if n := count("movie", 999); n != 0 {
 		t.Fatalf("unused profile count = %d", n)
 	}
 }

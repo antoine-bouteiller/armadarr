@@ -10,7 +10,7 @@ type Event = NonNullable<Parameters<typeof create<typeof WatchQueueResponseSchem
 
 const item = (id: string, name = id) => ({ id, name, status: DownloadStatus.DOWNLOADING })
 const connected = { status: ConnectionStatus.CONNECTED }
-const snapshot = (...queues: { clientId: string; items?: ReturnType<typeof item>[] }[]): Event => ({
+const snapshot = (...queues: { clientId: number; items?: ReturnType<typeof item>[] }[]): Event => ({
   case: 'snapshot',
   value: { queues: queues.map((queue) => ({ ...queue, state: connected })) },
 })
@@ -58,19 +58,19 @@ test('applies the snapshot, then each event', async () => {
   const { client } = fakeClient({
     end: 'hang',
     events: [
-      snapshot({ clientId: 'a', items: [item('1'), item('2')] }, { clientId: 'b' }),
-      { case: 'itemsChanged', value: { clientId: 'a', removed: ['1'], upserted: [item('2', 'renamed'), item('3')] } },
-      { case: 'clientStateChanged', value: { clientId: 'b', state: { error: 'refused', status: ConnectionStatus.UNREACHABLE } } },
-      { case: 'clientStateChanged', value: { clientId: 'c', state: { status: ConnectionStatus.CONNECTING } } },
-      { case: 'clientRemoved', value: { clientId: 'a' } },
+      snapshot({ clientId: 1, items: [item('1'), item('2')] }, { clientId: 2 }),
+      { case: 'itemsChanged', value: { clientId: 1, removed: ['1'], upserted: [item('2', 'renamed'), item('3')] } },
+      { case: 'clientStateChanged', value: { clientId: 2, state: { error: 'refused', status: ConnectionStatus.UNREACHABLE } } },
+      { case: 'clientStateChanged', value: { clientId: 3, state: { status: ConnectionStatus.CONNECTING } } },
+      { case: 'clientRemoved', value: { clientId: 1 } },
     ],
   })
   const queue = new WatchQueue(client)
   const { controller, done } = run(queue)
-  await vi.waitFor(() => expect([...queue.queues.keys()]).toEqual(['b', 'c']))
+  await vi.waitFor(() => expect([...queue.queues.keys()]).toEqual([2, 3]))
 
-  expect(queue.queues.get('b')?.state.error).toBe('refused')
-  expect(queue.queues.get('c')?.state.status).toBe(ConnectionStatus.CONNECTING)
+  expect(queue.queues.get(2)?.state.error).toBe('refused')
+  expect(queue.queues.get(3)?.state.status).toBe(ConnectionStatus.CONNECTING)
   controller.abort()
   await done
 })
@@ -79,38 +79,38 @@ test('keeps the items an itemsChanged event did not touch', async () => {
   const { client } = fakeClient({
     end: 'hang',
     events: [
-      snapshot({ clientId: 'a', items: [item('1'), item('2'), item('4', 'untouched')] }),
-      { case: 'itemsChanged', value: { clientId: 'a', removed: ['1'], upserted: [item('3'), item('2', 'renamed')] } },
+      snapshot({ clientId: 1, items: [item('1'), item('2'), item('4', 'untouched')] }),
+      { case: 'itemsChanged', value: { clientId: 1, removed: ['1'], upserted: [item('3'), item('2', 'renamed')] } },
     ],
   })
   const queue = new WatchQueue(client)
   const { controller, done } = run(queue)
-  await vi.waitFor(() => expect(queue.queues.get('a')?.items.has('1')).toBe(false))
+  await vi.waitFor(() => expect(queue.queues.get(1)?.items.has('1')).toBe(false))
 
-  expect([...(queue.queues.get('a')?.items.values() ?? [])].map((entry) => entry.name)).toEqual(['renamed', 'untouched', '3'])
+  expect([...(queue.queues.get(1)?.items.values() ?? [])].map((entry) => entry.name)).toEqual(['renamed', 'untouched', '3'])
   controller.abort()
   await done
 })
 
 test('starts again from the new snapshot at once after a resync', async () => {
   const { client, watchQueue } = fakeClient(
-    { end: 'close', events: [snapshot({ clientId: 'a', items: [item('old')] }), { case: 'resync', value: {} }] },
-    { end: 'hang', events: [snapshot({ clientId: 'a', items: [item('new')] })] }
+    { end: 'close', events: [snapshot({ clientId: 1, items: [item('old')] }), { case: 'resync', value: {} }] },
+    { end: 'hang', events: [snapshot({ clientId: 1, items: [item('new')] })] }
   )
   const queue = new WatchQueue(client)
   const { controller, done } = run(queue)
   await vi.waitFor(() => expect(queue.snapshots).toBe(2))
 
   expect(watchQueue).toHaveBeenCalledTimes(2)
-  expect([...(queue.queues.get('a')?.items.keys() ?? [])]).toEqual(['new'])
+  expect([...(queue.queues.get(1)?.items.keys() ?? [])]).toEqual(['new'])
   controller.abort()
   await done
 })
 
 test('reconnects when the stream ends after a snapshot', async () => {
   const { client } = fakeClient(
-    { end: 'close', events: [snapshot({ clientId: 'a' })] },
-    { end: 'hang', events: [snapshot({ clientId: 'a' }, { clientId: 'b' })] }
+    { end: 'close', events: [snapshot({ clientId: 1 })] },
+    { end: 'hang', events: [snapshot({ clientId: 1 }, { clientId: 2 })] }
   )
   const queue = new WatchQueue(client)
   const { controller, done } = run(queue)
@@ -124,8 +124,8 @@ test('retries a failing stream with a growing delay, and resets it after a snaps
   const { client, watchQueue } = fakeClient(
     { end: 'fail', events: [] },
     { end: 'fail', events: [] },
-    { end: 'fail', events: [snapshot({ clientId: 'a' })] },
-    { end: 'hang', events: [snapshot({ clientId: 'a' })] }
+    { end: 'fail', events: [snapshot({ clientId: 1 })] },
+    { end: 'hang', events: [snapshot({ clientId: 1 })] }
   )
   const queue = new WatchQueue(client)
   const { controller, done } = run(queue)

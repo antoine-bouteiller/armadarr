@@ -5,7 +5,6 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/parser"
@@ -174,11 +173,11 @@ func TestRenamePreservesProfileAndFormatIDsAndRemovesObsoleteScore(t *testing.T)
 
 func TestGetQualityProfileDistinguishesUnknownIDFromDatabaseError(t *testing.T) {
 	store, pool := openProfiles(t)
-	if _, err := store.GetQualityProfile(t.Context(), uuid.Nil); !errors.Is(err, ErrProfileNotFound) {
+	if _, err := store.GetQualityProfile(t.Context(), 0); !errors.Is(err, ErrProfileNotFound) {
 		t.Fatalf("unknown profile: %v", err)
 	}
 	execTest(t, pool, `DROP TABLE quality_profiles CASCADE`)
-	if _, err := store.GetQualityProfile(t.Context(), uuid.Nil); err == nil || errors.Is(err, ErrProfileNotFound) {
+	if _, err := store.GetQualityProfile(t.Context(), 0); err == nil || errors.Is(err, ErrProfileNotFound) {
 		t.Fatalf("broken storage: %v, want non-not-found error", err)
 	}
 }
@@ -196,16 +195,16 @@ func dataSnapshot(t *testing.T, pool *pgxpool.Pool) string {
 	return snapshot
 }
 
-func ids(t *testing.T, pool *pgxpool.Pool) map[string]uuid.UUID {
+func ids(t *testing.T, pool *pgxpool.Pool) map[string]int32 {
 	t.Helper()
 	rows, err := pool.Query(t.Context(), `SELECT trash_id, id FROM quality_profiles UNION ALL SELECT trash_id, id FROM custom_formats`)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	result := map[string]uuid.UUID{}
+	result := map[string]int32{}
 	for rows.Next() {
-		var id uuid.UUID
+		var id int32
 		var trashID string
 		if err := rows.Scan(&trashID, &id); err != nil {
 			t.Fatal(err)

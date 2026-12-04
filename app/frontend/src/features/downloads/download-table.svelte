@@ -2,7 +2,7 @@
   import type { DownloadItem } from '@/gen/armadarr/v1/download_clients_pb'
 
   export interface DownloadRow {
-    clientId: string
+    clientId: number
     clientName: string
     item: DownloadItem
     /** Its client is unreachable, so the item is the last one known and cannot be changed. */

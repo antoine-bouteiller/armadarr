@@ -11,7 +11,7 @@ CREATE TABLE task_runs (
 );
 
 CREATE TABLE issues (
-  id            uuid         PRIMARY KEY,
+  id            integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   source        issue_source NOT NULL,
   scope         text         NOT NULL,
   subject       text         NOT NULL,

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -22,7 +21,7 @@ const indexFormat int32 = 1
 var (
 	// ErrGuideUnavailable reports that both media kinds do not have a current guide index.
 	ErrGuideUnavailable = errors.New("TRaSH guide is unavailable")
-	// ErrProfileNotFound reports an unknown quality profile UUID.
+	// ErrProfileNotFound reports an unknown quality profile ID.
 	ErrProfileNotFound = errors.New("quality profile not found")
 )
 
@@ -30,7 +29,7 @@ var selectionKey = settings.JSON[Selection]("profiles.trash_sync")
 
 // Summary identifies a synced quality profile and counts its titles.
 type Summary struct {
-	ID         uuid.UUID
+	ID         int32
 	TrashID    string
 	Name       string
 	TitleCount int64
@@ -173,7 +172,7 @@ func (s *Store) ListQualityProfiles(ctx context.Context, kind parser.MediaKind) 
 }
 
 // GetQualityProfile returns the profile at id with its ordered items and scored formats.
-func (s *Store) GetQualityProfile(ctx context.Context, id uuid.UUID) (QualityProfile, error) {
+func (s *Store) GetQualityProfile(ctx context.Context, id int32) (QualityProfile, error) {
 	// Read the profile and its scores from one snapshot of the kind's sync transaction.
 	var profile QualityProfile
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(tx pgx.Tx) error {
@@ -204,7 +203,7 @@ func (s *Store) GetQualityProfile(ctx context.Context, id uuid.UUID) (QualityPro
 		return nil
 	})
 	if err != nil {
-		return QualityProfile{}, fmt.Errorf("read quality profile %s: %w", id, err)
+		return QualityProfile{}, fmt.Errorf("read quality profile %d: %w", id, err)
 	}
 	return profile, nil
 }

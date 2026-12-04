@@ -14,7 +14,7 @@ func Encode(issue *tasks.StoredIssue) *pb.Issue {
 		return nil
 	}
 	result := &pb.Issue{
-		Id: issue.ID.String(), Source: string(issue.Source), Scope: issue.Scope,
+		Id: issue.ID, Source: string(issue.Source), Scope: issue.Scope,
 		Subject: issue.Subject, Reason: string(issue.Reason), Message: issue.Message,
 		FirstSeenAt: timestamppb.New(issue.FirstSeenAt),
 	}

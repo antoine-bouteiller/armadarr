@@ -25,7 +25,7 @@
   let listFailure = $state<string>()
   let showDismissed = $state(false)
   let busy = $state(false)
-  let rowFailure = $state.raw<{ id: string; message: string }>()
+  let rowFailure = $state.raw<{ id: number; message: string }>()
 
   let latest = 0
   // An older retry must not undo a later dismissal on screen.
@@ -56,7 +56,7 @@
       return
     }
     openedTarget = target
-    if (listed.find((issue) => issue.id === target)?.dismissedAt !== undefined) {
+    if (listed.find((issue) => String(issue.id) === target)?.dismissedAt !== undefined) {
       showDismissed = true
     }
   })
@@ -119,7 +119,7 @@
   {:else}
     <ul class="panel list">
       {#each visible as issue (issue.id)}
-        {@const marked = issue.id === target}
+        {@const marked = String(issue.id) === target}
         <li aria-current={marked ? 'location' : undefined} class={['item', { marked }]} {@attach (row) => scrollTo(row, marked)}>
           <IssueDisplay error={rowFailure?.id === issue.id ? rowFailure.message : undefined} here="/issues" {issue} variant="row">
             {#snippet actions()}

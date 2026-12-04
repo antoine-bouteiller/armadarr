@@ -24,8 +24,8 @@
 
   const closed = (canvas: ReturnType<typeof within>) => waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
 
-  const streamingProfile = syncedProfile('qp-1', 'movie-sqp1', 'SQP-1 WEB (1080p)', 3)
-  const web = syncedProfile('qp-2', 'series-web', 'WEB-1080p', 0, ProfileMediaKind.SERIES)
+  const streamingProfile = syncedProfile(1, 'movie-sqp1', 'SQP-1 WEB (1080p)', 3)
+  const web = syncedProfile(2, 'series-web', 'WEB-1080p', 0, ProfileMediaKind.SERIES)
   const streamingSelected: SettingsInit = {
     movie: { customFormatGroups: {}, qualityProfiles: [{ minFormatScore: 10, trashId: 'movie-sqp1' }] },
   }
@@ -38,10 +38,10 @@
     return within(row)
   }
 
-  const hd = syncedProfile('qp-3', 'movie-hd', 'HD Bluray + WEB', 0)
+  const hd = syncedProfile(3, 'movie-hd', 'HD Bluray + WEB', 0)
   const usedSeed: Seed = {
     guide: guideFixture,
-    profiles: { movie: [streamingProfile, hd], series: [syncedProfile('qp-2', 'series-web', 'WEB-1080p', 1, ProfileMediaKind.SERIES)] },
+    profiles: { movie: [streamingProfile, hd], series: [syncedProfile(2, 'series-web', 'WEB-1080p', 1, ProfileMediaKind.SERIES)] },
     settings: {
       movie: { customFormatGroups: {}, qualityProfiles: [{ trashId: 'movie-sqp1' }, { trashId: 'movie-hd' }] },
       series: { customFormatGroups: {}, qualityProfiles: [{ trashId: 'series-web' }] },
@@ -63,7 +63,7 @@
     return within(row)
   }
 
-  const uhd = syncedProfile('qp-4', 'movie-uhd', 'UHD Bluray + WEB', 0)
+  const uhd = syncedProfile(4, 'movie-uhd', 'UHD Bluray + WEB', 0)
   const racingSeed: Seed = {
     guide: guideFixture,
     profiles: { movie: [hd, uhd] },
@@ -167,7 +167,7 @@
     const status = within(await canvas.findByRole('region', { name: 'TRaSH guide' }))
     await expect(await status.findByText('Download failed')).toBeVisible()
     await expect(status.getByText(/503 Service Unavailable/)).toBeVisible()
-    await expect(status.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#guide-sync')
+    await expect(status.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#7')
     await expect(status.getByText('None yet')).toBeVisible()
     await expect(status.getByRole('button', { name: 'Sync now' })).toBeEnabled()
     await expect(await canvas.findByRole('heading', { name: 'The guide isn’t downloaded yet' })).toBeVisible()
@@ -522,7 +522,7 @@
 
     const dialog = within(await openedDialog(canvas, 'SQP-1 WEB (1080p)'))
     await waitFor(() => expect(detail.getQualityProfile).toHaveBeenCalledTimes(1))
-    await expect(detail.getQualityProfile.mock.calls[0]?.[0]).toMatchObject({ id: 'qp-1' })
+    await expect(detail.getQualityProfile.mock.calls[0]?.[0]).toMatchObject({ id: 1 })
     const fact = async (label: string, value: string) => expect((await dialog.findByText(label)).nextElementSibling).toHaveTextContent(value)
     await fact('Minimum score', '10')
     await fact('Upgrade until', '1000')
@@ -714,7 +714,7 @@
     await userEvent.click(within(removed).getByRole('button', { name: 'UHD Bluray + WEB' }))
     await openedDialog(canvas, 'UHD Bluray + WEB')
     await waitFor(() => expect(orphans.getQualityProfile).toHaveBeenCalledTimes(1))
-    await expect(orphans.getQualityProfile.mock.calls[0]?.[0]).toMatchObject({ id: 'qp-4' })
+    await expect(orphans.getQualityProfile.mock.calls[0]?.[0]).toMatchObject({ id: 4 })
   }}
 >
   <Profiles profiles={orphans.profiles} sync={orphans.sync} />

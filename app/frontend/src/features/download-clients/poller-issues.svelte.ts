@@ -4,7 +4,7 @@ import type { Issue, IssueService } from '@/gen/armadarr/v1/issues_pb'
 import type { WatchQueue } from '@/lib/client/watch-queue.svelte'
 
 export const observePollerIssues = (service: () => Client<typeof IssueService>, queue: () => WatchQueue) => {
-  let listed = $state.raw<ReadonlyMap<string, Issue>>(new Map())
+  let listed = $state.raw<ReadonlyMap<number, Issue>>(new Map())
   const connections = $derived(JSON.stringify([...queue().queues].map(([id, { state }]) => [id, state.status, state.sessionId, state.error])))
 
   $effect(() => {
@@ -21,7 +21,7 @@ export const observePollerIssues = (service: () => Client<typeof IssueService>, 
       try {
         const { issues } = await client.listIssues({ includeDismissed: true }, { signal })
         if (!signal.aborted) {
-          listed = new Map(issues.filter((issue) => issue.source === 'downloads.poller').map((issue) => [issue.scope, issue]))
+          listed = new Map(issues.filter((issue) => issue.source === 'downloads.poller').map((issue) => [Number(issue.scope), issue]))
         }
       } catch {
         // Keep the last issue list until the next successful read.

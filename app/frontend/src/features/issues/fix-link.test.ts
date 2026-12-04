@@ -4,8 +4,8 @@ import { fixLink } from './fix-link'
 
 test('a download client issue links to that client, whatever its reason', () => {
   for (const reason of ['client_unreachable', 'client_misconfigured']) {
-    expect(fixLink({ reason, scope: 'c1', source: 'downloads.poller' })).toEqual({
-      href: '/settings/download-clients?edit=c1',
+    expect(fixLink({ reason, scope: '7', source: 'downloads.poller' })).toEqual({
+      href: '/settings/download-clients?edit=7',
       label: 'Edit client',
     })
   }
@@ -26,12 +26,12 @@ test('a guide sync issue opens the profiles screen whatever its scope', () => {
 
 test('a source or reason named like an object property has no fix link', () => {
   for (const source of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
-    expect(fixLink({ reason: 'constructor', scope: 'c1', source })).toBeUndefined()
+    expect(fixLink({ reason: 'constructor', scope: '7', source })).toBeUndefined()
   }
-  expect(fixLink({ reason: 'constructor', scope: 'c1', source: 'profiles.sync' })?.label).toBe('Open profiles')
+  expect(fixLink({ reason: 'constructor', scope: '7', source: 'profiles.sync' })?.label).toBe('Open profiles')
 })
 
 test('an issue of a source without an entry has no fix link', () => {
   expect(fixLink({ reason: 'unexpected_error', scope: 'run', source: 'library.scan' })).toBeUndefined()
-  expect(fixLink({ reason: 'client_unreachable', scope: 'c1', source: 'downloads' })).toBeUndefined()
+  expect(fixLink({ reason: 'client_unreachable', scope: '7', source: 'downloads' })).toBeUndefined()
 })

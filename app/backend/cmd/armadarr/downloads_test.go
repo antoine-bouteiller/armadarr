@@ -63,6 +63,18 @@ func startDownloads(t *testing.T, db config.Postgres, key string, options ...con
 	}, stop
 }
 
+func TestDownloadRPCsRejectUnknownClientIDs(t *testing.T) {
+	rpc, _ := startDownloads(t, dbtest.New(t), testEncryptionKey)
+	for _, id := range []int32{0, 999} {
+		if _, err := rpc.clients.DeleteClient(t.Context(), &pb.DeleteClientRequest{ClientId: id}); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Errorf("DeleteClient(%d) = %v, want NotFound", id, err)
+		}
+		if _, err := rpc.queue.PauseDownloads(t.Context(), &pb.PauseDownloadsRequest{ClientId: id, ItemIds: []string{testHash}}); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Errorf("PauseDownloads(%d) = %v, want NotFound", id, err)
+		}
+	}
+}
+
 func qbittorrentSettings(name, url string, enabled bool) *pb.DownloadClient {
 	return &pb.DownloadClient{
 		Name: name, Enabled: enabled,
@@ -199,7 +211,7 @@ func TestSealedDownloadPasswordCanBeReplacedAfterKeyLoss(t *testing.T) {
 	}
 	t.Cleanup(pool.Close)
 	var settings, sealed string
-	if err := pool.QueryRow(t.Context(), `SELECT settings, secrets FROM download_clients WHERE id::text = $1`, created.GetId()).Scan(&settings, &sealed); err != nil {
+	if err := pool.QueryRow(t.Context(), `SELECT settings, secrets FROM download_clients WHERE id = $1`, created.GetId()).Scan(&settings, &sealed); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(settings, url) || strings.Contains(settings, "hunter2") || !strings.HasPrefix(sealed, "v1:") || strings.Contains(sealed, "hunter2") {
@@ -228,7 +240,7 @@ func TestSealedDownloadPasswordCanBeReplacedAfterKeyLoss(t *testing.T) {
 	}
 	if issues := issueResponse.GetIssues(); len(issues) != 1 ||
 		issues[0].GetSource() != "downloads.poller" || issues[0].GetReason() != "client_misconfigured" ||
-		issues[0].GetScope() != created.GetId() || issues[0].GetSubject() != created.GetId() ||
+		issues[0].GetScope() != strconv.Itoa(int(created.GetId())) || issues[0].GetSubject() != strconv.Itoa(int(created.GetId())) ||
 		issues[0].GetMessage() != "Seedbox: stored credentials cannot be decrypted, enter them again" {
 		t.Fatalf("unexpected credential issue: %v", issues)
 	}
@@ -467,20 +479,19 @@ func TestPauseDownloadClientErrorsAndPollEffect(t *testing.T) {
 	enabled := createDownloadClient(t, rpc, qbittorrentSettings("Seedbox", stub.URL, true)).GetId()
 	disabled := createDownloadClient(t, rpc, qbittorrentSettings("Off", stub.URL, false)).GetId()
 	unavailable := createDownloadClient(t, rpc, qbittorrentSettings("Down", down.URL, true)).GetId()
-	pause := func(id string) error {
+	pause := func(id int32) error {
 		_, err := rpc.queue.PauseDownloads(t.Context(), &pb.PauseDownloadsRequest{ClientId: id, ItemIds: []string{testHash}})
 		return err
 	}
 	for _, tc := range []struct {
-		id   string
+		id   int32
 		want connect.Code
 	}{
-		{"5c5b62e9-b136-48f2-be49-96c164280d9a", connect.CodeNotFound},
 		{disabled, connect.CodeUnavailable},
 		{unavailable, connect.CodeUnavailable},
 	} {
 		if err := pause(tc.id); connect.CodeOf(err) != tc.want {
-			t.Errorf("PauseDownloads(%s) = %v, want %v", tc.id, err, tc.want)
+			t.Errorf("PauseDownloads(%d) = %v, want %v", tc.id, err, tc.want)
 		}
 	}
 	waitForQueue(t, rpc, func(queues []*pb.ClientQueue) bool {

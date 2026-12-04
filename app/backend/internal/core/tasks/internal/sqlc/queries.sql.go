@@ -9,7 +9,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -34,7 +33,7 @@ UPDATE issues SET dismissed_at = COALESCE(dismissed_at, $2) WHERE id = $1
 `
 
 type DismissIssueParams struct {
-	ID          uuid.UUID
+	ID          int32
 	DismissedAt *time.Time
 }
 
@@ -130,7 +129,7 @@ WHERE task_runs.name = ANY($1::text[]::task_name[])
 
 type ListRunOutcomesRow struct {
 	TaskRun     TaskRun
-	ID          pgtype.UUID
+	ID          pgtype.Int4
 	Subject     pgtype.Text
 	Reason      NullIssueReason
 	Message     pgtype.Text
@@ -221,7 +220,7 @@ UPDATE issues SET notified_at = $3 WHERE id = $1 AND first_seen_at = $2
 `
 
 type MarkNotifiedParams struct {
-	ID          uuid.UUID
+	ID          int32
 	FirstSeenAt time.Time
 	NotifiedAt  *time.Time
 }
@@ -235,7 +234,7 @@ const restoreIssue = `-- name: RestoreIssue :execrows
 UPDATE issues SET dismissed_at = NULL WHERE id = $1
 `
 
-func (q *Queries) RestoreIssue(ctx context.Context, id uuid.UUID) (int64, error) {
+func (q *Queries) RestoreIssue(ctx context.Context, id int32) (int64, error) {
 	result, err := q.db.Exec(ctx, restoreIssue, id)
 	if err != nil {
 		return 0, err
@@ -244,10 +243,19 @@ func (q *Queries) RestoreIssue(ctx context.Context, id uuid.UUID) (int64, error)
 }
 
 const upsertIssues = `-- name: UpsertIssues :exec
-INSERT INTO issues (id, source, scope, subject, reason, message, first_seen_at)
-SELECT unnest($1::uuid[]), $2::issue_source, $3::text,
-       unnest($4::text[]), unnest($5::text[])::issue_reason,
-       unnest($6::text[]), $7::timestamptz
+INSERT INTO issues (source, scope, subject, reason, message, first_seen_at)
+SELECT $1::issue_source, $2::text,
+       incoming.subject, incoming.reason, incoming.message, $3::timestamptz
+FROM (
+    SELECT unnest($4::text[]) AS subject,
+           unnest($5::text[])::issue_reason AS reason,
+           unnest($6::text[]) AS message
+) AS incoming
+WHERE NOT EXISTS (
+    SELECT 1 FROM issues
+    WHERE source = $1 AND scope = $2 AND subject = incoming.subject
+      AND reason = incoming.reason AND message = incoming.message
+)
 ON CONFLICT (source, scope, subject) DO UPDATE
 SET reason = EXCLUDED.reason,
     message = EXCLUDED.message,
@@ -259,13 +267,12 @@ WHERE issues.reason <> EXCLUDED.reason OR issues.message <> EXCLUDED.message
 `
 
 type UpsertIssuesParams struct {
-	Ids      []uuid.UUID
 	Source   IssueSource
 	Scope    string
+	SeenAt   time.Time
 	Subjects []string
 	Reasons  []string
 	Messages []string
-	SeenAt   time.Time
 }
 
 // A row already holding the issue's reason and message is left untouched, so repeating a reconcile
@@ -273,13 +280,12 @@ type UpsertIssuesParams struct {
 // used by MarkNotified even when the clock has not advanced.
 func (q *Queries) UpsertIssues(ctx context.Context, arg UpsertIssuesParams) error {
 	_, err := q.db.Exec(ctx, upsertIssues,
-		arg.Ids,
 		arg.Source,
 		arg.Scope,
+		arg.SeenAt,
 		arg.Subjects,
 		arg.Reasons,
 		arg.Messages,
-		arg.SeenAt,
 	)
 	return err
 }

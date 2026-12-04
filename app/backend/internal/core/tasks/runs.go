@@ -44,7 +44,7 @@ func (s *Store) loadRunOutcomes(ctx context.Context, statuses []Status) error {
 		status.StartedAt, status.FinishedAt, status.Failures = run.StartedAt, run.FinishedAt, int(run.Failures)
 		if row.ID.Valid {
 			status.Failure = &StoredIssue{
-				ID: row.ID.Bytes, Source: IssueSource(run.Name), Scope: runScope,
+				ID: row.ID.Int32, Source: IssueSource(run.Name), Scope: runScope,
 				Issue:       Issue{Subject: row.Subject.String, Reason: IssueReason(row.Reason.IssueReason), Message: row.Message.String},
 				FirstSeenAt: *row.FirstSeenAt, DismissedAt: row.DismissedAt, NotifiedAt: row.NotifiedAt,
 			}

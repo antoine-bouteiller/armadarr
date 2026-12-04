@@ -18,7 +18,7 @@
 
   interface Props {
     /** The enabled clients the torrent can go to. */
-    clients: { label: string; value: string }[]
+    clients: { label: string; value: number }[]
     downloadQueue: Client<typeof DownloadQueueService>
     onclose: () => void
   }
@@ -35,8 +35,8 @@
   let source = $state<'file' | 'magnet'>('magnet')
   let magnet = $state('')
   let file = $state<File | null>(null)
-  let chosenClient = $state<string>()
-  const clientId = $derived(chosenClient ?? clients[0]?.value ?? '')
+  let chosenClient = $state<number>()
+  const clientId = $derived(chosenClient ?? clients[0]?.value ?? 0)
   let category = $state('')
   let categories = $state<string[]>([])
   let busy = $state(false)
@@ -55,6 +55,9 @@
     categories = []
     category = ''
     error = undefined
+    if (id === 0) {
+      return
+    }
     downloadQueue.listCategories({ clientId: id }).then(
       ({ categories: names }) => {
         if (!stale) {
@@ -82,7 +85,7 @@
       ? "HTTP links aren't accepted. Download the .torrent file and add that instead."
       : 'This isn’t a magnet link with an xt=urn:btih: or urn:btmh: parameter.'
   })
-  const ready = $derived(clientId !== '' && (source === 'magnet' ? isMagnet(trimmedMagnet) : file !== null))
+  const ready = $derived(clientId !== 0 && (source === 'magnet' ? isMagnet(trimmedMagnet) : file !== null))
 
   const add = async () => {
     busy = true
@@ -123,7 +126,11 @@
     <FileDrop accept=".torrent,application/x-bittorrent" bind:file hint="8 MiB at most" maxBytes={maxFileBytes} />
   {/if}
   <div class="two">
-    <SelectField label="Client" options={clients} bind:value={() => clientId, (value) => (chosenClient = value)} />
+    <SelectField
+      label="Client"
+      options={clients.map(({ label, value }) => ({ label, value: String(value) }))}
+      bind:value={() => (clientId === 0 ? undefined : String(clientId)), (value) => (chosenClient = Number(value ?? 0))}
+    />
     <SelectField
       label="Category"
       options={[{ label: 'None', value: '' }, ...categories.map((name) => ({ label: name, value: name }))]}

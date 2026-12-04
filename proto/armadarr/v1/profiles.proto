@@ -34,7 +34,7 @@ enum ProfileMediaKind {
 }
 
 message QualityProfileSummary {
-  string id = 1;
+  int32 id = 1;
   string trash_id = 2;
   string name = 3;
   uint64 title_count = 4;
@@ -73,7 +73,7 @@ message ListQualityProfilesResponse {
 }
 
 message GetQualityProfileRequest {
-  string id = 1;
+  int32 id = 1;
 }
 
 message GetQualityProfileResponse {

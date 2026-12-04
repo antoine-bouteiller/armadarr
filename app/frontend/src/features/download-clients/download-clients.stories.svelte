@@ -28,7 +28,7 @@
   interface ClientFields {
     enabled?: boolean
     hasPassword?: boolean
-    id: string
+    id: number
     name: string
     url: string
     username?: string
@@ -37,30 +37,30 @@
   const downloadClientFixture = ({ enabled = true, hasPassword = false, id, name, url, username = '' }: ClientFields) =>
     create(DownloadClientSchema, { enabled, id, name, settings: { case: 'qbittorrent', value: { hasPassword, url, username } } })
 
-  const queueFixture = (clientId: string, status: ConnectionStatus, error = '') => create(ClientQueueSchema, { clientId, state: { error, status } })
+  const queueFixture = (clientId: number, status: ConnectionStatus, error = '') => create(ClientQueueSchema, { clientId, state: { error, status } })
 
   const credentialsLost = 'Seedbox: stored credentials cannot be decrypted, enter them again'
   const queueError = 'stream-only details'
   const seedboxIssue = create(IssueSchema, {
     dismissedAt: { seconds: 1_781_524_800n },
-    id: 'credential-issue',
+    id: 7,
     message: credentialsLost,
     reason: 'client_misconfigured',
-    scope: 'seedbox',
+    scope: '7',
     source: 'downloads.poller',
-    subject: 'seedbox',
+    subject: '7',
   })
 
-  const seedbox = downloadClientFixture({ hasPassword: true, id: 'seedbox', name: 'Seedbox', url: 'http://10.0.0.12:8080', username: 'admin' })
+  const seedbox = downloadClientFixture({ hasPassword: true, id: 7, name: 'Seedbox', url: 'http://10.0.0.12:8080', username: 'admin' })
   const nas = downloadClientFixture({
     enabled: false,
     hasPassword: true,
-    id: 'nas',
+    id: 9,
     name: 'NAS',
     url: 'http://nas.local:8080',
     username: 'admin',
   })
-  const localhost = downloadClientFixture({ id: 'local', name: 'Localhost', url: 'http://localhost:8080' })
+  const localhost = downloadClientFixture({ id: 10, name: 'Localhost', url: 'http://localhost:8080' })
 
   type QueueMessage = MessageInitShape<typeof WatchQueueResponseSchema>
 
@@ -95,7 +95,8 @@
   const stubDownloads = ({ clients: initial, issues: initialIssues = [], queues = [] }: Seed) => {
     let stored = [...initial]
     let reported = [...initialIssues]
-    let created = 0
+    const lastID = Math.max(0, ...initial.map(({ id }) => id))
+    let created = lastID
     const listeners = new Set<(message: QueueMessage) => void>()
 
     const emit = (message: QueueMessage) => {
@@ -110,7 +111,7 @@
         throw new ConnectError('name taken', Code.AlreadyExists)
       }
       created += 1
-      const next = withHasPassword(create(DownloadClientSchema, { ...client, id: `created-${created}` }))
+      const next = withHasPassword(create(DownloadClientSchema, { ...client, id: created }))
       stored = [...stored, next]
       return { client: next }
     })
@@ -123,7 +124,7 @@
       stored = stored.map((existing) => (existing === current ? next : existing))
       return { client: next }
     })
-    const deleteClient = fn(async ({ clientId }: { clientId: string }) => {
+    const deleteClient = fn(async ({ clientId }: { clientId: number }) => {
       stored = stored.filter((existing) => existing.id !== clientId)
       emit({ event: { case: 'clientRemoved', value: { clientId } } })
       return {}
@@ -175,7 +176,7 @@
       reset() {
         stored = [...initial]
         reported = [...initialIssues]
-        created = 0
+        created = lastID
         for (const mock of [listClients, createClientRpc, updateClient, deleteClient]) {
           mock.mockClear()
         }
@@ -205,16 +206,17 @@
   }
 
   const seeded = () =>
-    stubDownloads({ clients: [seedbox, nas], issues: [seedboxIssue], queues: [queueFixture('seedbox', ConnectionStatus.UNREACHABLE, queueError)] })
+    stubDownloads({ clients: [seedbox, nas], issues: [seedboxIssue], queues: [queueFixture(7, ConnectionStatus.UNREACHABLE, queueError)] })
 
   const overview = seeded()
   const listing = stubDownloads({
     clients: [seedbox, nas, localhost],
     issues: [seedboxIssue],
-    queues: [queueFixture('seedbox', ConnectionStatus.UNREACHABLE, queueError), queueFixture('local', ConnectionStatus.CONNECTED)],
+    queues: [queueFixture(7, ConnectionStatus.UNREACHABLE, queueError), queueFixture(10, ConnectionStatus.CONNECTED)],
   })
   const empty = stubDownloads({ clients: [] })
   const untouched = seeded()
+  const invalidLink = seeded()
   const retyped = seeded()
   const added = stubDownloads({ clients: [seedbox] })
   const taken = seeded()
@@ -223,7 +225,7 @@
   const connecting = stubDownloads({ clients: [] })
   const remote = downloadClientFixture({
     hasPassword: true,
-    id: 'remote',
+    id: 11,
     name: 'Remote',
     url: 'https://qbittorrent.seedbox.example.org:8080',
     username: 'admin',
@@ -231,7 +233,7 @@
   const narrow = stubDownloads({
     clients: [seedbox, nas, remote],
     issues: [seedboxIssue],
-    queues: [queueFixture('seedbox', ConnectionStatus.UNREACHABLE, queueError)],
+    queues: [queueFixture(7, ConnectionStatus.UNREACHABLE, queueError)],
   })
   const lateFailure = seeded()
   const lateSuccess = seeded()
@@ -259,6 +261,12 @@
   const screenEmpty = stubDownloads({ clients: [] })
 
   const area = '/settings/download-clients'
+  const editURL = (id: string) => ({ sveltekit_experimental: { state: { page: { url: new URL(`${area}?edit=${id}`, location.origin) } } } })
+  const noEditDialog = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByRole('button', { name: 'Edit Seedbox' })
+    await expect(canvas.queryByRole('dialog')).toBeNull()
+  }
   const onArea = { layout: 'fullscreen', sveltekit_experimental: { state: { page: { url: new URL(area, location.origin) } } } }
 
   const boxOf = (element: HTMLElement) => element.getBoundingClientRect()
@@ -286,7 +294,7 @@
     await expect(seedboxRow.getByText('admin · password stored')).toBeVisible()
     await expect(await seedboxRow.findByText(credentialsLost)).toBeVisible()
     await expect(seedboxRow.queryByText(queueError)).toBeNull()
-    await expect(seedboxRow.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#credential-issue')
+    await expect(seedboxRow.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#7')
     await expect(seedboxRow.queryByRole('link', { name: 'Edit client' })).toBeNull()
     await expect(rowOf(canvas, 'NAS').getByText('Disabled')).toBeVisible()
     await expect(rowOf(canvas, 'NAS').queryByText(credentialsLost)).toBeNull()
@@ -356,7 +364,7 @@
   asChild
   tags={['!dev']}
   beforeEach={() => untouched.reset()}
-  parameters={{ sveltekit_experimental: { state: { page: { url: new URL(`${area}?edit=seedbox`, location.origin) } } } }}
+  parameters={editURL('7')}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const dialog = within(await openedDialog(canvas, 'Edit Seedbox'))
@@ -372,13 +380,28 @@
     await userEvent.click(dialog.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(untouched.updateClient).toHaveBeenCalledTimes(1))
     const [request] = untouched.updateClient.mock.calls[0] ?? []
-    await expect(request?.client?.id).toBe('seedbox')
+    await expect(request?.client?.id).toBe(7)
     await expect(request === undefined ? 'missing' : passwordOf(request as UpdateClientRequest)).toBeUndefined()
     await closed(canvas)
     await waitFor(() => expect(untouched.listClients).toHaveBeenCalledTimes(2))
   }}
 >
   <DownloadClientsPanel clients={untouched.clients} issues={untouched.issues} queue={untouched.queue} />
+</Story>
+
+<Story
+  name="Malformed client edit link"
+  asChild
+  tags={['!dev']}
+  beforeEach={() => invalidLink.reset()}
+  parameters={editURL('abc')}
+  play={noEditDialog}
+>
+  <DownloadClientsPanel clients={invalidLink.clients} issues={invalidLink.issues} queue={invalidLink.queue} />
+</Story>
+
+<Story name="Unknown client edit link" asChild tags={['!dev']} beforeEach={() => invalidLink.reset()} parameters={editURL('8')} play={noEditDialog}>
+  <DownloadClientsPanel clients={invalidLink.clients} issues={invalidLink.issues} queue={invalidLink.queue} />
 </Story>
 
 <Story
@@ -507,7 +530,7 @@
     const again = within(await openedDialog(canvas, 'Delete NAS?'))
     await userEvent.click(again.getByRole('button', { name: 'Delete' }))
     await waitFor(() => expect(removal.deleteClient).toHaveBeenCalledTimes(1))
-    await expect(removal.deleteClient.mock.calls[0]?.[0]?.clientId).toBe('nas')
+    await expect(removal.deleteClient.mock.calls[0]?.[0]?.clientId).toBe(9)
     await closed(canvas)
     await waitFor(() => expect(canvas.queryByRole('button', { name: 'Edit NAS' })).toBeNull())
     await expect(canvas.getByRole('button', { name: 'Edit Seedbox' })).toBeVisible()
@@ -561,27 +584,27 @@
     connecting.emit({
       event: {
         case: 'clientStateChanged',
-        value: { clientId: 'created-1', state: { status: ConnectionStatus.UNREACHABLE, error: 'connection refused' } },
+        value: { clientId: 1, state: { status: ConnectionStatus.UNREACHABLE, error: 'connection refused' } },
       },
     })
     await waitFor(() => expect(row.getByText('Unreachable')).toBeVisible())
     await expect(row.queryByText('connection refused')).toBeNull()
     connecting.setIssues([
       create(IssueSchema, {
-        id: 'outage',
+        id: 1,
         message: 'Home: still unreachable',
         reason: 'client_unreachable',
-        scope: 'created-1',
+        scope: '1',
         source: 'downloads.poller',
-        subject: 'created-1',
+        subject: '1',
       }),
     ])
     connecting.emit({
-      event: { case: 'clientStateChanged', value: { clientId: 'created-1', state: { status: ConnectionStatus.UNREACHABLE, error: 'timed out' } } },
+      event: { case: 'clientStateChanged', value: { clientId: 1, state: { status: ConnectionStatus.UNREACHABLE, error: 'timed out' } } },
     })
     await expect(await row.findByText('Home: still unreachable')).toBeVisible()
     connecting.setIssues([])
-    connecting.emit({ event: { case: 'clientStateChanged', value: { clientId: 'created-1', state: { status: ConnectionStatus.CONNECTED } } } })
+    connecting.emit({ event: { case: 'clientStateChanged', value: { clientId: 1, state: { status: ConnectionStatus.CONNECTED } } } })
     await waitFor(() => expect(row.getByText('Connected')).toBeVisible())
     await waitFor(() => expect(row.queryByText('Home: still unreachable')).toBeNull())
   }}

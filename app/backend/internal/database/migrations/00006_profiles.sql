@@ -22,7 +22,7 @@ CREATE TABLE quality_definitions (
 );
 
 CREATE TABLE quality_profiles (
-  id                       uuid       PRIMARY KEY,
+  id                       integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   media_kind               media_kind NOT NULL,
   name                     text       NOT NULL,
   upgrade_allowed          boolean    NOT NULL,
@@ -37,7 +37,7 @@ CREATE TABLE quality_profiles (
 );
 
 CREATE TABLE custom_formats (
-  id                uuid       PRIMARY KEY,
+  id                integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   media_kind        media_kind NOT NULL,
   name              text       NOT NULL,
   include_in_rename boolean    NOT NULL,
@@ -48,15 +48,15 @@ CREATE TABLE custom_formats (
 );
 
 CREATE TABLE quality_profile_scores (
-  quality_profile_id uuid    NOT NULL REFERENCES quality_profiles ON DELETE CASCADE,
-  custom_format_id   uuid    NOT NULL REFERENCES custom_formats ON DELETE CASCADE,
+  quality_profile_id integer NOT NULL REFERENCES quality_profiles ON DELETE CASCADE,
+  custom_format_id   integer NOT NULL REFERENCES custom_formats ON DELETE CASCADE,
   score              integer NOT NULL,
   PRIMARY KEY (quality_profile_id, custom_format_id)
 );
 CREATE INDEX ON quality_profile_scores (custom_format_id);
 
 CREATE TABLE language_profiles (
-  id        uuid PRIMARY KEY,
+  id        integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name      text NOT NULL UNIQUE,
   languages text NOT NULL  -- JSON: ordered wanted subtitle languages, each with its forced and hearing-impaired variant
 );
@@ -72,7 +72,7 @@ CREATE TABLE trash_guide_indexes (
 -- Counts the titles of a media kind that use a quality profile. The library migration, which
 -- creates movies and series, may run after this one, so a missing table counts as no titles.
 -- +goose StatementBegin
-CREATE FUNCTION quality_profile_title_count(kind media_kind, profile_id uuid) RETURNS bigint
+CREATE FUNCTION quality_profile_title_count(kind media_kind, profile_id integer) RETURNS bigint
 LANGUAGE plpgsql STABLE AS $$
 DECLARE
   relation text := CASE kind WHEN 'movie' THEN 'movies' ELSE 'series' END;

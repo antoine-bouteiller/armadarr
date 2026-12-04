@@ -11,7 +11,7 @@ import (
 
 func encodeSummary(summary core.Summary) *pb.QualityProfileSummary {
 	return &pb.QualityProfileSummary{
-		Id: summary.ID.String(), TrashId: summary.TrashID, Name: summary.Name,
+		Id: summary.ID, TrashId: summary.TrashID, Name: summary.Name,
 		TitleCount: uint64(summary.TitleCount), //nolint:gosec // SQL count is non-negative
 	}
 }

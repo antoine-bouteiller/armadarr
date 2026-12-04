@@ -43,7 +43,7 @@ func TestProfileRemovalRejectsUsedProfilesAndSyncRollsBackALateReference(t *test
 	profiles := armadarrv1connect.NewProfileServiceClient(client)
 	stored := readProfiles(t, profiles, movieKind)
 	mainID := stored["Main"].GetSummary().GetId()
-	if mainID == "" || stored["Second"] == nil {
+	if mainID == 0 || stored["Second"] == nil {
 		t.Fatalf("initial profiles were not synced: %v", stored)
 	}
 
@@ -52,7 +52,7 @@ func TestProfileRemovalRejectsUsedProfilesAndSyncRollsBackALateReference(t *test
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if _, err := pool.Exec(t.Context(), `CREATE TABLE movies (quality_profile_id uuid NOT NULL REFERENCES quality_profiles)`); err != nil {
+	if _, err := pool.Exec(t.Context(), `CREATE TABLE movies (quality_profile_id integer NOT NULL REFERENCES quality_profiles)`); err != nil {
 		t.Fatal(err)
 	}
 	useProfile := func() {

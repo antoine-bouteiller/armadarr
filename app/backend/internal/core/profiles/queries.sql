@@ -68,7 +68,7 @@ DELETE FROM quality_definitions WHERE media_kind = $1 AND NOT (quality::text = A
 
 -- name: DeleteScoresOutsideSelection :exec
 DELETE FROM quality_profile_scores
-WHERE quality_profile_id = $1 AND NOT (custom_format_id = ANY(sqlc.arg(format_ids)::uuid[]));
+WHERE quality_profile_id = $1 AND NOT (custom_format_id = ANY(sqlc.arg(format_ids)::integer[]));
 
 -- name: MoveProfileName :exec
 UPDATE quality_profiles SET name = trash_id WHERE id = $1 AND name <> trash_id;
@@ -78,10 +78,10 @@ UPDATE custom_formats SET name = trash_id WHERE id = $1 AND name <> trash_id;
 
 -- name: UpsertProfile :exec
 INSERT INTO quality_profiles (
-    id, media_kind, trash_id, name, upgrade_allowed, items, cutoff,
+    media_kind, trash_id, name, upgrade_allowed, items, cutoff,
     min_format_score, cutoff_format_score, min_upgrade_format_score
 )
-SELECT sqlc.arg(id)::uuid, sqlc.arg(media_kind)::media_kind, sqlc.arg(trash_id)::text, sqlc.arg(name)::text, sqlc.arg(upgrade_allowed)::boolean, sqlc.arg(items)::text, sqlc.arg(cutoff)::text,
+SELECT sqlc.arg(media_kind)::media_kind, sqlc.arg(trash_id)::text, sqlc.arg(name)::text, sqlc.arg(upgrade_allowed)::boolean, sqlc.arg(items)::text, sqlc.arg(cutoff)::text,
        sqlc.arg(min_format_score)::integer, sqlc.arg(cutoff_format_score)::integer, sqlc.arg(min_upgrade_format_score)::integer
 WHERE NOT EXISTS (
     SELECT 1 FROM quality_profiles
@@ -106,8 +106,8 @@ WHERE (
 );
 
 -- name: UpsertFormat :exec
-INSERT INTO custom_formats (id, media_kind, trash_id, name, include_in_rename, specifications)
-SELECT sqlc.arg(id)::uuid, sqlc.arg(media_kind)::media_kind, sqlc.arg(trash_id)::text, sqlc.arg(name)::text, sqlc.arg(include_in_rename)::boolean, sqlc.arg(specifications)::text
+INSERT INTO custom_formats (media_kind, trash_id, name, include_in_rename, specifications)
+SELECT sqlc.arg(media_kind)::media_kind, sqlc.arg(trash_id)::text, sqlc.arg(name)::text, sqlc.arg(include_in_rename)::boolean, sqlc.arg(specifications)::text
 WHERE NOT EXISTS (
     SELECT 1 FROM custom_formats
     WHERE media_kind = sqlc.arg(media_kind) AND trash_id = sqlc.arg(trash_id)
@@ -122,7 +122,7 @@ WHERE (custom_formats.name, custom_formats.include_in_rename, custom_formats.spe
 
 -- name: UpsertScore :exec
 INSERT INTO quality_profile_scores (quality_profile_id, custom_format_id, score)
-SELECT sqlc.arg(quality_profile_id)::uuid, sqlc.arg(custom_format_id)::uuid, sqlc.arg(score)::integer
+SELECT sqlc.arg(quality_profile_id)::integer, sqlc.arg(custom_format_id)::integer, sqlc.arg(score)::integer
 WHERE NOT EXISTS (
     SELECT 1 FROM quality_profile_scores WHERE quality_profile_id = sqlc.arg(quality_profile_id) AND custom_format_id = sqlc.arg(custom_format_id) AND score = sqlc.arg(score)
 )

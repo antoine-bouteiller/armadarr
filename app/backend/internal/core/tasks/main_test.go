@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
@@ -94,7 +93,7 @@ func bySubject(issues []tasks.StoredIssue, scope string) map[string]tasks.Stored
 	return out
 }
 
-func idOf(t *testing.T, store *tasks.Store, subject string) uuid.UUID {
+func idOf(t *testing.T, store *tasks.Store, subject string) int32 {
 	t.Helper()
 	for _, issue := range list(t, store, true) {
 		if issue.Subject == subject {
@@ -102,7 +101,7 @@ func idOf(t *testing.T, store *tasks.Store, subject string) uuid.UUID {
 		}
 	}
 	t.Fatalf("no issue %q", subject)
-	return uuid.Nil
+	return 0
 }
 
 // bySubjectList returns the issues of one scope in listed order.

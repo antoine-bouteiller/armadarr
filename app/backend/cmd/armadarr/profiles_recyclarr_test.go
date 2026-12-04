@@ -183,9 +183,9 @@ func formatScores(profile *pb.QualityProfile) map[string]int32 {
 func TestUnknownQualityProfileIsNotFound(t *testing.T) {
 	_, app := startProfiles(t, dbtest.New(t), unavailableGuide)
 	client := armadarrv1connect.NewProfileServiceClient(profileClient(app))
-	for _, id := range []string{"malformed", "851f4c57-a24a-48f0-8d5a-95df8c69adec"} {
+	for _, id := range []int32{0, 999} {
 		if _, err := client.GetQualityProfile(t.Context(), &pb.GetQualityProfileRequest{Id: id}); connect.CodeOf(err) != connect.CodeNotFound {
-			t.Errorf("GetQualityProfile(%s) = %v, want NotFound", id, err)
+			t.Errorf("GetQualityProfile(%d) = %v, want NotFound", id, err)
 		}
 	}
 }

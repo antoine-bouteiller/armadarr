@@ -9,7 +9,6 @@ import (
 	"math"
 	"slices"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 
@@ -46,15 +45,11 @@ func (s *Store) applyKind(ctx context.Context, kind parser.MediaKind, plan kindP
 		}
 
 		// Move all changing names out of the way before applying any final names, so a swap
-		// or rename chain can keep the UUIDs and still satisfy UNIQUE (media_kind, name).
-		profileIDs := make(map[string]uuid.UUID, len(plan.profiles))
+		// or rename chain can keep their ids and still satisfy UNIQUE (media_kind, name).
 		for _, row := range profiles {
-			if profile, keep := plan.profiles[row.TrashID]; keep {
-				profileIDs[row.TrashID] = row.ID
-				if profile.guide.Name != row.Name {
-					if err := queries.MoveProfileName(ctx, row.ID); err != nil {
-						return fmt.Errorf("move profile name %q: %w", row.Name, err)
-					}
+			if profile, keep := plan.profiles[row.TrashID]; keep && profile.guide.Name != row.Name {
+				if err := queries.MoveProfileName(ctx, row.ID); err != nil {
+					return fmt.Errorf("move profile name %q: %w", row.Name, err)
 				}
 			}
 		}
@@ -62,9 +57,7 @@ func (s *Store) applyKind(ctx context.Context, kind parser.MediaKind, plan kindP
 		if err != nil {
 			return fmt.Errorf("read existing custom formats: %w", err)
 		}
-		formatIDs := make(map[string]uuid.UUID, len(plan.formats))
 		for _, row := range formats {
-			formatIDs[row.TrashID] = row.ID
 			if plan.formats[row.TrashID].Name != row.Name {
 				if err := queries.MoveFormatName(ctx, row.ID); err != nil {
 					return fmt.Errorf("move format name %q: %w", row.Name, err)
@@ -73,26 +66,33 @@ func (s *Store) applyKind(ctx context.Context, kind parser.MediaKind, plan kindP
 		}
 		for _, trashID := range formatKeys {
 			format := plan.formats[trashID]
-			id, err := rowID(formatIDs, trashID)
-			if err != nil {
-				return err
-			}
-			formatIDs[trashID] = id
 			if err := queries.UpsertFormat(ctx, sqlc.UpsertFormatParams{
-				ID: id, MediaKind: mediaKind, TrashID: trashID, Name: format.Name,
+				MediaKind: mediaKind, TrashID: trashID, Name: format.Name,
 				IncludeInRename: format.IncludeInRename, Specifications: string(format.Specifications),
 			}); err != nil {
 				return fmt.Errorf("write custom format %q: %w", trashID, err)
 			}
 		}
 		for _, trashID := range sortedKeys(plan.profiles) {
-			profile := plan.profiles[trashID]
-			id, err := rowID(profileIDs, trashID)
-			if err != nil {
-				return err
-			}
-			if err := applyProfile(ctx, queries, mediaKind, id, trashID, profile, formatIDs); err != nil {
+			if err := upsertProfile(ctx, queries, mediaKind, trashID, plan.profiles[trashID]); err != nil {
 				return fmt.Errorf("write profile %q: %w", trashID, err)
+			}
+		}
+		formats, err = queries.ListStoredFormats(ctx, mediaKind)
+		if err != nil {
+			return fmt.Errorf("read custom format ids: %w", err)
+		}
+		formatIDs := make(map[string]int32, len(formats))
+		for _, row := range formats {
+			formatIDs[row.TrashID] = row.ID
+		}
+		profiles, err = queries.ListStoredProfiles(ctx, mediaKind)
+		if err != nil {
+			return fmt.Errorf("read profile ids: %w", err)
+		}
+		for _, row := range profiles {
+			if err := applyScores(ctx, queries, row.ID, plan.profiles[row.TrashID].scores, formatIDs); err != nil {
+				return fmt.Errorf("write scores for profile %q: %w", row.TrashID, err)
 			}
 		}
 		for _, name := range sizeKeys {
@@ -107,14 +107,14 @@ func (s *Store) applyKind(ctx context.Context, kind parser.MediaKind, plan kindP
 	})
 }
 
-func applyProfile(ctx context.Context, queries *sqlc.Queries, kind sqlc.MediaKind, id uuid.UUID, trashID string, profile plannedProfile, formatIDs map[string]uuid.UUID) error {
+func upsertProfile(ctx context.Context, queries *sqlc.Queries, kind sqlc.MediaKind, trashID string, profile plannedProfile) error {
 	guide, selected := profile.guide, profile.selected
 	items, err := json.Marshal(guide.Items)
 	if err != nil {
 		return fmt.Errorf("encode profile items: %w", err)
 	}
 	params := sqlc.UpsertProfileParams{
-		ID: id, MediaKind: kind, TrashID: trashID, Name: guide.Name, Cutoff: guide.Cutoff, Items: string(items),
+		MediaKind: kind, TrashID: trashID, Name: guide.Name, Cutoff: guide.Cutoff, Items: string(items),
 		UpgradeAllowed: valueOr(selected.UpgradeAllowed, guide.UpgradeAllowed),
 	}
 	for _, score := range []struct {
@@ -135,11 +135,12 @@ func applyProfile(ctx context.Context, queries *sqlc.Queries, kind sqlc.MediaKin
 			return err
 		}
 	}
-	if err := queries.UpsertProfile(ctx, params); err != nil {
-		return err
-	}
-	keys := sortedKeys(profile.scores)
-	ids := make([]uuid.UUID, 0, len(keys))
+	return queries.UpsertProfile(ctx, params)
+}
+
+func applyScores(ctx context.Context, queries *sqlc.Queries, id int32, scores map[string]int, formatIDs map[string]int32) error {
+	keys := sortedKeys(scores)
+	ids := make([]int32, 0, len(keys))
 	for _, key := range keys {
 		ids = append(ids, formatIDs[key])
 	}
@@ -147,7 +148,7 @@ func applyProfile(ctx context.Context, queries *sqlc.Queries, kind sqlc.MediaKin
 		return fmt.Errorf("delete unused scores: %w", err)
 	}
 	for _, key := range keys {
-		score, err := scoreInt32(profile.scores[key])
+		score, err := scoreInt32(scores[key])
 		if err != nil {
 			return fmt.Errorf("format %q: %w", key, err)
 		}
@@ -165,17 +166,6 @@ func sortedKeys[V any](m map[string]V) []string {
 		return []string{}
 	}
 	return keys
-}
-
-func rowID(current map[string]uuid.UUID, trashID string) (uuid.UUID, error) {
-	if id, ok := current[trashID]; ok {
-		return id, nil
-	}
-	id, err := uuid.NewV7()
-	if err != nil {
-		return uuid.Nil, fmt.Errorf("generate ID for %q: %w", trashID, err)
-	}
-	return id, nil
 }
 
 func scoreInt32(score int) (int32, error) {

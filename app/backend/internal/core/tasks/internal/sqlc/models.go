@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
@@ -534,7 +533,7 @@ func (ns NullTaskName) Value() (driver.Value, error) {
 }
 
 type CustomFormat struct {
-	ID              uuid.UUID
+	ID              int32
 	MediaKind       MediaKind
 	Name            string
 	IncludeInRename bool
@@ -543,7 +542,7 @@ type CustomFormat struct {
 }
 
 type DownloadClient struct {
-	ID       uuid.UUID
+	ID       int32
 	Name     string
 	Kind     string
 	Enabled  bool
@@ -552,7 +551,7 @@ type DownloadClient struct {
 }
 
 type Issue struct {
-	ID          uuid.UUID
+	ID          int32
 	Source      IssueSource
 	Scope       string
 	Subject     string
@@ -564,7 +563,7 @@ type Issue struct {
 }
 
 type LanguageProfile struct {
-	ID        uuid.UUID
+	ID        int32
 	Name      string
 	Languages string
 }
@@ -578,7 +577,7 @@ type QualityDefinition struct {
 }
 
 type QualityProfile struct {
-	ID                    uuid.UUID
+	ID                    int32
 	MediaKind             MediaKind
 	Name                  string
 	UpgradeAllowed        bool
@@ -591,8 +590,8 @@ type QualityProfile struct {
 }
 
 type QualityProfileScore struct {
-	QualityProfileID uuid.UUID
-	CustomFormatID   uuid.UUID
+	QualityProfileID int32
+	CustomFormatID   int32
 	Score            int32
 }
 

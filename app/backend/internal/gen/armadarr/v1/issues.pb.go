@@ -24,7 +24,7 @@ const (
 
 type Issue struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	Source        string                 `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
 	Subject       string                 `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
 	Reason        string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
@@ -66,11 +66,11 @@ func (*Issue) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_issues_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *Issue) GetId() string {
+func (x *Issue) GetId() int32 {
 	if x != nil {
 		return x.Id
 	}
-	return ""
+	return 0
 }
 
 func (x *Issue) GetSource() string {
@@ -212,7 +212,7 @@ func (x *ListIssuesResponse) GetIssues() []*Issue {
 
 type DismissIssueRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -247,11 +247,11 @@ func (*DismissIssueRequest) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_issues_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *DismissIssueRequest) GetId() string {
+func (x *DismissIssueRequest) GetId() int32 {
 	if x != nil {
 		return x.Id
 	}
-	return ""
+	return 0
 }
 
 type DismissIssueResponse struct {
@@ -292,7 +292,7 @@ func (*DismissIssueResponse) Descriptor() ([]byte, []int) {
 
 type RestoreIssueRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -327,11 +327,11 @@ func (*RestoreIssueRequest) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_issues_proto_rawDescGZIP(), []int{5}
 }
 
-func (x *RestoreIssueRequest) GetId() string {
+func (x *RestoreIssueRequest) GetId() int32 {
 	if x != nil {
 		return x.Id
 	}
-	return ""
+	return 0
 }
 
 type RestoreIssueResponse struct {
@@ -376,7 +376,7 @@ const file_armadarr_v1_issues_proto_rawDesc = "" +
 	"\n" +
 	"\x18armadarr/v1/issues.proto\x12\varmadarr.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa6\x02\n" +
 	"\x05Issue\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\x12\x16\n" +
+	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12\x18\n" +
 	"\asubject\x18\x03 \x01(\tR\asubject\x12\x16\n" +
 	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x18\n" +
@@ -390,10 +390,10 @@ const file_armadarr_v1_issues_proto_rawDesc = "" +
 	"\x12ListIssuesResponse\x12*\n" +
 	"\x06issues\x18\x01 \x03(\v2\x12.armadarr.v1.IssueR\x06issues\"%\n" +
 	"\x13DismissIssueRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
+	"\x02id\x18\x01 \x01(\x05R\x02id\"\x16\n" +
 	"\x14DismissIssueResponse\"%\n" +
 	"\x13RestoreIssueRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"\x16\n" +
+	"\x02id\x18\x01 \x01(\x05R\x02id\"\x16\n" +
 	"\x14RestoreIssueResponse2\x8c\x02\n" +
 	"\fIssueService\x12R\n" +
 	"\n" +

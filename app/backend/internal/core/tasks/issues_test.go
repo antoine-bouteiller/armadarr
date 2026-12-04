@@ -9,8 +9,6 @@ import (
 	"testing/synctest"
 	"time"
 
-	"github.com/google/uuid"
-
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
 
@@ -98,7 +96,7 @@ func TestIssuesListNewestFirstAndDismissedOnlyWhenAsked(t *testing.T) {
 		for name, call := range map[string]func() error{
 			"dismiss": func() error { return store.DismissIssue(t.Context(), mid) },
 			"restore": func() error { return store.RestoreIssue(t.Context(), mid) },
-			"unknown": func() error { return store.DismissIssue(t.Context(), uuid.New()) },
+			"unknown": func() error { return store.DismissIssue(t.Context(), 999) },
 		} {
 			if err := call(); !errors.Is(err, tasks.ErrIssueNotFound) {
 				t.Errorf("%s of a missing issue = %v, want ErrIssueNotFound", name, err)

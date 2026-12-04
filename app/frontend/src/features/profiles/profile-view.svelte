@@ -12,7 +12,7 @@
   interface Props {
     client: Client<typeof ProfileService>
     /** The synced profile to show. */
-    id?: string
+    id?: number
     name: string
     open?: boolean
   }

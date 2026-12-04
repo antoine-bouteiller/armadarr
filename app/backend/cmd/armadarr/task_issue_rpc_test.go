@@ -177,10 +177,12 @@ func TestIssueRPCsDismissRestoreAndRejectAnIssueClearedByItsJob(t *testing.T) {
 	if _, err := api.RestoreIssue(ctx, &pb.RestoreIssueRequest{Id: id}); connect.CodeOf(err) != connect.CodeNotFound {
 		t.Fatalf("restore cleared issue: %v, want NotFound", err)
 	}
-	if _, err := api.DismissIssue(ctx, &pb.DismissIssueRequest{Id: "bad id"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("dismiss malformed ID: %v, want InvalidArgument", err)
-	}
-	if _, err := api.RestoreIssue(ctx, &pb.RestoreIssueRequest{Id: "bad id"}); connect.CodeOf(err) != connect.CodeInvalidArgument {
-		t.Fatalf("restore malformed ID: %v, want InvalidArgument", err)
+	for _, id := range []int32{0, 999} {
+		if _, err := api.DismissIssue(ctx, &pb.DismissIssueRequest{Id: id}); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Errorf("DismissIssue(%d) = %v, want NotFound", id, err)
+		}
+		if _, err := api.RestoreIssue(ctx, &pb.RestoreIssueRequest{Id: id}); connect.CodeOf(err) != connect.CodeNotFound {
+			t.Errorf("RestoreIssue(%d) = %v, want NotFound", id, err)
+		}
 	}
 }

@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect/v2"
-	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/parser"
@@ -59,11 +58,7 @@ func (s *Service) ListQualityProfiles(ctx context.Context, req *pb.ListQualityPr
 
 // GetQualityProfile returns a synced profile's quality ladder and scores.
 func (s *Service) GetQualityProfile(ctx context.Context, req *pb.GetQualityProfileRequest) (*pb.GetQualityProfileResponse, error) {
-	id, err := uuid.Parse(req.GetId())
-	if err != nil {
-		return nil, connect.NewError(connect.CodeNotFound, "quality profile not found")
-	}
-	profile, err := s.store.GetQualityProfile(ctx, id)
+	profile, err := s.store.GetQualityProfile(ctx, req.GetId())
 	if errors.Is(err, core.ErrProfileNotFound) {
 		return nil, connect.NewError(connect.CodeNotFound, "quality profile not found")
 	}

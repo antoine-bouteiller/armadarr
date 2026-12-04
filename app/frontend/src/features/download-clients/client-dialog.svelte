@@ -71,7 +71,7 @@
     })
     const next = create(DownloadClientSchema, {
       enabled,
-      id: client?.id ?? '',
+      id: client?.id ?? 0,
       name: name.trim(),
       settings: { case: 'qbittorrent', value: settings },
     })

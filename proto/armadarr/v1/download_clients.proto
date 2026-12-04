@@ -31,7 +31,7 @@ service DownloadQueueService {
 }
 
 message DownloadClient {
-  string id = 1;
+  int32 id = 1;
   string name = 2;
   bool enabled = 3;
   oneof settings {
@@ -87,7 +87,7 @@ message ClientState {
 }
 
 message ClientQueue {
-  string client_id = 1;
+  int32 client_id = 1;
   ClientState state = 2;
   repeated DownloadItem items = 3;
 }
@@ -97,18 +97,18 @@ message QueueSnapshot {
 }
 
 message ItemsChanged {
-  string client_id = 1;
+  int32 client_id = 1;
   repeated DownloadItem upserted = 2;
   repeated string removed = 3;
 }
 
 message ClientStateChanged {
-  string client_id = 1;
+  int32 client_id = 1;
   ClientState state = 2;
 }
 
 message ClientRemoved {
-  string client_id = 1;
+  int32 client_id = 1;
 }
 
 message Resync {}
@@ -136,7 +136,7 @@ message UpdateClientResponse {
 }
 
 message DeleteClientRequest {
-  string client_id = 1;
+  int32 client_id = 1;
 }
 
 message DeleteClientResponse {}
@@ -160,7 +160,7 @@ message WatchQueueResponse {
 }
 
 message ListCategoriesRequest {
-  string client_id = 1;
+  int32 client_id = 1;
 }
 
 message ListCategoriesResponse {
@@ -168,21 +168,21 @@ message ListCategoriesResponse {
 }
 
 message PauseDownloadsRequest {
-  string client_id = 1;
+  int32 client_id = 1;
   repeated string item_ids = 2;
 }
 
 message PauseDownloadsResponse {}
 
 message ResumeDownloadsRequest {
-  string client_id = 1;
+  int32 client_id = 1;
   repeated string item_ids = 2;
 }
 
 message ResumeDownloadsResponse {}
 
 message DeleteDownloadsRequest {
-  string client_id = 1;
+  int32 client_id = 1;
   repeated string item_ids = 2;
   bool delete_files = 3;
   string session_id = 4; // the session shown when the deletion was confirmed
@@ -191,7 +191,7 @@ message DeleteDownloadsRequest {
 message DeleteDownloadsResponse {}
 
 message AddDownloadRequest {
-  string client_id = 1;
+  int32 client_id = 1;
   oneof source {
     string magnet_uri = 2;
     bytes torrent_file = 3;

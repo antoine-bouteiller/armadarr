@@ -617,11 +617,15 @@ func TestRunReconcilesItsScopesAndLeavesOthersAlone(t *testing.T) {
 		var reconcileErrs [3]error
 		var queryErr error
 		var rowVersions [3]map[string]string
+		var lastIssueID [3]int64
 		mgr := tasks.NewManager(store)
 		handle := mgr.Register(tasks.Job{Name: "j", Every: 24 * time.Hour, Run: func(ctx context.Context, r *tasks.Report) error {
 			for i, issues := range [][]tasks.Issue{set, set, {issue("D", "r1", "m"), issue("D", "r2", "m")}} {
 				reconcileErrs[i] = r.Reconcile(ctx, "a", issues)
 				if rowVersions[i], queryErr = versions(ctx); queryErr != nil {
+					return queryErr
+				}
+				if queryErr = pool.QueryRow(ctx, "SELECT last_value FROM issues_id_seq").Scan(&lastIssueID[i]); queryErr != nil {
 					return queryErr
 				}
 			}
@@ -637,6 +641,9 @@ func TestRunReconcilesItsScopesAndLeavesOthersAlone(t *testing.T) {
 		}
 		if !maps.Equal(rowVersions[0], rowVersions[1]) || !maps.Equal(rowVersions[1], rowVersions[2]) {
 			t.Fatalf("a repeated or rejected reconcile wrote rows: %v", rowVersions)
+		}
+		if lastIssueID[0] != lastIssueID[1] || lastIssueID[1] != lastIssueID[2] {
+			t.Fatalf("a repeated or rejected reconcile allocated issue IDs: %v", lastIssueID)
 		}
 		all := list(t, store, true)
 		after := bySubject(all, "a")

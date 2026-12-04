@@ -12,16 +12,16 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file armadarr/v1/issues.proto.
  */
 export const file_armadarr_v1_issues: GenFile = /*@__PURE__*/
-  fileDesc("Chhhcm1hZGFyci92MS9pc3N1ZXMucHJvdG8SC2FybWFkYXJyLnYxIt8BCgVJc3N1ZRIKCgJpZBgBIAEoCRIOCgZzb3VyY2UYAiABKAkSDwoHc3ViamVjdBgDIAEoCRIOCgZyZWFzb24YBCABKAkSDwoHbWVzc2FnZRgFIAEoCRIxCg1maXJzdF9zZWVuX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI1CgxkaXNtaXNzZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSACIAQESDQoFc2NvcGUYCCABKAlCDwoNX2Rpc21pc3NlZF9hdCIuChFMaXN0SXNzdWVzUmVxdWVzdBIZChFpbmNsdWRlX2Rpc21pc3NlZBgBIAEoCCI4ChJMaXN0SXNzdWVzUmVzcG9uc2USIgoGaXNzdWVzGAEgAygLMhIuYXJtYWRhcnIudjEuSXNzdWUiIQoTRGlzbWlzc0lzc3VlUmVxdWVzdBIKCgJpZBgBIAEoCSIWChREaXNtaXNzSXNzdWVSZXNwb25zZSIhChNSZXN0b3JlSXNzdWVSZXF1ZXN0EgoKAmlkGAEgASgJIhYKFFJlc3RvcmVJc3N1ZVJlc3BvbnNlMowCCgxJc3N1ZVNlcnZpY2USUgoKTGlzdElzc3VlcxIeLmFybWFkYXJyLnYxLkxpc3RJc3N1ZXNSZXF1ZXN0Gh8uYXJtYWRhcnIudjEuTGlzdElzc3Vlc1Jlc3BvbnNlIgOQAgESUwoMRGlzbWlzc0lzc3VlEiAuYXJtYWRhcnIudjEuRGlzbWlzc0lzc3VlUmVxdWVzdBohLmFybWFkYXJyLnYxLkRpc21pc3NJc3N1ZVJlc3BvbnNlElMKDFJlc3RvcmVJc3N1ZRIgLmFybWFkYXJyLnYxLlJlc3RvcmVJc3N1ZVJlcXVlc3QaIS5hcm1hZGFyci52MS5SZXN0b3JlSXNzdWVSZXNwb25zZULDAQoPY29tLmFybWFkYXJyLnYxQgtJc3N1ZXNQcm90b1ABWlZnaXRodWIuY29tL2FudG9pbmUtYm91dGVpbGxlci9hcm1hZGFyci9hcHAvYmFja2VuZC9pbnRlcm5hbC9nZW4vYXJtYWRhcnIvdjE7YXJtYWRhcnJ2MaICA0FYWKoCC0FybWFkYXJyLlYxygILQXJtYWRhcnJcVjHiAhdBcm1hZGFyclxWMVxHUEJNZXRhZGF0YeoCDEFybWFkYXJyOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Chhhcm1hZGFyci92MS9pc3N1ZXMucHJvdG8SC2FybWFkYXJyLnYxIt8BCgVJc3N1ZRIKCgJpZBgBIAEoBRIOCgZzb3VyY2UYAiABKAkSDwoHc3ViamVjdBgDIAEoCRIOCgZyZWFzb24YBCABKAkSDwoHbWVzc2FnZRgFIAEoCRIxCg1maXJzdF9zZWVuX2F0GAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBI1CgxkaXNtaXNzZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wSACIAQESDQoFc2NvcGUYCCABKAlCDwoNX2Rpc21pc3NlZF9hdCIuChFMaXN0SXNzdWVzUmVxdWVzdBIZChFpbmNsdWRlX2Rpc21pc3NlZBgBIAEoCCI4ChJMaXN0SXNzdWVzUmVzcG9uc2USIgoGaXNzdWVzGAEgAygLMhIuYXJtYWRhcnIudjEuSXNzdWUiIQoTRGlzbWlzc0lzc3VlUmVxdWVzdBIKCgJpZBgBIAEoBSIWChREaXNtaXNzSXNzdWVSZXNwb25zZSIhChNSZXN0b3JlSXNzdWVSZXF1ZXN0EgoKAmlkGAEgASgFIhYKFFJlc3RvcmVJc3N1ZVJlc3BvbnNlMowCCgxJc3N1ZVNlcnZpY2USUgoKTGlzdElzc3VlcxIeLmFybWFkYXJyLnYxLkxpc3RJc3N1ZXNSZXF1ZXN0Gh8uYXJtYWRhcnIudjEuTGlzdElzc3Vlc1Jlc3BvbnNlIgOQAgESUwoMRGlzbWlzc0lzc3VlEiAuYXJtYWRhcnIudjEuRGlzbWlzc0lzc3VlUmVxdWVzdBohLmFybWFkYXJyLnYxLkRpc21pc3NJc3N1ZVJlc3BvbnNlElMKDFJlc3RvcmVJc3N1ZRIgLmFybWFkYXJyLnYxLlJlc3RvcmVJc3N1ZVJlcXVlc3QaIS5hcm1hZGFyci52MS5SZXN0b3JlSXNzdWVSZXNwb25zZULDAQoPY29tLmFybWFkYXJyLnYxQgtJc3N1ZXNQcm90b1ABWlZnaXRodWIuY29tL2FudG9pbmUtYm91dGVpbGxlci9hcm1hZGFyci9hcHAvYmFja2VuZC9pbnRlcm5hbC9nZW4vYXJtYWRhcnIvdjE7YXJtYWRhcnJ2MaICA0FYWKoCC0FybWFkYXJyLlYxygILQXJtYWRhcnJcVjHiAhdBcm1hZGFyclxWMVxHUEJNZXRhZGF0YeoCDEFybWFkYXJyOjpWMWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message armadarr.v1.Issue
  */
 export type Issue = Message<"armadarr.v1.Issue"> & {
   /**
-   * @generated from field: string id = 1;
+   * @generated from field: int32 id = 1;
    */
-  id: string;
+  id: number;
 
   /**
    * @generated from field: string source = 2;
@@ -105,9 +105,9 @@ export const ListIssuesResponseSchema: GenMessage<ListIssuesResponse> = /*@__PUR
  */
 export type DismissIssueRequest = Message<"armadarr.v1.DismissIssueRequest"> & {
   /**
-   * @generated from field: string id = 1;
+   * @generated from field: int32 id = 1;
    */
-  id: string;
+  id: number;
 };
 
 /**
@@ -135,9 +135,9 @@ export const DismissIssueResponseSchema: GenMessage<DismissIssueResponse> = /*@_
  */
 export type RestoreIssueRequest = Message<"armadarr.v1.RestoreIssueRequest"> & {
   /**
-   * @generated from field: string id = 1;
+   * @generated from field: int32 id = 1;
    */
-  id: string;
+  id: number;
 };
 
 /**

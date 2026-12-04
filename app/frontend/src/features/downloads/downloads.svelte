@@ -52,7 +52,7 @@
   interface Confirmation {
     /** Why it can no longer be confirmed. Once set, it stays: the operator selects again. */
     invalid?: string
-    sessions: ReadonlyMap<string, string>
+    sessions: ReadonlyMap<number, string>
     targets: DownloadRow[]
   }
   let deleting = $state.raw<Confirmation>()
@@ -105,9 +105,9 @@
     }
     if (previous.snapshots === 0) {
       // The read made on mount covers the first snapshot, unless it failed or does not know a client the queue names.
-      const ids = queueKey === '' ? [] : queueKey.split(',').map((entry) => entry.split(':')[0])
       const outdated = untrack(
-        () => clientsError !== undefined || (clients !== undefined && ids.some((id) => !clients?.some((known) => known.id === id)))
+        () =>
+          clientsError !== undefined || (clients !== undefined && [...queue.queues.keys()].some((id) => !clients?.some((known) => known.id === id)))
       )
       if (outdated) {
         void loadClients()
@@ -118,7 +118,7 @@
   })
 
   const enabledClients = $derived(clients?.filter((client) => client.enabled))
-  const clientIssues = $derived([...reported().values()].filter((issue) => enabledClients?.some((client) => client.id === issue.scope)))
+  const clientIssues = $derived([...reported()].filter(([id]) => enabledClients?.some((client) => client.id === id)).map(([, issue]) => issue))
   const rows = $derived.by(() => {
     const result: DownloadRow[] = []
     for (const client of enabledClients ?? []) {
@@ -144,8 +144,8 @@
   )
 
   /** Sends one request per client for the named rows, and resolves to the failure message, if any. */
-  const send = async (targets: DownloadRow[], call: (clientId: string, itemIds: string[]) => Promise<unknown>) => {
-    const byClient = new Map<string, string[]>()
+  const send = async (targets: DownloadRow[], call: (clientId: number, itemIds: string[]) => Promise<unknown>) => {
+    const byClient = new Map<number, string[]>()
     for (const { clientId, item } of targets) {
       byClient.set(clientId, [...(byClient.get(clientId) ?? []), item.id])
     }
@@ -154,7 +154,7 @@
     return failures.length === 0 ? undefined : [...new Set(failures)].join(' ')
   }
 
-  const act = async (verb: string, call: (clientId: string, itemIds: string[]) => Promise<unknown>) => {
+  const act = async (verb: string, call: (clientId: number, itemIds: string[]) => Promise<unknown>) => {
     const targets = selectedRows
     busy = true
     const failure = await send(targets, call)
@@ -167,7 +167,7 @@
     }
   }
 
-  const sessionOf = (clientId: string) => queue.queues.get(clientId)?.state.sessionId ?? ''
+  const sessionOf = (clientId: number) => queue.queues.get(clientId)?.state.sessionId ?? ''
 
   /** Why the confirmation no longer matches what the page shows, if it does not. */
   const invalidReason = (confirmation: Confirmation) => {
