@@ -360,14 +360,14 @@ The client labels each job, and shows a name it has no label for as is.
 
 `/issues`:
 
-| Element        | Behavior                                                                                                                                           |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| List           | One row per issue (`[KD-14]`), newest first, with its subject, source label and age since first seen. Uses the source name if no label is defined. |
-| Target         | `/issues#<id>` marks that issue's row and scrolls to it, turning on Show dismissed when the issue is dismissed. An id not listed marks nothing.    |
-| Dismiss        | Each row's Dismiss sends `DismissIssue` and removes the row.                                                                                       |
-| Show dismissed | A toggle lists dismissed issues too, marked as dismissed, each with Restore, which sends `RestoreIssue`.                                           |
-| Empty          | Without issues, the screen says nothing needs attention.                                                                                           |
-| Failure        | A `NotFound` on Dismiss or Restore reloads the list. Another failure keeps the row and shows the Connect error.                                    |
+| Element        | Behavior                                                                                                                                                       |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| List           | One row per issue (`[KD-14]`), newest first, with its subject, source label and age since first seen. Uses the source name if no label is defined.             |
+| Target         | Opening `/issues#<id>` marks that issue's row and scrolls to it. It turns on Show dismissed if the issue is already dismissed. An id not listed marks nothing. |
+| Dismiss        | Each row's Dismiss sends `DismissIssue` and removes the row from the default list. With Show dismissed on, the row is marked dismissed.                        |
+| Show dismissed | A toggle lists dismissed issues too, marked as dismissed, each with Restore, which sends `RestoreIssue`.                                                       |
+| Empty          | Without issues, the screen says nothing needs attention.                                                                                                       |
+| Failure        | A `NotFound` on Dismiss or Restore reloads the list. Another failure keeps the row and shows the Connect error.                                                |
 
 Fix links (`[KD-15]`). The spec owning a source adds its rows here:
 

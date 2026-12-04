@@ -1,5 +1,6 @@
 import type { Component } from 'svelte'
 
+import Alert from '@/components/ui/data-display/icons/alert.svelte'
 import Captions from '@/components/ui/data-display/icons/captions.svelte'
 import Download from '@/components/ui/data-display/icons/download.svelte'
 import Film from '@/components/ui/data-display/icons/film.svelte'
@@ -42,6 +43,7 @@ export const navGroups: readonly { items: readonly NavItem[]; label?: string }[]
       { href: '/subtitles', icon: Captions, label: 'Subtitles' },
       { href: '/indexers', icon: Radar, label: 'Indexers' },
       { href: '/activity', icon: History, label: 'Activity' },
+      { href: '/issues', icon: Alert, label: 'Issues' },
       { href: '/settings', icon: Sliders, label: 'Settings' },
     ],
     label: 'Manage',

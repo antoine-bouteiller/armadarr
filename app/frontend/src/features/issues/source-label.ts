@@ -1,0 +1,10 @@
+// Jobs and the other sources that report issues, named for the operator.
+const labels = new Map([
+  ['downloads.poller', 'Download clients'],
+  ['library.refresh', 'Metadata refresh'],
+  ['library.scan', 'Library scan'],
+  ['profiles.sync', 'TRaSH guide sync'],
+])
+
+/** The label of a job or issue source, or its name when it has none. */
+export const sourceLabel = (name: string) => labels.get(name) ?? name

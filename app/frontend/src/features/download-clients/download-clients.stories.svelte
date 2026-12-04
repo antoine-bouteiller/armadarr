@@ -646,7 +646,7 @@
 
     const menu = canvas.getByRole('navigation', { name: 'Settings' })
     const current = within(menu).getByRole('link', { name: 'Download clients' })
-    await expect(within(menu).getAllByRole('link')).toHaveLength(1)
+    await expect(within(menu).getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', '/settings/tasks')
     await expect(current).toHaveAttribute('aria-current', 'page')
     await expect(current).toHaveAttribute('href', area)
     await expect(getComputedStyle(current).backgroundColor).toBe(tokenColor('--surface-1', 'background-color'))

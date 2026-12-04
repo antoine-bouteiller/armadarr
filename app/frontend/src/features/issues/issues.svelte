@@ -1,0 +1,207 @@
+<script lang="ts">
+  import { Code, ConnectError } from '@connectrpc/connect'
+  import type { Client } from '@connectrpc/connect'
+
+  import Button from '@/components/ui/actions/button/button.svelte'
+  import Check from '@/components/ui/data-display/icons/check.svelte'
+  import Banner from '@/components/ui/feedback/banner/banner.svelte'
+  import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
+  import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
+  import Checkbox from '@/components/ui/forms/checkbox/checkbox.svelte'
+  import type { Issue, IssueService } from '@/gen/armadarr/v1/issues_pb'
+
+  import { connectMessage } from './connect-message'
+  import IssueDisplay from './issue-display.svelte'
+
+  interface Props {
+    client: Client<typeof IssueService>
+    /** The id of the issue to mark and scroll to. */
+    target?: string
+  }
+
+  const { client, target }: Props = $props()
+
+  let listed = $state.raw<readonly Issue[]>()
+  let listFailure = $state<string>()
+  let showDismissed = $state(false)
+  let busy = $state(false)
+  let rowFailure = $state.raw<{ id: string; message: string }>()
+
+  let latest = 0
+  // An older retry must not undo a later dismissal on screen.
+  const load = async () => {
+    latest += 1
+    const mine = latest
+    try {
+      const response = await client.listIssues({ includeDismissed: true })
+      if (mine === latest) {
+        listed = response.issues
+        listFailure = undefined
+      }
+    } catch (error) {
+      if (mine === latest) {
+        listFailure = connectMessage(error)
+      }
+    }
+  }
+
+  $effect(() => {
+    void load()
+  })
+
+  // Only opening a dismissed target overrides the operator's filter.
+  let openedTarget: string | undefined = undefined
+  $effect(() => {
+    if (listed === undefined || openedTarget === target) {
+      return
+    }
+    openedTarget = target
+    if (listed.find((issue) => issue.id === target)?.dismissedAt !== undefined) {
+      showDismissed = true
+    }
+  })
+
+  const visible = $derived(listed?.filter((issue) => showDismissed || issue.dismissedAt === undefined))
+
+  const change = async (issue: Issue, send: () => Promise<unknown>) => {
+    busy = true
+    rowFailure = undefined
+    try {
+      await send()
+      await load()
+    } catch (error) {
+      if (ConnectError.from(error).code === Code.NotFound) {
+        await load()
+      } else {
+        rowFailure = { id: issue.id, message: connectMessage(error) }
+      }
+    } finally {
+      busy = false
+    }
+  }
+
+  const dismiss = (issue: Issue) => change(issue, () => client.dismissIssue({ id: issue.id }))
+  const restore = (issue: Issue) => change(issue, () => client.restoreIssue({ id: issue.id }))
+
+  const scrollTo = (row: HTMLElement, marked: boolean) => {
+    if (marked) {
+      row.scrollIntoView({ block: 'center' })
+    }
+  }
+</script>
+
+<svelte:head><title>Issues · Armadarr</title></svelte:head>
+
+<div class="page">
+  <header class="head">
+    <div>
+      <h1>Issues</h1>
+      <p>Current problems from background tasks and download clients.</p>
+    </div>
+    <label class="filter"><Checkbox bind:checked={showDismissed} />Show dismissed</label>
+  </header>
+
+  {#if listFailure !== undefined}
+    <div class="failure">
+      <Banner>
+        <p><b>Issues could not be listed.</b></p>
+        <p>{listFailure}</p>
+      </Banner>
+      <span class="retry"><Button onclick={load}>Try again</Button></span>
+    </div>
+  {:else if visible === undefined}
+    <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
+  {:else if visible.length === 0}
+    <div class="panel">
+      <EmptyState title="Nothing needs attention">
+        {#snippet icon()}<Check />{/snippet}
+      </EmptyState>
+    </div>
+  {:else}
+    <ul class="panel list">
+      {#each visible as issue (issue.id)}
+        {@const marked = issue.id === target}
+        <li aria-current={marked ? 'location' : undefined} class={['item', { marked }]} {@attach (row) => scrollTo(row, marked)}>
+          <IssueDisplay error={rowFailure?.id === issue.id ? rowFailure.message : undefined} here="/issues" {issue} variant="row">
+            {#snippet actions()}
+              {#if issue.dismissedAt === undefined}
+                <Button disabled={busy} onclick={() => dismiss(issue)} size="sm">Dismiss</Button>
+              {:else}
+                <Button disabled={busy} onclick={() => restore(issue)} size="sm">Restore</Button>
+              {/if}
+            {/snippet}
+          </IssueDisplay>
+        </li>
+      {/each}
+    </ul>
+  {/if}
+</div>
+
+<style>
+  .page {
+    display: grid;
+    gap: var(--s-5);
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-4);
+    justify-content: space-between;
+  }
+
+  h1 {
+    font: var(--t-title1);
+    letter-spacing: var(--t-title1-track);
+  }
+
+  .head p {
+    margin-top: var(--s-1);
+    color: var(--text-muted);
+  }
+
+  .filter {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-2);
+    color: var(--text-muted);
+    font: var(--t-subhead);
+    cursor: pointer;
+  }
+
+  .panel {
+    border: 1px solid var(--line);
+    border-radius: var(--r-panel);
+    background: var(--surface-1);
+  }
+
+  .item {
+    padding: var(--s-4) var(--s-5);
+  }
+
+  .item:not(:first-child) {
+    border-top: 1px solid var(--line);
+  }
+
+  .marked {
+    background: var(--accent-soft);
+  }
+
+  .failure,
+  .loading {
+    display: grid;
+    gap: var(--s-3);
+  }
+
+  .retry {
+    justify-self: start;
+  }
+
+  @media (max-width: 860px) {
+    h1 {
+      font: var(--t-title2);
+      letter-spacing: var(--t-title2-track);
+    }
+  }
+</style>

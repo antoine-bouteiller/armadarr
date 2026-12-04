@@ -3,13 +3,17 @@
   import type { Component, Snippet } from 'svelte'
 
   import { isCurrentPath } from '@/components/navigation/current-path'
+  import Clock from '@/components/ui/data-display/icons/clock.svelte'
   import type { IconProps } from '@/components/ui/data-display/icons/icon-types'
   import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
 
   import { settingsAreas } from './areas'
 
   // Kept out of areas.ts, which the index route's load reads, so that file stays plain data.
-  const icons = new Map<string, Component<IconProps>>([['/settings/download-clients', Monitor]])
+  const icons = new Map<string, Component<IconProps>>([
+    ['/settings/download-clients', Monitor],
+    ['/settings/tasks', Clock],
+  ])
 
   const { children }: { children: Snippet } = $props()
 </script>

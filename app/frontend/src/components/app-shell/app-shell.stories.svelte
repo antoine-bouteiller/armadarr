@@ -99,6 +99,7 @@
       'Subtitles',
       'Indexers',
       'Activity',
+      'Issues',
       'Settings',
     ])
     await waitFor(() => expect(dialog.getByRole('status')).toHaveTextContent('Server connected'))
