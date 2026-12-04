@@ -18,6 +18,7 @@
   let expanded = $state<string[]>([])
 
   const groups = $derived(applicableGroups(guide, selection))
+  const showApplies = $derived(selection.qualityProfiles.length > 1)
   const nameOf = (entries: GuideKind['formats'], trashId: string) => entries.find((entry) => entry.trashId === trashId)?.name ?? trashId
 
   const toggle = (id: string) => {
@@ -46,18 +47,23 @@
             <button aria-controls="body-{id}" aria-expanded={open} class="toggle" onclick={() => toggle(id)} type="button">
               <span class="title">
                 <b>{name}</b>
-                {#if group.default}<span class="accent"><Tag>On by default</Tag></span>{/if}
-                <span class="applies">
-                  {#each applies as profile (profile.trashId)}<Tag>{profile.name}</Tag>{/each}
-                </span>
+                {#if group.default || showApplies}
+                  <span class="tags">
+                    {#if group.default}<span class="accent"><Tag>On by default</Tag></span>{/if}
+                    {#if showApplies}
+                      {#each applies as profile (profile.trashId)}<Tag>{profile.name}</Tag>{/each}
+                    {/if}
+                  </span>
+                {/if}
               </span>
-              <span class="count"
-                >{on
-                  ? `${count} of ${group.formats.length} ${group.formats.length === 1 ? 'format' : 'formats'}`
-                  : group.default
-                    ? 'Skipped'
-                    : 'Off'}</span
-              >
+              <span class="count">
+                {#if on}
+                  <span class="long">{count} of {group.formats.length} {group.formats.length === 1 ? 'format' : 'formats'}</span>
+                  <span class="short">{count}/{group.formats.length}</span>
+                {:else}
+                  {group.default ? 'Skipped' : 'Off'}
+                {/if}
+              </span>
               <span class={['chevron', { open }]}><Chevron size="sm" /></span>
             </button>
           </div>
@@ -127,7 +133,7 @@
   }
 
   b {
-    margin-right: var(--s-2);
+    display: block;
     font: var(--t-subhead);
     font-weight: 600;
   }
@@ -141,7 +147,7 @@
     color: var(--accent-text);
   }
 
-  .applies {
+  .tags {
     display: flex;
     flex-wrap: wrap;
     gap: var(--s-1);
@@ -152,6 +158,10 @@
     color: var(--text-muted);
     font: var(--t-footnote);
     white-space: nowrap;
+  }
+
+  .short {
+    display: none;
   }
 
   .chevron {
@@ -197,6 +207,14 @@
   @media (max-width: 640px) {
     .body {
       padding-left: var(--s-5);
+    }
+
+    .long {
+      display: none;
+    }
+
+    .short {
+      display: inline;
     }
   }
 </style>

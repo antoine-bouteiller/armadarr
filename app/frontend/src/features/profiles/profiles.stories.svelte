@@ -279,7 +279,7 @@
     const unwanted = groupOf(panel, /\[Unwanted\]/)
     await expect(unwanted.getByRole('checkbox', { name: 'Sync [Unwanted] Unwanted Formats' })).toBeChecked()
     await expect(unwanted.getByText('On by default')).toBeVisible()
-    await expect(unwanted.getByText('SQP-1 WEB (1080p)')).toBeVisible()
+    await expect(unwanted.queryByText('SQP-1 WEB (1080p)')).toBeNull()
     await expect(unwanted.getByText('3 of 4 formats')).toBeVisible()
     await expect(groupOf(panel, /\[Optional\]/).getByRole('checkbox', { name: 'Sync [Optional] Miscellaneous' })).not.toBeChecked()
 
