@@ -1,6 +1,6 @@
 ---
 title: Tasks and Issues
-status: accepted
+status: implementing
 author: Antoine Bouteiller
 date: 2026-12-04
 module:
@@ -8,7 +8,9 @@ module:
   - app/backend/internal/core/tasks
   - app/backend/internal/services/tasks
   - app/backend/internal/services/issues
+  - app/backend/internal/services/internal/issuewire
   - app/backend/internal/database/migrations
+  - .golangci.yml
   - sqlc.yaml
   - proto/armadarr/v1/tasks.proto
   - proto/armadarr/v1/issues.proto
@@ -140,8 +142,8 @@ type Status struct {
 	Name       TaskName
 	State      State
 	Queued     bool      // one more run requested during this one
-	StartedAt  time.Time // start of the last finished run; zero when it never ran
-	FinishedAt time.Time // end of the last finished run
+	StartedAt  time.Time // start of the last recorded run; zero when none has been recorded
+	FinishedAt time.Time // end of the last recorded run
 	Failures   int        // consecutive failed runs
 	Failure    *StoredIssue // the job's `run` issue, nil after a success
 	NextAt     time.Time  // when it is due; zero while Pending or Running
@@ -151,6 +153,7 @@ func NewManager(store *Store) *Manager
 func (m *Manager) Register(j Job) *Handle // panics after Run, on a name registered twice, or on a non-positive Every
 func (m *Manager) Run(ctx context.Context) error
 func (m *Manager) List(ctx context.Context) ([]Status, error) // in registration order
+func (m *Manager) Request(name TaskName) bool // uses the named job's Handle; false if absent
 
 type Handle struct{ /* … */ }
 
@@ -159,16 +162,19 @@ func (h *Handle) Status(ctx context.Context) (Status, error)
 func (h *Handle) Clear(ctx context.Context, scope string) error
 ```
 
-- `Run` reads every registered job's `task_runs` row, then runs due jobs in the order of `[KD-3]`
-  until `ctx` ends. It returns an error only when that first read fails, before any run.
+- Call `Run` once per manager. It reads every registered job's `task_runs` row, then runs due jobs
+  in the order of `[KD-3]` until `ctx` ends. It returns an error only when that first read fails,
+  before any run.
 - A `Request` made before `Run` is kept: the job is requested once `Run` has read `task_runs`.
 - A `Backoff` result that is not positive panics, as in `task.Run`
   (`docs/project_foundation.spec.md` `[CT-5]`).
 - After a run that ends before `ctx`, the manager writes the job's row and reconciles its `run`
   scope: empty after a success, the failure otherwise (`[KD-5]`). `errors.As` finds a wrapped
-  `*Failure`. A run cancelled by `ctx` records nothing, and `Run` returns once it has returned.
+  `*Failure`. A run cancelled by `ctx` records nothing, and `Run` waits for it to return. For a
+  run that finishes before cancellation, `Run` waits for a bounded recording attempt.
 - A failure is logged with the job's name. A database error while recording a run is logged, and
-  the schedule continues from the run's result kept in memory.
+  the schedule continues from the run's result kept in memory. Status keeps the last recorded
+  run and its failure together.
 - `Report.Reconcile` and `Handle.Clear` use the issue source with the same name as the job. They
   reject the scope `run`, which only the manager writes. A `Report` is valid only during its run.
 
@@ -244,7 +250,9 @@ or the manager recording a run, makes the stored set match in one transaction:
   for an id no longer stored, such as an issue resolved since it was listed.
 - `PendingIssues` and `MarkNotified` serve the notifier (`[NG-1]`). `MarkNotified` matches on
   `first_seen_at` too, so a reason change after the notifier read the issue (`[KD-9]`) leaves the
-  new problem pending. It changes nothing, without error, for an issue gone or changed since.
+  new problem pending. A reason change advances `first_seen_at` even when wall time has not
+  advanced at database precision. Acknowledging a gone or changed issue changes nothing,
+  without error.
 
 ### [CT-4] API
 
