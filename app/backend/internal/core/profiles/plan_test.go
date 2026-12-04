@@ -104,3 +104,21 @@ func TestFormatsWithNamesDifferingOnlyInCaseAreBothSkipped(t *testing.T) {
 		t.Fatalf("case-only duplicate names should be skipped with one issue: plan=%+v, blocked=%+v", plan, blocked)
 	}
 }
+
+func TestInvalidFormatDoesNotSuppressAValidFormatWithTheSameName(t *testing.T) {
+	guide := trash.Kind{
+		Profiles: map[string]trash.Profile{
+			"movie": {Cutoff: "DVD", Items: []trash.Item{{Name: "DVD", Allowed: true}}, FormatItems: map[string]string{"first": "valid", "second": "invalid"}},
+		},
+		Formats: map[string]trash.Format{
+			"valid":   {Name: "WEB", Specifications: []byte(`[]`), Scores: map[string]int{"default": 50}},
+			"invalid": {Name: "WEB", Specifications: []byte(`[{"implementation":"ReleaseTitleSpecification","fields":{"value":"(?<=x"}}]`)},
+		},
+	}
+	selection := KindSelection{QualityProfiles: []SelectedProfile{{TrashID: "movie"}}}
+	plan, blocked := planKind(parser.MediaMovie, guide, indexKind(guide), selection)
+	if len(blocked) != 0 || !reflect.DeepEqual(plan.profiles["movie"].scores, map[string]int{"valid": 50}) ||
+		len(plan.skipped) != 1 || plan.skipped[0].Subject != "invalid" || plan.skipped[0].Reason != "invalid_pattern" {
+		t.Fatalf("invalid format should not affect the valid format's score: plan=%+v, blocked=%+v", plan, blocked)
+	}
+}

@@ -68,8 +68,6 @@ func planKind(kind parser.MediaKind, guide trash.Kind, index KindIndex, sel Kind
 		}
 	}
 
-	// Collect the requested set before validating individual formats so name collisions skip all
-	// participants, even across profiles.
 	wanted := make(map[string]trash.Format)
 	for _, selected := range sel.QualityProfiles {
 		profile := guide.Profiles[selected.TrashID]
@@ -108,26 +106,27 @@ func planKind(kind parser.MediaKind, guide trash.Kind, index KindIndex, sel Kind
 		plan.profiles[selected.TrashID] = plannedProfile{profile, selected, scores}
 	}
 
-	inUse := make(map[string]int)
-	for _, format := range wanted {
-		inUse[strings.ToUpper(format.Name)]++
+	nameCounts := make(map[string]int)
+	for _, id := range slices.Sorted(maps.Keys(wanted)) {
+		format := wanted[id]
+		if err := checkPatterns(format.Specifications); err != nil {
+			plan.skipped = append(plan.skipped, tasks.Issue{Subject: id, Reason: reasonInvalidPattern, Message: err.Error()})
+			continue
+		}
+		plan.formats[id] = format
+		nameCounts[strings.ToUpper(format.Name)]++
 	}
 	var duplicates []tasks.Issue
 	reported := make(map[string]bool)
-	for _, id := range slices.Sorted(maps.Keys(wanted)) {
-		format := wanted[id]
-		invalid := checkPatterns(format.Specifications)
-		if invalid != nil {
-			plan.skipped = append(plan.skipped, tasks.Issue{Subject: id, Reason: reasonInvalidPattern, Message: invalid.Error()})
-		}
+	for _, id := range slices.Sorted(maps.Keys(plan.formats)) {
+		format := plan.formats[id]
 		name := strings.ToUpper(format.Name)
-		if inUse[name] > 1 {
+		if nameCounts[name] > 1 {
+			delete(plan.formats, id)
 			if !reported[name] {
 				duplicates = append(duplicates, tasks.Issue{Subject: format.Name, Reason: reasonDuplicateName, Message: "multiple synced formats have this name"})
 				reported[name] = true
 			}
-		} else if invalid == nil {
-			plan.formats[id] = format
 		}
 	}
 	for _, p := range plan.profiles {
