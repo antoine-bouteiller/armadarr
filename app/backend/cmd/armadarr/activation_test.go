@@ -70,6 +70,15 @@ func TestServesHealthOnInheritedPrivateSocket(t *testing.T) {
 		}
 	})
 
+	transaction, err := pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = transaction.Rollback(t.Context()) }()
+	if _, err := transaction.Exec(t.Context(), `LOCK TABLE task_runs IN ACCESS EXCLUSIVE MODE`); err != nil {
+		t.Fatal(err)
+	}
+
 	var logs bytes.Buffer
 	public := net.JoinHostPort("127.0.0.1", strconv.Itoa(freePort(t)))
 	cmd := activatedProcess(t.Context(), binary, "armadarr.home", socket, db)

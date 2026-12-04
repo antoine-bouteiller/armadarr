@@ -129,7 +129,11 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	defer cancelWork()
 	managerDone := make(chan error, 1)
 	go func() {
-		managerDone <- manager.Run(workCtx)
+		managerErr := manager.Run(workCtx)
+		if errors.Is(managerErr, context.Canceled) && workCtx.Err() != nil {
+			managerErr = nil
+		}
+		managerDone <- managerErr
 		cancelWork()
 	}()
 	queueDone := make(chan error, 1)
