@@ -1,6 +1,6 @@
 ---
 title: Profiles and TRaSH Guide Sync
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-03
 module:
@@ -57,7 +57,7 @@ made on a settings screen.
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `[KD-1]` Guide source         | The `master` tarball of `TRaSH-Guides/Guides`, streamed, keeping only `docs/json/radarr` and `docs/json/sonarr`. A download that takes over 2 minutes or reads over 100 MB fails. The guide commit is the `comment` record of the tarball's global pax header.                                                                                                                                                                                                                                                                                                                                                                                                            | The tarball was 25 MB on 2026-12-03, one request against about 500 for the JSON files, so a daily download needs no change check. Streaming keeps the download out of memory (`docs/project_foundation.spec.md` `[CT-10]`). The tarball's top folder is `Guides-master`, so only the pax header names the commit. The guide is MIT.                                                                                                   |
 | `[KD-2]` Selection            | The `profiles.trash_sync` setting (`[CT-2]`), edited on `/settings/profiles`. Its shape follows Recyclarr's `quality_profiles`, `custom_format_groups` and `quality_definition`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | The current `recyclarr.nix` translates entry by entry.                                                                                                                                                                                                                                                                                                                                                                                |
-| `[KD-3]` Custom formats       | A selected profile scores its guide `formatItems`. A group syncs into the selected profiles its `quality_profiles.include` lists: a group whose `default` is the string `"true"` unless it is in `skip`, and a group in `add` whatever its `default`. Within a group, `required` formats always sync and `default` formats sync unless excluded. Other formats, including those with no `default`, sync only from a group in `add` that selects them, and never when excluded. Two synced formats with the same name are both skipped. A skipped format syncs as if the guide lacked it: it gets no row and no score, and the sync deletes the row an earlier sync wrote. | Recyclarr's `ConfiguredCustomFormatProvider` and `CustomFormatPlanner`, so the synced set matches today's. `select` adds formats to the defaults and `exclude` removes defaults, as in Recyclarr since `select` stopped replacing the defaults. The Sonarr `[Anime] Remux-1080p` profile gets none of the three added groups, which list only `WEB-1080p` of the selected profiles. `custom_formats` names are unique per media kind. |
+| `[KD-3]` Custom formats       | A selected profile scores its guide `formatItems`. A group syncs into the selected profiles its `quality_profiles.include` lists: a group whose `default` is the string `"true"` unless it is in `skip`, and a group in `add` whatever its `default`. Within a group, `required` formats always sync and `default` formats sync unless excluded. Other formats, including those with no `default`, sync only from a group in `add` that selects them, and never when excluded. Skip both synced formats if names match, ignoring case. A skipped format syncs as if the guide lacked it: it gets no row and no score, and the sync deletes the row an earlier sync wrote. | Recyclarr's `ConfiguredCustomFormatProvider` and `CustomFormatPlanner`, so the synced set matches today's. `select` adds formats to the defaults and `exclude` removes defaults, as in Recyclarr since `select` stopped replacing the defaults. The Sonarr `[Anime] Remux-1080p` profile gets none of the three added groups, which list only `WEB-1080p` of the selected profiles. `custom_formats` names are unique per media kind. |
 | `[KD-4]` Scores               | A custom format's score in a profile is its `trash_scores` entry for the profile's `trash_score_set`, else its `default` entry, else 0.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Recyclarr's rule.                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `[KD-5]` Removal              | A sync deletes the profiles no longer selected and the custom formats no selected profile scores. `UpdateSyncSettings` refuses a selection that drops a profile a title uses, so the operator moves those titles to another profile first. A title that takes a deselected profile before the sync runs makes the sync fail (`[KD-6]`).                                                                                                                                                                                                                                                                                                                                   | Recyclarr's `delete_old_custom_formats`. A profile is deleted only once nothing uses it, and the database refuses the deletion otherwise (`docs/database_schema.spec.md` `[SO-2]`).                                                                                                                                                                                                                                                   |
 | `[KD-6]` Atomicity            | A sync of one media kind is one transaction. A guide that fails to download or decode, a selection naming an id the guide lacks, a selected guide profile that fails `[KD-14]`, or a write the database refuses changes nothing for that media kind and becomes an issue. A format, a group or a quality size the sync skips (`[KD-3]`, `[KD-8]`, `[KD-16]`) does not stop it: the rest applies and each skip becomes an issue.                                                                                                                                                                                                                                           | A half-applied sync would leave profiles scoring formats that were not written. A skipped part leaves no row behind, and its issue names it.                                                                                                                                                                                                                                                                                          |
@@ -76,7 +76,7 @@ made on a settings screen.
 
 - `[SO-1]` The operator picks TRaSH profiles and overrides on a settings screen, and the next sync
   writes the profiles, custom formats, scores and quality sizes Recyclarr would write for the same
-  selection. — demonstrated by `[VC-1]`, `[VC-4]`, `[VC-7]`
+  selection. — demonstrated by `[VC-1]`, `[VC-4]`, `[VC-5]`, `[VC-7]`
 - `[SO-2]` A sync that cannot apply changes nothing for its media kind, and a part it skips leaves
   no row. Every problem it meets is an issue until a sync no longer meets it. — demonstrated by
   `[VC-2]`, `[VC-3]`
@@ -91,11 +91,11 @@ made on a settings screen.
 
 ### [CT-1] Tables
 
-Kind: schema · Anchor: null
+Kind: schema · Anchor: `app/backend/internal/database/migrations/00005_settings.sql`, `app/backend/internal/database/migrations/00006_profiles.sql`
 
 The `settings` migration creates `settings`, and the `profiles` migration the tables of
-`docs/database_schema.spec.md` `[CT-4]`. Every `quality_profiles` and `custom_formats` row has a
-`trash_id`.
+`docs/database_schema.spec.md` `[CT-4]`. The `trash_id` columns of `quality_profiles` and
+`custom_formats` are `NOT NULL`.
 
 | Column                                               | Written from                                                                                                             |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
@@ -110,7 +110,7 @@ A quality without a `quality_definitions` row has no size limit (`[KD-13]`).
 
 ### [CT-2] Selection
 
-Kind: config · Anchor: null
+Kind: config · Anchor: `app/backend/internal/core/profiles/selection.go#Selection`
 
 ```json
 {
@@ -131,8 +131,8 @@ An absent setting is an empty selection for both media kinds. A profile entry ma
 `quality_definition` is optional, and so are its `preferred_ratio` and `qualities`. A quality
 override replaces the guide's `min`, `preferred` or `max` it names, and `preferred` and `max` may
 be `"unlimited"`. A `preferred_ratio` then sets every quality's `preferred`, including an
-overridden one, to `min + (min(max, P) − min) × ratio`, rounded to 0.1, where `P` is the media
-kind's `preferred` limit and an unlimited `max` counts as `P` (`[KD-13]`). Without
+overridden one, to `min + (min(max, P) − min) × ratio`, rounded to 0.1 with ties to even. `P` is
+the media kind's `preferred` limit and an unlimited `max` counts as `P` (`[KD-13]`). Without
 `quality_definition`, the media kind has no `quality_definitions` rows.
 
 `UpdateSyncSettings` rejects a selection where:
@@ -143,7 +143,7 @@ kind's `preferred` limit and an unlimited `max` counts as `P` (`[KD-13]`). Witho
 - a group has both `select` and `select_all`, or names one format in both `select` and `exclude`;
 - `exclude` names a `required` format;
 - `preferred_ratio` is outside 0 to 1, or a quality's resulting `min`, `preferred` and `max` are
-  out of order, counting `unlimited` as above every number;
+  out of order before applying the storage limits. An explicit `unlimited` is above every number;
 - an added group includes none of the selected profiles.
 
 ### [CT-3] API
@@ -179,7 +179,7 @@ Both services are private (`docs/authentication.spec.md` `[CT-1]`).
 
 ### [CT-4] Issues
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/profiles/sync.go#syncGuide`
 
 Sync problems are issues of the job `profiles.sync` (`docs/tasks.spec.md` `[CT-3]`), in the
 scopes of `[KD-12]`. The `profiles` migration adds `profiles.sync` to `task_name` and
@@ -202,7 +202,7 @@ A sync reports each subject once per scope, with the first matching reason in th
 
 ### [CT-5] Screen
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/frontend/src/routes/settings/profiles/+page.svelte`
 
 `/settings/profiles` is a settings area with a tab per media kind. It lists the selected TRaSH
 profiles with their overrides, Add profile from the guide index, the custom-format groups that
@@ -222,8 +222,9 @@ instead of the selection controls.
   not selected, and none of 10bit, Obfuscated, Retags and Scene. `WEBDL-1080p` is sized 12.5, 25
   and 60. A second sync of the same guide writes nothing, and a sync of a guide that swaps the
   names of two custom formats keeps both rows' ids. Given the series selection of `recyclarr.nix`,
-  the added groups score their formats in `WEB-1080p` and not in `[Anime] Remux-1080p`, the default
-  `[Streaming Services] General` group scores its formats in both, and `preferred_ratio` 0.5 sizes
+  the added groups contribute scores only to `WEB-1080p`. A format the anime profile lists
+  directly, such as AV1, keeps its score there. The default `[Streaming Services] General` group
+  contributes scores to both profiles, and `preferred_ratio` 0.5 sizes
   the guide's `WEBDL-1080p` of `min` 15 and `max` 1000 to `min` 15, `preferred` 505 and no `max`.
   — demonstrates `[SO-1]`
 - `[VC-2]` Removing an unused profile from the selection deletes it and the custom formats no other
