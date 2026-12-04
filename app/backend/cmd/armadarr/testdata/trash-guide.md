@@ -1,0 +1,1 @@
+`trash-guide.tar.gz` contains the TRaSH Guides JSON for Radarr and Sonarr custom formats, custom-format groups, quality profiles, and size presets at commit `1a8f42d7ebc5e6e11a6fd0fb60470bb7bcf78906`. The archive preserves the global PAX `comment` and omits unrelated files. See `LICENSE.trash-guides`.

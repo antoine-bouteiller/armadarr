@@ -27,6 +27,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 	armadarrv1 "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/trash"
 )
 
 const (
@@ -51,9 +52,10 @@ func TestMemoryBudget(t *testing.T) {
 	if os.Getenv(envMemory) == "" {
 		t.Skip("set " + envMemory + "=1 to measure the server's memory")
 	}
+	guide := memoryGuideServer(t)
 	var runs []memResult
 	for i := range memoryRuns {
-		r := runMemoryChild(t)
+		r := runMemoryChild(t, guide.URL)
 		t.Logf("run %d: %s", i+1, r)
 		runs = append(runs, r)
 	}
@@ -67,11 +69,11 @@ func TestMemoryBudget(t *testing.T) {
 	}
 }
 
-func runMemoryChild(t *testing.T) memResult {
+func runMemoryChild(t *testing.T, guideURL string) memResult {
 	t.Helper()
 	//nolint:gosec // re-runs this test binary
 	cmd := exec.CommandContext(t.Context(), os.Args[0], "-test.run=^TestMemoryChild$", "-test.count=1", "-test.v")
-	cmd.Env = append(os.Environ(), envMemoryChild+"=1")
+	cmd.Env = append(os.Environ(), envMemoryChild+"=1", envMemoryGuideURL+"="+guideURL)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("child: %v\n%s", err, out)
@@ -102,11 +104,13 @@ func TestMemoryChild(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
-		done <- run(ctx, func(key string) string {
+		done <- runWithGuide(ctx, func(key string) string {
 			if v, ok := vars[key]; ok {
 				return v
 			}
 			return os.Getenv(key)
+		}, func(ctx context.Context) (*trash.Guide, error) {
+			return trash.Download(ctx, http.DefaultClient, os.Getenv(envMemoryGuideURL))
 		})
 	}()
 
@@ -114,6 +118,7 @@ func TestMemoryChild(t *testing.T) {
 	client := connect.NewClient(connecthttp.NewTransport(http.DefaultClient, base+"/api"))
 	health := armadarrv1connect.NewHealthServiceClient(client)
 	waitHealthy(t, health, done)
+	syncMemoryGuide(t, client, done)
 	rpc := downloadClients{
 		clients: armadarrv1connect.NewDownloadClientServiceClient(client),
 		queue:   armadarrv1connect.NewDownloadQueueServiceClient(client),

@@ -17,6 +17,7 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 	armadarrv1 "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
@@ -46,7 +47,19 @@ func TestServesHealthOnInheritedPrivateSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = socket.Close() })
-	db := databaseEnv(dbtest.New(t))
+	settings := dbtest.New(t)
+	pool, err := database.Open(t.Context(), settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	// This binary must exercise inherited sockets without downloading the live guide.
+	if _, err := pool.Exec(t.Context(), `
+		INSERT INTO trash_guide_indexes VALUES ('movie', 'fixture', 1, '{}', now()), ('series', 'fixture', 1, '{}', now());
+		INSERT INTO task_runs (name, started_at, finished_at, failures) VALUES ('profiles.sync', now(), now(), 0);`); err != nil {
+		t.Fatal(err)
+	}
+	db := databaseEnv(settings)
 
 	t.Run("requires admin host", func(t *testing.T) {
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)

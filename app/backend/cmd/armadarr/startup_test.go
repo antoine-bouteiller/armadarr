@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io/fs"
 	"net"
@@ -18,6 +19,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/trash"
 )
 
 const fixtureLock = 7342
@@ -26,11 +28,25 @@ type started struct {
 	listeners []string
 	health    armadarrv1connect.HealthServiceClient
 	done      chan error
+	cancel    context.CancelFunc
 	exited    bool
 }
 
 // start runs the server on db with the development and public listeners.
 func start(t *testing.T, db config.Postgres) *started {
+	t.Helper()
+	return startWithGuide(t, db, unavailableGuide)
+}
+
+func unavailableGuide(context.Context) (*trash.Guide, error) {
+	return nil, errors.New("no TRaSH guide in this test")
+}
+
+func emptyTestGuide(context.Context) (*trash.Guide, error) {
+	return &trash.Guide{Commit: "empty"}, nil
+}
+
+func startWithGuide(t *testing.T, db config.Postgres, download func(context.Context) (*trash.Guide, error)) *started {
 	t.Helper()
 	dev := net.JoinHostPort("127.0.0.1", fmt.Sprint(freePort(t)))
 	public := net.JoinHostPort("127.0.0.1", fmt.Sprint(freePort(t)))
@@ -46,23 +62,28 @@ func start(t *testing.T, db config.Postgres) *started {
 		listeners: []string{dev, public},
 		health:    armadarrv1connect.NewHealthServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, "http://"+dev+"/api"))),
 		done:      make(chan error, 1),
+		cancel:    cancel,
 	}
-	go func() { app.done <- run(ctx, func(key string) string { return vars[key] }) }()
-	t.Cleanup(func() {
-		cancel()
-		if app.exited {
-			return
-		}
-		select {
-		case err := <-app.done:
-			if err != nil {
-				t.Errorf("run: %v", err)
-			}
-		case <-time.After(10 * time.Second):
-			t.Error("server did not stop")
-		}
-	})
+	go func() { app.done <- runWithGuide(ctx, func(key string) string { return vars[key] }, download) }()
+	t.Cleanup(func() { app.stop(t) })
 	return app
+}
+
+func (s *started) stop(t *testing.T) {
+	t.Helper()
+	s.cancel()
+	if s.exited {
+		return
+	}
+	s.exited = true
+	select {
+	case err := <-s.done:
+		if err != nil {
+			t.Errorf("run: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Error("server did not stop")
+	}
 }
 
 func (s *started) assertNotServing(t *testing.T) {

@@ -41,7 +41,7 @@ func startDownloads(t *testing.T, db config.Postgres, key string, options ...con
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
 	done := make(chan error, 1)
-	go func() { done <- run(ctx, func(name string) string { return vars[name] }) }()
+	go func() { done <- runWithGuide(ctx, func(name string) string { return vars[name] }, emptyTestGuide) }()
 	client := connect.NewClient(connecthttp.NewTransport(http.DefaultClient, "http://"+vars["ARMADARR_DEV_LISTEN"]+"/api", options...))
 	waitHealthy(t, armadarrv1connect.NewHealthServiceClient(client), done)
 	stop := sync.OnceFunc(func() {

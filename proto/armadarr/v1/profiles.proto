@@ -1,0 +1,204 @@
+syntax = "proto3";
+
+package armadarr.v1;
+
+import "armadarr/v1/tasks.proto";
+
+service ProfileService {
+  rpc ListQualityProfiles(ListQualityProfilesRequest) returns (ListQualityProfilesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetQualityProfile(GetQualityProfileRequest) returns (GetQualityProfileResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+service ProfileSyncService {
+  rpc GetGuide(GetGuideRequest) returns (GetGuideResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetSyncSettings(GetSyncSettingsRequest) returns (GetSyncSettingsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateSyncSettings(UpdateSyncSettingsRequest) returns (UpdateSyncSettingsResponse);
+  rpc SyncNow(SyncNowRequest) returns (SyncNowResponse);
+  rpc GetSyncStatus(GetSyncStatusRequest) returns (GetSyncStatusResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+enum ProfileMediaKind {
+  PROFILE_MEDIA_KIND_UNSPECIFIED = 0;
+  PROFILE_MEDIA_KIND_MOVIE = 1;
+  PROFILE_MEDIA_KIND_SERIES = 2;
+}
+
+message QualityProfileSummary {
+  string id = 1;
+  string trash_id = 2;
+  string name = 3;
+  uint64 title_count = 4;
+}
+
+message QualityProfileItem {
+  string name = 1;
+  bool allowed = 2;
+  repeated string qualities = 3;
+}
+
+message ScoredCustomFormat {
+  string trash_id = 1;
+  string name = 2;
+  int32 score = 3;
+}
+
+message QualityProfile {
+  QualityProfileSummary summary = 1;
+  ProfileMediaKind media_kind = 2;
+  repeated QualityProfileItem items = 3;
+  string cutoff = 4;
+  bool upgrade_allowed = 5;
+  int32 min_format_score = 6;
+  int32 cutoff_format_score = 7;
+  int32 min_upgrade_format_score = 8;
+  repeated ScoredCustomFormat formats = 9;
+}
+
+message ListQualityProfilesRequest {
+  ProfileMediaKind media_kind = 1;
+}
+
+message ListQualityProfilesResponse {
+  repeated QualityProfileSummary profiles = 1;
+}
+
+message GetQualityProfileRequest {
+  string id = 1;
+}
+
+message GetQualityProfileResponse {
+  QualityProfile profile = 1;
+}
+
+message GuideEntry {
+  string trash_id = 1;
+  string name = 2;
+  string description = 3;
+}
+
+message GuideGroupFormat {
+  string trash_id = 1;
+  bool required = 2;
+  bool default = 3;
+}
+
+message GuideGroup {
+  GuideEntry entry = 1;
+  bool default = 2;
+  repeated string profile_ids = 3;
+  repeated GuideGroupFormat formats = 4;
+}
+
+message GuideQualitySize {
+  string name = 1;
+  double min = 2;
+  double preferred = 3;
+  double max = 4;
+}
+
+message GuidePreset {
+  GuideEntry entry = 1;
+  string type = 2;
+  repeated GuideQualitySize qualities = 3;
+}
+
+message GuideKind {
+  repeated GuideEntry profiles = 1;
+  repeated GuideEntry formats = 2;
+  repeated GuideGroup groups = 3;
+  repeated GuidePreset presets = 4;
+}
+
+message GetGuideRequest {}
+
+message GetGuideResponse {
+  GuideKind movie = 1;
+  GuideKind series = 2;
+  string guide_commit = 3;
+}
+
+message SelectedQualityProfile {
+  string trash_id = 1;
+  optional int32 min_format_score = 2;
+  optional int32 cutoff_format_score = 3;
+  optional int32 min_upgrade_format_score = 4;
+  optional bool upgrade_allowed = 5;
+}
+
+message AddedFormatGroup {
+  string trash_id = 1;
+  repeated string select = 2;
+  repeated string exclude = 3;
+  bool select_all = 4;
+}
+
+message SelectedFormatGroups {
+  repeated string skip = 1;
+  repeated AddedFormatGroup add = 2;
+}
+
+message UnlimitedQualitySize {}
+
+message QualitySizeLimit {
+  oneof limit {
+    double value = 1;
+    UnlimitedQualitySize unlimited = 2;
+  }
+}
+
+message QualitySizeOverride {
+  string name = 1;
+  optional double min = 2;
+  QualitySizeLimit preferred = 3;
+  QualitySizeLimit max = 4;
+}
+
+message SelectedQualityDefinition {
+  string type = 1;
+  optional double preferred_ratio = 2;
+  repeated QualitySizeOverride qualities = 3;
+}
+
+message ProfileKindSelection {
+  repeated SelectedQualityProfile quality_profiles = 1;
+  SelectedFormatGroups custom_format_groups = 2;
+  SelectedQualityDefinition quality_definition = 3;
+}
+
+message ProfileSyncSettings {
+  ProfileKindSelection movie = 1;
+  ProfileKindSelection series = 2;
+}
+
+message GetSyncSettingsRequest {}
+
+message GetSyncSettingsResponse {
+  ProfileSyncSettings settings = 1;
+}
+
+message UpdateSyncSettingsRequest {
+  ProfileSyncSettings settings = 1;
+}
+
+message UpdateSyncSettingsResponse {}
+
+message SyncNowRequest {}
+
+message SyncNowResponse {}
+
+message GetSyncStatusRequest {}
+
+message GetSyncStatusResponse {
+  Task task = 1;
+  string guide_commit = 2;
+}

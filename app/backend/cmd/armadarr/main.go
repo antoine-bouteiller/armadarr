@@ -19,12 +19,15 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/config"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients/qbittorrent"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/profiles"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/trash"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/secrets"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/server"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/downloads"
 	issueservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/issues"
+	profileservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/profiles"
 	taskservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/frontend"
 )
@@ -49,6 +52,12 @@ func main() {
 }
 
 func run(ctx context.Context, getenv func(string) string) error {
+	return runWithGuide(ctx, getenv, func(ctx context.Context) (*trash.Guide, error) {
+		return trash.Download(ctx, http.DefaultClient, trash.URL)
+	})
+}
+
+func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide func(context.Context) (*trash.Guide, error)) error {
 	applyMemoryLimit(getenv)
 	cfg, err := config.Load(getenv)
 	if err != nil {
@@ -82,9 +91,15 @@ func run(ctx context.Context, getenv func(string) string) error {
 	queue := downloadclients.NewQueue(store, drivers, taskStore.Reporter("downloads.poller"))
 	downloadsService := downloads.New(store, queue, drivers)
 	manager := tasks.NewManager(taskStore)
+	profileStore := profiles.NewStore(pool)
+	profileSync, err := profiles.RegisterSync(ctx, manager, profileStore, downloadGuide)
+	if err != nil {
+		return err
+	}
 	services := []server.Service{
 		server.HealthService(), server.SessionService(), downloadsService.Register,
 		taskservice.New(manager).Register, issueservice.New(taskStore).Register,
+		profileservice.New(profileStore, profileSync).Register,
 	}
 	private, err := openPrivate(ctx, cfg)
 	if err != nil {
