@@ -44,7 +44,7 @@ that turns parsed episode numbers into catalog episodes.
 | `[KD-4]` Unknown quality  | A name without a recognized quality parses with quality `Unknown`.                                                                                                                                                                                                                                                                                                                | Radarr and Sonarr do the same, and `media_files.quality` is `NOT NULL`.                                                                                                                                                                                                                                                       |
 | `[KD-5]` File paths       | `ParseEpisodePath` parses the file name, then the parent folder joined with the file name, as Sonarr's `ParsePath` does.                                                                                                                                                                                                                                                          | Season-pack files are often named only `E01.mkv` inside a named folder.                                                                                                                                                                                                                                                       |
 | `[KD-6]` Episode matching | `MatchEpisodes` tries, in order: the absolute numbers for an `anime` series, the air date for a `daily` series, then season and episode numbers. A match must find every number the name lists.                                                                                                                                                                                   | Sonarr's order. Attaching a file to part of the episodes it names would hide the rest.                                                                                                                                                                                                                                        |
-| `[KD-7]` Air date         | An episode's air date is the UTC date of `aired_at` minus 36 h.                                                                                                                                                                                                                                                                                                                   | It inverts `docs/library.spec.md` `[CT-1]`, which stores the end of the date in UTC−12, so no date column is added.                                                                                                                                                                                                           |
+| `[KD-7]` Air date         | An episode's air date is the UTC date of `aired_at` minus 36 h.                                                                                                                                                                                                                                                                                                                   | It inverts `docs/library.spec.md` `[CT-1.1]`, which stores the end of the date in UTC−12, so no date column is added.                                                                                                                                                                                                         |
 | `[KD-8]` Match time limit | Every pattern matches with a `MatchTimeout` of 10 ms, and regexp2 checks deadlines every 5 ms. A match that times out counts as no match, so parsing goes on with the next pattern as on a miss, and the result names the pattern in `TimedOut`. A parse also has a budget of 250 ms: once it is spent, no further pattern is tried, and the result lists `budget` in `TimedOut`. | regexp2 backtracks, and release names come from indexers, so a name can take exponential time. A normal match takes far less than 10 ms. Sonarr tries up to 143 title patterns in turn, so a per-match limit alone would allow seconds per name. The default 100 ms check period would stretch a 10 ms limit to up to 200 ms. |
 
 ## Outcome
@@ -108,8 +108,9 @@ func CleanTitle(kind MediaKind, title string) string
 func Qualities(kind MediaKind) []string
 ```
 
-`media_files.quality` is `Quality.Name`, `quality_revision` is `Version`, and `release_group` and
-`edition` come from the same result (`docs/library.spec.md` `[CT-1]`).
+When a parse succeeds, `media_files.quality` is `Quality.Name`, `quality_revision` is `Version`,
+and `release_group` and `edition` come from the same result. The library owns the fallback for a
+movie name that does not parse (`docs/library.spec.md` `[CT-1.1]`).
 
 ### [CT-2] Episode matching
 
@@ -131,7 +132,7 @@ func MatchEpisodes(seriesType string, e Episode, catalog []CatalogEpisode) ([]uu
 var ErrNoMatch = errors.New("episodes not in the catalog")
 ```
 
-The library scan reports `ErrNoMatch` as `unmatched_file` (`docs/library.spec.md` `[CT-2]`).
+The library scan reports `ErrNoMatch` as `unmatched_file` (`docs/library.spec.md` `[CT-2.1]`).
 
 ### [CT-3] Pattern compilation
 
@@ -205,7 +206,7 @@ to the parser only. A custom format evaluation is bounded by `MatchTimeout` per 
   parse can exceed 250 ms by one match.
 - `[C-5]` The 10 ms limit and the 250 ms budget are not measured against real names. A slow machine
   that pushes a legitimate match past 10 ms makes that pattern miss and records `parse_timeout`
-  (`docs/library.spec.md` `[CT-2]`).
+  (`docs/library.spec.md` `[CT-2.1]`).
 - `[C-6]` The limits are wall-clock time. When more parses run at once than there are CPUs, a
   waiting goroutine's legitimate match can pass 10 ms and miss: 64 parallel parses on 10 CPUs timed
   out about 1 parse in 100, and 10 timed out none. Callers run at most `GOMAXPROCS` parses at
