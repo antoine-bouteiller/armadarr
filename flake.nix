@@ -176,6 +176,7 @@
               ./vendor
               (lib.fileset.fileFilter (file: file.hasExt "go") ./app/backend)
               ./app/backend/internal/database/migrations
+              ./app/backend/cmd/armadarr/testdata
               ./app/frontend/embed.go
               ./app/frontend/dist/.gitkeep
             ];
