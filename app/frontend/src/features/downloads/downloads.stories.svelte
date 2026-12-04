@@ -16,6 +16,8 @@
     WatchQueueResponseSchema,
   } from '@/gen/armadarr/v1/download_clients_pb'
   import type { ClientQueue, DownloadClient } from '@/gen/armadarr/v1/download_clients_pb'
+  import { IssueService, IssueSchema } from '@/gen/armadarr/v1/issues_pb'
+  import type { Issue } from '@/gen/armadarr/v1/issues_pb'
 
   import Downloads from './downloads.svelte'
 
@@ -77,6 +79,7 @@
     clients?: DownloadClient[]
     /** Every action fails with this message. */
     failWith?: string
+    issues?: Issue[]
     /** The queue stream fails at once. */
     streamDown?: boolean
     queues?: ScenarioQueue[]
@@ -99,7 +102,7 @@
     }))
 
   /** The generated services over a router transport, and what the actions were asked to do. */
-  const scenario = ({ clients: initialClients = [qbittorrent, seedbox], failWith, queues, streamDown = false }: Scenario = {}) => {
+  const scenario = ({ clients: initialClients = [qbittorrent, seedbox], failWith, issues = [], queues, streamDown = false }: Scenario = {}) => {
     const calls = {
       add: [] as { category: string; clientId: string; magnet?: string; torrentBytes?: number }[],
       delete: [] as { clientId: string; deleteFiles: boolean; itemIds: string[]; sessionId: string }[],
@@ -195,6 +198,14 @@
           })
         })
       ),
+      issues: createClient(
+        IssueService,
+        createRouterTransport(({ service }) => {
+          service(IssueService, {
+            listIssues: ({ includeDismissed }) => ({ issues: includeDismissed ? issues : issues.filter((issue) => !issue.dismissedAt) }),
+          })
+        })
+      ),
       push,
       /** A client list change made elsewhere, which the page learns only by asking again. */
       setClients: (next: DownloadClient[]) => {
@@ -209,12 +220,23 @@
 
   const overview = scenario()
   const unreachable = scenario({
+    issues: [
+      create(IssueSchema, {
+        dismissedAt: { seconds: releaseTime },
+        id: 'outage',
+        message: 'Seedbox: stored credentials cannot be decrypted, enter them again',
+        reason: 'client_misconfigured',
+        scope: seedbox.id,
+        source: 'downloads.poller',
+        subject: seedbox.id,
+      }),
+    ],
     queues: [
       { clientId: qbittorrent.id, items: downloadsOf() },
       {
         clientId: seedbox.id,
         items: seedboxDownloads(),
-        state: { error: 'dial tcp 10.0.0.12:8080: connection refused', status: ConnectionStatus.UNREACHABLE },
+        state: { error: 'stream-only connection detail', status: ConnectionStatus.UNREACHABLE },
       },
     ],
   })
@@ -237,7 +259,7 @@
 
 {#snippet page(harness: ReturnType<typeof scenario>)}
   <div class="frame">
-    <Downloads downloadClient={harness.downloadClient} downloadQueue={harness.downloadQueue} />
+    <Downloads downloadClient={harness.downloadClient} downloadQueue={harness.downloadQueue} issues={harness.issues} />
   </div>
   <Toaster />
 {/snippet}
@@ -305,8 +327,10 @@
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const banner = await canvas.findByRole('status')
-    await expect(banner).toHaveTextContent('Seedbox is unreachable: dial tcp 10.0.0.12:8080: connection refused')
-    await expect(within(banner).getByRole('link', { name: 'Edit client' })).toHaveAttribute('href', '/settings/download-clients')
+    await expect(banner).toHaveTextContent('Seedbox: stored credentials cannot be decrypted, enter them again')
+    await expect(canvas.queryByText('stream-only connection detail', { exact: false })).toBeNull()
+    await expect(within(banner).getByRole('link', { name: 'Edit client' })).toHaveAttribute('href', '/settings/download-clients?edit=client-b')
+    await expect(within(banner).getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#outage')
     const stale = await canvas.findByRole('checkbox', { name: 'Select Perfect.Days.2023' })
     await expect(stale).toBeDisabled()
     await expect(canvas.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024' })).toBeEnabled()

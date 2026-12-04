@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { replaceState } from '$app/navigation'
+  import { page } from '$app/state'
   import type { Client } from '@connectrpc/connect'
 
   import Button from '@/components/ui/actions/button/button.svelte'
@@ -10,21 +12,28 @@
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import { ConnectionStatus } from '@/gen/armadarr/v1/download_clients_pb'
   import type { DownloadClient, DownloadClientService, DownloadQueueService } from '@/gen/armadarr/v1/download_clients_pb'
+  import type { IssueService } from '@/gen/armadarr/v1/issues_pb'
   import { WatchQueue } from '@/lib/client/watch-queue.svelte'
 
   import ClientDialog from './client-dialog.svelte'
   import type { ClientRowState } from './client-row.svelte'
   import ClientRow from './client-row.svelte'
   import { connectMessage } from './connect-message'
+  import { observePollerIssues } from './poller-issues.svelte'
 
   interface Props {
     clients: Client<typeof DownloadClientService>
+    issues: Client<typeof IssueService>
     queue: Client<typeof DownloadQueueService>
   }
 
-  const { clients, queue }: Props = $props()
+  const { clients, issues, queue }: Props = $props()
 
   const watched = $derived(new WatchQueue(queue))
+  const reported = observePollerIssues(
+    () => issues,
+    () => watched
+  )
 
   let listed = $state.raw<readonly DownloadClient[]>()
   let listFailure = $state<string>()
@@ -56,6 +65,23 @@
     dialogOpen = true
   }
 
+  let handledEdit: typeof page.url | undefined = undefined
+  $effect(() => {
+    const { url } = page
+    const edit = url.searchParams.get('edit')
+    if (edit === null || listed === undefined || handledEdit === url) {
+      return
+    }
+    handledEdit = url
+    const client = listed.find((candidate) => candidate.id === edit)
+    if (client !== undefined) {
+      openDialog(client)
+    }
+    const clean = new URL(url.href)
+    clean.searchParams.delete('edit')
+    replaceState(clean, page.state)
+  })
+
   const stateOf = (client: DownloadClient): ClientRowState => {
     if (!client.enabled) {
       return { label: 'Disabled', tone: 'idle' }
@@ -67,7 +93,7 @@
         return { label: 'Connected', tone: 'ok' }
       }
       case ConnectionStatus.UNREACHABLE: {
-        return { error: state.error, label: 'Unreachable', tone: 'wait' }
+        return { label: 'Unreachable', tone: 'wait' }
       }
       default: {
         return { label: 'Connecting', tone: 'check' }
@@ -101,7 +127,7 @@
   {:else}
     <ul class="list">
       {#each listed as client (client.id)}
-        <ClientRow {client} onedit={() => openDialog(client)} state={stateOf(client)} />
+        <ClientRow {client} issue={reported().get(client.id)} onedit={() => openDialog(client)} state={stateOf(client)} />
       {/each}
     </ul>
   {/if}

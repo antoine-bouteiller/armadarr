@@ -3,21 +3,23 @@
   import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
   import Status from '@/components/ui/data-display/status/status.svelte'
   import Tag from '@/components/ui/data-display/tag/tag.svelte'
+  import IssueDisplay from '@/features/issues/issue-display.svelte'
   import type { DownloadClient } from '@/gen/armadarr/v1/download_clients_pb'
+  import type { Issue } from '@/gen/armadarr/v1/issues_pb'
 
   export interface ClientRowState {
-    error?: string
     label: string
     tone: 'check' | 'idle' | 'ok' | 'wait'
   }
 
   interface Props {
     client: DownloadClient
+    issue?: Issue
     onedit: () => void
     state: ClientRowState
   }
 
-  const { client, onedit, state }: Props = $props()
+  const { client, issue, onedit, state }: Props = $props()
 
   const settings = $derived(client.settings.case === 'qbittorrent' ? client.settings.value : undefined)
   const login = $derived([settings?.username || 'no login', settings?.hasPassword ? 'password stored' : undefined].filter(Boolean).join(' · '))
@@ -30,7 +32,7 @@
       <b>{client.name}</b>{#if settings}<Tag>qBittorrent</Tag>{/if}
     </p>
     {#if settings}<p class="detail">{settings.url} · {login}</p>{/if}
-    {#if state.error}<p class="error">{state.error}</p>{/if}
+    {#if issue}<IssueDisplay {issue} here="/settings/download-clients" />{/if}
   </div>
   <span class="state"><Status label={state.label} tone={state.tone} /></span>
   <span class="action"><Button aria-label="Edit {client.name}" onclick={onedit} size="sm">Edit</Button></span>
@@ -91,20 +93,11 @@
     font-weight: 600;
   }
 
-  .detail,
-  .error {
+  .detail {
     margin-top: 2px;
     overflow-wrap: anywhere;
-  }
-
-  .detail {
     color: var(--text-muted);
     font-family: var(--font-mono);
-  }
-
-  .error {
-    color: var(--fail);
-    font: var(--t-footnote);
   }
 
   /* The list is the size container: the status drops under the name when it gets narrow. */

@@ -17,6 +17,8 @@
   } from '@/gen/armadarr/v1/download_clients_pb'
   import type { ClientQueue, DownloadClient, UpdateClientRequest, WatchQueueResponseSchema } from '@/gen/armadarr/v1/download_clients_pb'
   import { CheckResponseSchema, HealthService, Status } from '@/gen/armadarr/v1/health_pb'
+  import { IssueSchema, IssueService } from '@/gen/armadarr/v1/issues_pb'
+  import type { Issue } from '@/gen/armadarr/v1/issues_pb'
   import { Surface } from '@/gen/armadarr/v1/session_pb'
   import SettingsLayout from '@/routes/settings/+layout.svelte'
 
@@ -38,7 +40,17 @@
 
   const queueFixture = (clientId: string, status: ConnectionStatus, error = '') => create(ClientQueueSchema, { clientId, state: { error, status } })
 
-  const credentialsLost = 'stored credentials cannot be decrypted, enter them again'
+  const credentialsLost = 'Seedbox: stored credentials cannot be decrypted, enter them again'
+  const queueError = 'stream-only details'
+  const seedboxIssue = create(IssueSchema, {
+    dismissedAt: { seconds: 1_781_524_800n },
+    id: 'credential-issue',
+    message: credentialsLost,
+    reason: 'client_misconfigured',
+    scope: 'seedbox',
+    source: 'downloads.poller',
+    subject: 'seedbox',
+  })
 
   const seedbox = downloadClientFixture({ hasPassword: true, id: 'seedbox', name: 'Seedbox', url: 'http://10.0.0.12:8080', username: 'admin' })
   const nas = downloadClientFixture({
@@ -55,6 +67,7 @@
 
   interface Seed {
     clients: readonly DownloadClient[]
+    issues?: readonly Issue[]
     /** What the first `WatchQueue` message reports. */
     queues?: readonly ClientQueue[]
   }
@@ -80,8 +93,9 @@
    * names are unique, `has_password` follows the passwords written, and a missing password keeps the stored one.
    * `emit` sends one more `WatchQueue` message to every open stream.
    */
-  const stubDownloads = ({ clients: initial, queues = [] }: Seed) => {
+  const stubDownloads = ({ clients: initial, issues: initialIssues = [], queues = [] }: Seed) => {
     let stored = [...initial]
+    let reported = [...initialIssues]
     let created = 0
     const listeners = new Set<(message: QueueMessage) => void>()
 
@@ -117,6 +131,9 @@
     })
 
     const transport = createRouterTransport(({ service }) => {
+      service(IssueService, {
+        listIssues: ({ includeDismissed }) => ({ issues: includeDismissed ? reported : reported.filter((issue) => !issue.dismissedAt) }),
+      })
       service(DownloadClientService, { createClient: createClientRpc, deleteClient, listClients, updateClient })
       service(DownloadQueueService, {
         async *watchQueue(_request, { signal }) {
@@ -152,15 +169,20 @@
       createClient: createClientRpc,
       deleteClient,
       emit,
+      issues: createClient(IssueService, transport),
       listClients,
       queue: createClient(DownloadQueueService, transport),
       /** Back to the seeded clients, for a story that runs again. */
       reset() {
         stored = [...initial]
+        reported = [...initialIssues]
         created = 0
         for (const mock of [listClients, createClientRpc, updateClient, deleteClient]) {
           mock.mockClear()
         }
+      },
+      setIssues(issues: Issue[]) {
+        reported = issues
       },
       updateClient,
     }
@@ -183,12 +205,14 @@
     return dialog
   }
 
-  const seeded = () => stubDownloads({ clients: [seedbox, nas], queues: [queueFixture('seedbox', ConnectionStatus.UNREACHABLE, credentialsLost)] })
+  const seeded = () =>
+    stubDownloads({ clients: [seedbox, nas], issues: [seedboxIssue], queues: [queueFixture('seedbox', ConnectionStatus.UNREACHABLE, queueError)] })
 
   const overview = seeded()
   const listing = stubDownloads({
     clients: [seedbox, nas, localhost],
-    queues: [queueFixture('seedbox', ConnectionStatus.UNREACHABLE, credentialsLost), queueFixture('local', ConnectionStatus.CONNECTED)],
+    issues: [seedboxIssue],
+    queues: [queueFixture('seedbox', ConnectionStatus.UNREACHABLE, queueError), queueFixture('local', ConnectionStatus.CONNECTED)],
   })
   const empty = stubDownloads({ clients: [] })
   const untouched = seeded()
@@ -238,7 +262,7 @@
 </script>
 
 <Story name="Overview" asChild beforeEach={() => overview.reset()}>
-  <DownloadClientsPanel clients={overview.clients} queue={overview.queue} />
+  <DownloadClientsPanel clients={overview.clients} issues={overview.issues} queue={overview.queue} />
 </Story>
 
 <Story
@@ -256,8 +280,10 @@
     })
     await expect(seedboxRow.getByText('qBittorrent')).toBeVisible()
     await expect(seedboxRow.getByText('http://10.0.0.12:8080 · admin · password stored')).toBeVisible()
-    const error = seedboxRow.getByText(credentialsLost)
-    await expect(getComputedStyle(error).color).toBe(tokenColor('--fail', 'color'))
+    await expect(await seedboxRow.findByText(credentialsLost)).toBeVisible()
+    await expect(seedboxRow.queryByText(queueError)).toBeNull()
+    await expect(seedboxRow.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#credential-issue')
+    await expect(seedboxRow.queryByRole('link', { name: 'Edit client' })).toBeNull()
     await expect(rowOf(canvas, 'NAS').getByText('Disabled')).toBeVisible()
     await expect(rowOf(canvas, 'NAS').queryByText(credentialsLost)).toBeNull()
     const local = rowOf(canvas, 'Localhost')
@@ -269,7 +295,7 @@
     await expect(status.left).toBeGreaterThan(identity.right)
   }}
 >
-  <DownloadClientsPanel clients={listing.clients} queue={listing.queue} />
+  <DownloadClientsPanel clients={listing.clients} issues={listing.issues} queue={listing.queue} />
 </Story>
 
 <Story
@@ -297,7 +323,7 @@
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
   }}
 >
-  <DownloadClientsPanel clients={narrow.clients} queue={narrow.queue} />
+  <DownloadClientsPanel clients={narrow.clients} issues={narrow.issues} queue={narrow.queue} />
 </Story>
 
 <Story
@@ -314,7 +340,7 @@
     await openedDialog(canvas, 'Add download client')
   }}
 >
-  <DownloadClientsPanel clients={empty.clients} queue={empty.queue} />
+  <DownloadClientsPanel clients={empty.clients} issues={empty.issues} queue={empty.queue} />
 </Story>
 
 <Story
@@ -322,9 +348,9 @@
   asChild
   tags={['!dev']}
   beforeEach={() => untouched.reset()}
+  parameters={{ sveltekit_experimental: { state: { page: { url: new URL(`${area}?edit=seedbox`, location.origin) } } } }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await userEvent.click(await canvas.findByRole('button', { name: 'Edit Seedbox' }))
     const dialog = within(await openedDialog(canvas, 'Edit Seedbox'))
     await expect(dialog.getByRole('textbox', { name: 'Name' })).toHaveValue('Seedbox')
     await expect(dialog.getByRole('textbox', { name: 'qBittorrent WebUI URL' })).toHaveValue('http://10.0.0.12:8080')
@@ -344,7 +370,7 @@
     await waitFor(() => expect(untouched.listClients).toHaveBeenCalledTimes(2))
   }}
 >
-  <DownloadClientsPanel clients={untouched.clients} queue={untouched.queue} />
+  <DownloadClientsPanel clients={untouched.clients} issues={untouched.issues} queue={untouched.queue} />
 </Story>
 
 <Story
@@ -368,7 +394,7 @@
     await expect(reopened.getByLabelText('Password')).toHaveValue('')
   }}
 >
-  <DownloadClientsPanel clients={retyped.clients} queue={retyped.queue} />
+  <DownloadClientsPanel clients={retyped.clients} issues={retyped.issues} queue={retyped.queue} />
 </Story>
 
 <Story
@@ -419,7 +445,7 @@
     await expect(await canvas.findByRole('button', { name: 'Edit Home' })).toBeVisible()
   }}
 >
-  <DownloadClientsPanel clients={added.clients} queue={added.queue} />
+  <DownloadClientsPanel clients={added.clients} issues={added.issues} queue={added.queue} />
 </Story>
 
 <Story
@@ -448,7 +474,7 @@
     await expect(taken.createClient).toHaveBeenCalledTimes(1)
   }}
 >
-  <DownloadClientsPanel clients={taken.clients} queue={taken.queue} />
+  <DownloadClientsPanel clients={taken.clients} issues={taken.issues} queue={taken.queue} />
 </Story>
 
 <Story
@@ -479,7 +505,7 @@
     await expect(canvas.getByRole('button', { name: 'Edit Seedbox' })).toBeVisible()
   }}
 >
-  <DownloadClientsPanel clients={removal.clients} queue={removal.queue} />
+  <DownloadClientsPanel clients={removal.clients} issues={removal.issues} queue={removal.queue} />
 </Story>
 
 <Story
@@ -501,7 +527,7 @@
     await expect(canvas.getByRole('dialog', { name: 'Edit NAS' })).toBeVisible()
   }}
 >
-  <DownloadClientsPanel clients={removalFailure.clients} queue={removalFailure.queue} />
+  <DownloadClientsPanel clients={removalFailure.clients} issues={removalFailure.issues} queue={removalFailure.queue} />
 </Story>
 
 <Story
@@ -531,13 +557,28 @@
       },
     })
     await waitFor(() => expect(row.getByText('Unreachable')).toBeVisible())
-    await expect(row.getByText('connection refused')).toBeVisible()
+    await expect(row.queryByText('connection refused')).toBeNull()
+    connecting.setIssues([
+      create(IssueSchema, {
+        id: 'outage',
+        message: 'Home: still unreachable',
+        reason: 'client_unreachable',
+        scope: 'created-1',
+        source: 'downloads.poller',
+        subject: 'created-1',
+      }),
+    ])
+    connecting.emit({
+      event: { case: 'clientStateChanged', value: { clientId: 'created-1', state: { status: ConnectionStatus.UNREACHABLE, error: 'timed out' } } },
+    })
+    await expect(await row.findByText('Home: still unreachable')).toBeVisible()
+    connecting.setIssues([])
     connecting.emit({ event: { case: 'clientStateChanged', value: { clientId: 'created-1', state: { status: ConnectionStatus.CONNECTED } } } })
     await waitFor(() => expect(row.getByText('Connected')).toBeVisible())
-    await expect(row.queryByText('connection refused')).toBeNull()
+    await waitFor(() => expect(row.queryByText('Home: still unreachable')).toBeNull())
   }}
 >
-  <DownloadClientsPanel clients={connecting.clients} queue={connecting.queue} />
+  <DownloadClientsPanel clients={connecting.clients} issues={connecting.issues} queue={connecting.queue} />
 </Story>
 
 <Story
@@ -565,7 +606,7 @@
     await expect(canvas.getByRole('dialog', { name: 'Edit NAS' })).toBeVisible()
   }}
 >
-  <DownloadClientsPanel clients={lateFailure.clients} queue={lateFailure.queue} />
+  <DownloadClientsPanel clients={lateFailure.clients} issues={lateFailure.issues} queue={lateFailure.queue} />
 </Story>
 
 <Story
@@ -592,7 +633,7 @@
     await expect(canvas.getByRole('dialog', { name: 'Edit NAS' })).toBeVisible()
   }}
 >
-  <DownloadClientsPanel clients={lateSuccess.clients} queue={lateSuccess.queue} />
+  <DownloadClientsPanel clients={lateSuccess.clients} issues={lateSuccess.issues} queue={lateSuccess.queue} />
 </Story>
 
 <Story
@@ -621,12 +662,14 @@
     await expect(canvas.getByRole('dialog', { name: 'Edit Seedbox' })).toBeVisible()
   }}
 >
-  <DownloadClientsPanel clients={lateDelete.clients} queue={lateDelete.queue} />
+  <DownloadClientsPanel clients={lateDelete.clients} issues={lateDelete.issues} queue={lateDelete.queue} />
 </Story>
 
 <Story name="Screen overview" asChild parameters={onArea} beforeEach={() => screenOverview.reset()}>
   <AppShell currentPath={area} {health} surface={Surface.PRIVATE}>
-    <SettingsLayout><DownloadClientsPanel clients={screenOverview.clients} queue={screenOverview.queue} /></SettingsLayout>
+    <SettingsLayout
+      ><DownloadClientsPanel clients={screenOverview.clients} issues={screenOverview.issues} queue={screenOverview.queue} /></SettingsLayout
+    >
   </AppShell>
 </Story>
 
@@ -664,14 +707,14 @@
       expect(row).not.toBeNull()
       return within(row as HTMLElement)
     })
-    await waitFor(() => expect(seedboxRow.getByText(credentialsLost)).toBeVisible())
-    await expect(seedboxRow.getByText('Unreachable')).toBeVisible()
+    await expect(await seedboxRow.findByText(credentialsLost)).toBeVisible()
+    await expect(await seedboxRow.findByText('Unreachable')).toBeVisible()
     const nasRow = within(within(panel).getByRole('button', { name: 'Edit NAS' }).closest('li') as HTMLElement)
     await expect(nasRow.getByText('Disabled')).toBeVisible()
   }}
 >
   <AppShell currentPath={area} {health} surface={Surface.PRIVATE}>
-    <SettingsLayout><DownloadClientsPanel clients={screenWide.clients} queue={screenWide.queue} /></SettingsLayout>
+    <SettingsLayout><DownloadClientsPanel clients={screenWide.clients} issues={screenWide.issues} queue={screenWide.queue} /></SettingsLayout>
   </AppShell>
 </Story>
 
@@ -703,7 +746,7 @@
   }}
 >
   <AppShell currentPath={area} {health} surface={Surface.PRIVATE}>
-    <SettingsLayout><DownloadClientsPanel clients={screenNarrow.clients} queue={screenNarrow.queue} /></SettingsLayout>
+    <SettingsLayout><DownloadClientsPanel clients={screenNarrow.clients} issues={screenNarrow.issues} queue={screenNarrow.queue} /></SettingsLayout>
   </AppShell>
 </Story>
 
@@ -723,7 +766,7 @@
   }}
 >
   <AppShell currentPath={area} {health} surface={Surface.PRIVATE}>
-    <SettingsLayout><DownloadClientsPanel clients={screenEmpty.clients} queue={screenEmpty.queue} /></SettingsLayout>
+    <SettingsLayout><DownloadClientsPanel clients={screenEmpty.clients} issues={screenEmpty.issues} queue={screenEmpty.queue} /></SettingsLayout>
   </AppShell>
 </Story>
 
@@ -743,6 +786,6 @@
   }}
 >
   <AppShell currentPath="/settings" {health} surface={Surface.PUBLIC}>
-    <SettingsLayout><DownloadClientsPanel clients={screenHidden.clients} queue={screenHidden.queue} /></SettingsLayout>
+    <SettingsLayout><DownloadClientsPanel clients={screenHidden.clients} issues={screenHidden.issues} queue={screenHidden.queue} /></SettingsLayout>
   </AppShell>
 </Story>

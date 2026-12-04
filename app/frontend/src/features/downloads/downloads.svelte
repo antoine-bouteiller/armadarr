@@ -3,7 +3,6 @@
   import { untrack } from 'svelte'
 
   import Button from '@/components/ui/actions/button/button.svelte'
-  import TextLink from '@/components/ui/actions/text-link/text-link.svelte'
   import Add from '@/components/ui/data-display/icons/add.svelte'
   import Download from '@/components/ui/data-display/icons/download.svelte'
   import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
@@ -15,8 +14,11 @@
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import ActionBar from '@/components/ui/overlays/action-bar/action-bar.svelte'
+  import { observePollerIssues } from '@/features/download-clients/poller-issues.svelte'
+  import IssueDisplay from '@/features/issues/issue-display.svelte'
   import { ConnectionStatus } from '@/gen/armadarr/v1/download_clients_pb'
   import type { DownloadClient, DownloadClientService, DownloadQueueService } from '@/gen/armadarr/v1/download_clients_pb'
+  import type { IssueService } from '@/gen/armadarr/v1/issues_pb'
   import { WatchQueue } from '@/lib/client/watch-queue.svelte'
 
   import AddDialog from './add-dialog.svelte'
@@ -30,13 +32,18 @@
   interface Props {
     downloadClient: Client<typeof DownloadClientService>
     downloadQueue: Client<typeof DownloadQueueService>
+    issues: Client<typeof IssueService>
   }
 
-  const { downloadClient, downloadQueue }: Props = $props()
+  const { downloadClient, downloadQueue, issues }: Props = $props()
 
   const settingsHref = '/settings/download-clients'
 
   const queue = $derived(new WatchQueue(downloadQueue))
+  const reported = observePollerIssues(
+    () => issues,
+    () => queue
+  )
   let clients = $state.raw<DownloadClient[]>()
   let clientsError = $state<string>()
   let selected = $state<string[]>([])
@@ -111,12 +118,7 @@
   })
 
   const enabledClients = $derived(clients?.filter((client) => client.enabled))
-  const unreachable = $derived(
-    (enabledClients ?? []).flatMap((client) => {
-      const state = queue.queues.get(client.id)?.state
-      return state?.status === ConnectionStatus.UNREACHABLE ? [{ client, error: state.error }] : []
-    })
-  )
+  const clientIssues = $derived([...reported().values()].filter((issue) => enabledClients?.some((client) => client.id === issue.scope)))
   const rows = $derived.by(() => {
     const result: DownloadRow[] = []
     for (const client of enabledClients ?? []) {
@@ -249,12 +251,9 @@
   {#if clientsError}
     <Banner><p><b>Could not load the download clients:</b> {clientsError}</p></Banner>
   {/if}
-  {#each unreachable as { client, error } (client.id)}
+  {#each clientIssues as issue (issue.id)}
     <Banner>
-      <p><b>{client.name} is unreachable:</b> {error}</p>
-      <p>
-        Its last known downloads stay in the list, dimmed, and can't be changed until it's back. <TextLink href={settingsHref}>Edit client</TextLink>
-      </p>
+      <IssueDisplay {issue} detail="Its last known downloads stay in the list, dimmed, and can't be changed until it's back." here="/downloads" />
     </Banner>
   {/each}
 
