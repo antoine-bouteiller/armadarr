@@ -40,3 +40,16 @@ sql:
         out: app/backend/internal/core/settings/internal/sqlc
         sql_package: pgx/v5
         omit_unused_structs: true
+  - engine: postgresql
+    schema: app/backend/internal/database/migrations
+    queries: app/backend/internal/core/profiles/queries.sql
+    gen:
+      go:
+        package: sqlc
+        out: app/backend/internal/core/profiles/internal/sqlc
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        omit_unused_structs: true
+        overrides:
+          - db_type: uuid
+            go_type: github.com/google/uuid.UUID
