@@ -3,6 +3,7 @@ package downloadclients
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -242,7 +243,7 @@ func (q *Queue) reconcileIssues(ctx context.Context, id uuid.UUID, issues []task
 	if q.issues == nil {
 		return
 	}
-	if err := q.issues.Reconcile(ctx, id.String(), issues); err != nil {
+	if err := q.issues.Reconcile(ctx, id.String(), issues); err != nil && !errors.Is(err, context.Canceled) {
 		slog.ErrorContext(ctx, "download client issues not reconciled", "client", id, "error", err)
 	}
 }
