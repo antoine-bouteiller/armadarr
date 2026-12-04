@@ -130,9 +130,7 @@
     {:else if hasBadCell}
       Sizes are numbers, or unlimited for preferred and max.
     {:else}
-      MB per minute. Empty fields follow the guide, and unlimited lifts a limit.
-      {#if hasRatio}The ratio sets preferred between min and max.{/if}
-      A quality outside the preset accepts any size.
+      MB per minute. Empty follows the guide.
     {/if}
   </p>
 </Panel>

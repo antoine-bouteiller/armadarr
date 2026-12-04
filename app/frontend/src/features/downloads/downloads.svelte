@@ -261,7 +261,6 @@
     <div class="no-client">
       <EmptyState title={clients?.length === 0 ? 'No download client' : 'No enabled download client'}>
         {#snippet icon()}<Monitor />{/snippet}
-        {clients?.length === 0 ? 'Add qBittorrent in Settings' : 'Enable a client in Settings'} to see and manage its downloads here.
         {#snippet action()}<Button href={settingsHref} variant="primary">Open settings</Button>{/snippet}
       </EmptyState>
     </div>
@@ -270,7 +269,6 @@
       {#snippet empty()}
         <EmptyState title="No downloads">
           {#snippet icon()}<Download />{/snippet}
-          Grabs from your library land here. You can also add a torrent by magnet link or file.
         </EmptyState>
       {/snippet}
     </DownloadTable>

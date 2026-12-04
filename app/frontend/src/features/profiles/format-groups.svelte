@@ -26,9 +26,8 @@
 </script>
 
 <Panel title="Custom formats">
-  <p class="hint">The guide’s groups for the selected profiles. Scores come from the guide.</p>
   {#if groups.length === 0}
-    <p class="none">Add a profile to see the groups the guide offers for it.</p>
+    <p class="none">Add a profile to see its groups.</p>
   {:else}
     <ul>
       {#each groups as group (group.entry?.trashId)}
@@ -94,15 +93,10 @@
 </Panel>
 
 <style>
-  .hint,
   .none {
-    padding: var(--s-3) var(--s-5) 0;
+    padding: var(--s-3) var(--s-5) var(--s-5);
     color: var(--text-muted);
     font: var(--t-footnote);
-  }
-
-  .none {
-    padding-bottom: var(--s-5);
   }
 
   .group:not(:first-child) {

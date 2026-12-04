@@ -127,7 +127,7 @@
   <TextField autocomplete="off" label="Name" bind:value={name} />
   <TextField
     autocomplete="off"
-    hint="The address Armadarr's server reaches, not your browser."
+    hint="As reached from the Armadarr server."
     label="qBittorrent WebUI URL"
     mono
     placeholder="http://localhost:8080"
@@ -145,12 +145,7 @@
       bind:value={password}
     />
   </div>
-  <p class="note">Leave the username empty when qBittorrent skips login for Armadarr's host.</p>
-  <CheckRow
-    description="Armadarr polls an enabled client every 2 s. A disabled client keeps its settings and shows no downloads."
-    title="Enabled"
-    bind:checked={enabled}
-  />
+  <CheckRow title="Enabled" bind:checked={enabled} />
   {#if failure}<p class="failure" role="alert">{failure}</p>{/if}
   {#snippet footer()}
     {#if client !== undefined}
@@ -162,7 +157,7 @@
 </Dialog>
 
 <Dialog bind:open={confirming} closeButton={false} title={client === undefined ? 'Delete client?' : `Delete ${client.name}?`}>
-  <p class="note">Armadarr stops polling it and forgets its settings and password. Torrents and files on the client stay as they are.</p>
+  <p class="note">Torrents and files on the client are kept.</p>
   {#if deleteFailure}<p class="failure" role="alert">{deleteFailure}</p>{/if}
   {#snippet footer()}
     <Button onclick={() => (confirming = false)} variant="ghost">Cancel</Button>

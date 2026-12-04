@@ -112,7 +112,7 @@
     <TextField
       autocomplete="off"
       error={magnetError}
-      hint="One link. HTTP links aren't accepted."
+      hint="One link"
       label="Magnet link"
       mono
       placeholder="magnet:?xt=urn:btih:…"

@@ -122,7 +122,6 @@
   {:else if listed.length === 0}
     <EmptyState title="No download client">
       {#snippet icon()}<Monitor />{/snippet}
-      Armadarr reads downloads from qBittorrent. Add its WebUI address to see and manage the queue.
       {#snippet action()}<Button onclick={() => openDialog()} variant="primary"><Add size="sm" />Add client</Button>{/snippet}
     </EmptyState>
   {:else}

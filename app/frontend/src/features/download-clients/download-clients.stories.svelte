@@ -497,7 +497,7 @@
     await userEvent.click(edit.getByRole('button', { name: 'Delete' }))
 
     const confirm = within(await openedDialog(canvas, 'Delete NAS?'))
-    await expect(confirm.getByText(/Torrents and files on the client stay as they are\./)).toBeVisible()
+    await expect(confirm.getByText(/Torrents and files on the client are kept\./)).toBeVisible()
     await userEvent.click(confirm.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(canvas.queryByRole('dialog', { name: 'Delete NAS?' })).toBeNull())
     await expect(canvas.getByRole('dialog', { name: 'Edit NAS' })).toBeVisible()

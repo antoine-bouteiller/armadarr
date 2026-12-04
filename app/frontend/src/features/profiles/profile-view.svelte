@@ -48,7 +48,6 @@
 </script>
 
 <Dialog bind:open title={name}>
-  <p class="note">Read-only. Every value comes from the TRaSH guide and the selection.</p>
   {#if failure !== undefined}
     <p class="failure" role="alert">{failure}</p>
   {:else if profile === undefined}
@@ -105,11 +104,6 @@
 </Dialog>
 
 <style>
-  .note {
-    color: var(--text-muted);
-    font: var(--t-footnote);
-  }
-
   .loading {
     display: grid;
     gap: var(--s-3);

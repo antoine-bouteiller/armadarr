@@ -96,7 +96,6 @@
   <header class="head">
     <div>
       <h1>Issues</h1>
-      <p>Current problems from background tasks and download clients.</p>
     </div>
     <label class="filter"><Checkbox bind:checked={showDismissed} />Show dismissed</label>
   </header>
@@ -154,11 +153,6 @@
   h1 {
     font: var(--t-title1);
     letter-spacing: var(--t-title1-track);
-  }
-
-  .head p {
-    margin-top: var(--s-1);
-    color: var(--text-muted);
   }
 
   .filter {

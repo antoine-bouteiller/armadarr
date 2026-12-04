@@ -113,7 +113,6 @@
 </script>
 
 <Panel title="Tasks">
-  <p class="hint">One task runs at a time. Manual runs take priority over scheduled runs that haven’t started.</p>
   {#if listFailure !== undefined}
     <div class="notice">
       <Banner>
@@ -174,12 +173,6 @@
 </Panel>
 
 <style>
-  .hint {
-    padding: var(--s-3) var(--s-5) 0;
-    color: var(--text-muted);
-    font: var(--t-footnote);
-  }
-
   .notice {
     display: grid;
     gap: var(--s-3);

@@ -22,7 +22,6 @@
 
 <header class="head">
   <h1>Settings</h1>
-  <p>Changes apply at once, without a restart.</p>
 </header>
 <div class="settings">
   <nav aria-label="Settings" class="menu">
@@ -45,11 +44,6 @@
   h1 {
     font: var(--t-title1);
     letter-spacing: var(--t-title1-track);
-  }
-
-  .head p {
-    margin-top: var(--s-1);
-    color: var(--text-muted);
   }
 
   .settings {

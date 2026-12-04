@@ -36,8 +36,8 @@
 </script>
 
 <Dialog bind:open title="Delete {plural(count, 'torrent')}?">
-  <p class="text">{count === 1 ? 'It is' : 'They are'} removed from the download client. Nothing is blocklisted.</p>
-  <CheckRow bind:checked={deleteFiles} description="Downloaded data is removed from disk. This can't be undone." title="Also delete files" />
+  <p class="text">Nothing is blocklisted.</p>
+  <CheckRow bind:checked={deleteFiles} description="This can't be undone." title="Also delete files" />
   {#if invalid}<ErrorText>{invalid}</ErrorText>{/if}
   {#if error && error !== invalid}<ErrorText>{error}</ErrorText>{/if}
   {#snippet footer()}

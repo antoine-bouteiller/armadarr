@@ -221,9 +221,7 @@
   {:else if guide === undefined}
     <div aria-busy="true" class="notice"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else if guide === 'unavailable'}
-    <EmptyState title="The guide isn’t downloaded yet">
-      Profiles can be chosen once Armadarr has downloaded the TRaSH guide. It retries on its own, or now with Sync now.
-    </EmptyState>
+    <EmptyState title="The guide isn’t downloaded yet">It retries on its own, or use Sync now.</EmptyState>
   {:else if draft !== undefined && synced !== undefined}
     <SegmentedControl
       aria-label="Media kind"
@@ -244,7 +242,6 @@
           <div class="notice">
             <Banner>
               <p><b>Some choices no longer exist in the guide.</b></p>
-              <p>Removing them leaves every other choice as it is. Nothing is saved until you save.</p>
             </Banner>
             <span class="retry"><Button onclick={() => removeObsolete(each, guideKind, current)}>Remove unavailable choices</Button></span>
           </div>
