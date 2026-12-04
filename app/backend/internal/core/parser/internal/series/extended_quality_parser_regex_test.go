@@ -1,0 +1,59 @@
+package series
+
+import (
+	"testing"
+)
+
+func TestParseRealityFromTitle(t *testing.T) {
+	for _, c := range []struct {
+		title   string
+		reality int
+	}{
+		{"Series.Title.S04E05.HDTV.XviD-LOL", 0},
+		{"Series.Title.S04E05.Garnets.or.Gold.REAL.REAL.PROPER.HDTV.x264-W4F", 2},
+		{"Series.Title.S03E17.REAL.PROPER.720p.HDTV.x264-ORENJI-RP", 1},
+		{"Series.Title.S05E09.REAL.PROPER.HDTV.x264-KILLERS", 1},
+		{"Series.Title.S14E01.REAL.PROPER.720p.HDTV.x264-KILLERS", 1},
+		{"Series.Title.s02e06.real.proper.720p.webrip.x264-2hd", 0},
+		{"Series.Title.S21E07.Super.Duper.Real.Proper.HDTV.x264-FTP", 0},
+		{"Series.Title.S21E07.PROPER.HDTV.x264-RiVER-RP", 0},
+		{"Series.Title.S07E11.PROPER.REAL.RERIP.1080p.BluRay.x264-TENEIGHTY", 1},
+		{"[MGS] - Series Title - Episode 02v2 - [D8B6C90D]", 0},
+		{"[Hatsuyuki] Series Title - 07 [v2][848x480][23D8F455].avi", 0},
+		{"[DeadFish] Series Title - 01v3 [720p][AAC]", 0},
+		{"[DeadFish] Series Title - 01v4 [720p][AAC]", 0},
+		{"The Real Housewives of Some Place - S01E01 - Why are we doing this?", 0},
+	} {
+		runFixture(t, "ExtendedQualityParserRegex.should_parse_reality_from_title", c.title, func(f *fixtureCheck) {
+			wantEqual(f, "QualityParser.ParseQuality(title).Revision.Real", parseQuality(f.s, c.title).Revision.Real, c.reality)
+		})
+	}
+}
+
+func TestParseVersionFromTitle(t *testing.T) {
+	for _, c := range []struct {
+		title   string
+		version int
+	}{
+		{"Series.Title.S04E05.HDTV.XviD-LOL", 1},
+		{"Series.Title.S04E05.Garnets.or.Gold.REAL.REAL.PROPER.HDTV.x264-W4F", 2},
+		{"Series.Title.S03E17.REAL.PROPER.720p.HDTV.x264-ORENJI-RP", 2},
+		{"Series.Title.S05E09.REAL.PROPER.HDTV.x264-KILLERS", 2},
+		{"Series.Title.S14E01.REAL.PROPER.720p.HDTV.x264-KILLERS", 2},
+		{"Series.Title.Is.the.New.Black.s02e06.real.proper.720p.webrip.x264-2hd", 2},
+		{"Series.Title.S21E07.Super.Duper.Real.Proper.HDTV.x264-FTP", 2},
+		{"Series.Title.S21E07.PROPER.HDTV.x264-RiVER-RP", 2},
+		{"Series.Title.S07E11.PROPER.REAL.RERIP.1080p.BluRay.x264-TENEIGHTY", 2},
+		{"[MGS] - Series Title - Episode 02v2 - [D8B6C90D]", 2},
+		{"[Hatsuyuki] Series Title - 07 [v2][848x480][23D8F455].avi", 2},
+		{"[DeadFish] Series Title - 01v3 [720p][AAC]", 3},
+		{"[DeadFish]Series Title - 01v4 [720p][AAC]", 4},
+		{"[Vivid-Asenshi] Series Title - 04v2 [266EE983]", 2},
+		{"[Vivid-Asenshi] Series Title - 03v2 [66A05817]", 2},
+		{"[Vivid-Asenshi] Series Title - 02v2 [1F67AB55]", 2},
+	} {
+		runFixture(t, "ExtendedQualityParserRegex.should_parse_version_from_title", c.title, func(f *fixtureCheck) {
+			wantEqual(f, "QualityParser.ParseQuality(title).Revision.Version", parseQuality(f.s, c.title).Revision.Version, c.version)
+		})
+	}
+}

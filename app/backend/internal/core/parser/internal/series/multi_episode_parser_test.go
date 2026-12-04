@@ -1,0 +1,101 @@
+package series
+
+import (
+	"testing"
+)
+
+func TestParseMultipleEpisodes(t *testing.T) {
+	for _, c := range []struct {
+		postTitle string
+		title     string
+		season    int
+		episodes  []int
+	}{
+		{"Series.S03E01-06.DUAL.BDRip.XviD.AC3.-HELLYWOOD", "Series", 3, []int{1, 2, 3, 4, 5, 6}},
+		{"Series.Title.103.104.720p.HDTV.X264-DIMENSION", "Series Title", 1, []int{3, 4}},
+		{"Series.S03E01.S03E02.720p.HDTV.X264-DIMENSION", "Series", 3, []int{1, 2}},
+		{"The Series S01e01 e02 ShoHD On Demand 1080i DD5 1 ALANiS", "The Series", 1, []int{1, 2}},
+		{"Series.Title.2x04.2x05.720p.BluRay-FUTV", "Series Title", 2, []int{4, 5}},
+		{"Series.Title.S07E22E23.720p.HDTV.X264-DIMENSION", "Series Title", 7, []int{22, 23}},
+		{"Series Title - S07E22 - S07E23 - And Lots of Security.. [HDTV-720p].mkv", "Series Title", 7, []int{22, 23}},
+		{"S03E01.S03E02.720p.HDTV.X264-DIMENSION", "", 3, []int{1, 2}},
+		{"2x04x05.720p.BluRay-FUTV", "", 2, []int{4, 5}},
+		{"S02E04E05.720p.BluRay-FUTV", "", 2, []int{4, 5}},
+		{"S02E03-04-05.720p.BluRay-FUTV", "", 2, []int{3, 4, 5}},
+		{"Series.Kings.S02E09-E10.HDTV.x264-ASAP", "Series Kings", 2, []int{9, 10}},
+		{"Series Kings - 2x9-2x10 - Served Code [SDTV] ", "Series Kings", 2, []int{9, 10}},
+		{"Series Kings - 2x09-2x10 - Served Code [SDTV] ", "Series Kings", 2, []int{9, 10}},
+		{"Hell on Series S02E09 E10 HDTV x264 EVOLVE", "Hell on Series", 2, []int{9, 10}},
+		{"Hell.on.Series.S02E09-E10.720p.HDTV.x264-EVOLVE", "Hell on Series", 2, []int{9, 10}},
+		{"Series's Sonarr - 8x01_02 - Free Falling", "Series's Sonarr", 8, []int{1, 2}},
+		{"8x01_02 - Free Falling", "", 8, []int{1, 2}},
+		{"Series.S01E91-E100", "Series", 1, []int{91, 92, 93, 94, 95, 96, 97, 98, 99, 100}},
+		{"Series.S29E161-E165.PDTV.x264-FQM", "Series", 29, []int{161, 162, 163, 164, 165}},
+		{"Shortland.Series.S22E5363-E5366.HDTV.x264-FiHTV", "Shortland Series", 22, []int{5363, 5364, 5365, 5366}},
+		{"the.Series.101.102.hdtv-lol", "the Series", 1, []int{1, 2}},
+		{"Series.10708.hdtv-lol.mp4", "Series", 1, []int{7, 8}},
+		{"Series.10910.hdtv-lol.mp4", "Series", 1, []int{9, 10}},
+		{"E.010910.HDTVx264REPACKLOL.mp4", "E", 1, []int{9, 10}},
+		{"World Series of Sonarr - 2010x15 - 2010x16 - HD TV.mkv", "World Series of Sonarr", 2010, []int{15, 16}},
+		{"The Series US S01E01-E02 720p HDTV x264", "The Series US", 1, []int{1, 2}},
+		{"Series Title Season 01 Episode 05-06 720p", "Series Title", 1, []int{5, 6}},
+		{"The Series And The Code - S42 Ep10718 - Ep10722", "The Series And The Code", 42, []int{10718, 10719, 10720, 10721, 10722}},
+		{"The Series And The Code - S42 Ep10688 - Ep10692", "The Series And The Code", 42, []int{10688, 10689, 10690, 10691, 10692}},
+		{"Series.S01E02E03.1080p.BluRay.x264-DeBTViD", "Series", 1, []int{2, 3}},
+		{"grp-zoos01e11e12-1080p", "grp-zoo", 1, []int{11, 12}},
+		{"grp-zoo-s01e11e12-1080p", "grp-zoo", 1, []int{11, 12}},
+		{"Series Title.S6.E1.E2.Episode Name.1080p.WEB-DL", "Series Title", 6, []int{1, 2}},
+		{"Series Title.S6E1-E2.Episode Name.1080p.WEB-DL", "Series Title", 6, []int{1, 2}},
+		{"Series Title.S6E1-S6E2.Episode Name.1080p.WEB-DL", "Series Title", 6, []int{1, 2}},
+		{"Series Title.S6E1E2.Episode Name.1080p.WEB-DL", "Series Title", 6, []int{1, 2}},
+		{"Series Title.S6E1-E2-E3.Episode Name.1080p.WEB-DL", "Series Title", 6, []int{1, 2, 3}},
+		{"Series Title.S6.E1E3.Episode Name.1080p.WEB-DL", "Series Title", 6, []int{1, 2, 3}},
+		{"Series Title.S6.E1-E2.Episode Name.1080p.WEB-DL", "Series Title", 6, []int{1, 2}},
+		{"Series Title.S6.E1-S6E2.Episode Name.1080p.WEB-DL", "Series Title", 6, []int{1, 2}},
+		{"Series Title.S6.E1E2.Episode Name.1080p.WEB-DL", "Series Title", 6, []int{1, 2}},
+		{"Series Title.S6.E1-E2-E3.Episode Name.1080p.WEB-DL", "Series Title", 6, []int{1, 2, 3}},
+		{"Series.Title.S05E01-E02.720p.5.1Ch.BluRay", "Series Title", 5, []int{1, 2}},
+		{"Series.Title.S05E01-02.720p.5.1Ch.BluRay", "Series Title", 5, []int{1, 2}},
+		{"S01E01-E03 - Episode Title.HDTV-720p", "", 1, []int{1, 2, 3}},
+		{"1x01-x03 - Episode Title.HDTV-720p", "", 1, []int{1, 2, 3}},
+		{"Series.Title.E07-E08.180612.1080p-NEXT", "Series Title", 1, []int{7, 8}},
+		{"Series Title? E11-E12 1080p HDTV AAC H.264-NEXT", "Series Title", 1, []int{11, 12}},
+		{"The Series Title (2010) - [S01E01-02-03] - Episode Title", "The Series Title (2010)", 1, []int{1, 2, 3}},
+		{"[AqusiQ-TorrentS.pl]The.Name.of.the.Series.S01E05-06.PL.2160p-Ralf[shogho]", "The Name of the Series", 1, []int{5, 6}},
+		{"[AgusiQ-TorrentS.pl] The.Name.of.the.Series.S01E05-E06.PL.1080i.Ralf [jans12]", "The Name of the Series", 1, []int{5, 6}},
+		{"The.Name.of.the.Series.S01E05-6.PL.1080p.WEBRip.x264-666", "The Name of the Series", 1, []int{5, 6}},
+		{"Series Title - S15E06-07 - City Sushi HDTV-720p", "Series Title", 15, []int{6, 7}},
+		{"Series Title - S01E01-02-03 - Episode Title HDTV-720p", "Series Title", 1, []int{1, 2, 3}},
+		{"Series Title - [02x01x02] - Episode 1", "Series Title", 2, []int{1, 2}},
+		{"Series Title - [02x01-x02] - Episode 1", "Series Title", 2, []int{1, 2}},
+		{"Series Title - [02x01-02] - Episode 1", "Series Title", 2, []int{1, 2}},
+		{"Series Title (2011) - S01E23-E24 - ...E i nuovi orizzonti [HDTV 360p] [ITA].mkv", "Series Title (2011)", 1, []int{23, 24}},
+		{"The Series Title! - S01E01-02-03", "The Series Title!", 1, []int{1, 2, 3}},
+		{"Series Title! (2013) - S04E44-E45 - Il 200 spettacolare episodio da narcisisti!", "Series Title! (2013)", 4, []int{44, 45}},
+		{"Series Title! (2013) - S04E44-E45 - Il 200 spettacolare episodio da narcisisti! [NetflixHD 720p HEVC] [ITA+ENG].mkv", "Series Title! (2013)", 4, []int{44, 45}},
+		{"13 Series Se.1 afl.2-3-4 [VTM]", "13 Series", 1, []int{2, 3, 4}},
+		{"Series T Se.3 afl.3 en 4", "Series T", 3, []int{3, 4}},
+		{"Series Title (S15E06-08) City Sushi", "Series Title", 15, []int{6, 7, 8}},
+		{"Series Title (S05E06-08 of 24) City Sushi", "Series Title", 5, []int{6, 7, 8}},
+		{"Series Title (S05E06-08_of_24) City Sushi", "Series Title", 5, []int{6, 7, 8}},
+		{"Series Title (S5E6-8.of.24) City Sushi", "Series Title", 5, []int{6, 7, 8}},
+		{"Series Title (S5E6-8.of.XX) City Sushi", "Series Title", 5, []int{6, 7, 8}},
+		{"Босх: Спадок (S2E1-4) / Series: Legacy (S2E1-4) (2023) WEB-DL 1080p Ukr/Eng | sub Eng", "Series: Legacy", 2, []int{1, 2, 3, 4}},
+		{"Босх: Спадок / Series: Legacy / S2E1-4 of 10 (2023) WEB-DL 1080p Ukr/Eng | sub Eng", "Series: Legacy", 2, []int{1, 2, 3, 4}},
+		{"Series Title - S26E96-97-98-99-100 - Episode 5931 + Episode 5932 + Episode 5933 + Episode 5934 + Episode 5935", "Series Title", 26, []int{96, 97, 98, 99, 100}},
+		{"Series falls - Temporada 1 [HDTV][Cap.111_120]", "Series falls", 1, []int{11, 12, 13, 14, 15, 16, 17, 18, 19, 20}},
+		{"Series.S101E01-E02.Some.Title.Name.1080p.WEB-DL.AAC2.0.H.264-Release", "Series", 101, []int{1, 2}},
+		{"Series.2006.S101E01-E02.Some.Title.Name.1080p.WEB-DL.AAC2.0.H.264-Release", "Series 2006", 101, []int{1, 2}},
+		{"[AL] Series.Title.S04E17-28.Part.2.German.DL.DTS.1080p.BluRay.x264-Pudding.GerSub-sama", "Series Title", 4, []int{17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28}},
+		{"[AL] Series.Title.S04E01-16.German.DL.DTS.1080p.BluRay.x264-Pudding.GerSub-sama", "Series Title", 4, []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}},
+	} {
+		runFixture(t, "MultiEpisodeParserFixture.should_parse_multiple_episodes", c.postTitle, func(f *fixtureCheck) {
+			result := fixtureTitle(f, c.postTitle)
+			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.season})
+			wantEquivalent(f, "EpisodeNumbers", result.EpisodeNumbers, c.episodes)
+			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
+			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(f, "FullSeason", result.FullSeason, false)
+		})
+	}
+}

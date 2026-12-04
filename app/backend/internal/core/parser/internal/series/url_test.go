@@ -1,0 +1,61 @@
+package series
+
+import (
+	"testing"
+)
+
+func TestNotParseUrlInName(t *testing.T) {
+	for _, c := range []struct {
+		postTitle string
+		title     string
+	}{
+		{"[www.test.com] - Series.S03E14.720p.HDTV.X264-DIMENSION", "Series"},
+		{"test.net - Series.S03E14.720p.HDTV.X264-DIMENSION", "Series"},
+		{"[www.test-hyphen.com] - Series.S03E14.720p.HDTV.X264-DIMENSION", "Series"},
+		{"www.test123.org - Series.S03E14.720p.HDTV.X264-DIMENSION", "Series"},
+		{"[test.co.uk] - Series.S03E14.720p.HDTV.X264-DIMENSION", "Series"},
+		{"www.test-hyphen.net.au - Series.S03E14.720p.HDTV.X264-DIMENSION", "Series"},
+		{"[www.test123.co.nz] - Series.S03E14.720p.HDTV.X264-DIMENSION", "Series"},
+		{"test-hyphen123.org.au - Series.S03E14.720p.HDTV.X264-DIMENSION", "Series"},
+		{"[www.test123.de] - Mad Series - Season 1 [Bluray720p]", "Mad Series"},
+		{"www.test-hyphen.de - Mad Series - Season 1 [Bluray1080p]", "Mad Series"},
+		{"[test-hyphen123.co.za] - The Daily Series - 2023-05-26", "The Daily Series"},
+		{"www.test123.co.za - The Series Bros. (2006) - S01E01", "The Series Bros. (2006)"},
+		{"[www.test-hyphen.ca] - Series (2011) S01", "Series (2011)"},
+		{"test123.ca - Series Time S02 720p HDTV x264 CRON", "Series Time"},
+		{"[www.test-hyphen123.co.za] - Series Title S01E01", "Series Title"},
+		{"(seriesawake.com) Series Super - 57 [720p] [English Subbed]", "Series Super"},
+	} {
+		runFixture(t, "UrlFixture.should_not_parse_url_in_name", c.postTitle, func(f *fixtureCheck) {
+			result := cleanTitle(f.s, parseSeriesName(f.s, c.postTitle))
+			wantEqual(f, "result", result, cleanTitle(f.s, c.title))
+		})
+	}
+}
+
+func TestNotParseUrlInGroup(t *testing.T) {
+	for _, c := range []struct {
+		title    string
+		expected string
+	}{
+		{"Series.2009.S01E14.English.HDTV.XviD-LOL[www.abb.com]", "LOL"},
+		{"Series 2009 S01E14 English HDTV XviD LOL[www.academy.org]", ""},
+		{"Series Now S05 EXTRAS DVDRip XviD RUNNER[www.aetna.net]", ""},
+		{"Series.Title.S01.EXTRAS.DVDRip.XviD-RUNNER[www.alfaromeo.io]", "RUNNER"},
+		{"2020.Series.2011.12.02.PDTV.XviD-C4TV[rarbg.to]", "C4TV"},
+		{"Series.Title.S01E14.English.HDTV.XviD-LOL[www.abbott.gov]", "LOL"},
+		{"Series 2020 S01E14 English HDTV XviD LOL[www.actor.org]", ""},
+		{"Series Live S05 EXTRAS DVDRip XviD RUNNER[www.agency.net]", ""},
+		{"Series.Title.S02.EXTRAS.DVDRip.XviD-RUNNER[www.airbus.io]", "RUNNER"},
+		{"2021.Series.2012.12.02.PDTV.XviD-C4TV[rarbg.to]", "C4TV"},
+		{"Series.2020.S01E14.English.HDTV.XviD-LOL[www.afl.com]", "LOL"},
+		{"Series 2021 S01E14 English HDTV XviD LOL[www.adult.org]", ""},
+		{"Series Future S05 EXTRAS DVDRip XviD RUNNER[www.allstate.net]", ""},
+		{"Series.Title.S03.EXTRAS.DVDRip.XviD-RUNNER[www.ally.io]", "RUNNER"},
+		{"2022.Series.2013.12.02.PDTV.XviD-C4TV[rarbg.to]", "C4TV"},
+	} {
+		runFixture(t, "UrlFixture.should_not_parse_url_in_group", c.title, func(f *fixtureCheck) {
+			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, c.title), c.expected)
+		})
+	}
+}
