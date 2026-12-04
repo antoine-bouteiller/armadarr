@@ -33,6 +33,8 @@ ICONS = {
     'pause': 'Pause',
     'play': 'Play',
     'radar': 'Radar01',
+    'ranking': 'Ranking',
+    'refresh': 'ArrowReloadHorizontal',
     'search': 'Search01',
     'server': 'Server',
     'sliders': 'SlidersHorizontal',

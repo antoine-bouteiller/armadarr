@@ -271,6 +271,7 @@ th.num { text-align: right; }
 .empty .icon { width: 28px; height: 28px; color: var(--text-faint); }
 .empty b { font: var(--t-title3); }
 .empty p { color: var(--text-muted); max-width: 44ch; }
+.empty .btn .icon { width: 15px; height: 15px; color: inherit; }
 
 .actionbar {
   position: fixed; left: calc(50% + var(--sidebar) / 2); bottom: var(--s-6); z-index: var(--z-actionbar);
@@ -322,6 +323,67 @@ dialog::backdrop { background: var(--scrim); }
 .client-list p { margin-top: 2px; color: var(--text-muted); }
 .client-list .err { font: var(--t-footnote); color: var(--fail); overflow-wrap: anywhere; }
 .dlg-foot .start { margin-right: auto; }
+
+.profiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); padding-bottom: var(--s-12); min-width: 0; }
+.profiles > .seg { justify-self: start; }
+.panel-head .hint { margin-top: 2px; }
+.sync-err { padding: 0 var(--s-5) var(--s-4); font: var(--t-footnote); color: var(--fail); overflow-wrap: anywhere; }
+.profile-list li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--s-3) var(--s-4); padding: var(--s-4) var(--s-5); }
+.profile-list li + li { border-top: 1px solid var(--line); }
+.profile-list .dot { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
+.profile-list .name { font: var(--t-subhead); font-weight: 600; text-align: left; margin-right: var(--s-2); }
+.profile-list .name:not(:disabled):hover { text-decoration: underline; text-underline-offset: 3px; }
+.profile-list .name:disabled { opacity: 1; cursor: default; }
+.profile-list p { margin-top: 2px; font: var(--t-footnote); color: var(--text-muted); }
+.profile-list .ovr { color: var(--accent-text); font-weight: 600; }
+.profile-list .used { font: var(--t-footnote); color: var(--text-muted); white-space: nowrap; }
+.btn.sm.icon-only { width: 30px; }
+.tag.accent { background: var(--accent-soft); color: var(--accent-text); }
+
+.cf-group + .cf-group { border-top: 1px solid var(--line); }
+.cf-head { display: flex; align-items: center; gap: var(--s-3); padding: 0 var(--s-5); }
+.cf-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s-3); padding: var(--s-3) 0; min-height: 56px; text-align: left; }
+.cf-toggle b { font: var(--t-subhead); font-weight: 600; margin-right: var(--s-2); }
+.cf-title { flex: 1; min-width: 0; }
+.cf-title .applies { display: flex; flex-wrap: wrap; gap: var(--s-1); margin-top: 4px; }
+.cf-count { font: var(--t-footnote); white-space: nowrap; }
+.cf-toggle .chev { color: var(--text-faint); transition: transform var(--dur-fast) var(--ease-out); }
+.cf-toggle[aria-expanded='true'] .chev { transform: rotate(90deg); }
+.cf-group.off .cf-toggle b { color: var(--text-muted); }
+.cf-body { padding: 0 var(--s-5) var(--s-4) calc(var(--s-5) + 16px + var(--s-3)); display: grid; gap: var(--s-2); }
+.cf-body label { display: flex; align-items: center; gap: var(--s-2); min-height: 30px; font: var(--t-subhead); font-weight: 400; cursor: pointer; }
+.cf-body label:has(:disabled) { cursor: default; color: var(--text-muted); }
+.cf-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 var(--s-4); }
+.cf-none { padding: var(--s-5); }
+
+.size-tools { display: flex; flex-wrap: wrap; gap: var(--s-4); padding: var(--s-4) var(--s-5); }
+.size-tools .field { width: 220px; }
+.size-wrap { overflow-x: auto; border-top: 1px solid var(--line); }
+.size-table thead th { position: static; }
+.size-table td:first-child { width: 100%; }
+.size-table thead th:first-child, .size-table thead th:last-child { border-radius: 0; }
+.size-table tr.invalid td:first-child { color: var(--fail); }
+.input.cell { height: 32px; width: 104px; text-align: right; }
+.input.cell:disabled { opacity: .6; cursor: not-allowed; }
+.size-hint { padding: var(--s-3) var(--s-5) var(--s-4); }
+
+.pick-list { display: grid; gap: var(--s-1); max-height: 248px; overflow-y: auto; }
+.pick-list .check-row:has(:checked) { background: var(--accent-soft); }
+input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
+#profile-view { width: min(720px, calc(100vw - 32px)); }
+#profile-view .dlg-head > div { flex: 1; }
+.pv-facts { grid-template-columns: repeat(4, 1fr); padding: 0; border-top: 0; }
+.pv-cols { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s-5); }
+.pv-cols h3 { font: var(--t-footnote); color: var(--text-muted); margin-bottom: var(--s-2); }
+.ladder li, .scores li { display: flex; align-items: center; gap: var(--s-2); min-height: 32px; padding: var(--s-1) 0; border-bottom: 1px solid var(--line); font: var(--t-subhead); font-weight: 400; }
+.ladder li .icon { color: var(--ok); }
+.ladder li.no { color: var(--text-faint); }
+.ladder li.no .icon { color: var(--text-faint); }
+.ladder small { font: var(--t-footnote); color: var(--text-faint); }
+.scores { max-height: 360px; overflow-y: auto; }
+.scores li span:first-child { flex: 1; }
+.scores .neg { color: var(--fail); }
+.scores .zero { color: var(--text-faint); }
 
 /* ---------- Phone navigation ---------- */
 .topbar-brand, .tabbar { display: none; }
@@ -396,6 +458,12 @@ dialog::backdrop { background: var(--scrim); }
   .client-list li { grid-template-columns: 32px minmax(0, 1fr) auto; align-items: start; }
   .client-list li > .status { grid-column: 2; grid-row: 2; }
   .client-list li > .btn { grid-column: 3; grid-row: 1; }
+  .profile-list li { grid-template-columns: 32px minmax(0, 1fr) auto auto; align-items: start; }
+  .profile-list li > .used { grid-column: 2; grid-row: 2; }
+  .cf-body { padding-left: var(--s-5); }
+  #profile-view { width: 100%; }
+  .pv-facts { grid-template-columns: repeat(2, 1fr); }
+  .pv-cols { grid-template-columns: 1fr; }
 
   dialog { width: 100%; max-width: none; max-height: 90dvh; margin: auto 0 0; border-radius: var(--r-modal) var(--r-modal) 0 0; padding-bottom: env(safe-area-inset-bottom); }
   dialog[open] { animation: rise var(--dur) var(--ease-out); }
@@ -458,6 +526,8 @@ dialog::backdrop { background: var(--scrim); }
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M4 7C4 5.58579 4 4.87868 4.43934 4.43934C4.87868 4 5.58579 4 7 4C8.41421 4 9.12132 4 9.56066 4.43934C10 4.87868 10 5.58579 10 7V17C10 18.4142 10 19.1213 9.56066 19.5607C9.12132 20 8.41421 20 7 20C5.58579 20 4.87868 20 4.43934 19.5607C4 19.1213 4 18.4142 4 17V7Z"/><path d="M14 7C14 5.58579 14 4.87868 14.4393 4.43934C14.8787 4 15.5858 4 17 4C18.4142 4 19.1213 4 19.5607 4.43934C20 4.87868 20 5.58579 20 7V17C20 18.4142 20 19.1213 19.5607 19.5607C19.1213 20 18.4142 20 17 20C15.5858 20 14.8787 20 14.4393 19.5607C14 19.1213 14 18.4142 14 17V7Z"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M18.8906 12.846C18.5371 14.189 16.8667 15.138 13.5257 17.0361C10.296 18.8709 8.6812 19.7884 7.37983 19.4196C6.8418 19.2671 6.35159 18.9776 5.95624 18.5787C5 17.6139 5 15.7426 5 12C5 8.2574 5 6.3861 5.95624 5.42132C6.35159 5.02245 6.8418 4.73288 7.37983 4.58042C8.6812 4.21165 10.296 5.12907 13.5257 6.96393C16.8667 8.86197 18.5371 9.811 18.8906 11.154C19.0365 11.7084 19.0365 12.2916 18.8906 12.846Z"/></symbol>
   <symbol id="i-radar" viewBox="0 0 24 24"><path d="M16.5962 16.5962C14.0578 19.1346 9.94221 19.1346 7.40381 16.5962C4.8654 14.0578 4.8654 9.94221 7.40381 7.40381C8.92815 5.87946 11.0212 5.27051 13 5.57693"/><path d="M12 12L16.9497 7.05025C17.9829 6.01707 18.4995 5.50048 18.3867 4.75173C18.2739 4.00298 17.7382 3.7198 16.6667 3.15343C15.2736 2.41699 13.6855 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 10.5778 21.7031 9.22492 21.1679 8"/></symbol>
+  <symbol id="i-ranking" viewBox="0 0 24 24"><path d="M3.5 18C3.5 16.5858 3.5 15.8787 3.93934 15.4393C4.37868 15 5.08579 15 6.5 15H7C7.94281 15 8.41421 15 8.70711 15.2929C9 15.5858 9 16.0572 9 17V22H3.5V18Z"/><path d="M15 19C15 18.0572 15 17.5858 15.2929 17.2929C15.5858 17 16.0572 17 17 17H17.5C18.9142 17 19.6213 17 20.0607 17.4393C20.5 17.8787 20.5 18.5858 20.5 20V22H15V19Z"/><path d="M2 22H22"/><path d="M9 16C9 14.5858 9 13.8787 9.43934 13.4393C9.87868 13 10.5858 13 12 13C13.4142 13 14.1213 13 14.5607 13.4393C15 13.8787 15 14.5858 15 16V22H9V16Z"/><path d="M12.6911 2.57767L13.395 3.99715C13.491 4.19475 13.7469 4.38428 13.9629 4.42057L15.2388 4.6343C16.0547 4.77141 16.2467 5.36824 15.6587 5.957L14.6668 6.95709C14.4989 7.12646 14.4069 7.4531 14.4589 7.68699L14.7428 8.925C14.9668 9.90492 14.4509 10.284 13.591 9.77185L12.3951 9.05808C12.1791 8.92903 11.8232 8.92903 11.6032 9.05808L10.4073 9.77185C9.5514 10.284 9.03146 9.90089 9.25543 8.925L9.5394 7.68699C9.5914 7.4531 9.49941 7.12646 9.33143 6.95709L8.33954 5.957C7.7556 5.36824 7.94358 4.77141 8.75949 4.6343L10.0353 4.42057C10.2473 4.38428 10.5033 4.19475 10.5993 3.99715L11.3032 2.57767C11.6872 1.80744 12.3111 1.80744 12.6911 2.57767Z"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20.5 5.5H9.5C5.78672 5.5 3 8.18503 3 12"/><path d="M3.5 18.5H14.5C18.2133 18.5 21 15.815 21 12"/><path d="M18.5 3C18.5 3 21 4.84122 21 5.50002C21 6.15882 18.5 8 18.5 8"/><path d="M5.49998 16C5.49998 16 3.00001 17.8412 3 18.5C2.99999 19.1588 5.5 21 5.5 21"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><path d="M17 17L21 21"/><path d="M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z"/></symbol>
   <symbol id="i-server" viewBox="0 0 24 24"><path d="M1.99219 7.99988C1.99219 6.11426 1.99219 5.17145 2.57797 4.58566C3.16376 3.99988 4.10657 3.99988 5.99219 3.99988H17.9922C19.8778 3.99988 20.8206 3.99988 21.4064 4.58566C21.9922 5.17145 21.9922 6.11426 21.9922 7.99988C21.9922 9.8855 21.9922 10.8283 21.4064 11.4141C20.8206 11.9999 19.8778 11.9999 17.9922 11.9999H5.99219C4.10657 11.9999 3.16376 11.9999 2.57797 11.4141C1.99219 10.8283 1.99219 9.8855 1.99219 7.99988Z" fill-rule="evenodd" clip-rule="evenodd"/><path d="M1.99219 16C1.99219 14.1143 1.99219 13.1714 2.57798 12.5856C3.16378 11.9998 4.10659 11.9999 5.99223 11.9999L17.9922 12C19.8778 12 20.8206 12 21.4064 12.5858C21.9922 13.1716 21.9922 14.1144 21.9922 16C21.9922 17.8857 21.9922 18.8285 21.4064 19.4143C20.8206 20.0001 19.8778 20.0001 17.9922 20.0001H5.99219C4.10657 20.0001 3.16376 20.0001 2.57797 19.4143C1.99219 18.8285 1.99219 17.8857 1.99219 16Z" fill-rule="evenodd" clip-rule="evenodd"/><path d="M6.11719 7.99988H5.99219M6.24219 7.99988C6.24219 8.13795 6.13026 8.24988 5.99219 8.24988C5.85412 8.24988 5.74219 8.13795 5.74219 7.99988C5.74219 7.86181 5.85412 7.74988 5.99219 7.74988C6.13026 7.74988 6.24219 7.86181 6.24219 7.99988Z"/><path d="M6.11719 15.9999H5.99219M6.24219 15.9999C6.24219 16.1379 6.13026 16.2499 5.99219 16.2499C5.85412 16.2499 5.74219 16.1379 5.74219 15.9999C5.74219 15.8618 5.85412 15.7499 5.99219 15.7499C6.13026 15.7499 6.24219 15.8618 6.24219 15.9999Z"/><path d="M10.1172 7.99988H9.99219M10.2422 7.99988C10.2422 8.13795 10.1303 8.24988 9.99219 8.24988C9.85412 8.24988 9.74219 8.13795 9.74219 7.99988C9.74219 7.86181 9.85412 7.74988 9.99219 7.74988C10.1303 7.74988 10.2422 7.86181 10.2422 7.99988Z"/><path d="M10.1172 15.9999H9.99219M10.2422 15.9999C10.2422 16.1379 10.1303 16.2499 9.99219 16.2499C9.85412 16.2499 9.74219 16.1379 9.74219 15.9999C9.74219 15.8618 9.85412 15.7499 9.99219 15.7499C10.1303 15.7499 10.2422 15.8618 10.2422 15.9999Z"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M2.99982 12.0002H10.9998"/><path d="M13.9998 5.00015L20.9998 5.00015"/><path d="M11.9998 19.0002L20.9998 19.0002"/><path d="M2.99982 5.00015H9.99982M9.99982 5.00015V3.00015M9.99982 5.00015V7.00015"/><path d="M2.99982 19.0002H7.99982M7.99982 19.0002V17.0002M7.99982 19.0002V21.0002"/><path d="M14.9998 12.0002L20.9998 12.0002M14.9998 12.0002V10.0002M14.9998 12.0002V14.0002"/></symbol>
@@ -636,12 +706,72 @@ dialog::backdrop { background: var(--scrim); }
       <div class="settings">
         <nav class="subnav" aria-label="Settings">
           <a href="#settings/download-clients"><svg class="icon sm"><use href="#i-server"/></svg>Download clients</a>
+          <a href="#settings/profiles"><svg class="icon sm"><use href="#i-ranking"/></svg>Profiles</a>
+          <a href="#settings/tasks"><svg class="icon sm"><use href="#i-clock"/></svg>Tasks</a>
         </nav>
-        <section class="panel" aria-labelledby="dc-title">
+        <section class="panel" aria-labelledby="dc-title" data-area="download-clients">
           <div class="panel-head"><h2 id="dc-title">Download clients</h2><span class="spacer"></span><button class="btn sm" id="btn-add-client"><svg class="icon sm"><use href="#i-add"/></svg>Add client</button></div>
           <ul class="client-list" id="client-list"></ul>
           <div class="empty" id="clients-empty" hidden><svg class="icon"><use href="#i-server"/></svg><b>No download client</b><p>Armadarr reads downloads from qBittorrent. Add its WebUI address to see and manage the queue.</p><button class="btn primary" data-add-client><svg class="icon sm"><use href="#i-add"/></svg>Add client</button></div>
         </section>
+
+        <div class="profiles" data-area="profiles">
+          <section class="panel" aria-labelledby="sync-title">
+            <div class="panel-head"><h2 id="sync-title">TRaSH guide</h2><span class="status" id="sync-state"></span><span class="spacer"></span><button class="btn sm" data-sync><svg class="icon sm"><use href="#i-refresh"/></svg>Sync now</button></div>
+            <dl class="facts" id="sync-facts" style="border-top:0"></dl>
+            <p class="sync-err" id="sync-err" hidden></p>
+          </section>
+
+          <section class="panel empty" id="guide-missing" hidden>
+            <svg class="icon"><use href="#i-ranking"/></svg><b>The guide isn't downloaded yet</b>
+            <p>Profiles can be chosen once Armadarr has downloaded the TRaSH guide. It retries on its own, or now with Sync now.</p>
+            <button class="btn primary" data-sync><svg class="icon sm"><use href="#i-refresh"/></svg>Sync now</button>
+          </section>
+
+          <div class="profiles" id="profiles-body" style="padding:0">
+            <div class="seg" role="group" aria-label="Media kind" id="kind-tabs">
+              <button data-kind="movie" aria-pressed="true"><svg class="icon sm"><use href="#i-film"/></svg>Movies</button>
+              <button data-kind="series" aria-pressed="false"><svg class="icon sm"><use href="#i-tv"/></svg>Series</button>
+            </div>
+
+            <section class="panel" aria-labelledby="qp-title">
+              <div class="panel-head"><h2 id="qp-title">Quality profiles</h2><span class="spacer"></span><button class="btn sm" id="btn-add-profile"><svg class="icon sm"><use href="#i-add"/></svg>Add profile</button></div>
+              <ul class="profile-list" id="profile-list"></ul>
+              <div class="empty" id="profiles-empty" hidden><svg class="icon"><use href="#i-ranking"/></svg><b id="profiles-empty-title"></b><p id="profiles-empty-text"></p><button class="btn primary" data-add-profile><svg class="icon sm"><use href="#i-add"/></svg>Add profile</button></div>
+            </section>
+
+            <section class="panel" aria-labelledby="cf-title">
+              <div class="panel-head"><div><h2 id="cf-title">Custom formats</h2><p class="hint">The guide's groups for the selected profiles. Scores come from the guide.</p></div></div>
+              <ul class="cf-groups" id="cf-groups"></ul>
+            </section>
+
+            <section class="panel" aria-labelledby="qs-title">
+              <div class="panel-head"><h2 id="qs-title">Quality sizes</h2></div>
+              <div class="size-tools">
+                <label class="field"><span>Preset</span><select class="select" id="size-preset"></select></label>
+                <label class="field"><span>Preferred ratio</span><input class="input" id="size-ratio" inputmode="decimal" placeholder="Off" autocomplete="off" /></label>
+              </div>
+              <div class="size-wrap" id="size-wrap">
+                <table class="size-table">
+                  <thead><tr><th>Quality</th><th class="num">Min</th><th class="num">Preferred</th><th class="num">Max</th></tr></thead>
+                  <tbody id="size-rows"></tbody>
+                </table>
+              </div>
+              <p class="hint size-hint" id="size-hint"></p>
+            </section>
+          </div>
+        </div>
+
+        <section class="panel" aria-labelledby="tasks-title" data-area="tasks">
+          <div class="panel-head"><div><h2 id="tasks-title">Tasks</h2><p class="hint">One task runs at a time. A task you start runs before tasks that are only due.</p></div></div>
+          <ul class="client-list" id="task-list"></ul>
+        </section>
+      </div>
+
+      <div class="actionbar" id="profiles-savebar" role="toolbar" aria-label="Unsaved profile selection" hidden>
+        <span class="count" id="save-text">Unsaved changes</span>
+        <button class="btn sm ghost" id="btn-discard">Discard</button>
+        <button class="btn sm primary" id="btn-save">Save</button>
       </div>
     </main>
 
@@ -709,6 +839,38 @@ dialog::backdrop { background: var(--scrim); }
     <div class="dlg-body"><p class="muted">Armadarr stops polling it and forgets its settings and password. Torrents and files on the client stay as they are.</p></div>
     <div class="dlg-foot"><button class="btn ghost" value="cancel" autofocus>Cancel</button><button class="btn danger" value="delete">Delete</button></div>
   </form>
+</dialog>
+
+<dialog id="profile-dialog" aria-labelledby="pd-title">
+  <form method="dialog" id="profile-form">
+    <div class="dlg-head"><h2 id="pd-title">Add profile</h2><button class="btn ghost icon-only" value="cancel" formnovalidate aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <div class="field" id="pd-pick">
+        <span>TRaSH profile</span>
+        <label class="search" style="margin:0;max-width:none"><svg class="icon sm"><use href="#i-search"/></svg><span class="sr-only">Filter profiles</span><input id="pd-filter" placeholder="Filter profiles" autocomplete="off" /></label>
+        <div class="pick-list" id="pd-list" role="radiogroup" aria-label="TRaSH profile"></div>
+      </div>
+      <div class="two">
+        <label class="field"><span>Minimum score</span><input class="input" id="pd-min" inputmode="numeric" autocomplete="off" /></label>
+        <label class="field"><span>Upgrade until score</span><input class="input" id="pd-cutoff" inputmode="numeric" autocomplete="off" /></label>
+        <label class="field"><span>Minimum upgrade step</span><input class="input" id="pd-step" inputmode="numeric" autocomplete="off" /></label>
+        <label class="field"><span>Upgrades</span><select class="select" id="pd-upgrade"></select></label>
+      </div>
+      <small class="hint" id="pd-hint">Empty fields follow the guide.</small>
+    </div>
+    <div class="dlg-foot"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button type="button" class="btn primary" id="pd-save">Add profile</button></div>
+  </form>
+</dialog>
+
+<dialog id="profile-view" aria-labelledby="pv-title">
+  <div class="dlg-head"><div><h2 id="pv-title"></h2><p class="hint">Read-only. Every value comes from the TRaSH guide and the selection.</p></div><button class="btn ghost icon-only" aria-label="Close" data-close><svg class="icon"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-body">
+    <dl class="facts pv-facts" id="pv-facts"></dl>
+    <div class="pv-cols">
+      <section><h3>Qualities, highest first</h3><ol class="ladder" id="pv-ladder"></ol></section>
+      <section><h3>Custom format scores</h3><ul class="scores" id="pv-scores"></ul></section>
+    </div>
+  </div>
 </dialog>
 
 <nav class="tabbar" aria-label="Main">
@@ -825,7 +987,9 @@ function route() {
   $$('.nav a, .tabbar a, .sheet-nav a').forEach((a) => (a.getAttribute('href') === '#' + section ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
   if ($$('.sheet-nav a').some((a) => a.getAttribute('href') === '#' + section)) $('#tab-more').setAttribute('aria-current', 'page')
   $$('.subnav a').forEach((a) => (a.getAttribute('href') === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
+  $$('[data-area]').forEach((s) => (s.hidden = page !== 'settings/' + s.dataset.area))
   $('#actionbar').hidden = page !== 'downloads' || selected.size === 0
+  renderSavebar()
   if (page === 'downloads' && firstDownloads) {
     firstDownloads = false
     loading = true; renderTable()
@@ -1143,6 +1307,521 @@ $('#delete-client-dialog').addEventListener('close', () => {
   refresh()
 })
 
+/* ---------- Settings: profiles ---------- */
+// Mock guide index and selection; the real screen reads ProfileSyncService (profiles.spec.md [CT-3]).
+const KIND = { movie: { one: 'movie', many: 'movies', limit: { max: 2000, preferred: 1999 } }, series: { one: 'series', many: 'series', limit: { max: 1000, preferred: 995 } } }
+const titles = (k, n) => `${n} ${n === 1 ? KIND[k].one : KIND[k].many}`
+const LADDER = {
+  movie: [['Remux-2160p'], ['Bluray-2160p'], ['WEB 2160p', ['WEBDL-2160p', 'WEBRip-2160p']], ['Remux-1080p'], ['Bluray-1080p'], ['WEB 1080p', ['WEBDL-1080p', 'WEBRip-1080p']], ['HDTV-1080p'], ['Bluray-720p'], ['WEB 720p', ['WEBDL-720p', 'WEBRip-720p']], ['HDTV-720p']],
+  series: [['Bluray-2160p Remux'], ['Bluray-2160p'], ['WEB 2160p', ['WEBDL-2160p', 'WEBRip-2160p']], ['Bluray-1080p Remux'], ['Bluray-1080p'], ['WEB 1080p', ['WEBDL-1080p', 'WEBRip-1080p']], ['HDTV-1080p'], ['Bluray-720p'], ['WEB 720p', ['WEBDL-720p', 'WEBRip-720p']], ['HDTV-720p']],
+}
+const P = (name, desc, allowed, cutoff, formats, o = {}) => ({ name, desc, allowed, cutoff, formats, min: 0, cutoffScore: 10000, step: 1, upgrade: true, ...o })
+const G = (name, isDefault, include, formats) => ({ name, isDefault, include, formats })
+const F = (flag, score, ...names) => names.map((name) => ({ name, flag, score }))
+const TIERS = [['WEB Tier 01', 1700], ['WEB Tier 02', 1650], ['WEB Tier 03', 1600], ['Repack/Proper', 5], ['Repack2', 6], ['Repack3', 7]]
+const UNWANTED = [['BR-DISK', -10000], ['LQ', -10000], ['LQ (Release Title)', -10000], ['3D', -10000], ['x265 (HD)', -10000]]
+const SQP = ['SQP-1 (1080p)', 'SQP-1 WEB (1080p)', 'SQP-1 (2160p)', 'SQP-1 WEB (2160p)']
+const preset = (rows) => rows.map(([q, min, preferred, max]) => ({ q, min, preferred, max }))
+const GUIDE = {
+  movie: {
+    profiles: [
+      P('HD Bluray + WEB', '1080p Bluray encodes, with WEB as a fallback.', ['Bluray-1080p', 'WEB 1080p'], 'Bluray-1080p', [...TIERS, ...UNWANTED]),
+      P('UHD Bluray + WEB', '2160p Bluray encodes with HDR, with WEB as a fallback.', ['Bluray-2160p', 'WEB 2160p'], 'Bluray-2160p', [...TIERS, ...UNWANTED]),
+      P('Remux + WEB 1080p', '1080p remuxes, with WEB as a fallback.', ['Remux-1080p', 'WEB 1080p'], 'Remux-1080p', [...TIERS, ...UNWANTED]),
+      P('Remux + WEB 2160p', '2160p remuxes, with WEB as a fallback.', ['Remux-2160p', 'WEB 2160p'], 'Remux-2160p', [...TIERS, ...UNWANTED]),
+      P('SQP-1 (1080p)', 'Streaming-friendly 1080p Bluray encodes, then WEB.', ['Bluray-1080p', 'WEB 1080p'], 'Bluray-1080p', [...TIERS, ...UNWANTED]),
+      P('SQP-1 WEB (1080p)', 'The best 1080p WEB-DL groups, then 720p.', ['WEB 1080p', 'WEB 720p'], 'WEB 1080p', [...TIERS, ...UNWANTED]),
+      P('SQP-1 (2160p)', 'Streaming-friendly 2160p Bluray encodes, then WEB.', ['Bluray-2160p', 'WEB 2160p'], 'Bluray-2160p', [...TIERS, ...UNWANTED]),
+      P('SQP-1 WEB (2160p)', 'The best 2160p WEB-DL groups, then 1080p.', ['WEB 2160p', 'WEB 1080p'], 'WEB 2160p', [...TIERS, ['DV HDR10+', 1600], ['HDR10+', 1500], ...UNWANTED]),
+      P('Anime', 'Anime release groups ranked by tier, any source.', ['Bluray-1080p', 'WEB 1080p', 'WEB 720p'], 'Bluray-1080p', [['Anime BD Tier 01', 1400], ['Anime Web Tier 01', 600], ...UNWANTED]),
+    ],
+    groups: [
+      G('[Unwanted] Unwanted Formats SQP', false, SQP, [
+        ...F('def', -10000, 'Bad Dual Groups', 'Black and White Editions', 'Extras', 'Generated Dynamic HDR', 'Line/Mic Dubbed', 'No-RlsGroup', 'Sing-Along Versions', 'Upscaled'),
+        ...F('', -10000, '10bit', 'Obfuscated', 'Retags', 'Scene'),
+      ]),
+      G('[Streaming Services] General', true, [...SQP, 'HD Bluray + WEB', 'UHD Bluray + WEB'], [
+        ...F('req', 0, 'AMZN', 'ATVP', 'DSNP', 'NF'), ...F('def', 0, 'HBO', 'HMAX', 'Hulu', 'MAX', 'PCOK', 'PMTP'), ...F('', 0, 'CRiT', 'iT', 'MA', 'STAN'),
+      ]),
+      G('[Movie Versions] Movie Versions', false, [...SQP, 'Remux + WEB 1080p', 'Remux + WEB 2160p'], [
+        ...F('', 25, 'Remaster', '4K Remaster', 'Criterion Collection', 'Masters of Cinema', 'Vinegar Syndrome'), ...F('', 125, 'Special Edition'), ...F('', 800, 'IMAX', 'IMAX Enhanced'),
+      ]),
+      G('[Optional] Miscellaneous', false, ['Remux + WEB 1080p', 'Remux + WEB 2160p'], F('', 0, 'Bad Dual Groups', 'No-RlsGroup')),
+    ],
+    presets: {
+      movie: preset([['HDTV-720p', 17.1, 1999, 2000], ['WEBDL-720p', 12.5, 1999, 2000], ['Bluray-720p', 25.7, 1999, 2000], ['HDTV-1080p', 33.7, 1999, 2000], ['WEBRip-1080p', 12.5, 1999, 2000], ['WEBDL-1080p', 12.5, 1999, 2000], ['Bluray-1080p', 50.8, 1999, 2000], ['Remux-1080p', 102, 1999, 2000], ['WEBDL-2160p', 34.5, 1999, 2000], ['Bluray-2160p', 102, 1999, 2000], ['Remux-2160p', 187.4, 1999, 2000]]),
+      'sqp-streaming': preset([['WEBDL-720p', 8, 25, 60], ['WEBRip-1080p', 15, 40, 120], ['WEBDL-1080p', 15, 40, 120], ['Bluray-1080p', 30, 90, 200], ['WEBRip-2160p', 25, 120, 400], ['WEBDL-2160p', 25, 120, 400]]),
+      'sqp-uhd': preset([['WEBDL-1080p', 15, 1999, 2000], ['Bluray-1080p', 50.8, 1999, 2000], ['WEBDL-2160p', 34.5, 1999, 2000], ['Bluray-2160p', 102, 1999, 2000], ['Remux-2160p', 187.4, 1999, 2000]]),
+    },
+  },
+  series: {
+    profiles: [
+      P('WEB-1080p', '1080p WEB releases from the best groups, then 720p.', ['WEB 1080p', 'WEB 720p'], 'WEB 1080p', [...TIERS, ...UNWANTED]),
+      P('WEB-2160p', '2160p WEB releases with HDR, then 1080p.', ['WEB 2160p', 'WEB 1080p'], 'WEB 2160p', [...TIERS, ['DV HDR10+', 1600], ['HDR10+', 1500], ...UNWANTED]),
+      P('[Anime] Remux-1080p', 'Anime remuxes and Bluray, ranked by group tier.', ['Bluray-1080p Remux', 'Bluray-1080p', 'WEB 1080p'], 'Bluray-1080p Remux', [['Anime BD Tier 01', 1400], ['Anime BD Tier 02', 1300], ['Anime Web Tier 01', 600], ...UNWANTED]),
+    ],
+    groups: [
+      G('[Streaming Services] General', true, ['WEB-1080p', 'WEB-2160p', '[Anime] Remux-1080p'], [
+        ...F('req', 0, 'AMZN', 'ATVP', 'DSNP', 'HMAX', 'NF', 'PCOK', 'PMTP'), ...F('def', 0, 'CRiT', 'Hulu', 'iT', 'MAX'), ...F('', 0, 'SHO', 'STAN', 'VDL'),
+      ]),
+      G('[Streaming Services] HD/UHD boost', false, ['WEB-1080p', 'WEB-2160p'], F('', 75, 'HD Streaming Boost', 'UHD Streaming Boost')),
+      G('[Unwanted] Unwanted Formats', false, ['WEB-1080p', 'WEB-2160p'], [
+        ...F('def', -10000, 'AV1', 'Bad Dual Groups', 'BR-DISK (BTN)', 'Extras', 'Upscaled'), ...F('', -10000, 'No-RlsGroup', 'Obfuscated', 'Retags', 'Scene'),
+      ]),
+      G('[Optional] Season Packs', false, ['WEB-1080p', 'WEB-2160p'], F('def', 10, 'Season Pack')),
+      G('[Anime] Optional', false, ['[Anime] Remux-1080p'], [...F('', 101, 'Uncensored'), ...F('', -51, 'v0'), ...F('', 0, '10bit', 'Anime Dual Audio'), ...F('', -10000, 'Dubs Only')]),
+    ],
+    presets: {
+      series: preset([['HDTV-720p', 10, 995, 1000], ['WEBRip-720p', 10, 995, 1000], ['WEBDL-720p', 10, 995, 1000], ['Bluray-720p', 17.1, 995, 1000], ['HDTV-1080p', 15, 995, 1000], ['WEBRip-1080p', 15, 995, 1000], ['WEBDL-1080p', 15, 1000, 1000], ['Bluray-1080p', 50.4, 995, 1000], ['Bluray-1080p Remux', 69.1, 995, 1000], ['WEBDL-2160p', 25, 995, 1000], ['Bluray-2160p', 94.6, 995, 1000]]),
+      anime: preset([['HDTV-720p', 5, 995, 1000], ['WEBDL-720p', 5, 995, 1000], ['Bluray-720p', 8, 995, 1000], ['WEBDL-1080p', 8, 995, 1000], ['Bluray-1080p', 15, 995, 1000], ['Bluray-1080p Remux', 25, 995, 1000]]),
+    },
+  },
+}
+const USED = { movie: { 'SQP-1 WEB (1080p)': 398 }, series: { 'WEB-1080p': 51, '[Anime] Remux-1080p': 7 } }
+const entry = (id, o = {}) => ({ id, select: [], exclude: [], select_all: false, ...o })
+// The selection of hosts/plex-server/media/arr/recyclarr.nix, plus an unused 2160p movie profile.
+let saved = {
+  movie: {
+    profiles: [{ id: 'SQP-1 WEB (1080p)', min_format_score: 10 }, { id: 'SQP-1 WEB (2160p)' }],
+    skip: [],
+    add: [entry('[Unwanted] Unwanted Formats SQP')],
+    sizes: { type: 'sqp-streaming', ratio: '', q: { 'WEBDL-1080p': { min: '12.5', preferred: '25', max: '60' }, 'WEBRip-1080p': { min: '12.5', preferred: '25', max: '60' }, 'Bluray-1080p': { min: '25.2', preferred: '50.4', max: '80' } } },
+  },
+  series: {
+    profiles: [{ id: 'WEB-1080p' }, { id: '[Anime] Remux-1080p' }],
+    skip: [],
+    add: [entry('[Streaming Services] HD/UHD boost', { select: ['HD Streaming Boost', 'UHD Streaming Boost'] }), entry('[Unwanted] Unwanted Formats'), entry('[Optional] Season Packs')],
+    sizes: { type: 'series', ratio: '0.5', q: {} },
+  },
+}
+let draft = structuredClone(saved)
+// What the last sync applied: the profiles the database holds.
+let applied = structuredClone(saved)
+let kind = 'movie'
+const openGroups = new Set()
+
+// Compares selections regardless of the order of groups and format names.
+const canon = (v) => JSON.stringify(v, (k, x) => {
+  if (Array.isArray(x)) return k === 'profiles' ? x : [...x].sort((a, b) => String(a.id ?? a).localeCompare(String(b.id ?? b)))
+  if (x && typeof x === 'object') return Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b)))
+  return x
+})
+const changedKinds = () => Object.keys(KIND).filter((k) => canon(draft[k]) !== canon(saved[k]))
+const profileOf = (k, id) => GUIDE[k].profiles.find((p) => p.name === id)
+const selects = (s, name) => s.profiles.some((e) => e.id === name)
+const groupsFor = (k, s) => GUIDE[k].groups.filter((g) => g.include.some((p) => selects(s, p)))
+const entryOf = (s, g) => s.add.find((a) => a.id === g.name)
+const groupOn = (s, g) => (g.isDefault ? !s.skip.includes(g.name) : !!entryOf(s, g))
+// profiles.spec.md [KD-3]: required always, default unless excluded, others only when selected.
+function synced(s, g, f) {
+  if (!groupOn(s, g)) return false
+  if (f.flag === 'req') return true
+  const e = entryOf(s, g)
+  if (e?.exclude.includes(f.name)) return false
+  return f.flag === 'def' || (!!e && (e.select_all || e.select.includes(f.name)))
+}
+
+/* ---------- Task manager: one run at a time, requested runs first (tasks.spec.md [KD-3], [KD-4]) ---------- */
+// Last runs and the guide index are stored, so a restart keeps them. This mock starts as a fresh install whose first guide download failed.
+const HOUR = 3600000
+function until(ms) {
+  const m = Math.max(1, Math.ceil(ms / 60000))
+  if (m < 60) return m + ' min'
+  return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '')
+}
+function took(ms) { const s = Math.round(ms / 1000); return s < 60 ? s + ' s' : Math.round(s / 60) + ' min' }
+const guide = { ready: false, commit: '' }
+const TASKS = [
+  { name: 'profiles.sync', label: 'TRaSH guide sync', every: 24, backoff: (n) => Math.min(24, 2 ** (n - 1)), ms: 1800,
+    last: { at: Date.now() - 3 * 60000, took: 4000, failures: 1, failure: { reason: 'guide_unavailable', subject: 'guide', message: 'GET https://codeload.github.com/TRaSH-Guides/Guides/tar.gz/refs/heads/master: 503 Service Unavailable' } },
+    run() { guide.ready = true; guide.commit = hash('guide' + Date.now()); applied = structuredClone(saved); renderSelection() } },
+  { name: 'library.scan', label: 'Library scan', every: 12, ms: 4000, last: { at: Date.now() - 3 * HOUR - 17 * 60000, took: 252000, failures: 0 } },
+  { name: 'library.refresh', label: 'Metadata refresh', every: 24, ms: 3000, last: { at: Date.now() - 20 * HOUR, took: 95000, failures: 0 } },
+]
+let current = null
+const nextAt = (t) => t.last.at + (t.last.failures ? t.backoff(t.last.failures) : t.every) * HOUR
+function pump() {
+  if (!current) {
+    const due = TASKS.filter((t) => t.requested || nextAt(t) <= Date.now())
+    const t = due.find((x) => x.requested) ?? due.sort((a, b) => nextAt(a) - nextAt(b))[0]
+    if (t) {
+      current = t
+      t.requested = false
+      const start = Date.now()
+      setTimeout(() => {
+        t.run?.()
+        t.last = { at: Date.now(), took: Date.now() - start, failures: 0, failure: null }
+        current = null
+        // Requests during a run add exactly one more.
+        if (t.queued) { t.queued = false; t.requested = true }
+        pump()
+      }, t.ms)
+    }
+  }
+  renderSync()
+  renderTasks()
+}
+function request(t) {
+  if (current === t) t.queued = true
+  else t.requested = true
+  pump()
+}
+function requestWithToast(t) {
+  if (current === t) toast(t.queued ? `${t.label}: one more run is already queued` : `${t.label}: queued one more run after this one`)
+  else if (current) toast(`${t.label} runs once ${current.label} finishes`)
+  request(t)
+}
+
+/* Settings: tasks */
+function renderTasks() {
+  $('#task-list').innerHTML = TASKS.map((t) => {
+    const failed = t.last.failures > 0
+    const [label, tone] = current === t ? [t.queued ? 'Running · 1 more queued' : 'Running', 'st-downloading'] : t.requested ? ['Waiting', 'st-queued'] : failed ? ['Failed', 'st-failed'] : ['Succeeded', 'st-completed']
+    const last = `Last run ${ago(Math.round((Date.now() - t.last.at) / 60000))}, took ${took(t.last.took)}${failed ? ` · ${plural(t.last.failures, 'failure')} in a row` : ''}`
+    const next = current === t ? 'running now' : t.requested ? `waits for ${current.label}` : 'next in ' + until(nextAt(t) - Date.now())
+    const err = failed ? `<p class="err">${t.last.failure.message} <a class="link" href="#issues">Open issue</a></p>` : ''
+    return `<li class="${tone}"><span class="dot"><svg class="icon sm"><use href="#i-clock"/></svg></span><div><b>${t.label}</b><span class="tag mono">${t.name}</span><p>${last} · ${next}</p>${err}</div><span class="status ${tone}">${label}</span><button class="btn sm" data-run="${t.name}" ${t.queued || t.requested ? 'disabled' : ''}>Run now</button></li>`
+  }).join('')
+}
+$('#task-list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-run]')
+  if (b) requestWithToast(TASKS.find((t) => t.name === b.dataset.run))
+})
+
+/* Profiles: the guide sync is the job profiles.sync (profiles.spec.md [KD-9], [KD-10]) */
+const syncJob = TASKS[0]
+function renderSync() {
+  const t = syncJob
+  const failed = t.last.failures > 0
+  const [label, tone] = current === t ? [t.queued ? 'Syncing · 1 more queued' : 'Syncing', 'st-downloading'] : t.requested ? [`Waiting for ${current.label}`, 'st-queued'] : failed ? ['Download failed', 'st-failed'] : ['Synced', 'st-completed']
+  $('#sync-state').className = 'status ' + tone
+  $('#sync-state').textContent = label
+  const when = ago(Math.round((Date.now() - t.last.at) / 60000))
+  $('#sync-facts').innerHTML = `
+    <div><dt>Last sync</dt><dd>${failed ? 'Failed ' + when : when}</dd></div>
+    <div><dt>Guide commit</dt><dd>${guide.commit ? `<a class="link mono" href="https://github.com/TRaSH-Guides/Guides/commit/${guide.commit}" target="_blank" rel="noreferrer">${guide.commit.slice(0, 7)}</a>` : '<span class="faint">None yet</span>'}</dd></div>
+    <div><dt>Next sync</dt><dd>${current === t ? 'Running' : t.requested ? 'Waiting' : 'In ' + until(nextAt(t) - Date.now())}</dd></div>`
+  $('#sync-err').hidden = !failed
+  $('#sync-err').textContent = t.last.failure?.message ?? ''
+  $('#guide-missing').hidden = guide.ready
+  $('#profiles-body').hidden = !guide.ready
+}
+function syncNow(quiet = false) { quiet ? request(syncJob) : requestWithToast(syncJob) }
+$$('[data-sync]').forEach((b) => b.addEventListener('click', () => syncNow()))
+
+/* Selected profiles */
+function renderProfileList() {
+  const s = draft[kind]
+  $('#profile-list').innerHTML = s.profiles.map((e, i) => {
+    const p = profileOf(kind, e.id)
+    const n = USED[kind][e.id] ?? 0
+    const isSynced = selects(applied[kind], e.id)
+    const field = (label, o, g) => (o === undefined ? `${label} ${g}` : `<b class="ovr" title="The guide says ${g}">${label} ${o}</b>`)
+    const up = (v) => (v ? 'upgrades on' : 'upgrades off')
+    const meta = [
+      field('Minimum score', e.min_format_score, p.min),
+      field('upgrade until', e.cutoff_format_score, p.cutoffScore),
+      field('step', e.min_upgrade_format_score, p.step),
+      e.upgrade_allowed === undefined ? up(p.upgrade) : `<b class="ovr" title="The guide says ${up(p.upgrade)}">${up(e.upgrade_allowed)}</b>`,
+    ].join(' · ')
+    const why = `Used by ${titles(kind, n)}. Move them to another profile first.`
+    return `<li>
+      <span class="dot"><svg class="icon sm"><use href="#i-ranking"/></svg></span>
+      <div><button class="name" data-view="${i}" ${isSynced ? '' : 'disabled'}>${p.name}</button>${isSynced ? '' : '<span class="tag">Not synced yet</span>'}<p>${meta}</p></div>
+      <span class="used">${n ? 'Used by ' + titles(kind, n) : 'Not used'}</span>
+      <button class="btn sm" data-edit-profile="${i}">Edit</button>
+      <button class="btn sm ghost icon-only" data-remove="${i}" ${n ? 'disabled' : ''} title="${n ? why : 'Remove'}" aria-label="Remove ${p.name}${n ? '. ' + why : ''}"><svg class="icon sm"><use href="#i-trash"/></svg></button>
+    </li>`
+  }).join('')
+  $('#profile-list').hidden = !s.profiles.length
+  $('#profiles-empty').hidden = !!s.profiles.length
+  $('#profiles-empty-title').textContent = `No profile for ${KIND[kind].many}`
+  $('#profiles-empty-text').textContent = `${KIND[kind].many[0].toUpperCase() + KIND[kind].many.slice(1)} can be added to the library once a profile is synced.`
+}
+$('#profile-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return
+  if (b.dataset.view) openView(+b.dataset.view)
+  if (b.dataset.editProfile) openProfileDialog(+b.dataset.editProfile)
+  if (b.dataset.remove) {
+    const s = draft[kind]
+    s.profiles.splice(+b.dataset.remove, 1)
+    // An added group that applies to no selected profile would be refused (profiles.spec.md [CT-2]).
+    const live = groupsFor(kind, s).map((g) => g.name)
+    s.add = s.add.filter((a) => live.includes(a.id))
+    s.skip = s.skip.filter((n) => live.includes(n))
+    renderSelection()
+  }
+})
+
+/* Add or edit a profile */
+let pdEditing = null
+let pdPick = null
+const SCORE = /^-?\d+$/
+const pdFields = { min: ['#pd-min', 'min_format_score'], cutoffScore: ['#pd-cutoff', 'cutoff_format_score'], step: ['#pd-step', 'min_upgrade_format_score'] }
+function renderPick() {
+  const q = $('#pd-filter').value.toLowerCase()
+  const free = GUIDE[kind].profiles.filter((p) => !selects(draft[kind], p.name) && (p.name + p.desc).toLowerCase().includes(q))
+  $('#pd-list').innerHTML = free.length
+    ? free.map((p) => `<label class="check-row"><input type="radio" name="pd-profile" value="${p.name}" ${p.name === pdPick ? 'checked' : ''} /><span><b>${p.name}</b><span>${p.desc}</span></span></label>`).join('')
+    : `<p class="hint">${q ? 'No guide profile matches.' : `Every guide profile for ${KIND[kind].many} is selected.`}</p>`
+}
+function pdPlaceholders() {
+  const p = pdPick && profileOf(kind, pdPick)
+  for (const [key, [el]] of Object.entries(pdFields)) $(el).placeholder = p ? `Guide: ${p[key]}` : ''
+  const current = $('#pd-upgrade').value
+  $('#pd-upgrade').innerHTML = `<option value="">${p ? `Guide: ${p.upgrade ? 'on' : 'off'}` : 'Guide'}</option><option value="true">On</option><option value="false">Off</option>`
+  $('#pd-upgrade').value = current
+}
+function validatePd() {
+  let ok = !!pdPick
+  for (const [el] of Object.values(pdFields)) {
+    const v = $(el).value.trim()
+    const bad = v !== '' && !SCORE.test(v)
+    $(el).setAttribute('aria-invalid', String(bad))
+    ok &&= !bad
+  }
+  $('#pd-hint').textContent = $$('#profile-form [aria-invalid="true"]').length ? 'Scores are whole numbers, and may be negative.' : 'Empty fields follow the guide.'
+  $('#pd-hint').classList.toggle('error', $('#pd-hint').textContent.startsWith('Scores'))
+  $('#pd-save').disabled = !ok
+}
+function openProfileDialog(i = null) {
+  pdEditing = i
+  const e = i === null ? {} : draft[kind].profiles[i]
+  pdPick = e.id ?? null
+  $('#profile-form').reset()
+  $('#pd-title').textContent = i === null ? 'Add profile' : `Edit ${e.id}`
+  $('#pd-pick').hidden = i !== null
+  $('#pd-save').textContent = i === null ? 'Add profile' : 'Done'
+  renderPick()
+  pdPlaceholders()
+  for (const [el, key] of Object.values(pdFields)) $(el).value = e[key] ?? ''
+  $('#pd-upgrade').value = e.upgrade_allowed === undefined ? '' : String(e.upgrade_allowed)
+  validatePd()
+  $('#profile-dialog').showModal()
+}
+$('#pd-filter').addEventListener('input', renderPick)
+$('#pd-list').addEventListener('change', (e) => { pdPick = e.target.value; pdPlaceholders(); validatePd() })
+$('#profile-form').addEventListener('input', (e) => { if (e.target !== $('#pd-filter')) validatePd() })
+$('#pd-save').addEventListener('click', () => {
+  const e = { id: pdPick }
+  for (const [el, key] of Object.values(pdFields)) if ($(el).value.trim() !== '') e[key] = Number($(el).value.trim())
+  if ($('#pd-upgrade').value) e.upgrade_allowed = $('#pd-upgrade').value === 'true'
+  const s = draft[kind]
+  pdEditing === null ? s.profiles.push(e) : (s.profiles[pdEditing] = e)
+  $('#profile-dialog').close()
+  renderSelection()
+})
+$('#btn-add-profile').addEventListener('click', () => openProfileDialog())
+$('#profiles-empty').addEventListener('click', (e) => { if (e.target.closest('[data-add-profile]')) openProfileDialog() })
+
+/* Read-only view of a synced profile */
+function openView(i) {
+  const id = draft[kind].profiles[i].id
+  const s = applied[kind]
+  const e = s.profiles.find((x) => x.id === id)
+  const p = profileOf(kind, id)
+  $('#pv-title').textContent = p.name
+  const val = (o, g) => o ?? g
+  $('#pv-facts').innerHTML = [
+    ['Minimum score', val(e.min_format_score, p.min)], ['Upgrade until', val(e.cutoff_format_score, p.cutoffScore)],
+    ['Upgrade step', val(e.min_upgrade_format_score, p.step)], ['Upgrades', val(e.upgrade_allowed, p.upgrade) ? 'On' : 'Off'],
+  ].map(([dt, dd]) => `<div><dt>${dt}</dt><dd>${dd}</dd></div>`).join('')
+  $('#pv-ladder').innerHTML = LADDER[kind].map(([name, members]) => {
+    const ok = p.allowed.includes(name)
+    return `<li class="${ok ? '' : 'no'}"><svg class="icon sm"><use href="#i-${ok ? 'check' : 'x'}"/></svg><span class="sr-only">${ok ? 'Allowed' : 'Not allowed'}</span><span>${name}${members ? ` <small>${members.join(' · ')}</small>` : ''}</span>${name === p.cutoff ? '<span class="tag accent">Cutoff</span>' : ''}</li>`
+  }).join('')
+  const scores = new Map(p.formats)
+  for (const g of groupsFor(kind, s)) if (g.include.includes(id)) for (const f of g.formats) if (synced(s, g, f)) scores.set(f.name, f.score)
+  $('#pv-scores').innerHTML = [...scores].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([name, score]) => `<li><span>${name}</span><span class="${score < 0 ? 'neg' : score === 0 ? 'zero' : ''}">${score > 0 ? '+' : ''}${score}</span></li>`).join('')
+  $('#profile-view').showModal()
+}
+$('#profile-view').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget || e.target.closest('[data-close]')) $('#profile-view').close()
+})
+
+/* Custom-format groups */
+function setGroup(g, on) {
+  const s = draft[kind]
+  s.skip = s.skip.filter((n) => n !== g.name)
+  s.add = s.add.filter((a) => a.id !== g.name)
+  if (g.isDefault && !on) s.skip.push(g.name)
+  if (!g.isDefault && on) s.add.push(entry(g.name))
+}
+function ensureEntry(g) {
+  const s = draft[kind]
+  let e = entryOf(s, g)
+  if (!e) s.add.push((e = entry(g.name)))
+  return e
+}
+// A default group needs an `add` entry only to change which formats it syncs.
+function tidy(g) {
+  const s = draft[kind]
+  const e = entryOf(s, g)
+  if (g.isDefault && e && !e.select.length && !e.exclude.length && !e.select_all) s.add = s.add.filter((a) => a !== e)
+}
+function setFormat(g, f, on) {
+  const e = ensureEntry(g)
+  e.select = e.select.filter((n) => n !== f.name)
+  e.exclude = e.exclude.filter((n) => n !== f.name)
+  if (on && f.flag !== 'def' && !e.select_all) e.select.push(f.name)
+  if (!on && (f.flag === 'def' || e.select_all)) e.exclude.push(f.name)
+  tidy(g)
+}
+function setAll(g, on) {
+  const e = ensureEntry(g)
+  e.select_all = on
+  e.select = []
+  if (!on) e.exclude = e.exclude.filter((n) => g.formats.find((f) => f.name === n).flag === 'def')
+  tidy(g)
+}
+function renderGroups() {
+  const s = draft[kind]
+  const gs = groupsFor(kind, s)
+  $('#cf-groups').innerHTML = gs.length ? gs.map((g) => {
+    const i = GUIDE[kind].groups.indexOf(g)
+    const on = groupOn(s, g)
+    const e = entryOf(s, g)
+    const n = g.formats.filter((f) => synced(s, g, f)).length
+    const open = openGroups.has(kind + i)
+    const applies = g.include.filter((p) => selects(s, p)).map((p) => `<span class="tag">${p}</span>`).join('')
+    const count = on ? `${n} of ${plural(g.formats.length, 'format')}` : g.isDefault ? 'Skipped' : 'Off'
+    return `<li class="cf-group ${on ? '' : 'off'}" data-g="${i}">
+      <div class="cf-head">
+        <input type="checkbox" data-group ${on ? 'checked' : ''} aria-label="Sync ${g.name}" />
+        <button class="cf-toggle" aria-expanded="${open}" aria-controls="cf-body-${i}">
+          <span class="cf-title"><b>${g.name}</b>${g.isDefault ? '<span class="tag accent">On by default</span>' : ''}<span class="applies">${applies}</span></span>
+          <span class="muted cf-count">${count}</span>
+          <svg class="icon sm chev"><use href="#i-chevron"/></svg>
+        </button>
+      </div>
+      <div class="cf-body" id="cf-body-${i}" ${open ? '' : 'hidden'}>
+        <label><input type="checkbox" data-all ${e?.select_all ? 'checked' : ''} ${on ? '' : 'disabled'} />All formats, including those the guide adds later</label>
+        <ul class="cf-list">${g.formats.map((f, j) => `<li><label><input type="checkbox" data-f="${j}" ${synced(s, g, f) ? 'checked' : ''} ${!on || f.flag === 'req' ? 'disabled' : ''} />${f.name}${f.flag === 'req' ? '<span class="tag">Required</span>' : ''}</label></li>`).join('')}</ul>
+      </div>
+    </li>`
+  }).join('') : '<li class="cf-none muted">Add a profile to see the groups the guide offers for it.</li>'
+}
+function groupEvent(e, apply) {
+  const li = e.target.closest('[data-g]'); if (!li) return
+  const g = GUIDE[kind].groups[+li.dataset.g]
+  const focus = `[data-g="${li.dataset.g}"] ${e.target.matches('[data-f]') ? `[data-f="${e.target.dataset.f}"]` : e.target.matches('[data-all]') ? '[data-all]' : e.target.matches('[data-group]') ? '[data-group]' : '.cf-toggle'}`
+  apply(g, li)
+  renderGroups()
+  renderSavebar()
+  $(focus)?.focus()
+}
+$('#cf-groups').addEventListener('change', (e) => groupEvent(e, (g) => {
+  if (e.target.matches('[data-group]')) setGroup(g, e.target.checked)
+  else if (e.target.matches('[data-all]')) setAll(g, e.target.checked)
+  else setFormat(g, g.formats[+e.target.dataset.f], e.target.checked)
+}))
+$('#cf-groups').addEventListener('click', (e) => {
+  if (!e.target.closest('.cf-toggle')) return
+  groupEvent(e, (g, li) => { const key = kind + li.dataset.g; openGroups.has(key) ? openGroups.delete(key) : openGroups.add(key) })
+})
+
+/* Quality sizes, within the media kind's limits (profiles.spec.md [KD-13], [CT-2]) */
+const NUM = /^\d+(\.\d+)?$/
+const ratioOf = (sz) => (sz.ratio.trim() === '' ? null : NUM.test(sz.ratio.trim()) && +sz.ratio <= 1 ? +sz.ratio : NaN)
+function sizeRows(k) {
+  const sz = draft[k].sizes
+  const lim = KIND[k].limit
+  const ratio = ratioOf(sz)
+  return (GUIDE[k].presets[sz.type] ?? []).map((g) => {
+    const o = sz.q[g.q] ?? {}
+    // null is unlimited; NaN is input that is neither a number nor `unlimited`.
+    const val = (field, cap) => {
+      const s = (o[field] ?? '').trim()
+      if (s === '') return g[field] >= cap ? null : g[field]
+      if (field !== 'min' && /^unlimited$/i.test(s)) return null
+      if (!NUM.test(s)) return NaN
+      return +s >= cap ? null : +s
+    }
+    const min = val('min', Infinity)
+    const max = val('max', lim.max)
+    let preferred = val('preferred', lim.preferred)
+    if (ratio !== null && !isNaN(ratio)) {
+      preferred = Math.round((min + (Math.min(max ?? lim.preferred, lim.preferred) - min) * ratio) * 10) / 10
+      if (preferred >= lim.preferred) preferred = null
+    }
+    const up = (v) => (v === null ? Infinity : v)
+    const ok = ![min, preferred, max].some((v) => Number.isNaN(v)) && min <= up(preferred) && up(preferred) <= up(max)
+    return { ...g, min, preferred, max, ok }
+  })
+}
+const sizesValid = (k) => !Number.isNaN(ratioOf(draft[k].sizes)) && sizeRows(k).every((r) => r.ok)
+const show = (v) => (v === null ? 'Unlimited' : String(v))
+function renderSizes() {
+  const sz = draft[kind].sizes
+  $('#size-preset').innerHTML = `<option value="">None</option>` + Object.keys(GUIDE[kind].presets).map((t) => `<option ${t === sz.type ? 'selected' : ''}>${t}</option>`).join('')
+  $('#size-ratio').value = sz.ratio
+  $('#size-rows').innerHTML = (GUIDE[kind].presets[sz.type] ?? []).map((g) => {
+    const o = sz.q[g.q] ?? {}
+    const cell = (f) => `<td class="num"><input class="input cell" data-q="${g.q}" data-f="${f}" value="${o[f] ?? ''}" placeholder="${show(g[f] >= (KIND[kind].limit[f] ?? Infinity) ? null : g[f])}" inputmode="decimal" autocomplete="off" aria-label="${g.q} ${f}" /></td>`
+    return `<tr data-q="${g.q}"><td>${g.q}</td>${cell('min')}${cell('preferred')}${cell('max')}</tr>`
+  }).join('')
+  updateSizes()
+}
+function updateSizes() {
+  const sz = draft[kind].sizes
+  const ratio = ratioOf(sz)
+  const rows = sizeRows(kind)
+  $('#size-wrap').hidden = !sz.type
+  $('#size-ratio').disabled = !sz.type
+  $('#size-ratio').setAttribute('aria-invalid', String(Number.isNaN(ratio)))
+  for (const r of rows) {
+    const tr = $(`#size-rows tr[data-q="${r.q}"]`)
+    tr.classList.toggle('invalid', !r.ok)
+    const pref = $('[data-f="preferred"]', tr)
+    // A ratio sets every preferred size, overridden or not.
+    pref.disabled = ratio !== null && !isNaN(ratio)
+    pref.value = pref.disabled ? show(r.preferred) : (sz.q[r.q]?.preferred ?? '')
+  }
+  const bad = rows.filter((r) => !r.ok).map((r) => r.q)
+  const hint = $('#size-hint')
+  hint.classList.toggle('error', Number.isNaN(ratio) || bad.length > 0)
+  hint.textContent = !sz.type
+    ? `No preset: every quality accepts any size.`
+    : Number.isNaN(ratio) ? 'The preferred ratio is a number from 0 to 1.'
+    : bad.length ? `${bad.join(', ')}: min, preferred and max must be numbers in that order, or unlimited for preferred and max.`
+    : `MB per minute. Empty fields follow the guide, and unlimited lifts a limit. ${ratio !== null ? `The ratio sets preferred between min and max. ` : ''}A quality outside the preset accepts any size.`
+}
+$('#size-preset').addEventListener('change', (e) => { draft[kind].sizes = { type: e.target.value, ratio: draft[kind].sizes.ratio, q: {} }; renderSizes(); renderSavebar() })
+$('#size-ratio').addEventListener('input', (e) => { draft[kind].sizes.ratio = e.target.value; updateSizes(); renderSavebar() })
+$('#size-rows').addEventListener('input', (e) => {
+  const { q, f } = e.target.dataset
+  const o = (draft[kind].sizes.q[q] ??= {})
+  if (e.target.value.trim() === '') delete o[f]
+  else o[f] = e.target.value
+  if (!Object.keys(o).length) delete draft[kind].sizes.q[q]
+  updateSizes()
+  renderSavebar()
+})
+
+/* Tabs, save bar and the whole area */
+function renderSavebar() {
+  const changed = changedKinds()
+  $('#profiles-savebar').hidden = location.hash !== '#settings/profiles' || !changed.length
+  $('#save-text').textContent = `Unsaved changes to ${changed.map((k) => KIND[k].many).join(' and ')}`
+  $('#btn-save').disabled = !Object.keys(KIND).every(sizesValid)
+}
+function renderSelection() { renderProfileList(); renderGroups(); renderSizes(); renderSavebar() }
+function renderProfiles() {
+  $$('[data-kind]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)))
+  renderSync()
+  renderSelection()
+}
+$$('[data-kind]').forEach((b) => b.addEventListener('click', () => { kind = b.dataset.kind; renderProfiles() }))
+$('#btn-discard').addEventListener('click', () => { draft = structuredClone(saved); renderSelection() })
+// Saving queues a sync (profiles.spec.md [KD-9]).
+$('#btn-save').addEventListener('click', () => {
+  saved = structuredClone(draft)
+  toast('Saved. Syncing the profiles')
+  syncNow(true)
+  renderSelection()
+})
+
 /* ---------- Phone: More sheet ---------- */
 $('#tab-more').addEventListener('click', (e) => { e.preventDefault(); $('#more-sheet').showModal() })
 $('#more-sheet').addEventListener('click', (e) => {
@@ -1163,6 +1842,7 @@ setInterval(() => {
   }
   history.push(totalSpeed()); history.shift()
   if (!loading) render()
+  pump()
 }, 2000)
 
 /* ---------- Library ---------- */
@@ -1211,6 +1891,7 @@ $('#agenda').innerHTML = [
 
 renderClients()
 render()
+renderProfiles()
 route()
 </script>
 </body>

@@ -1,0 +1,336 @@
+---
+title: Tasks and Issues
+status: review
+author: Antoine Bouteiller
+date: 2026-12-04
+module:
+  - app/backend/cmd/armadarr
+  - app/backend/internal/core/tasks
+  - app/backend/internal/services/tasks
+  - app/backend/internal/services/issues
+  - app/backend/internal/database/migrations
+  - proto/armadarr/v1/tasks.proto
+  - proto/armadarr/v1/issues.proto
+  - app/frontend/src/features/tasks
+  - app/frontend/src/features/issues
+  - app/frontend/src/routes/settings
+  - app/frontend/src/routes/issues
+  - app/frontend/src/components/navigation
+  - docs/mockups/index.html
+related:
+  - docs/project_foundation.spec.md
+  - docs/database_schema.spec.md
+  - docs/authentication.spec.md
+  - docs/profiles.spec.md
+  - docs/library.spec.md
+---
+
+## Why
+
+Armadarr's daily work runs in the background against flaky outside services: the TRaSH guide sync,
+the library scan, the metadata refresh, and later the subtitle checks. That work finds problems the
+operator has to fix by hand: a library folder without a `{tmdb-N}` token, an unmounted root folder,
+a guide that fails to download. Left to each feature, every job would schedule itself, keep its
+status in memory, rerun at every restart, and report problems its own way. A log line is lost in
+the journal, and Autoscan's Telegram messages scroll away. One manager runs every job, keeps each
+job's last run across restarts, and is the only writer of the problems jobs find, so every job
+fails, retries, reports and shows the same way.
+
+- `[G-1]` Run every recurring job on one schedule, one at a time, resuming after a restart instead
+  of rerunning work that is not due.
+- `[G-2]` Show each job's state, last run, failure and next run, and run one on demand, from one
+  settings area.
+- `[G-3]` Keep every problem a job currently sees, across restarts, until a later run no longer
+  sees it, and list it on one screen where the operator can dismiss it.
+- `[G-4]` Mark which problems have been notified, so a notifier sends each new problem once and
+  never a dismissed one.
+- `[NG-1]` Sending notifications. The notifications spec, which also takes over Autoscan's Telegram
+  bot, reads and sets `notified_at`.
+- `[NG-2]` History of past runs and of resolved problems. Only each job's last run and the current
+  problems are stored.
+- `[NG-3]` Problems the operator reports by hand, and Seerr's issues
+  (`docs/database_schema.spec.md` `[NG-4]`).
+- `[NG-4]` Per-key work that runs every few seconds, such as the download-client pollers. It keeps
+  `task.Group` (`docs/project_foundation.spec.md` `[CT-5]`).
+
+## Design
+
+- `[PI-1]` The job is the truth: a run states the full set of problems it sees in a scope, and the
+  manager makes the table match. Only a job's run, or its handle, writes issues of its source.
+- `[PI-2]` An issue is identified by what is wrong and where, not by when it was seen, so the same
+  problem seen again is the same issue.
+
+| Decision                | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                                        | Rationale                                                                                                                                                                                                                  |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[KD-1]` Manager        | `app/backend/internal/core/tasks` holds one `Manager`. A domain or service with recurring work takes the manager in its constructor, registers its job there and keeps the returned `Handle`. `app/backend/cmd/armadarr` builds the manager, passes it to every owner, then runs it next to the download queue.                                                                                                                                               | One place owns scheduling, failure handling and status. The manager is passed explicitly, so wiring stays in `main.go` with no global registry and no `init()` side effect (`docs/project_foundation.spec.md` `[KD-6.1]`). |
+| `[KD-2]` Schedule       | A job is due `Every` after its last run finished, or `Backoff(failures)` after it when that run failed, read from `task_runs` across restarts. A job that never ran is due at once.                                                                                                                                                                                                                                                                           | A restart redoes no daily work that is not due, so startup stays light. A first run that fails retries on the backoff instead of waiting a full period.                                                                    |
+| `[KD-3]` Concurrency    | One run at a time across every job. When the slot frees, a requested job runs first, then the job due earliest, then the first registered. A run is never interrupted for another.                                                                                                                                                                                                                                                                            | Jobs due together after a long downtime run in turn. The library's scan and refresh never overlap the guide sync. A manual run does not wait behind work that is only due.                                                 |
+| `[KD-4]` Requests       | `Handle.Request` makes a waiting job due at once. During that job's run it queues exactly one more run, however many requests arrive.                                                                                                                                                                                                                                                                                                                         | Sync now, Scan now and saving a selection share one rule instead of each writing a queue.                                                                                                                                  |
+| `[KD-5]` Failures       | A run fails as a whole by returning a `*Failure` carrying a reason from `issue_reason`, a subject and a message. Any other error, or a panic, is a failure with reason `unexpected_error`, the job's name as subject and the error as message. The manager keeps a run's failure as the only issue of the job's scope `run`, and reconciles `run` empty after a success. Problems a run finds while it carries on are issues in its own scopes, not failures. | Every reason, a whole-run failure's included, is a value of a closed set, so the screen and the notifier render it without code of their own. `unexpected_error` marks a bug apart from a known failure.                   |
+| `[KD-6]` Issue key      | `(source, scope, subject)`. `source` is the job's name, `scope` the part of its work one run covers, and `subject` the thing that is wrong, such as a path.                                                                                                                                                                                                                                                                                                   | A run that skips part of its work, such as an unmounted root folder, reconciles only the scopes it checked and leaves the others as they were.                                                                             |
+| `[KD-7]` Reconciliation | A run calls `Report.Reconcile` with every issue it sees in a scope it covered. The manager applies each call at once, in a transaction of its own. Outside a run, `Handle.Clear` reconciles a scope empty, for an owner that deletes what the scope covers.                                                                                                                                                                                                   | Jobs never track which issues they raised before, and a fixed problem disappears on the next run without a resolve call. A deleted root folder's issues do not outlive it.                                                 |
+| `[KD-8]` Reason change  | An issue whose `reason` changes is a new problem: `first_seen_at` restarts, and its dismissal and notification are cleared. A change of `message` alone keeps them.                                                                                                                                                                                                                                                                                           | A dismissed `Notes` folder must not hide a later, different problem at the same path. A message can carry changing detail, such as an error text.                                                                          |
+| `[KD-9]` Dismissal      | Dismissing hides an issue from the default list and from notification while it lasts. Once its job stops seeing it, the row is deleted, so a return is a new, visible issue.                                                                                                                                                                                                                                                                                  | An expected oddity stays quiet without an exclusion list that outlives the problem.                                                                                                                                        |
+| `[KD-10]` Closed sets   | The job writes the sentence the screens and Telegram show. `source` is a `task_name` value and `reason` an `issue_reason` value. Each owner's migration adds its job's name and its reasons, and the `tasks` migration adds `unexpected_error` (`docs/database_schema.spec.md` `[KD-4]`).                                                                                                                                                                     | The database rejects a misspelled job or reason. A job's reasons stay with the spec that defines the job.                                                                                                                  |
+| `[KD-11]` Stored state  | `task_runs` holds each job's last start, finish and consecutive failures. The last failure is the job's `run` issue. Whether a job runs, waits for the slot or has a run queued is kept in memory.                                                                                                                                                                                                                                                            | The schedule and the status survive a restart. The failure text has one home, which the Issues screen and the notifier already read.                                                                                       |
+| `[KD-12]` Screens       | `/settings/tasks` is a settings area. `/issues` is an entry in the Manage group, before Settings. Both are on the private surface only.                                                                                                                                                                                                                                                                                                                       | Tasks sit with the settings that start them. Issues name paths and errors meant for the operator (`docs/authentication.spec.md` `[CT-1]`).                                                                                 |
+| `[KD-13]` Outside work  | The download-client pollers keep `task.Group` and write no issue. An unreachable client becomes an issue only through a job of its own.                                                                                                                                                                                                                                                                                                                       | Pollers run every 2 s per client and hold connections. In a one-at-a-time slot they would starve every job, and their state already shows on the Downloads page (`docs/download_clients.spec.md`).                         |
+
+## Outcome
+
+- `[SO-1]` Jobs run when due and one at a time, and a restart runs only the jobs that are due. —
+  demonstrated by `[VC-1]`
+- `[SO-2]` Requests during a run add exactly one more run, ahead of jobs that are only due. —
+  demonstrated by `[VC-1]`
+- `[SO-3]` A problem a job reports, or the failure of its run, stays listed across restarts until a
+  later run no longer reports it, always with a reason from a closed set. — demonstrated by
+  `[VC-2]`, `[VC-3]`
+- `[SO-4]` The operator sees every job's state, last run, failure and next run, and runs one now. —
+  demonstrated by `[VC-4]`, `[VC-6]`
+- `[SO-5]` The operator lists current issues, dismisses one and restores it. A dismissed issue stays
+  hidden while it lasts, and a different problem at the same subject shows again. — demonstrated
+  by `[VC-3]`, `[VC-5]`, `[VC-6]`
+
+## Contracts
+
+### [CT-1] Manager
+
+Kind: api · Anchor: null
+
+```go
+// app/backend/internal/core/tasks/manager.go
+type Job struct {
+	Name    TaskName                         // a task_name value
+	Every   time.Duration                    // wait after a successful run, from its finish
+	Backoff func(failures int) time.Duration // wait after the nth consecutive failure; nil means Every
+	Run     func(ctx context.Context, r *Report) error
+}
+
+type Failure struct {
+	Reason  IssueReason
+	Subject string
+	Message string
+}
+
+func (f *Failure) Error() string
+
+type Report struct{ /* … */ }
+
+// Reconcile makes issues the current set of one of the job's scopes (`[CT-3]`).
+func (r *Report) Reconcile(ctx context.Context, scope string, issues []Issue) error
+
+type State int
+
+const (
+	Idle    State = iota // not due
+	Pending              // due, waiting for the slot
+	Running
+)
+
+type Status struct {
+	Name       TaskName
+	State      State
+	Queued     bool      // one more run requested during this one
+	StartedAt  time.Time // last finished run; zero when it never ran
+	FinishedAt time.Time
+	Failures   int        // consecutive failed runs
+	Failure    *Issue     // the job's `run` issue, nil after a success
+	NextAt     time.Time  // when it is due; zero while Pending or Running
+}
+
+func NewManager(store *Store) *Manager
+func (m *Manager) Register(j Job) *Handle // panics after Run, on a name registered twice, or on a non-positive wait
+func (m *Manager) Run(ctx context.Context) error
+func (m *Manager) List(ctx context.Context) ([]Status, error) // in registration order
+
+type Handle struct{ /* … */ }
+
+func (h *Handle) Request() // never blocks
+func (h *Handle) Status(ctx context.Context) (Status, error)
+func (h *Handle) Clear(ctx context.Context, scope string) error
+```
+
+- `Run` reads every registered job's `task_runs` row, then runs due jobs in the order of `[KD-3]`
+  until `ctx` ends. It returns an error only when that first read fails, before any run.
+- After a run that ends before `ctx`, the manager writes the job's row and reconciles its `run`
+  scope: empty after a success, the failure otherwise (`[KD-5]`). `errors.As` finds a wrapped
+  `*Failure`. A run cancelled by `ctx` records nothing, and `Run` returns once it has returned.
+- A failure is logged with the job's name. A database error while recording a run is logged, and
+  the schedule continues from the run's result kept in memory.
+- `Report.Reconcile` and `Handle.Clear` reject the scope `run`, which only the manager writes. A
+  `Report` is valid only during its run.
+
+### [CT-2] Tables
+
+Kind: schema · Anchor: null
+
+The `tasks` migration creates `task_name`, `issue_reason`, `task_runs` and `issues`
+(`docs/database_schema.spec.md` `[CT-12]`, `[CT-14]`) and adds `unexpected_error` to
+`issue_reason`. It lands before every migration that registers a job. The `tasks` domain alone
+writes both tables.
+
+### [CT-3] Issues
+
+Kind: api · Anchor: null
+
+```go
+// app/backend/internal/core/tasks/issues.go
+type Issue struct {
+	Subject string
+	Reason  IssueReason
+	Message string
+}
+
+type StoredIssue struct {
+	ID          uuid.UUID
+	Source      TaskName
+	Scope       string
+	Issue
+	FirstSeenAt time.Time
+	DismissedAt *time.Time
+	NotifiedAt  *time.Time
+}
+
+// ListIssues returns issues by FirstSeenAt, newest first, dismissed ones only when asked.
+func (s *Store) ListIssues(ctx context.Context, includeDismissed bool) ([]StoredIssue, error)
+func (s *Store) DismissIssue(ctx context.Context, id uuid.UUID) error
+func (s *Store) RestoreIssue(ctx context.Context, id uuid.UUID) error
+
+var ErrIssueNotFound = errors.New("issue not found")
+```
+
+A reconcile of `(source, scope)`, from `Report.Reconcile`, `Handle.Clear` or a run's failure,
+makes the stored set match in one transaction:
+
+| Stored issue in `(source, scope)`   | Reconcile                                                                                     |
+| ----------------------------------- | --------------------------------------------------------------------------------------------- |
+| absent, subject in the set          | inserted, `first_seen_at` now                                                                 |
+| present, same subject and reason    | `message` updated. `first_seen_at`, `dismissed_at` and `notified_at` kept                     |
+| present, same subject, other reason | `reason` and `message` updated, `first_seen_at` now, `dismissed_at` and `notified_at` cleared |
+| present, subject not in the set     | deleted                                                                                       |
+
+- A reconcile with an empty set deletes the scope's issues. It rejects a set naming one subject
+  twice, and then changes nothing.
+- A reconcile with the set already stored writes nothing.
+- `DismissIssue` and `RestoreIssue` set and clear `dismissed_at`. Both return `ErrIssueNotFound`
+  for an id no longer stored, such as an issue resolved since it was listed.
+
+### [CT-4] API
+
+Kind: api · Anchor: `proto/armadarr/v1/tasks.proto`, `proto/armadarr/v1/issues.proto`
+
+```proto
+// proto/armadarr/v1/tasks.proto
+service TaskService {
+  rpc ListTasks(ListTasksRequest) returns (ListTasksResponse); // NO_SIDE_EFFECTS, every job's Status
+  rpc RunTask(RunTaskRequest) returns (RunTaskResponse);       // Handle.Request of the named job
+}
+
+// proto/armadarr/v1/issues.proto
+service IssueService {
+  rpc ListIssues(ListIssuesRequest) returns (ListIssuesResponse); // NO_SIDE_EFFECTS
+  rpc DismissIssue(DismissIssueRequest) returns (DismissIssueResponse);
+  rpc RestoreIssue(RestoreIssueRequest) returns (RestoreIssueResponse);
+}
+
+message ListIssuesRequest {
+  bool include_dismissed = 1;
+}
+
+message Issue {
+  string id = 1;
+  string source = 2;
+  string subject = 3;
+  string reason = 4;
+  string message = 5;
+  google.protobuf.Timestamp first_seen_at = 6;
+  optional google.protobuf.Timestamp dismissed_at = 7;
+}
+```
+
+| RPC                            | Errors                                                               |
+| ------------------------------ | -------------------------------------------------------------------- |
+| `RunTask`                      | `NotFound` for a name no job registered.                             |
+| `DismissIssue`, `RestoreIssue` | `InvalidArgument` for a malformed id, `NotFound` for an unknown one. |
+
+Both services are private (`docs/authentication.spec.md` `[CT-1]`).
+
+### [CT-5] Screens
+
+Kind: boundary · Anchor: null
+
+`/settings/tasks`:
+
+| Element | Behavior                                                                                                                                      |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| List    | One row per job, in `ListTasks` order: its label, its state, when its last run finished and how long it took, and its next run.               |
+| State   | Running, with "1 more queued" when `queued`. Waiting for the running job when Pending. Otherwise the last run's outcome, Succeeded or Failed. |
+| Failure | A failed job shows its failure message and links to `/issues`.                                                                                |
+| Run now | Sends `RunTask` with the job's name. Disabled while a run is queued or the job is Pending.                                                    |
+| Refresh | The list reloads every 5 s while the area is open.                                                                                            |
+
+The client labels each job, and shows a name it has no label for as is.
+
+`/issues`:
+
+| Element        | Behavior                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------- |
+| List           | One row per issue: message, subject, its job's label and how long ago it was first seen, newest first.          |
+| Dismiss        | Each row's Dismiss sends `DismissIssue` and removes the row.                                                    |
+| Show dismissed | A toggle lists dismissed issues too, marked as dismissed, each with Restore, which sends `RestoreIssue`.        |
+| Empty          | Without issues, the screen says nothing needs attention.                                                        |
+| Failure        | A `NotFound` on Dismiss or Restore reloads the list. Another failure keeps the row and shows the Connect error. |
+
+`docs/mockups/index.html` shows the Tasks area, and gains the Issues screen and its navigation entry
+before the client lands.
+
+## Acceptance
+
+- `[VC-1]` Under `testing/synctest`, on a migrated test database whose `task_name` and
+  `issue_reason` the test extends with its own values: given a `task_runs` row for job A
+  (`Every: 24h`) that finished 22 h ago and none for jobs B (`Every: 12h`) and C (`Every: 24h`),
+  registered in that order, each of whose runs takes 1 h, the manager runs B from 0 h and C from
+  1 h. Three `Request` calls for B during C's run make B run from 2 h, before A, which is due since
+  2 h and runs from 3 h. No two runs overlap, and B runs exactly twice. A new manager started at 4 h
+  over the same table runs nothing before 15 h, when B is due. — demonstrates `[SO-1]`, `[SO-2]`
+- `[VC-2]` As in `[VC-1]`, a job F with `Every: 24h` and a backoff of 1 h doubling, whose first run
+  returns `&Failure{Reason: "r1", Subject: "s1", Message: "m1"}`, whose second panics and whose
+  third succeeds, runs at 0 h, 1 h and 3 h. After the first run, F's `run` scope holds one issue,
+  subject `s1` with reason `r1`, and `task_runs` has `failures` 1. After the second, it holds only
+  subject `F` with reason `unexpected_error`, and `failures` is 2. After the third it is empty and
+  `failures` is 0. `Report.Reconcile` with scope `run` returns an error and writes nothing. —
+  demonstrates `[SO-3]`
+- `[VC-3]` As in `[VC-1]`, given, in job J's scope `a`, issue A (`r1`, dismissed and notified), B
+  (`r1`, notified) and C, and issue X in scope `b`: a run of J that reconciles `a` with A under
+  another message, B as `r2` and a new D leaves A's `first_seen_at`, `dismissed_at` and
+  `notified_at` unchanged with the new message, gives B a new `first_seen_at` with neither
+  timestamp, deletes C, inserts D and leaves X. Reconciling the same set again changes no
+  `first_seen_at`, and a set naming D twice fails and changes nothing. `Handle.Clear` of `b` then
+  deletes X. — demonstrates `[SO-3]`, `[SO-5]`
+- `[VC-4]` Through the generated Go client against the test database: after F's first run of
+  `[VC-2]`, `ListTasks` returns F with its last run, `failures` 1, its failure and a next run 1 h
+  after it finished. `RunTask` for F makes it run at once, and `RunTask` for an unregistered name
+  returns `NotFound`. — demonstrates `[SO-4]`
+- `[VC-5]` Through the generated Go client against the test database: after a run reconciles one
+  issue, `ListIssues` returns it with its message. `DismissIssue` hides it from `ListIssues`, and
+  `include_dismissed` returns it with `dismissed_at`. `RestoreIssue` lists it again. After a run
+  reconciles its scope empty, `DismissIssue` on its id returns `NotFound`. — demonstrates `[SO-5]`
+- `[VC-6]` Client stories over router transports built from the generated services: a failed job
+  shows its failure message and a link to `/issues`. Run now sends `RunTask` with the job's name,
+  and is disabled for a job with a queued run. On the Issues screen, Dismiss on a row sends
+  `DismissIssue` with its id and removes it. Show dismissed lists the stub's dismissed issue with
+  Restore, which sends `RestoreIssue`. A `NotFound` reply lists the issues again. — demonstrates
+  `[SO-4]`, `[SO-5]`
+
+## Caveats
+
+- `[C-1]` One run at a time means Sync now can wait behind a library scan already running, for as
+  long as the scan lasts. The screens show the job as waiting.
+- `[C-2]` An issue that clears and returns between two runs is a new issue each time, so a flapping
+  problem, such as a provider timing out every other scan, is notified each time it returns.
+- `[C-3]` An issue lasts until its job's next run of the scope. An owner that stops covering a
+  scope, such as for a removed root folder, clears it with `Handle.Clear`, or its issues stay.
+- `[C-4]` Renaming or removing a job leaves its `task_runs` row and its issues until a migration
+  deletes them, since nothing runs under the old name.
+- `[C-5]` This spec lands before `docs/profiles.spec.md` and `docs/library.spec.md`, whose jobs
+  register with the manager and whose reasons extend `issue_reason`.
