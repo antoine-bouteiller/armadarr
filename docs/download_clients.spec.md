@@ -1,6 +1,6 @@
 ---
 title: Download Clients, qBittorrent Queue and Downloads Page
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-11-30
 module:
@@ -520,7 +520,7 @@ client problems through `ListIssues` as `[CT-7.1]` does.
 
 | Element  | Behavior                                                                                                                                                                                                               |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Menu     | One link per settings area, Download clients for now, with the current area marked. On narrow screens the menu sits above the panel.                                                                                   |
+| Menu     | One link per settings area, with the current area marked. On narrow screens the menu sits above the panel.                                                                                                             |
 | List     | One row per client: name, kind, URL, the username or "no login", "password stored" when `has_password`, and the state. The state is Disabled when `enabled` is false, otherwise Connecting, Connected, or Unreachable. |
 | Issue    | A client's `downloads.poller` issue shows under its row (`docs/tasks.spec.md` `[KD-14]`).                                                                                                                              |
 | Link     | `/settings/download-clients?edit=<client id>` opens that client's dialog and drops the parameter. An unknown id opens nothing.                                                                                         |
@@ -534,7 +534,7 @@ client problems through `ListIssues` as `[CT-7.1]` does.
 
 ### [CT-9.1] Poller issues
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/downloadclients/queue.go#Queue`, `app/backend/internal/database/migrations/00003_download_client_issues.sql`
 
 The `download_client_issues` migration follows `tasks`. It adds `downloads.poller` to
 `issue_source`, and `client_unreachable` and `client_misconfigured` to `issue_reason` (`docs/database_schema.spec.md`

@@ -1,6 +1,6 @@
 ---
 title: Tasks and Issues
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-04
 module:
@@ -106,7 +106,7 @@ operator can see current problems without following logs or notifications.
 
 ### [CT-1] Manager
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/core/tasks/manager.go#Manager`
 
 ```go
 // app/backend/internal/core/tasks/manager.go
@@ -180,7 +180,7 @@ func (h *Handle) Clear(ctx context.Context, scope string) error
 
 ### [CT-2] Tables
 
-Kind: schema · Anchor: null
+Kind: schema · Anchor: `app/backend/internal/database/migrations/00002_tasks.sql`
 
 The `tasks` migration creates `task_name`, `issue_source`, `issue_reason`, `task_runs` and `issues`
 (`docs/database_schema.spec.md` `[CT-12.1]`, `[CT-14]`) and adds `unexpected_error` to
@@ -189,7 +189,7 @@ The `tasks` migration creates `task_name`, `issue_source`, `issue_reason`, `task
 
 ### [CT-3] Issues
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/core/tasks/issues.go#Store`, `app/backend/internal/core/tasks/issues.go#Reporter`
 
 ```go
 // app/backend/internal/core/tasks/issues.go
@@ -276,10 +276,10 @@ message Task {
   string name = 1;
   TaskState state = 2;
   bool queued = 3;
-  google.protobuf.Timestamp started_at = 4;  // unset when it never ran
-  google.protobuf.Timestamp finished_at = 5; // unset when it never ran
+  google.protobuf.Timestamp started_at = 4;  // unset when no run has been recorded
+  google.protobuf.Timestamp finished_at = 5; // unset when no run has been recorded
   int32 failures = 6;
-  Issue failure = 7;                         // the job's `run` issue, unset after a success
+  Issue failure = 7;                         // the job's `run` issue, unset after a recorded success
   google.protobuf.Timestamp next_at = 8;     // unset while pending or running
 }
 
@@ -344,7 +344,7 @@ message RestoreIssueResponse {}
 
 ### [CT-5] Screens
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/frontend/src/routes/settings/tasks/+page.svelte`, `app/frontend/src/routes/issues/+page.svelte`, `app/frontend/src/features/issues/issue-display.svelte`
 
 `/settings/tasks`:
 
