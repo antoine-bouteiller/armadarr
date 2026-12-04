@@ -19,39 +19,39 @@ func TestReturnTrueWhenEpisodeNumbersIsEmpty(t *testing.T) {
 }
 
 func TestIsPossibleSpecialEpisodeShouldBeTrue(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title string
 	}{
 		{"Title.the.Series.S02.Special-Inside.Chesters.Mill.HDTV.x264-BAJSKORV"},
 		{"Title.the.Series.S02.Special-Inside.Chesters.Mill.720p.HDTV.x264-BAJSKORV"},
 		{"Title.the.Series.S05.Special.HDTV.x264-2HD"},
 	} {
-		runFixture(t, "IsPossibleSpecialEpisodeFixture.IsPossibleSpecialEpisode_should_be_true", c.title, func(f *fixtureCheck) {
-			wantEqual(f, "Parser.Parser.ParseTitle(title).IsPossibleSpecialEpisode", fixtureTitle(f, c.title).isPossibleSpecialEpisode(), true)
+		runFixture(t, "IsPossibleSpecialEpisodeFixture.IsPossibleSpecialEpisode_should_be_true", tc.title, func(f *fixtureCheck) {
+			wantEqual(f, "Parser.Parser.ParseTitle(title).IsPossibleSpecialEpisode", fixtureTitle(f, tc.title).isPossibleSpecialEpisode(), true)
 		})
 	}
 }
 
 func TestIsPossibleSpecialEpisodeShouldBeTrueIfE00Special(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title string
 	}{
 		{"Title.the.Series.S11E00.A.Christmas.Carol.Special.720p.HDTV-FieldOfView"},
 	} {
-		runFixture(t, "IsPossibleSpecialEpisodeFixture.IsPossibleSpecialEpisode_should_be_true_if_e00_special", c.title, func(f *fixtureCheck) {
-			wantEqual(f, "Parser.Parser.ParseTitle(title).IsPossibleSpecialEpisode", fixtureTitle(f, c.title).isPossibleSpecialEpisode(), true)
+		runFixture(t, "IsPossibleSpecialEpisodeFixture.IsPossibleSpecialEpisode_should_be_true_if_e00_special", tc.title, func(f *fixtureCheck) {
+			wantEqual(f, "Parser.Parser.ParseTitle(title).IsPossibleSpecialEpisode", fixtureTitle(f, tc.title).isPossibleSpecialEpisode(), true)
 		})
 	}
 }
 
 func TestIsPossibleSpecialEpisodeShouldBeFalseForSpecialInTitle(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title string
 	}{
 		{"Big.Special.Show.S05.HDTV.x264-2HD"},
 	} {
-		runFixture(t, "IsPossibleSpecialEpisodeFixture.IsPossibleSpecialEpisode_should_be_false_for_Special_in_title", c.title, func(f *fixtureCheck) {
-			wantEqual(f, "Parser.Parser.ParseTitle(title).IsPossibleSpecialEpisode", fixtureTitle(f, c.title).isPossibleSpecialEpisode(), false)
+		runFixture(t, "IsPossibleSpecialEpisodeFixture.IsPossibleSpecialEpisode_should_be_false_for_Special_in_title", tc.title, func(f *fixtureCheck) {
+			wantEqual(f, "Parser.Parser.ParseTitle(title).IsPossibleSpecialEpisode", fixtureTitle(f, tc.title).isPossibleSpecialEpisode(), false)
 		})
 	}
 }

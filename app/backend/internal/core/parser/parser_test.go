@@ -28,16 +28,16 @@ func TestParsesLibraryMovieNames(t *testing.T) {
 			Movie{Year: 1977, ReleaseGroup: "PiRaTeS", Quality: Quality{Name: "WEBDL-1080p", Source: 7, Version: 1}},
 		},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, ok := ParseMovie(tt.name)
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, ok := ParseMovie(tc.name)
 			if !ok {
 				t.Fatal("did not parse")
 			}
-			if got.Year != tt.want.Year || got.Edition != tt.want.Edition || got.ReleaseGroup != tt.want.ReleaseGroup ||
-				got.Quality.Name != tt.want.Quality.Name || got.Quality.Version != tt.want.Quality.Version ||
-				tt.want.Quality.Source != 0 && got.Quality.Source != tt.want.Quality.Source || len(got.TimedOut) > 0 {
-				t.Fatalf("got %+v, want %+v", got, tt.want)
+			if got.Year != tc.want.Year || got.Edition != tc.want.Edition || got.ReleaseGroup != tc.want.ReleaseGroup ||
+				got.Quality.Name != tc.want.Quality.Name || got.Quality.Version != tc.want.Quality.Version ||
+				tc.want.Quality.Source != 0 && got.Quality.Source != tc.want.Quality.Source || len(got.TimedOut) > 0 {
+				t.Fatalf("got %+v, want %+v", got, tc.want)
 			}
 		})
 	}

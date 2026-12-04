@@ -5,7 +5,7 @@ import (
 )
 
 func TestParseFullSeasonRelease(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 		title     string
 		season    int
@@ -55,19 +55,19 @@ func TestParseFullSeasonRelease(t *testing.T) {
 		{"1234 [Season 3] [1080p] [NF] [WEB-DL] [H264] [DDP5.1.Atmos-K83] [Serial Polski]", "1234", 3},
 		{"1234 (2026) (S03) [MULTi] [1080p] [NF] [WEB-DL] [H.264] [DD5.1-RX] [Serial polski]", "1234 (2026)", 3},
 	} {
-		runFixture(t, "SeasonParserFixture.should_parse_full_season_release", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.season})
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, true)
+		runFixture(t, "SeasonParserFixture.should_parse_full_season_release", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, tc.postTitle)
+			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, []int{tc.season})
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, true)
 		})
 	}
 }
 
 func TestParseSeasonExtras(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 		title     string
 		season    int
@@ -78,20 +78,20 @@ func TestParseSeasonExtras(t *testing.T) {
 		{"The.Series.S03.Extras.01.Deleted.Scenes.720p", "The Series", 3},
 		{"The.Series.S03.Extras.02.720p", "The Series", 3},
 	} {
-		runFixture(t, "SeasonParserFixture.should_parse_season_extras", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.season})
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, true)
-			wantEqual(f, "IsSeasonExtra", result.IsSeasonExtra, true)
+		runFixture(t, "SeasonParserFixture.should_parse_season_extras", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, tc.postTitle)
+			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, []int{tc.season})
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, true)
+			wantEqual(check, "IsSeasonExtra", result.IsSeasonExtra, true)
 		})
 	}
 }
 
 func TestParseSeasonSubpack(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 		title     string
 		season    int
@@ -100,20 +100,20 @@ func TestParseSeasonSubpack(t *testing.T) {
 		{"The.Series.S02.SUBPACK.DVDRip.XviD-REWARD", "The Series", 2},
 		{"Series.S11.SUBPACK.DVDRip.XviD-REWARD", "Series", 11},
 	} {
-		runFixture(t, "SeasonParserFixture.should_parse_season_subpack", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.season})
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, true)
-			wantEqual(f, "IsSeasonExtra", result.IsSeasonExtra, true)
+		runFixture(t, "SeasonParserFixture.should_parse_season_subpack", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, tc.postTitle)
+			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, []int{tc.season})
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, true)
+			wantEqual(check, "IsSeasonExtra", result.IsSeasonExtra, true)
 		})
 	}
 }
 
 func TestParsePartialSeasonRelease(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle  string
 		title      string
 		season     int
@@ -126,21 +126,21 @@ func TestParsePartialSeasonRelease(t *testing.T) {
 		{"[Group] Series Title S03 Vol.02 [BD 1080p FLAC]", "Series Title", 3, 2},
 		{"[Group] Series Title S03 Part 2 [1080p]", "Series Title", 3, 2},
 	} {
-		runFixture(t, "SeasonParserFixture.should_parse_partial_season_release", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.season})
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
-			wantEqual(f, "IsPartialSeason", result.IsPartialSeason, true)
-			wantEqual(f, "SeasonPart", result.SeasonPart, c.seasonPart)
+		runFixture(t, "SeasonParserFixture.should_parse_partial_season_release", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, tc.postTitle)
+			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, []int{tc.season})
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
+			wantEqual(check, "IsPartialSeason", result.IsPartialSeason, true)
+			wantEqual(check, "SeasonPart", result.SeasonPart, tc.seasonPart)
 		})
 	}
 }
 
 func TestParseMultiSeasonRelease(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle       string
 		title           string
 		expectedSeasons []int
@@ -160,21 +160,21 @@ func TestParseMultiSeasonRelease(t *testing.T) {
 		{"[Group] Series Title S01-S04 (BD 1080p)", "Series Title", []int{1, 2, 3, 4}},
 		{"Series Title S01-S03 4K 2160p WEB-DL x265-GRP", "Series Title", []int{1, 2, 3}},
 	} {
-		runFixture(t, "SeasonParserFixture.should_parse_multi_season_release", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, true)
-			wantEqual(f, "IsPartialSeason", result.IsPartialSeason, false)
-			wantEqual(f, "IsMultiSeason", result.isMultiSeason(), true)
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, c.expectedSeasons)
+		runFixture(t, "SeasonParserFixture.should_parse_multi_season_release", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, tc.postTitle)
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, true)
+			wantEqual(check, "IsPartialSeason", result.IsPartialSeason, false)
+			wantEqual(check, "IsMultiSeason", result.isMultiSeason(), true)
+			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, tc.expectedSeasons)
 		})
 	}
 }
 
 func TestNotBeMultiSeasonForASingleSeasonRelease(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 		season    int
 	}{
@@ -183,10 +183,10 @@ func TestNotBeMultiSeasonForASingleSeasonRelease(t *testing.T) {
 		{"[Group] Series Title S02 [1080p]", 2},
 		{"[Group] Series Title 2 S01 [BD 1080p]", 1},
 	} {
-		runFixture(t, "SeasonParserFixture.should_not_be_multi_season_for_a_single_season_release", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
+		runFixture(t, "SeasonParserFixture.should_not_be_multi_season_for_a_single_season_release", tc.postTitle, func(f *fixtureCheck) {
+			result := fixtureTitle(f, tc.postTitle)
 			wantEqual(f, "IsMultiSeason", result.isMultiSeason(), false)
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.season})
+			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{tc.season})
 		})
 	}
 }

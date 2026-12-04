@@ -226,7 +226,7 @@ var languageGroups = []languageGroup{
 	{"original", languageOriginal},
 }
 
-func parseLanguages(s *rx.Session, title string) []int {
+func parseLanguages(session *rx.Session, title string) []int {
 	var languages []int
 	lower := strings.ToLower(title)
 	for _, entry := range fullLanguageWords {
@@ -237,14 +237,14 @@ func parseLanguages(s *rx.Session, title string) []int {
 			}
 		}
 	}
-	for _, m := range s.Matches(caseSensitiveLanguageRegex, title) {
+	for _, m := range session.Matches(caseSensitiveLanguageRegex, title) {
 		for _, entry := range caseSensitiveLanguageGroups {
 			if rx.Success(m, entry.group) {
 				languages = append(languages, entry.id)
 			}
 		}
 	}
-	for _, m := range s.Matches(languageRegex, title) {
+	for _, m := range session.Matches(languageRegex, title) {
 		for _, entry := range languageGroups {
 			if rx.Success(m, entry.group) {
 				languages = append(languages, entry.id)
@@ -256,9 +256,9 @@ func parseLanguages(s *rx.Session, title string) []int {
 		return []int{languageUnknown}
 	}
 	if len(languages) == 1 && languages[0] == languageGerman {
-		if s.IsMatch(germanDualLanguageRegex, title) {
+		if session.IsMatch(germanDualLanguageRegex, title) {
 			languages = append(languages, languageOriginal)
-		} else if s.IsMatch(germanMultiLanguageRegex, title) {
+		} else if session.IsMatch(germanMultiLanguageRegex, title) {
 			languages = append(languages, languageOriginal, languageEnglish)
 		}
 	}

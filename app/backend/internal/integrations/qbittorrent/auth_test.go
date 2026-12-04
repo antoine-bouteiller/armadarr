@@ -42,7 +42,7 @@ func (s *sessions) login(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *sessions) valid(r *http.Request) bool {
-	c, err := r.Cookie("QBT_SID_9999")
+	cookie, err := r.Cookie("QBT_SID_9999")
 	if err != nil {
 		return false
 	}
@@ -50,7 +50,7 @@ func (s *sessions) valid(r *http.Request) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	return c.Value == fmt.Sprintf("token%d", s.logins)
+	return cookie.Value == fmt.Sprintf("token%d", s.logins)
 }
 
 func (s *sessions) count() int {
@@ -88,13 +88,13 @@ func TestLoginSendsCredentialsAndReusesTheCookie(t *testing.T) {
 		t.Fatalf("logins = %d, want 1", got)
 	}
 
-	l := rec.last(login)
-	if l.Form.Get("username") != "admin" || l.Form.Get("password") != "p@ss word" {
-		t.Fatalf("login form = %v", l.Form)
+	loginReq := rec.last(login)
+	if loginReq.Form.Get("username") != "admin" || loginReq.Form.Get("password") != "p@ss word" {
+		t.Fatalf("login form = %v", loginReq.Form)
 	}
 
-	if l.Referer != srv.URL {
-		t.Fatalf("login Referer = %q, want %q", l.Referer, srv.URL)
+	if loginReq.Referer != srv.URL {
+		t.Fatalf("login Referer = %q, want %q", loginReq.Referer, srv.URL)
 	}
 
 	if got := rec.last(categories).Cookies["QBT_SID_9999"]; got != "token1" {
@@ -143,9 +143,9 @@ func TestForbiddenTriggersOneLoginAndOneRetry(t *testing.T) {
 func TestRepeatedForbiddenIsUnauthorized(t *testing.T) {
 	t.Parallel()
 
-	s := &sessions{}
+	sessions := &sessions{}
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST "+login, s.login)
+	mux.HandleFunc("POST "+login, sessions.login)
 	var calls atomic.Int32
 	mux.HandleFunc(maindata, func(w http.ResponseWriter, _ *http.Request) {
 		switch calls.Add(1) {
@@ -172,8 +172,8 @@ func TestRepeatedForbiddenIsUnauthorized(t *testing.T) {
 			rids = append(rids, req.Query.Get("rid"))
 		}
 	}
-	if !slices.Equal(rids, []string{"0", "7", "7", "0"}) || s.count() != 2 {
-		t.Fatalf("maindata rids = %v, logins = %d; want [0 7 7 0] and two logins", rids, s.count())
+	if !slices.Equal(rids, []string{"0", "7", "7", "0"}) || sessions.count() != 2 {
+		t.Fatalf("maindata rids = %v, logins = %d; want [0 7 7 0] and two logins", rids, sessions.count())
 	}
 }
 
@@ -226,11 +226,11 @@ func TestNoUsernameSendsNoLogin(t *testing.T) {
 func TestConcurrentCallsLogInOnce(t *testing.T) {
 	t.Parallel()
 
-	s := &sessions{delay: 30 * time.Millisecond}
+	sessions := &sessions{delay: 30 * time.Millisecond}
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST "+login, s.login)
+	mux.HandleFunc("POST "+login, sessions.login)
 	mux.HandleFunc(categories, func(w http.ResponseWriter, r *http.Request) {
-		if !s.valid(r) {
+		if !sessions.valid(r) {
 			w.WriteHeader(http.StatusForbidden)
 
 			return
@@ -239,23 +239,23 @@ func TestConcurrentCallsLogInOnce(t *testing.T) {
 		writeJSON(w, map[string]any{})
 	})
 	srv, _ := newStub(t, mux)
-	c := newClient(t, srv.URL, "admin", "pw")
+	client := newClient(t, srv.URL, "admin", "pw")
 
-	runConcurrently(t, 8, func() error { _, err := c.Categories(t.Context()); return err })
+	runConcurrently(t, 8, func() error { _, err := client.Categories(t.Context()); return err })
 
-	if got := s.count(); got != 1 {
+	if got := sessions.count(); got != 1 {
 		t.Fatalf("logins after first burst = %d, want 1", got)
 	}
 
 	// The stub forgets the session: every caller holding the old cookie is refused, and they
 	// must share one new login.
-	s.mu.Lock()
-	s.logins++
-	s.mu.Unlock()
+	sessions.mu.Lock()
+	sessions.logins++
+	sessions.mu.Unlock()
 
-	runConcurrently(t, 8, func() error { _, err := c.Categories(t.Context()); return err })
+	runConcurrently(t, 8, func() error { _, err := client.Categories(t.Context()); return err })
 
-	if got := s.count(); got != 3 {
+	if got := sessions.count(); got != 3 {
 		t.Fatalf("logins after expiry = %d, want 3 (one shared re-login)", got)
 	}
 }
@@ -269,7 +269,7 @@ func TestWaitingForLoginHonoursContext(t *testing.T) {
 		loggedIn atomic.Int32
 	)
 
-	s := &sessions{}
+	sessions := &sessions{}
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+login, func(w http.ResponseWriter, r *http.Request) {
 		if loggedIn.Add(1) == 1 {
@@ -277,22 +277,22 @@ func TestWaitingForLoginHonoursContext(t *testing.T) {
 		}
 
 		<-release
-		s.login(w, r)
+		sessions.login(w, r)
 	})
 	mux.HandleFunc(categories, func(w http.ResponseWriter, _ *http.Request) { writeJSON(w, map[string]any{}) })
 	srv, _ := newStub(t, mux)
-	c := newClient(t, srv.URL, "admin", "pw")
+	client := newClient(t, srv.URL, "admin", "pw")
 
 	first := make(chan error, 1)
 
-	go func() { _, err := c.Categories(t.Context()); first <- err }()
+	go func() { _, err := client.Categories(t.Context()); first <- err }()
 
 	<-started
 
 	ctx, cancel := context.WithCancel(t.Context())
 	second := make(chan error, 1)
 
-	go func() { _, err := c.Categories(ctx); second <- err }()
+	go func() { _, err := client.Categories(ctx); second <- err }()
 
 	time.Sleep(50 * time.Millisecond)
 	cancel()
@@ -315,20 +315,20 @@ func TestWaitingForLoginHonoursContext(t *testing.T) {
 		t.Fatalf("first call: %v", err)
 	}
 
-	if got := s.count(); got != 1 {
+	if got := sessions.count(); got != 1 {
 		t.Fatalf("logins = %d, want 1", got)
 	}
 }
 
-func runConcurrently(t *testing.T, n int, fn func() error) {
+func runConcurrently(t *testing.T, count int, call func() error) {
 	t.Helper()
 
 	var wg sync.WaitGroup
 
-	errs := make(chan error, n)
+	errs := make(chan error, count)
 
-	for range n {
-		wg.Go(func() { errs <- fn() })
+	for range count {
+		wg.Go(func() { errs <- call() })
 	}
 
 	wg.Wait()

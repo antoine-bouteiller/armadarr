@@ -5,7 +5,7 @@ import (
 )
 
 func TestParseSeriesName(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 		title     string
 	}{
@@ -27,15 +27,15 @@ func TestParseSeriesName(t *testing.T) {
 		{"Series.911.S01.DVDRip.DD2.0.x264-DEEP", "series 911"},
 		{"www.Torrenting.org - Series.S03E14.720p.HDTV.X264-DIMENSION", "series"},
 	} {
-		runFixture(t, "ParserFixture.should_parse_series_name", c.postTitle, func(f *fixtureCheck) {
-			result := cleanTitle(f.s, parseSeriesName(f.s, c.postTitle))
-			wantEqual(f, "result", result, cleanTitle(f.s, c.title))
+		runFixture(t, "ParserFixture.should_parse_series_name", tc.postTitle, func(f *fixtureCheck) {
+			result := cleanTitle(f.s, parseSeriesName(f.s, tc.postTitle))
+			wantEqual(f, "result", result, cleanTitle(f.s, tc.title))
 		})
 	}
 }
 
 func TestParseSeriesTitleInfo(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle        string
 		titleWithoutYear string
 		year             int
@@ -59,10 +59,10 @@ func TestParseSeriesTitleInfo(t *testing.T) {
 		{"1234-2022-S03E14-720p-HDTV-X264-DIMENSION", "1234", 2022},
 		{"1234_2022_S03E14_720p_HDTV_X264-DIMENSION", "1234", 2022},
 	} {
-		runFixture(t, "ParserFixture.should_parse_series_title_info", c.postTitle, func(f *fixtureCheck) {
-			seriesTitleInfo := fixtureTitle(f, c.postTitle).SeriesTitleInfo
-			wantEqual(f, "seriesTitleInfo.TitleWithoutYear", seriesTitleInfo.TitleWithoutYear, c.titleWithoutYear)
-			wantEqual(f, "seriesTitleInfo.Year", seriesTitleInfo.Year, c.year)
+		runFixture(t, "ParserFixture.should_parse_series_title_info", tc.postTitle, func(f *fixtureCheck) {
+			seriesTitleInfo := fixtureTitle(f, tc.postTitle).SeriesTitleInfo
+			wantEqual(f, "seriesTitleInfo.TitleWithoutYear", seriesTitleInfo.TitleWithoutYear, tc.titleWithoutYear)
+			wantEqual(f, "seriesTitleInfo.Year", seriesTitleInfo.Year, tc.year)
 		})
 	}
 }
@@ -75,39 +75,39 @@ func TestRemoveAccentsFromTitle(t *testing.T) {
 }
 
 func TestCleanUpInvalidPathCharacters(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 	}{
 		{"Sonar TV - Series Title : 02 Road From Code [S04].mp4"},
 	} {
-		runFixture(t, "ParserFixture.should_clean_up_invalid_path_characters", c.postTitle, func(f *fixtureCheck) {
-			ParseTitle(f.s, c.postTitle)
+		runFixture(t, "ParserFixture.should_clean_up_invalid_path_characters", tc.postTitle, func(f *fixtureCheck) {
+			ParseTitle(f.s, tc.postTitle)
 		})
 	}
 }
 
 func TestRemoveRequestInfoFromTitle(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 		title     string
 	}{
 		{"[scnzbefnet][509103] 2.Developers.Series.S03E18.720p.HDTV.X264-DIMENSION", "2 Developers Series"},
 	} {
-		runFixture(t, "ParserFixture.should_remove_request_info_from_title", c.postTitle, func(f *fixtureCheck) {
-			wantEqual(f, "Parser.Parser.ParseTitle(postTitle).SeriesTitle", fixtureTitle(f, c.postTitle).SeriesTitle, c.title)
+		runFixture(t, "ParserFixture.should_remove_request_info_from_title", tc.postTitle, func(f *fixtureCheck) {
+			wantEqual(f, "Parser.Parser.ParseTitle(postTitle).SeriesTitle", fixtureTitle(f, tc.postTitle).SeriesTitle, tc.title)
 		})
 	}
 }
 
 func TestParseQualityFromExtension(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title string
 	}{
 		{"Series.S01E02.Chained.Title.mkv"},
 		{"Show - S01E01 - Title.avi"},
 	} {
-		runFixture(t, "ParserFixture.should_parse_quality_from_extension", c.title, func(f *fixtureCheck) {
-			quality := fixtureTitle(f, c.title).Quality
+		runFixture(t, "ParserFixture.should_parse_quality_from_extension", tc.title, func(f *fixtureCheck) {
+			quality := fixtureTitle(f, tc.title).Quality
 			wantEqual(f, "Quality is known", quality.Quality != qualityUnknown, true)
 			wantEqual(f, "SourceDetectionSource", quality.sourceDetection, detectionExtension)
 			wantEqual(f, "ResolutionDetectionSource", quality.resolutionDetection, detectionExtension)
@@ -116,21 +116,21 @@ func TestParseQualityFromExtension(t *testing.T) {
 }
 
 func TestParseReleasetitle(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		path         string
 		releaseTitle string
 	}{
 		{"Series.S01E02.Chained.Title.mkv", "Series.S01E02.Chained.Title"},
 	} {
-		runFixture(t, "ParserFixture.should_parse_releasetitle", c.path, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.path)
-			wantEqual(f, "ReleaseTitle", result.ReleaseTitle, c.releaseTitle)
+		runFixture(t, "ParserFixture.should_parse_releasetitle", tc.path, func(f *fixtureCheck) {
+			result := fixtureTitle(f, tc.path)
+			wantEqual(f, "ReleaseTitle", result.ReleaseTitle, tc.releaseTitle)
 		})
 	}
 }
 
 func TestParseMultipleSeriesTitles(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 		titles    []string
 	}{
@@ -141,24 +141,24 @@ func TestParseMultipleSeriesTitles(t *testing.T) {
 		{"[Judas] Series E (Series J) (Season 04) [1080p][HEVC x265 10bit][Dual-Audio][Multi-Subs] (Batch)", []string{"Series E", "Series J"}},
 		{"Serie / Series [S01E02] [MULTI] [1080p] [HMAX] [WEB-DL] [H.264] [DDP5.1.Atmos-K83] [Lektor i Napisy PL]", []string{"Serie", "Series"}},
 	} {
-		runFixture(t, "ParserFixture.should_parse_multiple_series_titles", c.postTitle, func(f *fixtureCheck) {
-			seriesTitleInfo := fixtureTitle(f, c.postTitle).SeriesTitleInfo
-			wantEquivalent(f, "seriesTitleInfo.AllTitles", seriesTitleInfo.AllTitles, c.titles)
+		runFixture(t, "ParserFixture.should_parse_multiple_series_titles", tc.postTitle, func(f *fixtureCheck) {
+			seriesTitleInfo := fixtureTitle(f, tc.postTitle).SeriesTitleInfo
+			wantEquivalent(f, "seriesTitleInfo.AllTitles", seriesTitleInfo.AllTitles, tc.titles)
 		})
 	}
 }
 
 func TestParseLanguageAfterParsingTitle(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle        string
 		expectedLanguage string
 	}{
 		{"[Reza] Series in Russian - S01E08 [WEBRip 1080p HEVC AAC] (Dual Audio) (Tokidoki Bosotto Russiago de Dereru Tonari no Alya-san)", "Unknown"},
 	} {
-		runFixture(t, "ParserFixture.should_parse_language_after_parsing_title", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
+		runFixture(t, "ParserFixture.should_parse_language_after_parsing_title", tc.postTitle, func(f *fixtureCheck) {
+			result := fixtureTitle(f, tc.postTitle)
 			wantEqual(f, "Languages.Count", len(result.Languages), 1)
-			wantContains(f, "Languages", result.Languages, languageID(c.expectedLanguage))
+			wantContains(f, "Languages", result.Languages, languageID(tc.expectedLanguage))
 		})
 	}
 }

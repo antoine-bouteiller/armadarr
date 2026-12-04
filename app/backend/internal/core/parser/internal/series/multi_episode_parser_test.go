@@ -5,7 +5,7 @@ import (
 )
 
 func TestParseMultipleEpisodes(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 		title     string
 		season    int
@@ -89,13 +89,13 @@ func TestParseMultipleEpisodes(t *testing.T) {
 		{"[AL] Series.Title.S04E17-28.Part.2.German.DL.DTS.1080p.BluRay.x264-Pudding.GerSub-sama", "Series Title", 4, []int{17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28}},
 		{"[AL] Series.Title.S04E01-16.German.DL.DTS.1080p.BluRay.x264-Pudding.GerSub-sama", "Series Title", 4, []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16}},
 	} {
-		runFixture(t, "MultiEpisodeParserFixture.should_parse_multiple_episodes", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.season})
-			wantEquivalent(f, "EpisodeNumbers", result.EpisodeNumbers, c.episodes)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
+		runFixture(t, "MultiEpisodeParserFixture.should_parse_multiple_episodes", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, tc.postTitle)
+			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, []int{tc.season})
+			wantEquivalent(check, "EpisodeNumbers", result.EpisodeNumbers, tc.episodes)
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
 		})
 	}
 }

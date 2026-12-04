@@ -34,57 +34,57 @@ func Parse(s *rx.Session, title string) (info Info, ok bool) {
 	return parseMovieTitle(s, title, false)
 }
 
-func parseMovieTitle(s *rx.Session, title string, isDir bool) (Info, bool) {
-	if !validateTitle(s, title) {
+func parseMovieTitle(session *rx.Session, title string, isDir bool) (Info, bool) {
+	if !validateTitle(session, title) {
 		return Info{}, false
 	}
 
 	originalTitle := title
-	if s.IsMatch(reversedTitleRegex, title) {
-		stem := removeFileExtension(s, title)
+	if session.IsMatch(reversedTitleRegex, title) {
+		stem := removeFileExtension(session, title)
 		reversed := utf16.Encode([]rune(stem))
 		slices.Reverse(reversed)
 		title = string(utf16.Decode(reversed)) + title[len(stem):]
 	}
 
-	releaseTitle := removeFileExtension(s, title)
+	releaseTitle := removeFileExtension(session, title)
 	releaseTitle = strings.Trim(releaseTitle, "-_")
 	releaseTitle = strings.ReplaceAll(releaseTitle, "【", "[")
 	releaseTitle = strings.ReplaceAll(releaseTitle, "】", "]")
 
-	simpleTitle := simpleTitleRegex.Replace(s, releaseTitle)
-	simpleTitle = websitePrefixRegex.Replace(s, simpleTitle)
-	simpleTitle = websitePostfixRegex.Replace(s, simpleTitle)
-	simpleTitle = cleanTorrentSuffixRegex.Replace(s, simpleTitle)
+	simpleTitle := simpleTitleRegex.Replace(session, releaseTitle)
+	simpleTitle = websitePrefixRegex.Replace(session, simpleTitle)
+	simpleTitle = websitePostfixRegex.Replace(session, simpleTitle)
+	simpleTitle = cleanTorrentSuffixRegex.Replace(session, simpleTitle)
 	invalidRevision := false
-	simpleTitle = s.ReplaceFunc(cleanQualityBracketsRegex, simpleTitle, func(m regexp2.Match) string {
-		q := parseQualityName(s, m.String())
+	simpleTitle = session.ReplaceFunc(cleanQualityBracketsRegex, simpleTitle, func(match regexp2.Match) string {
+		q := parseQualityName(session, match.String())
 		invalidRevision = invalidRevision || q.invalidRevision
 		if q.Quality.ID != qualityUnknown.ID {
 			return ""
 		}
-		return m.String()
+		return match.String()
 	})
 	if invalidRevision {
 		return Info{}, false
 	}
 
-	m := matchMovie(s, simpleTitle, reportMovieTitleRegex)
-	if m == nil && isDir {
-		m = matchMovie(s, simpleTitle, reportMovieTitleFolderRegex)
+	match := matchMovie(session, simpleTitle, reportMovieTitleRegex)
+	if match == nil && isDir {
+		match = matchMovie(session, simpleTitle, reportMovieTitleFolderRegex)
 	}
-	if m == nil {
+	if match == nil {
 		return Info{}, false
 	}
 
-	titleGroup := m.GroupByName("title")
+	titleGroup := match.GroupByName("title")
 	result := Info{
-		Titles:  movieTitles(s, titleGroup.String()),
-		Edition: strings.ReplaceAll(rx.Group(m, "edition"), ".", " "),
+		Titles:  movieTitles(session, titleGroup.String()),
+		Edition: strings.ReplaceAll(rx.Group(match, "edition"), ".", " "),
 	}
-	result.Year, _ = parseInt(rx.Group(m, "year"))
+	result.Year, _ = parseInt(rx.Group(match, "year"))
 
-	simpleReleaseTitle := simplifyReleaseTitle(s, releaseTitle)
+	simpleReleaseTitle := simplifyReleaseTitle(session, releaseTitle)
 	// Radarr uses the capture's offset in simpleTitle, even when simplification changed it.
 	if strings.TrimSpace(titleGroup.String()) != "" {
 		runes := []rune(simpleReleaseTitle)
@@ -99,26 +99,26 @@ func parseMovieTitle(s *rx.Session, title string, isDir bool) (Info, bool) {
 		simpleReleaseTitle = string(runes[:titleGroup.RuneIndex]) + replacement + string(runes[end:])
 	}
 
-	result.ReleaseGroup = parseReleaseGroup(s, simpleReleaseTitle)
-	if group := rx.Group(m, "subgroup"); strings.TrimSpace(group) != "" {
+	result.ReleaseGroup = parseReleaseGroup(session, simpleReleaseTitle)
+	if group := rx.Group(match, "subgroup"); strings.TrimSpace(group) != "" {
 		result.ReleaseGroup = group
 	}
 
-	result.HardcodedSubs = parseHardcodedSubs(s, title)
+	result.HardcodedSubs = parseHardcodedSubs(session, title)
 	languageTitle := simpleReleaseTitle
 	if strings.TrimSpace(result.ReleaseGroup) != "" {
 		languageTitle = strings.ReplaceAll(languageTitle, result.ReleaseGroup, "RlsGrp")
 	}
-	result.Languages = parseLanguages(s, languageTitle)
-	result.Quality = parseQuality(s, title)
+	result.Languages = parseLanguages(session, languageTitle)
+	result.Quality = parseQuality(session, title)
 	if result.Quality.invalidRevision {
 		return Info{}, false
 	}
 
 	if strings.TrimSpace(result.Edition) == "" {
-		result.Edition = parseEdition(s, simpleReleaseTitle)
+		result.Edition = parseEdition(session, simpleReleaseTitle)
 	}
-	hash := strings.Trim(rx.Group(m, "hash"), "[]")
+	hash := strings.Trim(rx.Group(match, "hash"), "[]")
 	if hash != "1280x720" {
 		result.ReleaseHash = hash
 	}
@@ -126,10 +126,10 @@ func parseMovieTitle(s *rx.Session, title string, isDir bool) (Info, bool) {
 	result.OriginalTitle = originalTitle
 	result.ReleaseTitle = releaseTitle
 	result.SimpleReleaseTitle = simpleReleaseTitle
-	if match := s.Match(reportImdbID, simpleReleaseTitle); match != nil {
+	if match := session.Match(reportImdbID, simpleReleaseTitle); match != nil {
 		result.ImdbID = rx.Group(match, "imdbid")
 	}
-	if match := s.Match(reportTmdbID, simpleReleaseTitle); match != nil {
+	if match := session.Match(reportTmdbID, simpleReleaseTitle); match != nil {
 		result.TmdbID, _ = parseInt(rx.Group(match, "tmdbid"))
 	}
 	return result, true
@@ -145,7 +145,7 @@ func matchMovie(s *rx.Session, title string, patterns []*regexp2.Regexp) *regexp
 	return nil
 }
 
-func validateTitle(s *rx.Session, title string) bool {
+func validateTitle(session *rx.Session, title string) bool {
 	lower := strings.ToLower(title)
 	if strings.Contains(lower, "password") && strings.Contains(lower, "yenc") {
 		return false
@@ -155,19 +155,19 @@ func validateTitle(s *rx.Session, title string) bool {
 	}) {
 		return false
 	}
-	stem := removeFileExtension(s, title)
+	stem := removeFileExtension(session, title)
 	for _, re := range rejectHashedReleasesRegex {
-		if s.IsMatch(re, stem) {
+		if session.IsMatch(re, stem) {
 			return false
 		}
 	}
 	return true
 }
 
-func movieTitles(s *rx.Session, title string) []string {
+func movieTitles(session *rx.Session, title string) []string {
 	name := strings.ReplaceAll(title, "_", " ")
-	name = s.Replace(normalizeAlternativeTitleRegex, name, " AKA ")
-	name = strings.Trim(s.Replace(requestInfoRegex, name, ""), " ")
+	name = session.Replace(normalizeAlternativeTitleRegex, name, " AKA ")
+	name = strings.Trim(session.Replace(requestInfoRegex, name, ""), " ")
 
 	var joined strings.Builder
 	parts := strings.Split(name, ".")
@@ -198,8 +198,8 @@ func movieTitles(s *rx.Session, title string) []string {
 
 	name = strings.Trim(joined.String(), " ")
 	titles := []string{name}
-	unbracketed := s.Replace(bracketedAlternativeTitleRegex, name, "$1 AKA $2")
-	matches := s.Matches(alternativeTitleRegex, unbracketed)
+	unbracketed := session.Replace(bracketedAlternativeTitleRegex, name, "$1 AKA $2")
+	matches := session.Matches(alternativeTitleRegex, unbracketed)
 	runes := []rune(unbracketed)
 	pos := 0
 	for _, m := range matches {

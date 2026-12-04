@@ -26,10 +26,10 @@ var shortMonths = map[string]int{
 
 var titleSeparators = strings.NewReplacer(".", " ", "_", " ")
 
-func parseMatches(s *rx.Session, matches []*regexp2.Match, release string) (Info, matchStatus) {
+func parseMatches(session *rx.Session, matches []*regexp2.Match, release string) (Info, matchStatus) {
 	first := matches[0]
 	series := titleSeparators.Replace(rx.Group(first, "title"))
-	series = strings.Trim(s.Replace(requestInfoRegex, series, ""), " ")
+	series = strings.Trim(session.Replace(requestInfoRegex, series, ""), " ")
 	year, _ := parseInt(rx.Group(first, "airyear"))
 	end := groupEnd(first, "title")
 	result := Info{ReleaseTitle: release, SeasonNumbers: []int{0}}
@@ -60,7 +60,7 @@ func parseMatches(s *rx.Session, matches []*regexp2.Match, release string) (Info
 	}
 	result.SeriesTitle = series
 	var ok bool
-	result.SeriesTitleInfo, ok = getSeriesTitleInfo(s, series, first)
+	result.SeriesTitleInfo, ok = getSeriesTitleInfo(session, series, first)
 	if !ok {
 		return Info{}, invalidMatch
 	}
@@ -70,8 +70,8 @@ func parseMatches(s *rx.Session, matches []*regexp2.Match, release string) (Info
 
 func parseNumberedMatches(matches []*regexp2.Match, result *Info, end *int) matchStatus {
 	first := matches[0]
-	for _, m := range matches {
-		episodes, absolute := rx.Captures(m, "episode"), rx.Captures(m, "absoluteepisode")
+	for _, match := range matches {
+		episodes, absolute := rx.Captures(match, "episode"), rx.Captures(match, "absoluteepisode")
 		if len(episodes) > 0 {
 			start, startOK := parseNumber(episodes[0])
 			last, lastOK := parseNumber(episodes[len(episodes)-1])
@@ -82,16 +82,16 @@ func parseNumberedMatches(matches []*regexp2.Match, result *Info, end *int) matc
 				return tryNextPattern
 			}
 			result.EpisodeNumbers = numbersBetween(start, last)
-			*end = max(*end, groupEnd(m, "episode"))
-			result.Special = result.Special || rx.Success(m, "special")
-			result.IsSplitEpisode = result.IsSplitEpisode || rx.Success(m, "splitepisode")
+			*end = max(*end, groupEnd(match, "episode"))
+			result.Special = result.Special || rx.Success(match, "special")
+			result.IsSplitEpisode = result.IsSplitEpisode || rx.Success(match, "splitepisode")
 		}
 		if len(absolute) > 0 {
-			status := parseAbsoluteNumbers(m, absolute, result)
+			status := parseAbsoluteNumbers(match, absolute, result)
 			if status != matched {
 				return status
 			}
-			*end = max(*end, groupEnd(m, "absoluteepisode"))
+			*end = max(*end, groupEnd(match, "absoluteepisode"))
 		}
 		if len(episodes) == 0 && len(absolute) == 0 {
 			result.IsSeasonExtra = strings.TrimSpace(rx.Group(first, "extras")) != ""
@@ -141,7 +141,7 @@ func parseNumberedMatches(matches []*regexp2.Match, result *Info, end *int) matc
 	return matched
 }
 
-func parseAbsoluteNumbers(m *regexp2.Match, absolute []string, result *Info) matchStatus {
+func parseAbsoluteNumbers(match *regexp2.Match, absolute []string, result *Info) matchStatus {
 	first, err := strconv.ParseFloat(convertToNumerals(absolute[0]), 64)
 	if err != nil {
 		return invalidMatch
@@ -161,7 +161,7 @@ func parseAbsoluteNumbers(m *regexp2.Match, absolute []string, result *Info) mat
 		result.Special = true
 	} else {
 		result.AbsoluteEpisodeNumbers = numbersBetween(int(first), int(last))
-		result.Special = result.Special || rx.Success(m, "special")
+		result.Special = result.Special || rx.Success(match, "special")
 	}
 	return matched
 }
@@ -174,21 +174,21 @@ func numbersBetween(first, last int) []int {
 	return numbers
 }
 
-func parseAirDate(m *regexp2.Match, year int) (string, bool) {
+func parseAirDate(match *regexp2.Match, year int) (string, bool) {
 	var month, day int
 	switch {
-	case rx.Success(m, "ambiguousairmonth") && rx.Success(m, "ambiguousairday"):
-		month, _ = parseInt(rx.Group(m, "ambiguousairmonth"))
-		day, _ = parseInt(rx.Group(m, "ambiguousairday"))
+	case rx.Success(match, "ambiguousairmonth") && rx.Success(match, "ambiguousairday"):
+		month, _ = parseInt(rx.Group(match, "ambiguousairmonth"))
+		day, _ = parseInt(rx.Group(match, "ambiguousairday"))
 		if month <= 12 && day <= 12 {
 			return "", false
 		}
-	case rx.Success(m, "shortairmonth"):
-		month = shortMonths[lowerInvariant(rx.Group(m, "shortairmonth"))]
-		day, _ = parseInt(rx.Group(m, "airday"))
+	case rx.Success(match, "shortairmonth"):
+		month = shortMonths[lowerInvariant(rx.Group(match, "shortairmonth"))]
+		day, _ = parseInt(rx.Group(match, "airday"))
 	default:
-		month, _ = parseInt(rx.Group(m, "airmonth"))
-		day, _ = parseInt(rx.Group(m, "airday"))
+		month, _ = parseInt(rx.Group(match, "airmonth"))
+		day, _ = parseInt(rx.Group(match, "airday"))
 	}
 	if month > 12 {
 		month, day = day, month
@@ -198,15 +198,15 @@ func parseAirDate(m *regexp2.Match, year int) (string, bool) {
 		return "", false
 	}
 	y, mo, d := time.Now().AddDate(0, 0, 14).Date()
-	if date.After(time.Date(y, mo, d, 0, 0, 0, 0, time.UTC)) || (year < 1970 && strings.TrimSpace(rx.Group(m, "titleyear")) == "") {
+	if date.After(time.Date(y, mo, d, 0, 0, 0, 0, time.UTC)) || (year < 1970 && strings.TrimSpace(rx.Group(match, "titleyear")) == "") {
 		return "", false
 	}
 	return date.Format(time.DateOnly), true
 }
 
-func getSeriesTitleInfo(s *rx.Session, series string, first *regexp2.Match) (seriesTitleInfo, bool) {
+func getSeriesTitleInfo(session *rx.Session, series string, first *regexp2.Match) (seriesTitleInfo, bool) {
 	result := seriesTitleInfo{Title: series, TitleWithoutYear: series}
-	if m := s.Match(yearInTitleRegex, series); m != nil {
+	if m := session.Match(yearInTitleRegex, series); m != nil {
 		result.TitleWithoutYear = rx.Group(m, "title")
 		var ok bool
 		result.Year, ok = parseInt(rx.Group(m, "year"))
@@ -214,7 +214,7 @@ func getSeriesTitleInfo(s *rx.Session, series string, first *regexp2.Match) (ser
 			return seriesTitleInfo{}, false
 		}
 	}
-	if m := s.Match(titleComponentsRegex, result.TitleWithoutYear); m != nil {
+	if m := session.Match(titleComponentsRegex, result.TitleWithoutYear); m != nil {
 		result.AllTitles = rx.Captures(m, "title")
 	} else if titles := rx.Captures(first, "title"); len(titles) > 1 {
 		for _, title := range titles {

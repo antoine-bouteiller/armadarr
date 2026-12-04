@@ -139,13 +139,13 @@ var diacritics = func() map[rune]string {
 }()
 
 func removeDiacritics(value string) string {
-	for i, r := range value {
-		if plain, ok := diacritics[r]; ok {
+	for i, char := range value {
+		if plain, ok := diacritics[char]; ok {
 			var out strings.Builder
 			out.Grow(len(value))
 			out.WriteString(value[:i])
 			out.WriteString(plain)
-			for _, remainder := range value[i+len(string(r)):] {
+			for _, remainder := range value[i+len(string(char)):] {
 				if replacement, ok := diacritics[remainder]; ok {
 					out.WriteString(replacement)
 				} else {

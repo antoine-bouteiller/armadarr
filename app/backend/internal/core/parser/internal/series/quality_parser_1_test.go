@@ -6,7 +6,7 @@ import (
 )
 
 func TestParseSdtvQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -34,20 +34,20 @@ func TestParseSdtvQuality(t *testing.T) {
 		{"[SubsPlease] Series Title (540p) [AB649D32].mkv", false},
 		{"[Erai-raws] Series Title [540p][Multiple Subtitle].mkv", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_sdtv_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_sdtv_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualitySDTV)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualitySDTV)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseDvdQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -59,20 +59,20 @@ func TestParseDvdQuality(t *testing.T) {
 		{"[FroZen] Series - 23 [DVD][7F6170E6]", false},
 		{"[AniDL] Series - 26 -[360p][DVD][D - A][Exiled - Destiny]", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_dvd_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_dvd_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityDVD)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityDVD)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseWebdl480pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -85,20 +85,20 @@ func TestParseWebdl480pQuality(t *testing.T) {
 		{"[HorribleSubs] Series Title! S01 [Web][MKV][h264][480p][AAC 2.0][Softsubs (HorribleSubs)]", false},
 		{"Series.Title.S13E11.Ausgebacken.German.AmazonSD.h264-4SF", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_webdl480p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_webdl480p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityWEBDL480p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityWEBDL480p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseBluray480pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -114,20 +114,20 @@ func TestParseBluray480pQuality(t *testing.T) {
 		{"Adventures.of.Sonic.the.Hedgehog.S01.BluRay.480i.DD.2.0.AVC.REMUX-FraMeSToR", false},
 		{"Adventures.of.Sonic.the.Hedgehog.S01E01.Best.Hedgehog.480i.DD.2.0.AVC.REMUX-FraMeSToR", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_bluray480p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_bluray480p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityBluray480p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityBluray480p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseWebrip480pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -135,39 +135,39 @@ func TestParseWebrip480pQuality(t *testing.T) {
 		{"The.Series.S10E14.Techs.And.Balances.480p.AE.WEBRip.AAC2.0.x264-SEA", false},
 		{"Series.Title.1x04.ITA.WEBMux.x264-NovaRip", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_webrip480p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_webrip480p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityWEBRip480p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityWEBRip480p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseBluray576pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
 		{"The.Series.S01E05.576p.BluRay.DD5.1.x264-HiSD", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_bluray576p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_bluray576p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityBluray576p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityBluray576p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseHdtv720pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -194,20 +194,20 @@ func TestParseHdtv720pQuality(t *testing.T) {
 		{"Series.Title.1x01.ITA.720p.x264-RlsGrp [01/54] - \"series.title.1x01.ita.720p.x264-rlsgrp.nfo\"", false},
 		{"[TMS-Remux].Series.Title.X.21.720p.[76EA1C53].mkv", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_hdtv720p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_hdtv720p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityHDTV720p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityHDTV720p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseHdtv1080pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -228,20 +228,20 @@ func TestParseHdtv1080pQuality(t *testing.T) {
 		{"Series cómo pasó - 19x15 [344] Cuarenta años de baile [HDTV 1080i AVC MP2 2.0 Sub][GrupoHDS]", false},
 		{"Super.Seires.Go.S01E02.Depths.of.Sonarr.1080i.HDTV.DD5.1.H.264-NOGRP", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_hdtv1080p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_hdtv1080p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityHDTV1080p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityHDTV1080p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseHdtv2160pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -250,20 +250,20 @@ func TestParseHdtv2160pQuality(t *testing.T) {
 		{"My Title - S01E01 - EpTitle [4k HEVC DTSHD-MA-6ch]", false},
 		{"[GM-Team][国漫][诛仙][Series Title][2022][19][HEVC][GB][4K]", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_hdtv2160p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_hdtv2160p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityHDTV2160p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityHDTV2160p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseWebdl720pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -296,20 +296,20 @@ func TestParseWebdl720pQuality(t *testing.T) {
 		{"Series.Title.S01E01.Erste.Begegnungen.German.DD51.Synced.DL.720p.HBOMaxHD.AVC-TVS", false},
 		{"Series.Title.S01E05.Tavora.greift.an.German.DL.720p.DisneyHD.h264-4SF", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_webdl720p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_webdl720p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityWEBDL720p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityWEBDL720p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseWebrip720pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -318,20 +318,20 @@ func TestParseWebrip720pQuality(t *testing.T) {
 		{"Series.Title.S07E01.A.New.Home.720p.DSNY.WEBRip.AAC2.0.x264-TVSmash", false},
 		{"Series.Title.1x04.ITA.720p.WEBMux.x264-NovaRip", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_webrip720p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_webrip720p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityWEBRip720p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityWEBRip720p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseWebdl1080pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -371,20 +371,20 @@ func TestParseWebdl1080pQuality(t *testing.T) {
 		{"The.Series.S25E21.Pay.No1.1080p.WEB-DL.DD5.1.H.266-GROUP", false},
 		{"Series.Title.S04E01.1080p.WEB.H266-GROUP", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_webdl1080p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_webdl1080p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityWEBDL1080p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityWEBDL1080p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseWebrip1080pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -398,20 +398,20 @@ func TestParseWebrip1080pQuality(t *testing.T) {
 		{"Series Title S01 WEBRip 1080p x266-GROUP", false},
 		{"Series Title S01 Complete German 1080p HDR UHD WEBRip h266-GROUP", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_webrip1080p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_webrip1080p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityWEBRip1080p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityWEBRip1080p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseWebdl2160pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -430,20 +430,20 @@ func TestParseWebdl2160pQuality(t *testing.T) {
 		{"Series Title S02 2013 WEB-DL 4k H266 AAC 2Audio-GROUP", false},
 		{"Series.S01.AD.MULTi.VFF.2160p.HDR.DV.WEB.EAC3.5.1.H265-FW", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_webdl2160p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_webdl2160p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityWEBDL2160p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityWEBDL2160p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseWebrip2160pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -454,20 +454,20 @@ func TestParseWebrip2160pQuality(t *testing.T) {
 		{"House.of.Sonarr.AK.S05E08.Chapter.60.2160p.NF.WEBRip.DD5.1.x264-NTb.NLsubs", false},
 		{"Sonarr Saves the World S01 2160p Netflix WEBRip DD5.1 x264-TrollUHD", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_webrip2160p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_webrip2160p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityWEBRip2160p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityWEBRip2160p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseBluray720pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -489,20 +489,20 @@ func TestParseBluray720pQuality(t *testing.T) {
 		{"Series.Hunter.S02.720p.Blu-ray.Remux.AVC.FLAC.2.0-SiCFoI", false},
 		{"Adventures.of.Sonic.the.Hedgehog.S01E01.Best.Hedgehog.720p.DD.2.0.AVC.REMUX-FraMeSToR", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_bluray720p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_bluray720p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityBluray720p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityBluray720p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseBluray1080pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -522,20 +522,20 @@ func TestParseBluray1080pQuality(t *testing.T) {
 		{"Fall.Of.The.Release.Groups.S02E13.1080p.BDLight.x265-AVCDVD", false},
 		{"Series Title S01E01 1080p BluRay DD 5 1 Atmos x266-GROUP", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_bluray1080p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_bluray1080p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityBluray1080p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityBluray1080p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseBluray1080pRemuxQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -550,20 +550,20 @@ func TestParseBluray1080pRemuxQuality(t *testing.T) {
 		{"Series Title S01 2018 1080p BluRay Hybrid-REMUX AVC TRUEHD 5.1 Dual Audio-ZR-", false},
 		{"Series.Title.S01.2018.1080p.BluRay.Hybrid-REMUX.AVC.TRUEHD.5.1.Dual.Audio-ZR-", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_bluray1080p_remux_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_bluray1080p_remux_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityBluray1080pRemux)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityBluray1080pRemux)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseBluray2160pQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -575,20 +575,20 @@ func TestParseBluray2160pQuality(t *testing.T) {
 		{"Series.Title.S05EO1.Episode.Title.2160p.BDRip.AAC.7.1.HDR10.x265.10bit-Markll", false},
 		{"Series Title S01E01 2160p UHD BluRay H266-GROUP", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_bluray2160p_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_bluray2160p_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityBluray2160p)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityBluray2160p)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseBluray2160pRemuxQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -600,20 +600,20 @@ func TestParseBluray2160pRemuxQuality(t *testing.T) {
 		{"Series Title S01 2018 2160p BluRay Hybrid-REMUX AVC TRUEHD 5.1 Dual Audio-ZR-", false},
 		{"Series.Title.S01.2018.2160p.BluRay.Hybrid-REMUX.AVC.TRUEHD.5.1.Dual.Audio-ZR-", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_bluray2160p_remux_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_bluray2160p_remux_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityBluray2160pRemux)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityBluray2160pRemux)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParseRawQuality(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -627,20 +627,20 @@ func TestParseRawQuality(t *testing.T) {
 		{"Series.Title.S10E09.Title.1080i.UPSCALE.HDTV.DD5.1.MPEG2-zebra", false},
 		{"Series.Title.2011-08-04.1080i.HDTV.MPEG-2-CtrlHD", false},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_raw_quality", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_raw_quality", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityRAWHD)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityRAWHD)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestQualityParse(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title  string
 		proper bool
 	}{
@@ -649,20 +649,20 @@ func TestQualityParse(t *testing.T) {
 		{"Series.Title.S01E01.webm", false},
 		{"Series.Title.S01E01.The.Web.MT-dd", false},
 	} {
-		runFixture(t, "QualityParserFixture.quality_parse", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.quality_parse", tc.title, func(check *fixtureCheck) {
+			result := parseQuality(check.s, tc.title)
 			version := 1
-			if c.proper {
+			if tc.proper {
 				version = 2
 			}
-			wantEqual(f, "Quality", result.Quality, qualityUnknown)
-			wantEqual(f, "Revision.Version", result.Revision.Version, version)
+			wantEqual(check, "Quality", result.Quality, qualityUnknown)
+			wantEqual(check, "Revision.Version", result.Revision.Version, version)
 		})
 	}
 }
 
 func TestParsingOurOwnQualityEnumName(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		quality Quality
 	}{
 		{qualitySDTV},
@@ -682,15 +682,15 @@ func TestParsingOurOwnQualityEnumName(t *testing.T) {
 		{qualityBluray1080pRemux},
 		{qualityBluray2160pRemux},
 	} {
-		runFixture(t, "QualityParserFixture.parsing_our_own_quality_enum_name", c.quality.Name, func(f *fixtureCheck) {
-			result := parseQuality(f.s, "My series S01E01 ["+c.quality.Name+"]")
-			wantEqual(f, "Quality", result.Quality, c.quality)
+		runFixture(t, "QualityParserFixture.parsing_our_own_quality_enum_name", tc.quality.Name, func(f *fixtureCheck) {
+			result := parseQuality(f.s, "My series S01E01 ["+tc.quality.Name+"]")
+			wantEqual(f, "Quality", result.Quality, tc.quality)
 		})
 	}
 }
 
 func TestParseQualityFromOtherSource(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		qualityString string
 		quality       Quality
 	}{
@@ -709,11 +709,11 @@ func TestParseQualityFromOtherSource(t *testing.T) {
 		{"1080p Remux", qualityBluray1080pRemux},
 		{"2160p Remux", qualityBluray2160pRemux},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_quality_from_other_source", c.qualityString, func(f *fixtureCheck) {
+		runFixture(t, "QualityParserFixture.should_parse_quality_from_other_source", tc.qualityString, func(f *fixtureCheck) {
 			for _, sep := range []string{"-", ".", " ", "_"} {
-				input := "My series S01E01 " + strings.ReplaceAll(c.qualityString, " ", sep)
+				input := "My series S01E01 " + strings.ReplaceAll(tc.qualityString, " ", sep)
 				result := parseQuality(f.s, input)
-				wantEqual(f, input+" Quality", result.Quality, c.quality)
+				wantEqual(f, input+" Quality", result.Quality, tc.quality)
 				wantEqual(f, input+" Revision.Version", result.Revision.Version, 1)
 			}
 		})
@@ -721,7 +721,7 @@ func TestParseQualityFromOtherSource(t *testing.T) {
 }
 
 func TestParseFullQualityFromName(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title string
 	}{
 		{"Series - S01E01 - Title [HDTV-1080p]"},
@@ -734,8 +734,8 @@ func TestParseFullQualityFromName(t *testing.T) {
 		{"Series.Title.S01E01.1280x720.Bluray"},
 		{"Series.Title.S01E01.1920x1080.Bluray"},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_full_quality_from_name", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_full_quality_from_name", tc.title, func(f *fixtureCheck) {
+			result := parseQuality(f.s, tc.title)
 			wantEqual(f, "SourceDetectionSource", result.sourceDetection, detectionName)
 			wantEqual(f, "ResolutionDetectionSource", result.resolutionDetection, detectionName)
 		})
@@ -743,7 +743,7 @@ func TestParseFullQualityFromName(t *testing.T) {
 }
 
 func TestParseResolutionFromName(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title string
 	}{
 		{"[CR] Series Title - 004 [480p][48CE2D0F]"},
@@ -751,8 +751,8 @@ func TestParseResolutionFromName(t *testing.T) {
 		{"Series.Title.S01E01.1280x720"},
 		{"Series.Title.S01E01.1920x1080"},
 	} {
-		runFixture(t, "QualityParserFixture.should_parse_resolution_from_name", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
+		runFixture(t, "QualityParserFixture.should_parse_resolution_from_name", tc.title, func(f *fixtureCheck) {
+			result := parseQuality(f.s, tc.title)
 			wantEqual(f, "SourceDetectionSource", result.sourceDetection, detectionUnknown)
 			wantEqual(f, "ResolutionDetectionSource", result.resolutionDetection, detectionName)
 		})

@@ -5,7 +5,7 @@ import (
 )
 
 func TestNotParseUrlInName(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 		title     string
 	}{
@@ -26,15 +26,15 @@ func TestNotParseUrlInName(t *testing.T) {
 		{"[www.test-hyphen123.co.za] - Series Title S01E01", "Series Title"},
 		{"(seriesawake.com) Series Super - 57 [720p] [English Subbed]", "Series Super"},
 	} {
-		runFixture(t, "UrlFixture.should_not_parse_url_in_name", c.postTitle, func(f *fixtureCheck) {
-			result := cleanTitle(f.s, parseSeriesName(f.s, c.postTitle))
-			wantEqual(f, "result", result, cleanTitle(f.s, c.title))
+		runFixture(t, "UrlFixture.should_not_parse_url_in_name", tc.postTitle, func(f *fixtureCheck) {
+			result := cleanTitle(f.s, parseSeriesName(f.s, tc.postTitle))
+			wantEqual(f, "result", result, cleanTitle(f.s, tc.title))
 		})
 	}
 }
 
 func TestNotParseUrlInGroup(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title    string
 		expected string
 	}{
@@ -54,8 +54,8 @@ func TestNotParseUrlInGroup(t *testing.T) {
 		{"Series.Title.S03.EXTRAS.DVDRip.XviD-RUNNER[www.ally.io]", "RUNNER"},
 		{"2022.Series.2013.12.02.PDTV.XviD-C4TV[rarbg.to]", "C4TV"},
 	} {
-		runFixture(t, "UrlFixture.should_not_parse_url_in_group", c.title, func(f *fixtureCheck) {
-			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, c.title), c.expected)
+		runFixture(t, "UrlFixture.should_not_parse_url_in_group", tc.title, func(f *fixtureCheck) {
+			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, tc.title), tc.expected)
 		})
 	}
 }

@@ -24,11 +24,11 @@ func newCipher(t *testing.T, fill byte, size int) *secrets.Cipher {
 func TestSealOpenRoundTrip(t *testing.T) {
 	t.Parallel()
 
-	c := newCipher(t, 1, 32)
+	cipher := newCipher(t, 1, 32)
 	plaintext := []byte("hunter2")
 
-	first := c.Seal(plaintext, "t.c:1")
-	second := c.Seal(plaintext, "t.c:1")
+	first := cipher.Seal(plaintext, "t.c:1")
+	second := cipher.Seal(plaintext, "t.c:1")
 
 	if !strings.HasPrefix(first, "v1:") {
 		t.Errorf("sealed value %q lacks v1: prefix", first)
@@ -38,7 +38,7 @@ func TestSealOpenRoundTrip(t *testing.T) {
 		t.Error("two seals of the same plaintext are identical")
 	}
 
-	got, err := c.Open(first, "t.c:1")
+	got, err := cipher.Open(first, "t.c:1")
 	if err != nil || !bytes.Equal(got, plaintext) {
 		t.Errorf("Open = %q, %v; want %q", got, err, plaintext)
 	}
@@ -71,8 +71,8 @@ func TestEmptyPlaintextRoundTrips(t *testing.T) {
 func TestOpenFailsWithErrUndecryptable(t *testing.T) {
 	t.Parallel()
 
-	c := newCipher(t, 1, 32)
-	sealed := c.Seal([]byte("secret"), "t.c:1")
+	cipher := newCipher(t, 1, 32)
+	sealed := cipher.Seal([]byte("secret"), "t.c:1")
 
 	raw, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(sealed, "v1:"))
 	if err != nil {
@@ -89,12 +89,12 @@ func TestOpenFailsWithErrUndecryptable(t *testing.T) {
 		sealed string
 		aad    string
 	}{
-		"wrong aad":      {c, sealed, "t.c:2"},
+		"wrong aad":      {cipher, sealed, "t.c:2"},
 		"wrong key":      {newCipher(t, 2, 32), sealed, "t.c:1"},
-		"changed byte":   {c, tampered, "t.c:1"},
-		"no prefix":      {c, strings.TrimPrefix(sealed, "v1:"), "t.c:1"},
-		"invalid base64": {c, "v1:!!!", "t.c:1"},
-		"truncated":      {c, truncated, "t.c:1"},
+		"changed byte":   {cipher, tampered, "t.c:1"},
+		"no prefix":      {cipher, strings.TrimPrefix(sealed, "v1:"), "t.c:1"},
+		"invalid base64": {cipher, "v1:!!!", "t.c:1"},
+		"truncated":      {cipher, truncated, "t.c:1"},
 	}
 
 	for name, tt := range tests {

@@ -52,26 +52,26 @@ func (c *Client) webAPIVersion(ctx context.Context) (apiVersion, error) {
 		return apiVersion{}, err
 	}
 
-	v, err := parseVersion(text)
+	version, err := parseVersion(text)
 	if err != nil {
 		return apiVersion{}, &Error{Reason: InvalidResponse, Err: err}
 	}
 
-	c.version = &v
+	c.version = &version
 
-	return v, nil
+	return version, nil
 }
 
 // Pause stops the torrents named by hashes. The caller guarantees each one is a plain info-hash:
 // qBittorrent reads "|" as a separator and "all" as every torrent.
 func (c *Client) Pause(ctx context.Context, hashes []string) error {
-	v, err := c.webAPIVersion(ctx)
+	version, err := c.webAPIVersion(ctx)
 	if err != nil {
 		return err
 	}
 
 	path := "torrents/pause"
-	if v.stopsAndStarts() {
+	if version.stopsAndStarts() {
 		path = "torrents/stop"
 	}
 
@@ -80,13 +80,13 @@ func (c *Client) Pause(ctx context.Context, hashes []string) error {
 
 // Resume starts the torrents named by hashes, under the same caller guarantee as Pause.
 func (c *Client) Resume(ctx context.Context, hashes []string) error {
-	v, err := c.webAPIVersion(ctx)
+	version, err := c.webAPIVersion(ctx)
 	if err != nil {
 		return err
 	}
 
 	path := "torrents/resume"
-	if v.stopsAndStarts() {
+	if version.stopsAndStarts() {
 		path = "torrents/start"
 	}
 
@@ -116,33 +116,33 @@ func (c *Client) postHashes(ctx context.Context, path string, hashes []string, e
 }
 
 // Add sends one torrent, as a magnet link or as the bytes of a .torrent file.
-func (c *Client) Add(ctx context.Context, a Addition) error {
+func (c *Client) Add(ctx context.Context, addition Addition) error {
 	var buf bytes.Buffer
 
-	w := multipart.NewWriter(&buf)
+	writer := multipart.NewWriter(&buf)
 
-	if a.Magnet != "" {
-		if err := w.WriteField("urls", a.Magnet); err != nil {
+	if addition.Magnet != "" {
+		if err := writer.WriteField("urls", addition.Magnet); err != nil {
 			return &Error{Reason: Unreachable, Err: errors.New("encode request")}
 		}
 	} else {
-		part, err := w.CreateFormFile("torrents", "upload.torrent")
+		part, err := writer.CreateFormFile("torrents", "upload.torrent")
 		if err != nil {
 			return &Error{Reason: Unreachable, Err: errors.New("encode request")}
 		}
 
-		if _, err := part.Write(a.TorrentFile); err != nil {
+		if _, err := part.Write(addition.TorrentFile); err != nil {
 			return &Error{Reason: Unreachable, Err: errors.New("encode request")}
 		}
 	}
 
-	if a.Category != "" {
-		if err := w.WriteField("category", a.Category); err != nil {
+	if addition.Category != "" {
+		if err := writer.WriteField("category", addition.Category); err != nil {
 			return &Error{Reason: Unreachable, Err: errors.New("encode request")}
 		}
 	}
 
-	if err := w.Close(); err != nil {
+	if err := writer.Close(); err != nil {
 		return &Error{Reason: Unreachable, Err: errors.New("encode request")}
 	}
 
@@ -150,7 +150,7 @@ func (c *Client) Add(ctx context.Context, a Addition) error {
 		method:      http.MethodPost,
 		path:        "torrents/add",
 		body:        buf.Bytes(),
-		contentType: w.FormDataContentType(),
+		contentType: writer.FormDataContentType(),
 	})
 	if err != nil {
 		return err

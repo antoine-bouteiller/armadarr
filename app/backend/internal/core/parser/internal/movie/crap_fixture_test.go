@@ -74,13 +74,13 @@ func assertRejectsMD5Sequence(_ *rx.Session, seed string) error {
 }
 
 func assertRejectsRandomNames(_ *rx.Session, length string) error {
-	n, err := strconv.Atoi(length)
+	size, err := strconv.Atoi(length)
 	if err != nil {
 		return err
 	}
 	const charset = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	rng := rand.New(rand.NewPCG(1, 2)) // #nosec G404 -- Reproducible malformed filenames, not random secrets.
-	name := make([]byte, n)
+	name := make([]byte, size)
 	for range 500 {
 		for i := range name {
 			name[i] = charset[rng.IntN(len(charset))]

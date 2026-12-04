@@ -89,37 +89,37 @@ type request struct {
 	contentType string
 }
 
-func (c *Client) build(ctx context.Context, r request) (*http.Request, error) {
-	u := c.base.JoinPath("api/v2", r.path)
-	if len(r.query) > 0 {
-		u.RawQuery = r.query.Encode()
+func (c *Client) build(ctx context.Context, spec request) (*http.Request, error) {
+	endpoint := c.base.JoinPath("api/v2", spec.path)
+	if len(spec.query) > 0 {
+		endpoint.RawQuery = spec.query.Encode()
 	}
 
 	var body io.Reader
-	if r.body != nil {
-		body = bytes.NewReader(r.body)
+	if spec.body != nil {
+		body = bytes.NewReader(spec.body)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, r.method, u.String(), body)
+	req, err := http.NewRequestWithContext(ctx, spec.method, endpoint.String(), body)
 	if err != nil {
 		return nil, &Error{Reason: Unreachable, Err: errors.New("build request")}
 	}
 
-	if r.contentType != "" {
-		req.Header.Set("Content-Type", r.contentType)
+	if spec.contentType != "" {
+		req.Header.Set("Content-Type", spec.contentType)
 	}
 
 	return req, nil
 }
 
 // send performs one HTTP exchange. The error never carries the URL.
-func (c *Client) send(ctx context.Context, r request) (*http.Response, error) {
-	req, err := c.build(ctx, r)
+func (c *Client) send(ctx context.Context, spec request) (*http.Response, error) {
+	req, err := c.build(ctx, spec)
 	if err != nil {
 		return nil, err
 	}
 
-	if r.path == "auth/login" {
+	if spec.path == "auth/login" {
 		req.Header.Set("Referer", c.referer)
 	}
 
@@ -144,10 +144,10 @@ func unexpectedStatus(resp *http.Response) *Error {
 	return &Error{Reason: InvalidResponse, Err: fmt.Errorf("unexpected status %d", resp.StatusCode)}
 }
 
-// do sends r and returns the response, whatever its status except 403. A 403 triggers one new
+// do sends spec and returns the response, whatever its status except 403. A 403 triggers one new
 // login, shared with concurrent callers, and one retry; a second 403 is Unauthorized. The caller
 // closes the body of a returned response.
-func (c *Client) do(ctx context.Context, r request) (*http.Response, error) {
+func (c *Client) do(ctx context.Context, spec request) (*http.Response, error) {
 	seen := c.currentLogin()
 
 	if c.username != "" && seen == 0 {
@@ -157,7 +157,7 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, error) {
 		}
 	}
 
-	resp, err := c.send(ctx, r)
+	resp, err := c.send(ctx, spec)
 	if err != nil {
 		return nil, err
 	}
@@ -176,7 +176,7 @@ func (c *Client) do(ctx context.Context, r request) (*http.Response, error) {
 		return nil, err
 	}
 
-	resp, err = c.send(ctx, r)
+	resp, err = c.send(ctx, spec)
 	if err != nil {
 		return nil, err
 	}
@@ -276,14 +276,14 @@ func unwrapURL(err error) error {
 func sanitizeTransport(err error) error {
 	err = unwrapURL(err)
 
-	var ne net.Error
+	var netErr net.Error
 
 	switch {
 	case errors.Is(err, context.Canceled):
 		return context.Canceled
 	case errors.Is(err, context.DeadlineExceeded):
 		return context.DeadlineExceeded
-	case errors.As(err, &ne), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
+	case errors.As(err, &netErr), errors.Is(err, io.EOF), errors.Is(err, io.ErrUnexpectedEOF):
 		return err
 	default:
 		return errors.New("request failed")

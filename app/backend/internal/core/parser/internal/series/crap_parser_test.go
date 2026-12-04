@@ -12,7 +12,7 @@ import (
 )
 
 func TestNotParseCrap(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title string
 	}{
 		{"76El6LcgLzqb426WoVFg1vVVVGx4uCYopQkfjmLe"},
@@ -39,94 +39,94 @@ func TestNotParseCrap(t *testing.T) {
 		{"e096aeb3c2c0483a96f5b32fc6d10ff5"},
 		{"_unpack e096aeb3c2c0483a96f5b32fc6d10ff5.mkv"},
 	} {
-		runFixture(t, "CrapParserFixture.should_not_parse_crap", c.title, func(f *fixtureCheck) {
-			_, ok := ParseTitle(f.s, c.title)
+		runFixture(t, "CrapParserFixture.should_not_parse_crap", tc.title, func(f *fixtureCheck) {
+			_, ok := ParseTitle(f.s, tc.title)
 			wantEqual(f, "parse success", ok, false)
 		})
 	}
 }
 
 func TestParseUnknownFormatsWithoutError(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title string
 	}{
 		{"علم نف) أ.دعادل الأبيض ٢٠٢٤ ٣ ٣"},
 		{"ror-240618_1007-1022-"},
 	} {
-		runFixture(t, "CrapParserFixture.should_parse_unknown_formats_without_error", c.title, func(f *fixtureCheck) {
-			fixtureTitle(f, c.title)
+		runFixture(t, "CrapParserFixture.should_parse_unknown_formats_without_error", tc.title, func(f *fixtureCheck) {
+			fixtureTitle(f, tc.title)
 		})
 	}
 }
 
 func TestNotParseMd5(t *testing.T) {
-	runFixture(t, "CrapParserFixture.should_not_parse_md5", "CRAPPY TEST SEED", func(f *fixtureCheck) {
+	runFixture(t, "CrapParserFixture.should_not_parse_md5", "CRAPPY TEST SEED", func(check *fixtureCheck) {
 		hash := "CRAPPY TEST SEED"
 		for range 100 {
 			sum := md5.Sum([]byte(hash)) //nolint:gosec // Upstream MD5-shaped names must be rejected, not authenticated.
 			hash = strings.ToUpper(hex.EncodeToString(sum[:]))
 			_, ok := ParseTitle(rx.NewSession(), hash)
-			wantEqual(f, hash, ok, false)
+			wantEqual(check, hash, ok, false)
 		}
 	})
 }
 
 func TestNotParseRandom(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		length int
 	}{
 		{32},
 		{40},
 	} {
-		runFixture(t, "CrapParserFixture.should_not_parse_random", fmt.Sprint(c.length), func(f *fixtureCheck) {
+		runFixture(t, "CrapParserFixture.should_not_parse_random", fmt.Sprint(tc.length), func(check *fixtureCheck) {
 			const charset = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 			random := rand.New(rand.NewPCG(1, 2)) //nolint:gosec // Reproducible test input, not a security-sensitive random value.
 			for range 500 {
-				name := make([]byte, c.length)
+				name := make([]byte, tc.length)
 				for i := range name {
 					name[i] = charset[random.IntN(len(charset))]
 				}
 				_, ok := ParseTitle(rx.NewSession(), string(name))
-				wantEqual(f, string(name), ok, false)
+				wantEqual(check, string(name), ok, false)
 			}
 		})
 	}
 }
 
 func TestNotParseFileNameWithoutProperSpacing(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		fileName string
 	}{
 		{"theseriestitle1618finale"},
 	} {
-		runFixture(t, "CrapParserFixture.should_not_parse_file_name_without_proper_spacing", c.fileName, func(f *fixtureCheck) {
-			_, ok := ParseTitle(f.s, c.fileName)
+		runFixture(t, "CrapParserFixture.should_not_parse_file_name_without_proper_spacing", tc.fileName, func(f *fixtureCheck) {
+			_, ok := ParseTitle(f.s, tc.fileName)
 			wantEqual(f, "parse success", ok, false)
 		})
 	}
 }
 
 func TestNotParseInvalidReleaseName(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		fileName string
 	}{
 		{"Series Title (2018) Complete 360p HDTV AAC H.264-NEXT"},
 	} {
-		runFixture(t, "CrapParserFixture.should_not_parse_invalid_release_name", c.fileName, func(f *fixtureCheck) {
-			_, ok := ParseTitle(f.s, c.fileName)
+		runFixture(t, "CrapParserFixture.should_not_parse_invalid_release_name", tc.fileName, func(f *fixtureCheck) {
+			_, ok := ParseTitle(f.s, tc.fileName)
 			wantEqual(f, "parse success", ok, false)
 		})
 	}
 }
 
 func TestNotParseSpecialWithPartNumber(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		fileName string
 	}{
 		{"Specials/Series - Episode Title (part 1)"},
 	} {
-		runFixture(t, "CrapParserFixture.should_not_parse_special_with_part_number", c.fileName, func(f *fixtureCheck) {
-			_, ok := ParseTitle(f.s, c.fileName)
+		runFixture(t, "CrapParserFixture.should_not_parse_special_with_part_number", tc.fileName, func(f *fixtureCheck) {
+			_, ok := ParseTitle(f.s, tc.fileName)
 			wantEqual(f, "parse success", ok, false)
 		})
 	}

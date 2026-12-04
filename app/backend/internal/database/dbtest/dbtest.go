@@ -90,33 +90,33 @@ func create(t testing.TB, migrated bool) config.Postgres {
 	if failed != nil {
 		t.Fatalf("dbtest: %v", failed)
 	}
-	c := running
+	instance := running
 	ctx := context.Background()
 	source := "template1"
 	if migrated {
-		if !c.migrated {
-			if err := c.migrateTemplate(ctx); err != nil {
+		if !instance.migrated {
+			if err := instance.migrateTemplate(ctx); err != nil {
 				t.Fatalf("dbtest: %v", err)
 			}
-			c.migrated = true
+			instance.migrated = true
 		}
 		source = template
 	}
-	c.next++
-	name := "test_" + strconv.Itoa(c.next)
-	if _, err := c.admin.Exec(ctx, "CREATE DATABASE "+name+" TEMPLATE "+source); err != nil {
+	instance.next++
+	name := "test_" + strconv.Itoa(instance.next)
+	if _, err := instance.admin.Exec(ctx, "CREATE DATABASE "+name+" TEMPLATE "+source); err != nil {
 		t.Fatalf("dbtest: create database: %v", err)
 	}
 	t.Cleanup(func() {
 		mu.Lock()
 		defer mu.Unlock()
-		if running == c {
-			if _, err := c.admin.Exec(context.Background(), "DROP DATABASE "+name+" WITH (FORCE)"); err != nil {
+		if running == instance {
+			if _, err := instance.admin.Exec(context.Background(), "DROP DATABASE "+name+" WITH (FORCE)"); err != nil {
 				t.Errorf("dbtest: drop database: %v", err)
 			}
 		}
 	})
-	return c.settings(name)
+	return instance.settings(name)
 }
 
 func (c *cluster) settings(name string) config.Postgres {
@@ -151,38 +151,38 @@ func start() (*cluster, error) {
 	if err != nil {
 		return nil, err
 	}
-	c := &cluster{dir: dir}
-	if err := c.watch(); err != nil {
+	instance := &cluster{dir: dir}
+	if err := instance.watch(); err != nil {
 		return nil, errors.Join(err, os.RemoveAll(dir))
 	}
-	if err := c.init(); err != nil {
-		return nil, errors.Join(err, c.stop())
+	if err := instance.init(); err != nil {
+		return nil, errors.Join(err, instance.stop())
 	}
-	admin, err := database.Open(context.Background(), c.settings("postgres"))
+	admin, err := database.Open(context.Background(), instance.settings("postgres"))
 	if err != nil {
-		return nil, errors.Join(fmt.Errorf("connect: %w", err), c.stop())
+		return nil, errors.Join(fmt.Errorf("connect: %w", err), instance.stop())
 	}
-	c.admin = admin
-	return c, nil
+	instance.admin = admin
+	return instance, nil
 }
 
 func (c *cluster) data() string { return filepath.Join(c.dir, "data") }
 
 func (c *cluster) watch() error {
-	r, w, err := os.Pipe()
+	reader, writer, err := os.Pipe()
 	if err != nil {
 		return err
 	}
-	defer r.Close()
+	defer reader.Close()
 	//nolint:gosec,noctx // a fixed script on the directory this package created
 	cmd := exec.Command("sh", "-c", reap, "sh", c.dir)
-	cmd.Stdin = r
+	cmd.Stdin = reader
 	// Outside the terminal's process group, so Ctrl-C does not kill it before the test binary exits.
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	if err := cmd.Start(); err != nil {
-		return errors.Join(err, w.Close())
+		return errors.Join(err, writer.Close())
 	}
-	c.release, c.reaper = w, cmd
+	c.release, c.reaper = writer, cmd
 	return nil
 }
 

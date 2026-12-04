@@ -57,15 +57,15 @@ func (q *Queue) Delete(ctx context.Context, clientID, sessionID uuid.UUID, ids [
 }
 
 // Add validates the source and adds the torrent on the running session.
-func (q *Queue) Add(ctx context.Context, clientID uuid.UUID, a Addition) error {
-	if !validAddition(a) {
+func (q *Queue) Add(ctx context.Context, clientID uuid.UUID, addition Addition) error {
+	if !validAddition(addition) {
 		return ErrInvalidAddition
 	}
 	session, err := q.actionSession(ctx, clientID)
 	if err != nil {
 		return err
 	}
-	return session.Add(ctx, a)
+	return session.Add(ctx, addition)
 }
 
 // Categories returns the category names on the running session.
@@ -101,18 +101,18 @@ func (q *Queue) inactiveClientError(ctx context.Context, id uuid.UUID) error {
 	return ErrClientUnavailable
 }
 
-func validAddition(a Addition) bool {
-	if a.Magnet == "" {
-		return len(a.TorrentFile) > 0 && len(a.TorrentFile) <= 8<<20
+func validAddition(addition Addition) bool {
+	if addition.Magnet == "" {
+		return len(addition.TorrentFile) > 0 && len(addition.TorrentFile) <= 8<<20
 	}
-	if len(a.TorrentFile) != 0 || strings.ContainsAny(a.Magnet, " \r\n\t") {
+	if len(addition.TorrentFile) != 0 || strings.ContainsAny(addition.Magnet, " \r\n\t") {
 		return false
 	}
-	scheme, _, ok := strings.Cut(a.Magnet, ":?")
+	scheme, _, ok := strings.Cut(addition.Magnet, ":?")
 	if !ok || !strings.EqualFold(scheme, "magnet") {
 		return false
 	}
-	uri, err := url.Parse(a.Magnet)
+	uri, err := url.Parse(addition.Magnet)
 	if err != nil {
 		return false
 	}

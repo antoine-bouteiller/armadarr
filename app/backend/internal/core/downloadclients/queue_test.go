@@ -58,15 +58,15 @@ func TestQueuePollBackoff(t *testing.T) {
 						return []Item{item}, nil
 					}
 				}}
-				q, client := runQueue(t, session)
-				sessionID := q.Snapshot()[0].State.SessionID
+				queue, client := runQueue(t, session)
+				sessionID := queue.Snapshot()[0].State.SessionID
 				if sessionID == uuid.Nil {
 					t.Fatal("opened session has no ID")
 				}
-				assertClientQueue(t, q, client.ID, ClientState{Status: Connected, SessionID: sessionID}, Item{ID: "old"})
+				assertClientQueue(t, queue, client.ID, ClientState{Status: Connected, SessionID: sessionID}, Item{ID: "old"})
 				time.Sleep(2 * time.Second)
 				synctest.Wait()
-				assertClientQueue(t, q, client.ID, ClientState{Status: ConnectionUnreachable, Error: "stub down", SessionID: sessionID}, Item{ID: "old"})
+				assertClientQueue(t, queue, client.ID, ClientState{Status: ConnectionUnreachable, Error: "stub down", SessionID: sessionID}, Item{ID: "old"})
 
 				for i, wait := range tc.waits {
 					time.Sleep(wait*time.Second - time.Nanosecond)
@@ -79,7 +79,7 @@ func TestQueuePollBackoff(t *testing.T) {
 						t.Fatalf("after retry %d (%s): got %d polls, want %d", i+1, wait*time.Second, calls, i+3)
 					}
 				}
-				assertClientQueue(t, q, client.ID, ClientState{Status: Connected, SessionID: sessionID}, item)
+				assertClientQueue(t, queue, client.ID, ClientState{Status: Connected, SessionID: sessionID}, item)
 				time.Sleep(2 * time.Second)
 				synctest.Wait()
 				if calls := int(polls.Load()); calls != len(tc.waits)+3 {
@@ -93,14 +93,14 @@ func TestQueuePollBackoff(t *testing.T) {
 // runQueue starts queue scheduling without putting PostgreSQL I/O in the synctest bubble.
 func runQueue(t *testing.T, session Session) (*Queue, Client) {
 	t.Helper()
-	q := NewQueue(nil, []Driver{queueDriver{open: func(_, _ json.RawMessage) (Session, error) { return session, nil }}})
+	queue := NewQueue(nil, []Driver{queueDriver{open: func(_, _ json.RawMessage) (Session, error) { return session, nil }}})
 	client := Client{ID: uuid.MustParse("018fca2c-e0d5-711b-a690-e887339ea581"), Kind: KindQbittorrent, Enabled: true}
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
-	go q.run(ctx, []Client{client})
-	<-q.Ready()
+	go queue.run(ctx, []Client{client})
+	<-queue.Ready()
 	synctest.Wait()
-	return q, client
+	return queue, client
 }
 
 func assertClientQueue(t *testing.T, q *Queue, id uuid.UUID, state ClientState, items ...Item) {

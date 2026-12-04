@@ -57,13 +57,13 @@ func TestMemoryBudget(t *testing.T) {
 		t.Logf("run %d: %s", i+1, r)
 		runs = append(runs, r)
 	}
-	m := medianResult(runs)
-	t.Logf("median: %s", m)
-	if m.GoHeld > idleBudget {
-		t.Errorf("idle Go memory %s exceeds %s", mib(m.GoHeld), mib(idleBudget))
+	median := medianResult(runs)
+	t.Logf("median: %s", median)
+	if median.GoHeld > idleBudget {
+		t.Errorf("idle Go memory %s exceeds %s", mib(median.GoHeld), mib(idleBudget))
 	}
-	if m.PeakRSS > peakBudget {
-		t.Errorf("peak RSS %s exceeds %s", mib(m.PeakRSS), mib(peakBudget))
+	if median.PeakRSS > peakBudget {
+		t.Errorf("peak RSS %s exceeds %s", mib(median.PeakRSS), mib(peakBudget))
 	}
 }
 
@@ -147,14 +147,14 @@ func TestMemoryChild(t *testing.T) {
 	// returns the free heap at once, which Go otherwise releases gradually.
 	runtime.GC()
 	debug.FreeOSMemory()
-	r := measure()
+	result := measure()
 
 	cancelWatch()
 	cancel()
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	raw, err := json.Marshal(r)
+	raw, err := json.Marshal(result)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,18 +210,18 @@ func getPage(t *testing.T, url string) {
 }
 
 func measure() memResult {
-	s := []metrics.Sample{
+	samples := []metrics.Sample{
 		{Name: "/gc/heap/live:bytes"},
 		{Name: "/memory/classes/total:bytes"},
 		{Name: "/memory/classes/heap/released:bytes"},
 		{Name: "/sched/goroutines:goroutines"},
 	}
-	metrics.Read(s)
+	metrics.Read(samples)
 	return memResult{
-		HeapLive:   s[0].Value.Uint64(),
-		GoHeld:     s[1].Value.Uint64() - s[2].Value.Uint64(),
+		HeapLive:   samples[0].Value.Uint64(),
+		GoHeld:     samples[1].Value.Uint64() - samples[2].Value.Uint64(),
 		PeakRSS:    peakRSS(),
-		Goroutines: s[3].Value.Uint64(),
+		Goroutines: samples[3].Value.Uint64(),
 	}
 }
 
@@ -295,16 +295,16 @@ func memoryDownloadClient(t *testing.T) *httptest.Server {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		fmt.Fprintf(w, `{"rid":%d,"full_update":%t,"torrents":{`, rid+1, rid == 0)
-		n, torrent := memoryTorrents, row
+		count, torrent := memoryTorrents, row
 		if rid != 0 {
-			n = memoryChanges
+			count = memoryChanges
 			if rid%2 == 0 {
 				torrent = `{"progress":0.3}`
 			} else {
 				torrent = `{"progress":0.4}`
 			}
 		}
-		for i := range n {
+		for i := range count {
 			if i != 0 {
 				fmt.Fprint(w, ",")
 			}

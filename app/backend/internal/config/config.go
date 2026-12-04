@@ -88,14 +88,14 @@ func Load(getenv func(string) string) (Config, error) {
 }
 
 func loadPostgres(getenv func(string) string) (Postgres, error) {
-	pg := Postgres{
+	postgres := Postgres{
 		SocketDir: getenv("POSTGRES_HOST"),
 		Port:      5432,
 		Database:  getenv("POSTGRES_DATABASE"),
 		Username:  getenv("POSTGRES_USERNAME"),
 	}
 	// pgx reads a comma-separated host as several hosts to try in turn.
-	if !strings.HasPrefix(pg.SocketDir, "/") || strings.Contains(pg.SocketDir, ",") {
+	if !strings.HasPrefix(postgres.SocketDir, "/") || strings.Contains(postgres.SocketDir, ",") {
 		return Postgres{}, errors.New("POSTGRES_HOST must be the absolute path of the PostgreSQL socket directory")
 	}
 	if raw := getenv("POSTGRES_PORT"); raw != "" {
@@ -103,19 +103,19 @@ func loadPostgres(getenv func(string) string) (Postgres, error) {
 		if err != nil || port == 0 {
 			return Postgres{}, errors.New("POSTGRES_PORT must be a port number")
 		}
-		pg.Port = uint16(port)
+		postgres.Port = uint16(port)
 	}
-	if pg.Database == "" {
+	if postgres.Database == "" {
 		return Postgres{}, errors.New("POSTGRES_DATABASE is required")
 	}
-	if pg.Username == "" {
+	if postgres.Username == "" {
 		return Postgres{}, errors.New("POSTGRES_USERNAME is required")
 	}
 	var err error
-	if pg.Password, err = secret(getenv, "POSTGRES_PASSWORD"); err != nil {
+	if postgres.Password, err = secret(getenv, "POSTGRES_PASSWORD"); err != nil {
 		return Postgres{}, err
 	}
-	return pg, nil
+	return postgres, nil
 }
 
 // secret reads key, or the file named by key_FILE when that is set.
@@ -169,35 +169,35 @@ func privateFD(getenv func(string) string) (uintptr, error) {
 	if err != nil || pid != os.Getpid() {
 		return 0, errors.New("LISTEN_PID must match this process for the private socket")
 	}
-	n, err := strconv.Atoi(getenv("LISTEN_FDS"))
-	if err != nil || n < 1 {
+	count, err := strconv.Atoi(getenv("LISTEN_FDS"))
+	if err != nil || count < 1 {
 		return 0, errors.New("LISTEN_FDS must include the private socket")
 	}
-	fd := 0
+	privateFD := 0
 	names := strings.Split(getenv("LISTEN_FDNAMES"), ":")
-	if len(names) != n {
+	if len(names) != count {
 		return 0, errors.New("LISTEN_FDNAMES must name every descriptor in LISTEN_FDS")
 	}
 	for i, name := range names {
 		if name == "private" {
-			if fd != 0 {
+			if privateFD != 0 {
 				return 0, errors.New("LISTEN_FDNAMES names more than one private socket")
 			}
-			fd = 3 + i // systemd passes descriptors starting at 3.
+			privateFD = 3 + i // systemd passes descriptors starting at 3.
 		}
 	}
-	if fd < 3 {
+	if privateFD < 3 {
 		return 0, errors.New("LISTEN_FDNAMES must include the private socket")
 	}
-	addr, addrErr := syscall.Getsockname(fd)
+	addr, addrErr := syscall.Getsockname(privateFD)
 	_, unix := addr.(*syscall.SockaddrUnix)
-	typ, typeErr := syscall.GetsockoptInt(fd, syscall.SOL_SOCKET, syscall.SO_TYPE)
-	listening, listenErr := syscall.GetsockoptInt(fd, syscall.SOL_SOCKET, syscall.SO_ACCEPTCONN)
+	typ, typeErr := syscall.GetsockoptInt(privateFD, syscall.SOL_SOCKET, syscall.SO_TYPE)
+	listening, listenErr := syscall.GetsockoptInt(privateFD, syscall.SOL_SOCKET, syscall.SO_ACCEPTCONN)
 	// macOS does not implement SO_ACCEPTCONN for Unix sockets.
 	acceptConnUnavailable := runtime.GOOS == "darwin" && errors.Is(listenErr, syscall.ENOPROTOOPT)
 	notListening := !acceptConnUnavailable && (listenErr != nil || listening == 0)
 	if addrErr != nil || !unix || typeErr != nil || typ != syscall.SOCK_STREAM || notListening {
 		return 0, errors.New("LISTEN_FDS: private descriptor is not a listening Unix stream socket")
 	}
-	return uintptr(fd), nil
+	return uintptr(privateFD), nil
 }

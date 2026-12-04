@@ -56,15 +56,15 @@ func (rc *recorder) summary() []string {
 }
 
 func (rc *recorder) count(path string) int {
-	n := 0
+	count := 0
 
 	for _, r := range rc.all() {
 		if r.Path == path {
-			n++
+			count++
 		}
 	}
 
-	return n
+	return count
 }
 
 func (rc *recorder) last(path string) request {
@@ -82,7 +82,7 @@ func (rc *recorder) last(path string) request {
 func newStub(t *testing.T, handler http.Handler) (*httptest.Server, *recorder) {
 	t.Helper()
 
-	rc := &recorder{}
+	recorded := &recorder{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseMultipartForm(32 << 20)
 
@@ -103,15 +103,15 @@ func newStub(t *testing.T, handler http.Handler) (*httptest.Server, *recorder) {
 			seen.Form = url.Values(r.MultipartForm.Value)
 			for name, parts := range r.MultipartForm.File {
 				seen.FileParts += len(parts)
-				f, err := parts[0].Open()
+				file, err := parts[0].Open()
 				if err != nil {
 					t.Errorf("open part: %v", err)
 
 					continue
 				}
 
-				data, err := io.ReadAll(f)
-				_ = f.Close()
+				data, err := io.ReadAll(file)
+				_ = file.Close()
 
 				if err != nil {
 					t.Errorf("read part: %v", err)
@@ -123,15 +123,15 @@ func newStub(t *testing.T, handler http.Handler) (*httptest.Server, *recorder) {
 			}
 		}
 
-		rc.mu.Lock()
-		rc.reqs = append(rc.reqs, seen)
-		rc.mu.Unlock()
+		recorded.mu.Lock()
+		recorded.reqs = append(recorded.reqs, seen)
+		recorded.mu.Unlock()
 
 		handler.ServeHTTP(w, r)
 	}))
 	t.Cleanup(srv.Close)
 
-	return srv, rc
+	return srv, recorded
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
@@ -153,12 +153,12 @@ func newClient(t *testing.T, base, user, pass string) *qbittorrent.Client {
 func wantReason(t *testing.T, err error, want qbittorrent.ErrorReason) {
 	t.Helper()
 
-	var qe *qbittorrent.Error
-	if !errors.As(err, &qe) {
+	var apiErr *qbittorrent.Error
+	if !errors.As(err, &apiErr) {
 		t.Fatalf("error = %v (%T), want *qbittorrent.Error", err, err)
 	}
 
-	if qe.Reason != want {
-		t.Fatalf("reason = %v, want %v (err: %v)", qe.Reason, want, err)
+	if apiErr.Reason != want {
+		t.Fatalf("reason = %v, want %v (err: %v)", apiErr.Reason, want, err)
 	}
 }

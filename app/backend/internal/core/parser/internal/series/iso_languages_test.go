@@ -5,7 +5,7 @@ import (
 )
 
 func TestReturnIsoLanguageForEnglish(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		isoCode string
 	}{
 		{"en"},
@@ -13,8 +13,8 @@ func TestReturnIsoLanguageForEnglish(t *testing.T) {
 		{"en-US"},
 		{"en-GB"},
 	} {
-		runFixture(t, "IsoLanguagesFixture.should_return_iso_language_for_English", c.isoCode, func(f *fixtureCheck) {
-			result, ok := findISO(c.isoCode)
+		runFixture(t, "IsoLanguagesFixture.should_return_iso_language_for_English", tc.isoCode, func(f *fixtureCheck) {
+			result, ok := findISO(tc.isoCode)
 			wantEqual(f, "ISO code found", ok, true)
 			wantEqual(f, "Language", result.language, langEnglish)
 		})
@@ -22,7 +22,7 @@ func TestReturnIsoLanguageForEnglish(t *testing.T) {
 }
 
 func TestUnknownOrInvalidCodeShouldReturnNull(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		isoCode string
 	}{
 		{"enus"},
@@ -30,23 +30,23 @@ func TestUnknownOrInvalidCodeShouldReturnNull(t *testing.T) {
 		{"wo"},
 		{"fr-CA"},
 	} {
-		runFixture(t, "IsoLanguagesFixture.unknown_or_invalid_code_should_return_null", c.isoCode, func(f *fixtureCheck) {
-			_, ok := findISO(c.isoCode)
+		runFixture(t, "IsoLanguagesFixture.unknown_or_invalid_code_should_return_null", tc.isoCode, func(f *fixtureCheck) {
+			_, ok := findISO(tc.isoCode)
 			wantEqual(f, "parse success", ok, false)
 		})
 	}
 }
 
 func TestReturnPortuguese(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		isoCode string
 	}{
 		{"pt"},
 		{"por"},
 		{"pt-PT"},
 	} {
-		runFixture(t, "IsoLanguagesFixture.should_return_portuguese", c.isoCode, func(f *fixtureCheck) {
-			result, ok := findISO(c.isoCode)
+		runFixture(t, "IsoLanguagesFixture.should_return_portuguese", tc.isoCode, func(f *fixtureCheck) {
+			result, ok := findISO(tc.isoCode)
 			wantEqual(f, "ISO code found", ok, true)
 			wantEqual(f, "Language", result.language, langPortuguese)
 		})
@@ -54,26 +54,26 @@ func TestReturnPortuguese(t *testing.T) {
 }
 
 func TestNotReturnPortuguese(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		isoCode string
 	}{
 		{"de-AU"},
 	} {
-		runFixture(t, "IsoLanguagesFixture.should_not_return_portuguese", c.isoCode, func(f *fixtureCheck) {
-			_, ok := findISO(c.isoCode)
+		runFixture(t, "IsoLanguagesFixture.should_not_return_portuguese", tc.isoCode, func(f *fixtureCheck) {
+			_, ok := findISO(tc.isoCode)
 			wantEqual(f, "parse success", ok, false)
 		})
 	}
 }
 
 func TestLookupCzeViaAlternateIsoCodeMapping(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		isoCode string
 	}{
 		{"cze"},
 	} {
-		runFixture(t, "IsoLanguagesFixture.should_lookup_cze_via_alternate_iso_code_mapping", c.isoCode, func(f *fixtureCheck) {
-			result, ok := findISO(c.isoCode)
+		runFixture(t, "IsoLanguagesFixture.should_lookup_cze_via_alternate_iso_code_mapping", tc.isoCode, func(f *fixtureCheck) {
+			result, ok := findISO(tc.isoCode)
 			wantEqual(f, "ISO code found", ok, true)
 			wantEqual(f, "Language", result.language, langCzech)
 		})
@@ -81,15 +81,15 @@ func TestLookupCzeViaAlternateIsoCodeMapping(t *testing.T) {
 }
 
 func TestReturnUrdu(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		isoCode string
 	}{
 		{"ur"},
 		{"urd"},
 		{"ur-PK"},
 	} {
-		runFixture(t, "IsoLanguagesFixture.should_return_urdu", c.isoCode, func(f *fixtureCheck) {
-			result, ok := findISO(c.isoCode)
+		runFixture(t, "IsoLanguagesFixture.should_return_urdu", tc.isoCode, func(f *fixtureCheck) {
+			result, ok := findISO(tc.isoCode)
 			wantEqual(f, "ISO code found", ok, true)
 			wantEqual(f, "Language", result.language, langUrdu)
 		})
@@ -97,15 +97,15 @@ func TestReturnUrdu(t *testing.T) {
 }
 
 func TestReturnRomansh(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		isoCode string
 	}{
 		{"rm"},
 		{"roh"},
 		{"rm-CH"},
 	} {
-		runFixture(t, "IsoLanguagesFixture.should_return_romansh", c.isoCode, func(f *fixtureCheck) {
-			result, ok := findISO(c.isoCode)
+		runFixture(t, "IsoLanguagesFixture.should_return_romansh", tc.isoCode, func(f *fixtureCheck) {
+			result, ok := findISO(tc.isoCode)
 			wantEqual(f, "ISO code found", ok, true)
 			wantEqual(f, "Language", result.language, langRomansh)
 		})
@@ -113,7 +113,7 @@ func TestReturnRomansh(t *testing.T) {
 }
 
 func TestReturnGeorgian(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		isoCode string
 	}{
 		{"ka"},
@@ -121,8 +121,8 @@ func TestReturnGeorgian(t *testing.T) {
 		{"kat"},
 		{"ka-GE"},
 	} {
-		runFixture(t, "IsoLanguagesFixture.should_return_georgian", c.isoCode, func(f *fixtureCheck) {
-			result, ok := findISO(c.isoCode)
+		runFixture(t, "IsoLanguagesFixture.should_return_georgian", tc.isoCode, func(f *fixtureCheck) {
+			result, ok := findISO(tc.isoCode)
 			wantEqual(f, "ISO code found", ok, true)
 			wantEqual(f, "Language", result.language, langGeorgian)
 		})
@@ -130,15 +130,15 @@ func TestReturnGeorgian(t *testing.T) {
 }
 
 func TestReturnIrish(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		isoCode string
 	}{
 		{"ga"},
 		{"gle"},
 		{"ga-IE"},
 	} {
-		runFixture(t, "IsoLanguagesFixture.should_return_irish", c.isoCode, func(f *fixtureCheck) {
-			result, ok := findISO(c.isoCode)
+		runFixture(t, "IsoLanguagesFixture.should_return_irish", tc.isoCode, func(f *fixtureCheck) {
+			result, ok := findISO(tc.isoCode)
 			wantEqual(f, "ISO code found", ok, true)
 			wantEqual(f, "Language", result.language, langIrish)
 		})
@@ -146,7 +146,7 @@ func TestReturnIrish(t *testing.T) {
 }
 
 func TestFindIsoLanguageRegardlessOfCulture(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		isoCode      string
 		languageName string
 	}{
@@ -154,10 +154,10 @@ func TestFindIsoLanguageRegardlessOfCulture(t *testing.T) {
 		{"ITA", "Italian"},
 		{"ID", "Indonesian"},
 	} {
-		runFixture(t, "IsoLanguagesFixture.should_find_iso_language_regardless_of_culture", c.isoCode, func(f *fixtureCheck) {
-			result, ok := findISO(c.isoCode)
+		runFixture(t, "IsoLanguagesFixture.should_find_iso_language_regardless_of_culture", tc.isoCode, func(f *fixtureCheck) {
+			result, ok := findISO(tc.isoCode)
 			wantEqual(f, "ISO code found", ok, true)
-			wantEqual(f, "Language", result.language, languageID(c.languageName))
+			wantEqual(f, "Language", result.language, languageID(tc.languageName))
 		})
 	}
 }

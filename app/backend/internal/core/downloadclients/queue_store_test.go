@@ -36,7 +36,7 @@ func TestQueueLoadsPersistedClientsAndShutsDown(t *testing.T) {
 	pollStarted := make(chan struct{}, 2)
 	waitToExit := make(chan struct{})
 	release := sync.OnceFunc(func() { close(waitToExit) })
-	q := NewQueue(store, []Driver{queueDriver{open: func(settings, credentials json.RawMessage) (Session, error) {
+	queue := NewQueue(store, []Driver{queueDriver{open: func(settings, credentials json.RawMessage) (Session, error) {
 		opened[string(settings)] = string(credentials)
 		return queueSession{poll: func(ctx context.Context) ([]Item, error) {
 			pollStarted <- struct{}{}
@@ -58,10 +58,10 @@ func TestQueueLoadsPersistedClientsAndShutsDown(t *testing.T) {
 	})
 	go func() {
 		defer close(done)
-		done <- q.Run(ctx)
+		done <- queue.Run(ctx)
 	}()
 	select {
-	case <-q.Ready():
+	case <-queue.Ready():
 	case err := <-done:
 		t.Fatalf("Run returned before readiness: %v", err)
 	case <-ctx.Done():
@@ -72,7 +72,7 @@ func TestQueueLoadsPersistedClientsAndShutsDown(t *testing.T) {
 		t.Fatal("driver did not open exactly the enabled clients with readable credentials")
 	}
 
-	snapshot, events := q.Subscribe(watchCtx)
+	snapshot, events := queue.Subscribe(watchCtx)
 	wantStates := map[uuid.UUID]ClientState{
 		plain.ID:  {Status: Connecting},
 		sealed.ID: {Status: Connecting},
@@ -101,7 +101,7 @@ func TestQueueLoadsPersistedClientsAndShutsDown(t *testing.T) {
 		{broken.ID, ErrClientUnavailable},
 		{uuid.Nil, ErrClientNotFound},
 	} {
-		if err := q.Pause(ctx, tc.id, []string{"x"}); !errors.Is(err, tc.want) {
+		if err := queue.Pause(ctx, tc.id, []string{"x"}); !errors.Is(err, tc.want) {
 			t.Fatalf("action on client %s: got %v, want %v", tc.id, err, tc.want)
 		}
 	}
@@ -136,7 +136,7 @@ func TestQueueLoadsPersistedClientsAndShutsDown(t *testing.T) {
 		t.Fatal("Run did not stop")
 	}
 	assertEventsClosed(t, events)
-	_, late := q.Subscribe(watchCtx)
+	_, late := queue.Subscribe(watchCtx)
 	assertEventsClosed(t, late)
 }
 
@@ -151,7 +151,7 @@ func TestQueuePollsFromLoadedCredentialsWithoutDatabase(t *testing.T) {
 	store.pool.Close()
 
 	synctest.Test(t, func(t *testing.T) {
-		q := NewQueue(store, []Driver{queueDriver{open: func(settings, credentials json.RawMessage) (Session, error) {
+		queue := NewQueue(store, []Driver{queueDriver{open: func(settings, credentials json.RawMessage) (Session, error) {
 			if !bytes.Equal(settings, client.Settings) || string(credentials) != password {
 				return nil, errors.New("driver did not receive settings and credentials from the loaded client")
 			}
@@ -159,23 +159,23 @@ func TestQueuePollsFromLoadedCredentialsWithoutDatabase(t *testing.T) {
 		}}})
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		go q.run(ctx, clients)
-		<-q.Ready()
+		go queue.run(ctx, clients)
+		<-queue.Ready()
 		synctest.Wait()
-		assertClientQueue(t, q, client.ID, ClientState{Status: Connected, SessionID: q.Snapshot()[0].State.SessionID})
+		assertClientQueue(t, queue, client.ID, ClientState{Status: Connected, SessionID: queue.Snapshot()[0].State.SessionID})
 	})
 }
 
 func TestQueueStartupErrorDoesNotSignalReady(t *testing.T) {
 	store := newQueueTestStore(t)
 	store.pool.Close()
-	q := NewQueue(store, nil)
-	_, events := q.Subscribe(t.Context())
-	if err := q.Run(t.Context()); err == nil {
+	queue := NewQueue(store, nil)
+	_, events := queue.Subscribe(t.Context())
+	if err := queue.Run(t.Context()); err == nil {
 		t.Fatal("Run did not report failed client listing")
 	}
 	select {
-	case <-q.Ready():
+	case <-queue.Ready():
 		t.Fatal("failed startup signalled readiness")
 	default:
 	}

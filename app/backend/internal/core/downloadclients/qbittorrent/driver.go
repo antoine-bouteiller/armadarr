@@ -29,8 +29,8 @@ func (Driver) Kind() downloadclients.Kind { return downloadclients.KindQbittorre
 
 // Open decodes and validates settings and secrets and returns a session. It does no I/O.
 func (Driver) Open(settings, secrets json.RawMessage) (downloadclients.Session, error) {
-	var s Settings
-	if err := json.Unmarshal(settings, &s); err != nil {
+	var parsed Settings
+	if err := json.Unmarshal(settings, &parsed); err != nil {
 		return nil, errors.New("invalid qbittorrent settings")
 	}
 
@@ -42,7 +42,7 @@ func (Driver) Open(settings, secrets json.RawMessage) (downloadclients.Session, 
 		}
 	}
 
-	c, err := vendor.New(vendor.Config{BaseURL: s.URL, Username: s.Username, Password: sec.Password})
+	c, err := vendor.New(vendor.Config{BaseURL: parsed.URL, Username: parsed.Username, Password: sec.Password})
 	if err != nil {
 		return nil, fmt.Errorf("invalid qbittorrent settings: %w", err)
 	}
@@ -123,25 +123,25 @@ func validateIDs(ids []string) error {
 	return nil
 }
 
-func toItem(t vendor.Torrent) downloadclients.Item {
+func toItem(torrent vendor.Torrent) downloadclients.Item {
 	var eta time.Duration
-	if t.ETA > 0 && t.ETA != etaInfinity && t.ETA <= math.MaxInt64/int64(time.Second) {
-		eta = time.Duration(t.ETA) * time.Second
+	if torrent.ETA > 0 && torrent.ETA != etaInfinity && torrent.ETA <= math.MaxInt64/int64(time.Second) {
+		eta = time.Duration(torrent.ETA) * time.Second
 	}
 
 	return downloadclients.Item{
-		ID:             t.Hash,
-		Name:           t.Name,
-		Category:       t.Category,
-		Status:         toStatus(t.State),
-		Message:        t.Error,
-		Progress:       t.Progress,
-		SizeBytes:      t.Size,
-		RemainingBytes: t.AmountLeft,
-		DownloadSpeed:  t.DLSpeed,
+		ID:             torrent.Hash,
+		Name:           torrent.Name,
+		Category:       torrent.Category,
+		Status:         toStatus(torrent.State),
+		Message:        torrent.Error,
+		Progress:       torrent.Progress,
+		SizeBytes:      torrent.Size,
+		RemainingBytes: torrent.AmountLeft,
+		DownloadSpeed:  torrent.DLSpeed,
 		ETA:            eta,
-		ContentPath:    t.ContentPath,
-		AddedAt:        time.Unix(t.AddedOn, 0),
+		ContentPath:    torrent.ContentPath,
+		AddedAt:        time.Unix(torrent.AddedOn, 0),
 	}
 }
 
@@ -173,14 +173,14 @@ func translate(err error) error {
 		return nil
 	}
 
-	var ve *vendor.Error
-	if !errors.As(err, &ve) {
+	var vendorErr *vendor.Error
+	if !errors.As(err, &vendorErr) {
 		return &downloadclients.Error{Reason: downloadclients.Unreachable, Err: err}
 	}
 
 	var reason downloadclients.ErrorReason
 
-	switch ve.Reason {
+	switch vendorErr.Reason {
 	case vendor.Unreachable:
 		reason = downloadclients.Unreachable
 	case vendor.Unauthorized:
@@ -193,5 +193,5 @@ func translate(err error) error {
 		reason = downloadclients.InvalidResponse
 	}
 
-	return &downloadclients.Error{Reason: reason, Err: ve}
+	return &downloadclients.Error{Reason: reason, Err: vendorErr}
 }

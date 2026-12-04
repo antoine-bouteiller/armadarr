@@ -5,7 +5,7 @@ import (
 )
 
 func TestParseFromPath(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		path    string
 		season  int
 		episode int
@@ -42,20 +42,20 @@ func TestParseFromPath(t *testing.T) {
 		{"C:\\Test\\Series Title\\Series Title S02 10.mkv", 2, 10},
 		{"C:\\Test\\Series Title S01 02\\Series Title S02 01 1080p WEB-DL.mkv", 2, 1},
 	} {
-		runFixture(t, "PathParserFixture.should_parse_from_path", c.path, func(f *fixtureCheck) {
-			result, ok := ParsePath(f.s, osAgnostic(c.path))
-			wantEqual(f, "parse success", ok, true)
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), 1)
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.season})
-			wantFirst(f, "EpisodeNumbers[0]", result.EpisodeNumbers, c.episode)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
+		runFixture(t, "PathParserFixture.should_parse_from_path", tc.path, func(check *fixtureCheck) {
+			result, ok := ParsePath(check.s, osAgnostic(tc.path))
+			wantEqual(check, "parse success", ok, true)
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), 1)
+			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, []int{tc.season})
+			wantFirst(check, "EpisodeNumbers[0]", result.EpisodeNumbers, tc.episode)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
 		})
 	}
 }
 
 func TestParseMultiEpisodeFromPath(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		path     string
 		title    string
 		season   int
@@ -64,15 +64,15 @@ func TestParseMultiEpisodeFromPath(t *testing.T) {
 		{"01-03\\The Series Title (2010) - 1x01-02-03 - Episode Title HDTV-720p Proper", "The Series Title (2010)", 1, []int{1, 2, 3}},
 		{"Season 2\\E05-06 - Episode Title HDTV-720p Proper", "", 2, []int{5, 6}},
 	} {
-		runFixture(t, "PathParserFixture.should_parse_multi_episode_from_path", c.path, func(f *fixtureCheck) {
-			result, ok := ParsePath(f.s, osAgnostic(c.path))
-			wantEqual(f, "parse success", ok, true)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), len(c.episodes))
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.season})
-			wantEquivalent(f, "EpisodeNumbers", result.EpisodeNumbers, c.episodes)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
+		runFixture(t, "PathParserFixture.should_parse_multi_episode_from_path", tc.path, func(check *fixtureCheck) {
+			result, ok := ParsePath(check.s, osAgnostic(tc.path))
+			wantEqual(check, "parse success", ok, true)
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), len(tc.episodes))
+			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, []int{tc.season})
+			wantEquivalent(check, "EpisodeNumbers", result.EpisodeNumbers, tc.episodes)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
 		})
 	}
 }

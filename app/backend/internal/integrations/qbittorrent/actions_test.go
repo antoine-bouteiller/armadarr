@@ -44,13 +44,13 @@ func TestPauseAndResumeFollowTheWebAPIVersion(t *testing.T) {
 			t.Parallel()
 
 			base, rec := versionStub(t, tc.version)
-			c := newClient(t, base, "", "")
+			client := newClient(t, base, "", "")
 
-			if err := c.Pause(t.Context(), []string{hashA, hashB}); err != nil {
+			if err := client.Pause(t.Context(), []string{hashA, hashB}); err != nil {
 				t.Fatalf("Pause: %v", err)
 			}
 
-			if err := c.Resume(t.Context(), []string{hashA}); err != nil {
+			if err := client.Resume(t.Context(), []string{hashA}); err != nil {
 				t.Fatalf("Resume: %v", err)
 			}
 
@@ -58,13 +58,13 @@ func TestPauseAndResumeFollowTheWebAPIVersion(t *testing.T) {
 				t.Fatalf("webapiVersion requests = %d, want 1 (cached)", got)
 			}
 
-			p, r := rec.last(tc.pause), rec.last(tc.start)
-			if p.Method != http.MethodPost || p.Form.Get("hashes") != hashA+"|"+hashB {
-				t.Fatalf("pause request = %+v", p)
+			pause, start := rec.last(tc.pause), rec.last(tc.start)
+			if pause.Method != http.MethodPost || pause.Form.Get("hashes") != hashA+"|"+hashB {
+				t.Fatalf("pause request = %+v", pause)
 			}
 
-			if r.Method != http.MethodPost || r.Form.Get("hashes") != hashA {
-				t.Fatalf("resume request = %+v", r)
+			if start.Method != http.MethodPost || start.Form.Get("hashes") != hashA {
+				t.Fatalf("resume request = %+v", start)
 			}
 		})
 	}
@@ -88,9 +88,9 @@ func TestVersionIsNotCachedWhenItFails(t *testing.T) {
 	})
 	mux.HandleFunc("/api/v2/torrents/stop", func(http.ResponseWriter, *http.Request) {})
 	srv, rec := newStub(t, mux)
-	c := newClient(t, srv.URL, "", "")
+	client := newClient(t, srv.URL, "", "")
 
-	err := c.Pause(t.Context(), []string{hashA})
+	err := client.Pause(t.Context(), []string{hashA})
 	wantReason(t, err, qbittorrent.InvalidResponse)
 
 	if rec.count("/api/v2/torrents/stop") != 0 {
@@ -99,7 +99,7 @@ func TestVersionIsNotCachedWhenItFails(t *testing.T) {
 
 	fail.Store(false)
 
-	if err := c.Pause(t.Context(), []string{hashA}); err != nil {
+	if err := client.Pause(t.Context(), []string{hashA}); err != nil {
 		t.Fatalf("Pause after recovery: %v", err)
 	}
 	if got := rec.last("/api/v2/torrents/stop"); got.Method != http.MethodPost || got.Form.Get("hashes") != hashA {
@@ -138,11 +138,11 @@ func TestDeleteSendsHashesAndDeleteFiles(t *testing.T) {
 func TestDeleteRetriesAfterForbidden(t *testing.T) {
 	t.Parallel()
 
-	s := &sessions{}
+	sessions := &sessions{}
 	mux := http.NewServeMux()
-	mux.HandleFunc("POST "+login, s.login)
+	mux.HandleFunc("POST "+login, sessions.login)
 	mux.HandleFunc("/api/v2/torrents/delete", func(w http.ResponseWriter, _ *http.Request) {
-		if s.count() < 2 {
+		if sessions.count() < 2 {
 			w.WriteHeader(http.StatusForbidden)
 
 			return
@@ -158,20 +158,20 @@ func TestDeleteRetriesAfterForbidden(t *testing.T) {
 
 	deletes := 0
 
-	for _, r := range rec.all() {
-		if r.Path != "/api/v2/torrents/delete" {
+	for _, req := range rec.all() {
+		if req.Path != "/api/v2/torrents/delete" {
 			continue
 		}
 
 		deletes++
 
-		if r.Form.Get("hashes") != hashA || r.Form.Get("deleteFiles") != "true" {
-			t.Fatalf("attempt %d lost its body: %v", deletes, r.Form)
+		if req.Form.Get("hashes") != hashA || req.Form.Get("deleteFiles") != "true" {
+			t.Fatalf("attempt %d lost its body: %v", deletes, req.Form)
 		}
 	}
 
-	if deletes != 2 || s.count() != 2 {
-		t.Fatalf("deletes = %d, logins = %d, want 2 and 2", deletes, s.count())
+	if deletes != 2 || sessions.count() != 2 {
+		t.Fatalf("deletes = %d, logins = %d, want 2 and 2", deletes, sessions.count())
 	}
 }
 

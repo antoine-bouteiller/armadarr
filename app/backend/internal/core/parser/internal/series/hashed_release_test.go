@@ -5,7 +5,7 @@ import (
 )
 
 func TestProperlyParseHashedReleases(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		path         string
 		title        string
 		quality      Quality
@@ -32,12 +32,12 @@ func TestProperlyParseHashedReleases(t *testing.T) {
 		{osAgnostic("C:\\Test\\tv\\Series.Title.2019.S02E02.The.Episode.of.Names.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb/46XuzmawYQeUBwNdH2Hw2996.mkv"), "Series Title 2019", qualityWEBDL1080p, "NTb"},
 		{osAgnostic("C:\\Test\\Fake.Dir.S01E01-Test\\11E-20S seires.mkv"), "series", qualityHDTV720p, ""},
 	} {
-		runFixture(t, "HashedReleaseFixture.should_properly_parse_hashed_releases", c.path, func(f *fixtureCheck) {
-			result, ok := ParsePath(f.s, c.path)
+		runFixture(t, "HashedReleaseFixture.should_properly_parse_hashed_releases", tc.path, func(f *fixtureCheck) {
+			result, ok := ParsePath(f.s, tc.path)
 			wantEqual(f, "parse success", ok, true)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "Quality.Quality", result.Quality.Quality, c.quality)
-			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, c.releaseGroup)
+			wantEqual(f, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(f, "Quality.Quality", result.Quality.Quality, tc.quality)
+			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, tc.releaseGroup)
 		})
 	}
 }

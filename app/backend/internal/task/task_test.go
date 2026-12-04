@@ -135,7 +135,7 @@ func TestRunLogsFailuresButNotCallEndedByCancellation(t *testing.T) {
 }
 
 func TestRunPanicsOnNonPositiveWait(t *testing.T) {
-	for name, tk := range map[string]task.Task{
+	for name, job := range map[string]task.Task{
 		"every": {Run: func(context.Context) error { return nil }},
 		"backoff": {
 			Every:   time.Hour,
@@ -149,7 +149,7 @@ func TestRunPanicsOnNonPositiveWait(t *testing.T) {
 					t.Fatal("Run returned, want a panic")
 				}
 			}()
-			task.Run(t.Context(), tk)
+			task.Run(t.Context(), job)
 		})
 	}
 }
@@ -171,13 +171,13 @@ func TestGroupStartReplacesRunningTaskAfterItReturned(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		g := task.NewGroup[string](ctx)
+		group := task.NewGroup[string](ctx)
 		started := make(chan string, 2)
 		var returned sync.Map
 
-		g.Start("k", blocking(started, &returned, "old"))
+		group.Start("k", blocking(started, &returned, "old"))
 		<-started
-		g.Start("k", task.Task{Every: time.Hour, Run: func(ctx context.Context) error {
+		group.Start("k", task.Task{Every: time.Hour, Run: func(ctx context.Context) error {
 			if _, ok := returned.Load("old"); !ok {
 				t.Error("new task called before old one returned")
 			}
@@ -189,7 +189,7 @@ func TestGroupStartReplacesRunningTaskAfterItReturned(t *testing.T) {
 			t.Fatalf("started %q, want new", got)
 		}
 		cancel()
-		g.Wait()
+		group.Wait()
 	})
 }
 
@@ -197,29 +197,29 @@ func TestGroupStopCancelsAndWaits(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		g := task.NewGroup[int](ctx)
+		group := task.NewGroup[int](ctx)
 		started := make(chan string, 1)
 		var returned sync.Map
 
-		g.Start(1, blocking(started, &returned, "a"))
+		group.Start(1, blocking(started, &returned, "a"))
 		<-started
-		g.Stop(1)
+		group.Stop(1)
 		if _, ok := returned.Load("a"); !ok {
 			t.Fatal("Stop returned before the task returned")
 		}
-		g.Stop(1)
+		group.Stop(1)
 		cancel()
-		g.Wait()
+		group.Wait()
 	})
 }
 
 func TestGroupWaitReturnsOnlyAfterContextCancelledAndTasksReturned(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
-		g := task.NewGroup[string](ctx)
+		group := task.NewGroup[string](ctx)
 		started := make(chan string, 1)
 		release := make(chan struct{})
-		g.Start("k", task.Task{Every: time.Hour, Run: func(ctx context.Context) error {
+		group.Start("k", task.Task{Every: time.Hour, Run: func(ctx context.Context) error {
 			started <- "k"
 			<-ctx.Done()
 			<-release
@@ -229,7 +229,7 @@ func TestGroupWaitReturnsOnlyAfterContextCancelledAndTasksReturned(t *testing.T)
 
 		waited := make(chan struct{})
 		go func() {
-			g.Wait()
+			group.Wait()
 			close(waited)
 		}()
 		synctest.Wait()
@@ -255,20 +255,20 @@ func TestGroupWaitReturnsOnlyAfterContextCancelledAndTasksReturned(t *testing.T)
 func TestGroupRunsDifferentKeysIndependently(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, cancel := context.WithCancel(t.Context())
-		g := task.NewGroup[string](ctx)
+		group := task.NewGroup[string](ctx)
 		started := make(chan string, 2)
 		var returned sync.Map
 
-		g.Start("a", blocking(started, &returned, "a"))
-		g.Start("b", blocking(started, &returned, "b"))
+		group.Start("a", blocking(started, &returned, "a"))
+		group.Start("b", blocking(started, &returned, "b"))
 		<-started
 		<-started
-		g.Stop("a")
+		group.Stop("a")
 		if _, ok := returned.Load("b"); ok {
 			t.Fatal("stopping a stopped b")
 		}
 		cancel()
-		g.Wait()
+		group.Wait()
 		if _, ok := returned.Load("b"); !ok {
 			t.Fatal("b did not return")
 		}

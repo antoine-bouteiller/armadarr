@@ -55,27 +55,27 @@ type Episode struct {
 // ParseMovie parses a movie release or file name as Radarr does. ok is false when Radarr finds no
 // movie in it. TimedOut is set either way.
 func ParseMovie(name string) (Movie, bool) {
-	s := rx.NewSession()
-	info, ok := movie.Parse(s, name)
+	session := rx.NewSession()
+	info, ok := movie.Parse(session, name)
 	if !ok {
-		return Movie{TimedOut: s.TimedOut}, false
+		return Movie{TimedOut: session.TimedOut}, false
 	}
-	q := info.Quality
+	queue := info.Quality
 	return Movie{
 		Titles:  info.Titles,
 		Year:    info.Year,
 		Edition: info.Edition,
 		Quality: Quality{
-			Name:       q.Quality.Name,
-			Source:     q.Quality.Source,
-			Resolution: q.Quality.Resolution,
-			Modifier:   q.Quality.Modifier,
-			Version:    q.Revision.Version,
-			Real:       q.Revision.Real,
+			Name:       queue.Quality.Name,
+			Source:     queue.Quality.Source,
+			Resolution: queue.Quality.Resolution,
+			Modifier:   queue.Quality.Modifier,
+			Version:    queue.Revision.Version,
+			Real:       queue.Revision.Real,
 		},
 		ReleaseGroup: info.ReleaseGroup,
 		Languages:    info.Languages,
-		TimedOut:     s.TimedOut,
+		TimedOut:     session.TimedOut,
 	}, true
 }
 
@@ -95,11 +95,11 @@ func ParseEpisodePath(path string) (Episode, bool) {
 	return episode(s, info, ok)
 }
 
-func episode(s *rx.Session, info series.Info, ok bool) (Episode, bool) {
+func episode(session *rx.Session, info series.Info, ok bool) (Episode, bool) {
 	if !ok {
-		return Episode{TimedOut: s.TimedOut}, false
+		return Episode{TimedOut: session.TimedOut}, false
 	}
-	q := info.Quality
+	queue := info.Quality
 	return Episode{
 		SeriesTitle: info.SeriesTitle,
 		Season:      info.SeasonNumber,
@@ -109,15 +109,15 @@ func episode(s *rx.Session, info series.Info, ok bool) (Episode, bool) {
 		FullSeason:  info.FullSeason,
 		Special:     info.Special,
 		Quality: Quality{
-			Name:       q.Quality.Name,
-			Source:     q.Quality.Source,
-			Resolution: q.Quality.Resolution,
-			Version:    q.Revision.Version,
-			Real:       q.Revision.Real,
+			Name:       queue.Quality.Name,
+			Source:     queue.Quality.Source,
+			Resolution: queue.Quality.Resolution,
+			Version:    queue.Revision.Version,
+			Real:       queue.Revision.Real,
 		},
 		ReleaseGroup: info.ReleaseGroup,
 		Languages:    info.Languages,
-		TimedOut:     s.TimedOut,
+		TimedOut:     session.TimedOut,
 	}, true
 }
 

@@ -49,8 +49,8 @@ func TestStatusMapping(t *testing.T) {
 }
 
 func TestPollMergesTorrentDeltaIntoNormalizedQueue(t *testing.T) {
-	const a = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-	const b = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+	const hashA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	const hashB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 	rids := make(chan string, 2)
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rid := r.URL.Query().Get("rid")
@@ -63,9 +63,9 @@ func TestPollMergesTorrentDeltaIntoNormalizedQueue(t *testing.T) {
 		}
 		switch rid {
 		case "0":
-			fmt.Fprintf(w, `{"rid":1,"full_update":true,"torrents":{"%s":{"name":"Alpha","category":"movies","state":"downloading","error":"boom","content_path":"/d/n","progress":0.25,"size":100,"amount_left":75,"dlspeed":5,"eta":8640001,"added_on":1700000000},"%s":{"name":"Beta"}}}`, a, b)
+			fmt.Fprintf(w, `{"rid":1,"full_update":true,"torrents":{"%s":{"name":"Alpha","category":"movies","state":"downloading","error":"boom","content_path":"/d/n","progress":0.25,"size":100,"amount_left":75,"dlspeed":5,"eta":8640001,"added_on":1700000000},"%s":{"name":"Beta"}}}`, hashA, hashB)
 		case "1":
-			fmt.Fprintf(w, `{"rid":2,"torrents":{"%s":{"state":"stalledDL"}},"torrents_removed":["%s"]}`, a, b)
+			fmt.Fprintf(w, `{"rid":2,"torrents":{"%s":{"state":"stalledDL"}},"torrents_removed":["%s"]}`, hashA, hashB)
 		default:
 			w.WriteHeader(http.StatusBadRequest)
 		}
@@ -80,7 +80,7 @@ func TestPollMergesTorrentDeltaIntoNormalizedQueue(t *testing.T) {
 		t.Fatalf("first Poll() = %v, %v; want two torrents", first, err)
 	}
 	want := downloadclients.Item{
-		ID: a, Name: "Alpha", Category: "movies", Status: downloadclients.Stalled, Message: "boom",
+		ID: hashA, Name: "Alpha", Category: "movies", Status: downloadclients.Stalled, Message: "boom",
 		Progress: 0.25, SizeBytes: 100, RemainingBytes: 75, DownloadSpeed: 5, ETA: 8640001 * time.Second,
 		ContentPath: "/d/n", AddedAt: time.Unix(1700000000, 0),
 	}
@@ -102,17 +102,17 @@ func TestTranslate(t *testing.T) {
 		vendor.ErrorReason(99): downloadclients.InvalidResponse,
 	}
 
-	for in, want := range cases {
+	for input, want := range cases {
 		cause := errors.New("cause")
-		err := translate(&vendor.Error{Reason: in, Err: cause})
+		err := translate(&vendor.Error{Reason: input, Err: cause})
 
 		var de *downloadclients.Error
 		if !errors.As(err, &de) || de.Reason != want {
-			t.Errorf("reason %v: got %v, want %v", in, err, want)
+			t.Errorf("reason %v: got %v, want %v", input, err, want)
 		}
 
 		if !errors.Is(err, cause) {
-			t.Errorf("reason %v: cause lost", in)
+			t.Errorf("reason %v: cause lost", input)
 		}
 	}
 
@@ -193,21 +193,21 @@ func countingServer(t *testing.T) (*httptest.Server, *atomic.Int32) {
 }
 
 func TestOpenDoesNoIO(t *testing.T) {
-	srv, n := countingServer(t)
+	srv, hits := countingServer(t)
 
 	if _, err := (Driver{}).Open([]byte(`{"url":"`+srv.URL+`","username":"u"}`), []byte(`{"password":"p"}`)); err != nil {
 		t.Fatal(err)
 	}
 
-	if n.Load() != 0 {
-		t.Fatalf("Open sent %d requests", n.Load())
+	if hits.Load() != 0 {
+		t.Fatalf("Open sent %d requests", hits.Load())
 	}
 }
 
 func TestActionsRejectInvalidIDsBeforeAnyRequest(t *testing.T) {
-	srv, n := countingServer(t)
+	srv, hits := countingServer(t)
 
-	s, err := (Driver{}).Open([]byte(`{"url":"`+srv.URL+`"}`), nil)
+	session, err := (Driver{}).Open([]byte(`{"url":"`+srv.URL+`"}`), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -231,9 +231,9 @@ func TestActionsRejectInvalidIDsBeforeAnyRequest(t *testing.T) {
 
 	for _, ids := range lists {
 		for name, err := range map[string]error{
-			"pause":  s.Pause(ctx, ids),
-			"resume": s.Resume(ctx, ids),
-			"delete": s.Delete(ctx, ids, true),
+			"pause":  session.Pause(ctx, ids),
+			"resume": session.Resume(ctx, ids),
+			"delete": session.Delete(ctx, ids, true),
 		} {
 			if !errors.Is(err, downloadclients.ErrInvalidItemID) {
 				t.Errorf("%s %q = %v", name, ids, err)
@@ -241,8 +241,8 @@ func TestActionsRejectInvalidIDsBeforeAnyRequest(t *testing.T) {
 		}
 	}
 
-	if n.Load() != 0 {
-		t.Fatalf("invalid ids caused %d requests", n.Load())
+	if hits.Load() != 0 {
+		t.Fatalf("invalid ids caused %d requests", hits.Load())
 	}
 }
 
@@ -265,28 +265,28 @@ func TestActionsAndPollReachClientAndTranslateFailures(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	s, err := (Driver{}).Open([]byte(`{"url":"`+srv.URL+`"}`), nil)
+	session, err := (Driver{}).Open([]byte(`{"url":"`+srv.URL+`"}`), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	ctx := context.Background()
 
-	items, err := s.Poll(ctx)
+	items, err := session.Poll(ctx)
 	if err != nil || len(items) != 1 || items[0].ID != hash || items[0].Status != downloadclients.Completed || items[0].ETA != 0 {
 		t.Fatalf("Poll = %+v, %v", items, err)
 	}
 
-	if names, err := s.Categories(ctx); err != nil || len(names) != 2 || names[0] != "a" {
+	if names, err := session.Categories(ctx); err != nil || len(names) != 2 || names[0] != "a" {
 		t.Fatalf("Categories = %v, %v", names, err)
 	}
 
 	var de *downloadclients.Error
-	if err := s.Add(ctx, downloadclients.Addition{Magnet: "m"}); !errors.As(err, &de) || de.Reason != downloadclients.Rejected {
+	if err := session.Add(ctx, downloadclients.Addition{Magnet: "m"}); !errors.As(err, &de) || de.Reason != downloadclients.Rejected {
 		t.Fatalf("Add = %v", err)
 	}
 
-	if err := s.Pause(ctx, []string{hash}); !errors.As(err, &de) || de.Reason != downloadclients.Unauthorized {
+	if err := session.Pause(ctx, []string{hash}); !errors.As(err, &de) || de.Reason != downloadclients.Unauthorized {
 		t.Fatalf("Pause = %v", err)
 	}
 }

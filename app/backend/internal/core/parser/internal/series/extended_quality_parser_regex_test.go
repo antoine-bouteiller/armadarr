@@ -5,7 +5,7 @@ import (
 )
 
 func TestParseRealityFromTitle(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title   string
 		reality int
 	}{
@@ -24,14 +24,14 @@ func TestParseRealityFromTitle(t *testing.T) {
 		{"[DeadFish] Series Title - 01v4 [720p][AAC]", 0},
 		{"The Real Housewives of Some Place - S01E01 - Why are we doing this?", 0},
 	} {
-		runFixture(t, "ExtendedQualityParserRegex.should_parse_reality_from_title", c.title, func(f *fixtureCheck) {
-			wantEqual(f, "QualityParser.ParseQuality(title).Revision.Real", parseQuality(f.s, c.title).Revision.Real, c.reality)
+		runFixture(t, "ExtendedQualityParserRegex.should_parse_reality_from_title", tc.title, func(f *fixtureCheck) {
+			wantEqual(f, "QualityParser.ParseQuality(title).Revision.Real", parseQuality(f.s, tc.title).Revision.Real, tc.reality)
 		})
 	}
 }
 
 func TestParseVersionFromTitle(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title   string
 		version int
 	}{
@@ -52,8 +52,8 @@ func TestParseVersionFromTitle(t *testing.T) {
 		{"[Vivid-Asenshi] Series Title - 03v2 [66A05817]", 2},
 		{"[Vivid-Asenshi] Series Title - 02v2 [1F67AB55]", 2},
 	} {
-		runFixture(t, "ExtendedQualityParserRegex.should_parse_version_from_title", c.title, func(f *fixtureCheck) {
-			wantEqual(f, "QualityParser.ParseQuality(title).Revision.Version", parseQuality(f.s, c.title).Revision.Version, c.version)
+		runFixture(t, "ExtendedQualityParserRegex.should_parse_version_from_title", tc.title, func(f *fixtureCheck) {
+			wantEqual(f, "QualityParser.ParseQuality(title).Revision.Version", parseQuality(f.s, tc.title).Revision.Version, tc.version)
 		})
 	}
 }

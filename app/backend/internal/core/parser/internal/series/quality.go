@@ -21,23 +21,23 @@ func parseQuality(s *rx.Session, name string) QualityModel {
 	return result
 }
 
-func parseQualityName(s *rx.Session, name string) QualityModel {
+func parseQualityName(session *rx.Session, name string) QualityModel {
 	normalized := strings.TrimSpace(strings.ReplaceAll(name, "_", " "))
-	result := parseQualityModifiers(s, name, normalized)
+	result := parseQualityModifiers(session, name, normalized)
 	if result.invalidRevision {
 		return result
 	}
-	if s.IsMatch(rawHDRegex, normalized) {
+	if session.IsMatch(rawHDRegex, normalized) {
 		result.sourceDetection = detectionName
 		result.resolutionDetection = detectionName
 		result.Quality = qualityRAWHD
 		return result
 	}
 
-	source := lastMatch(s.Matches(sourceRegex, normalized))
-	resolution := parseResolution(s, normalized)
-	codec := s.Match(codecRegex, normalized)
-	remux := s.IsMatch(remuxRegex, normalized)
+	source := lastMatch(session.Matches(sourceRegex, normalized))
+	resolution := parseResolution(session, normalized)
+	codec := session.Match(codecRegex, normalized)
+	remux := session.IsMatch(remuxRegex, normalized)
 	if resolution != 0 {
 		result.resolutionDetection = detectionName
 	}
@@ -88,7 +88,7 @@ func parseQualityName(s *rx.Session, name string) QualityModel {
 			return result
 		case groupFound(source, "hdtv"):
 			switch {
-			case s.IsMatch(mpeg2Regex, normalized):
+			case session.IsMatch(mpeg2Regex, normalized):
 				result.Quality = qualityRAWHD
 			case resolution == 2160:
 				result.Quality = qualityHDTV2160p
@@ -119,7 +119,7 @@ func parseQualityName(s *rx.Session, name string) QualityModel {
 				result.Quality = qualityHDTV1080p
 			case resolution == 720 || strings.Contains(lower, "720p"):
 				result.Quality = qualityHDTV720p
-			case s.IsMatch(highDefPdtvRegex, normalized):
+			case session.IsMatch(highDefPdtvRegex, normalized):
 				result.resolutionDetection = detectionName
 				result.Quality = qualityHDTV720p
 			default:
@@ -142,7 +142,7 @@ func parseQualityName(s *rx.Session, name string) QualityModel {
 			return result
 		}
 	}
-	if s.IsMatch(animeBlurayRegex, normalized) {
+	if session.IsMatch(animeBlurayRegex, normalized) {
 		result.sourceDetection = detectionName
 		switch {
 		case resolution != 0 && resolution <= 576 || strings.Contains(lower, "480p"):
@@ -161,7 +161,7 @@ func parseQualityName(s *rx.Session, name string) QualityModel {
 		}
 		return result
 	}
-	if s.IsMatch(animeWebDlRegex, normalized) {
+	if session.IsMatch(animeWebDlRegex, normalized) {
 		result.sourceDetection = detectionName
 		switch {
 		case resolution != 0 && resolution <= 576 || strings.Contains(lower, "480p"):
@@ -242,7 +242,7 @@ func parseQualityName(s *rx.Session, name string) QualityModel {
 		result.resolutionDetection = detectionName
 		result.Quality = qualityBluray2160p
 	default:
-		match := s.Match(otherSourceRegex, normalized)
+		match := session.Match(otherSourceRegex, normalized)
 		switch {
 		case groupFound(match, "sdtv"):
 			result.sourceDetection = detectionName
@@ -298,7 +298,7 @@ func qualityForSource(source, resolution int) Quality {
 func parseResolution(s *rx.Session, name string) int {
 	match := s.Match(resolutionRegex, name)
 	alternative := s.Match(alternativeResolutionRegex, name)
-	for _, r := range []struct {
+	for _, resolution := range []struct {
 		group string
 		value int
 	}{
@@ -310,8 +310,8 @@ func parseResolution(s *rx.Session, name string) int {
 		{"R1080p", 1080},
 		{"R2160p", 2160},
 	} {
-		if groupFound(match, r.group) {
-			return r.value
+		if groupFound(match, resolution.group) {
+			return resolution.value
 		}
 	}
 	if groupFound(alternative, "R2160p") {
@@ -320,9 +320,9 @@ func parseResolution(s *rx.Session, name string) int {
 	return 0
 }
 
-func parseQualityModifiers(s *rx.Session, name, normalized string) QualityModel {
+func parseQualityModifiers(session *rx.Session, name, normalized string) QualityModel {
 	result := QualityModel{Quality: qualityUnknown, Revision: Revision{Version: 1}}
-	match := s.Match(versionRegex, normalized)
+	match := session.Match(versionRegex, normalized)
 	version := 1
 	if match != nil {
 		var ok bool
@@ -334,16 +334,16 @@ func parseQualityModifiers(s *rx.Session, name, normalized string) QualityModel 
 		result.Revision.Version = version
 		result.revisionDetection = detectionName
 	}
-	if s.IsMatch(properRegex, normalized) {
+	if session.IsMatch(properRegex, normalized) {
 		result.Revision.Version = version + 1
 		result.revisionDetection = detectionName
 	}
-	if s.IsMatch(repackRegex, normalized) {
+	if session.IsMatch(repackRegex, normalized) {
 		result.Revision.Version = version + 1
 		result.Revision.IsRepack = true
 		result.revisionDetection = detectionName
 	}
-	if count := len(s.Matches(realRegex, name)); count > 0 {
+	if count := len(session.Matches(realRegex, name)); count > 0 {
 		result.Revision.Real = count
 		result.revisionDetection = detectionName
 	}

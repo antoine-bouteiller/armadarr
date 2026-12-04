@@ -88,9 +88,9 @@ var languageGroups = []languageGroup{
 	{"original", langOriginal},
 }
 
-func parseLanguages(s *rx.Session, title string) []int {
+func parseLanguages(session *rx.Session, title string) []int {
 	for _, re := range cleanLanguageTitleRegex {
-		if re.TryReplace(s, &title) {
+		if re.TryReplace(session, &title) {
 			break
 		}
 	}
@@ -104,8 +104,8 @@ func parseLanguages(s *rx.Session, title string) []int {
 			}
 		}
 	}
-	languages = appendMatchedLanguages(languages, s.Match(caseSensitiveLanguageRegex, title), caseSensitiveLanguageGroups)
-	for _, m := range s.Matches(languageRegex, title) {
+	languages = appendMatchedLanguages(languages, session.Match(caseSensitiveLanguageRegex, title), caseSensitiveLanguageGroups)
+	for _, m := range session.Matches(languageRegex, title) {
 		languages = appendMatchedLanguages(languages, m, languageGroups)
 	}
 	if strings.Contains(lower, "english") {
@@ -115,9 +115,9 @@ func parseLanguages(s *rx.Session, title string) []int {
 		return []int{langUnknown}
 	}
 	if len(languages) == 1 && languages[0] == langGerman {
-		if s.IsMatch(germanDualLanguageRegex, title) {
+		if session.IsMatch(germanDualLanguageRegex, title) {
 			languages = append(languages, langOriginal)
-		} else if s.IsMatch(germanMultiLanguageRegex, title) {
+		} else if session.IsMatch(germanMultiLanguageRegex, title) {
 			languages = append(languages, langOriginal, langEnglish)
 		}
 	}
@@ -171,27 +171,27 @@ type subtitleInfo struct {
 	copy         int
 }
 
-func parseSubtitleLanguageInformation(s *rx.Session, filename string) subtitleInfo {
+func parseSubtitleLanguageInformation(session *rx.Session, filename string) subtitleInfo {
 	name := subtitleFilename(filename)
-	m := s.Match(subtitleLanguageTitleRegex, name)
-	if !groupFound(m, "title") || len(rx.Captures(m, "iso_code")) != 1 {
+	match := session.Match(subtitleLanguageTitleRegex, name)
+	if !groupFound(match, "title") || len(rx.Captures(match, "iso_code")) != 1 {
 		var tags []string
-		if m := s.Match(subtitleLanguageRegex, name); m != nil {
+		if m := session.Match(subtitleLanguageRegex, name); m != nil {
 			tags = lowerTags(rx.Captures(m, "tags"))
 		}
-		return subtitleInfo{languageTags: tags, language: parseSubtitleLanguage(s, filename)}
+		return subtitleInfo{languageTags: tags, language: parseSubtitleLanguage(session, filename)}
 	}
-	iso, _ := findISO(lowerInvariant(rx.Group(m, "iso_code")))
-	tags1 := rx.Captures(m, "tags1")
-	rawTitle := rx.Group(m, "title")
+	iso, _ := findISO(lowerInvariant(rx.Group(match, "iso_code")))
+	tags1 := rx.Captures(match, "tags1")
+	rawTitle := rx.Group(match, "title")
 	result := subtitleInfo{
 		titleFirst:   len(tags1) == 0,
-		languageTags: lowerTags(append(tags1, rx.Captures(m, "tags2")...)),
+		languageTags: lowerTags(append(tags1, rx.Captures(match, "tags2")...)),
 		rawTitle:     &rawTitle,
 		title:        &rawTitle,
 		language:     iso.language,
 	}
-	if match := s.Match(subtitleTitleRegex, rawTitle); match != nil {
+	if match := session.Match(subtitleTitleRegex, rawTitle); match != nil {
 		result.title = nil
 		if rx.Success(match, "title") {
 			title := rx.Group(match, "title")

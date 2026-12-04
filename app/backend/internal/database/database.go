@@ -41,12 +41,12 @@ func Open(ctx context.Context, cfg config.Postgres) (*pgxpool.Pool, error) {
 // connString names every setting explicitly, so PG* environment variables cannot change them, and
 // omits the password.
 func connString(cfg config.Postgres) string {
-	q := url.Values{
+	query := url.Values{
 		"host":    {cfg.SocketDir},
 		"port":    {strconv.Itoa(int(cfg.Port))},
 		"dbname":  {cfg.Database},
 		"user":    {cfg.Username},
 		"sslmode": {"disable"},
 	}
-	return "postgres://?" + q.Encode()
+	return "postgres://?" + query.Encode()
 }

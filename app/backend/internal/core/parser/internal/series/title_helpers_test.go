@@ -7,7 +7,7 @@ import (
 )
 
 func TestParseSeasonFolder(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		folder string
 		season int
 		ok     bool
@@ -16,10 +16,10 @@ func TestParseSeasonFolder(t *testing.T) {
 		{"Show (2020) Season 01", 1, true},
 		{"Show S01-S03", 0, false},
 	} {
-		t.Run(c.folder, func(t *testing.T) {
-			season, ok := parseSeasonFolder(rx.NewSession(), c.folder)
-			if season != c.season || ok != c.ok {
-				t.Fatalf("got (%d, %v), want (%d, %v)", season, ok, c.season, c.ok)
+		t.Run(tc.folder, func(t *testing.T) {
+			season, ok := parseSeasonFolder(rx.NewSession(), tc.folder)
+			if season != tc.season || ok != tc.ok {
+				t.Fatalf("got (%d, %v), want (%d, %v)", season, ok, tc.season, tc.ok)
 			}
 		})
 	}

@@ -5,7 +5,7 @@ import (
 )
 
 func TestParseReleasegroupAndHash(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 		subGroup  string
 		hash      string
@@ -41,16 +41,16 @@ func TestParseReleasegroupAndHash(t *testing.T) {
 		{"[ACX]Series Title 01 Episode Name [Kosaka] (9C57891E).mkv", "ACX", "9C57891E"},
 		{"[S-T-D] Series Title! - 06 (1280x720 10bit AAC) (59B3F2EA).mkv", "S-T-D", "59B3F2EA"},
 	} {
-		runFixture(t, "AnimeMetadataParserFixture.should_parse_releasegroup_and_hash", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, c.subGroup)
-			wantEqual(f, "ReleaseHash", result.ReleaseHash, c.hash)
+		runFixture(t, "AnimeMetadataParserFixture.should_parse_releasegroup_and_hash", tc.postTitle, func(f *fixtureCheck) {
+			result := fixtureTitle(f, tc.postTitle)
+			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, tc.subGroup)
+			wantEqual(f, "ReleaseHash", result.ReleaseHash, tc.hash)
 		})
 	}
 }
 
 func TestParseReleaseHashesWith10bOr8b(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 		hash      string
 	}{
@@ -61,9 +61,9 @@ func TestParseReleaseHashesWith10bOr8b(t *testing.T) {
 		{"[DHD] Series Title! - 08 (1280x720 8bit AAC) [8B8BF2EA].mkv", "8B8BF2EA"},
 		{"[DHD] Series Title! - 10 (1280x720 8bit AAC) [10B10BEA].mkv", "10B10BEA"},
 	} {
-		runFixture(t, "AnimeMetadataParserFixture.should_parse_release_hashes_with_10b_or_8b", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			wantEqual(f, "ReleaseHash", result.ReleaseHash, c.hash)
+		runFixture(t, "AnimeMetadataParserFixture.should_parse_release_hashes_with_10b_or_8b", tc.postTitle, func(f *fixtureCheck) {
+			result := fixtureTitle(f, tc.postTitle)
+			wantEqual(f, "ReleaseHash", result.ReleaseHash, tc.hash)
 		})
 	}
 }

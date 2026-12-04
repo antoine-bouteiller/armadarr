@@ -14,7 +14,18 @@ linters:
     - sloglint
     - unconvert
     - usetesting
+    - varnamelen
   settings:
+    varnamelen:
+      ignore-names: [id, ok, db, tc]
+      ignore-decls:
+        - w http.ResponseWriter
+        - r *http.Request
+        - t *testing.T
+        - t testing.TB
+        - mu sync.Mutex
+        - wg sync.WaitGroup
+        - i int
     revive:
       enable-default-rules: true
       rules:

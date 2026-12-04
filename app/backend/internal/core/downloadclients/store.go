@@ -120,15 +120,15 @@ func (s *Store) Update(ctx context.Context, client Client, credentials *json.Raw
 	}
 	var row sqlc.DownloadClient
 	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		q := s.q.WithTx(tx)
-		kind, err := q.LockClientKind(ctx, client.ID)
+		queries := s.q.WithTx(tx)
+		kind, err := queries.LockClientKind(ctx, client.ID)
 		if err != nil {
 			return err
 		}
 		if Kind(kind) != client.Kind {
 			return ErrKindChanged
 		}
-		row, err = q.UpdateClient(ctx, args)
+		row, err = queries.UpdateClient(ctx, args)
 		return err
 	})
 	if err != nil {
@@ -166,7 +166,7 @@ func (s *Store) seal(id uuid.UUID, credentials json.RawMessage) pgtype.Text {
 
 func secretsAAD(id uuid.UUID) string { return "download_clients.secrets:" + id.String() }
 
-func storeError(op string, err error) error {
+func storeError(operation string, err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrClientNotFound
 	}
@@ -177,5 +177,5 @@ func storeError(op string, err error) error {
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return ErrNameTaken
 	}
-	return fmt.Errorf("%s: %w", op, err)
+	return fmt.Errorf("%s: %w", operation, err)
 }

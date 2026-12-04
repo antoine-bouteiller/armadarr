@@ -41,8 +41,8 @@ func runFixture(t *testing.T, method, input string, check func(*rx.Session) erro
 				t.Fatalf("remove ported fixture %s from skip list: %s", key, reason)
 			}
 		}
-		s := rx.NewSession()
-		err := check(s)
+		session := rx.NewSession()
+		err := check(session)
 		if reason, ok := skippedCases[method+"/"+input]; ok {
 			if err == nil {
 				t.Fatal("remove from skip list: " + reason)
@@ -51,8 +51,8 @@ func runFixture(t *testing.T, method, input string, check func(*rx.Session) erro
 		} else if err != nil {
 			t.Error(err)
 		}
-		if len(s.TimedOut) > 0 {
-			t.Errorf("unexpected match timeout: %q", s.TimedOut)
+		if len(session.TimedOut) > 0 {
+			t.Errorf("unexpected match timeout: %q", session.TimedOut)
 		}
 	})
 }
@@ -199,13 +199,13 @@ func assertQuality(s *rx.Session, input string, want qualityExpectation) error {
 
 func assertOtherSource(_ *rx.Session, input string, want qualityExpectation) error {
 	for _, sep := range []string{"-", ".", " ", "_"} {
-		s := rx.NewSession()
+		session := rx.NewSession()
 		name := "My series S01E01 " + strings.ReplaceAll(input, " ", sep)
-		if err := assertQuality(s, name, want); err != nil {
+		if err := assertQuality(session, name, want); err != nil {
 			return fmt.Errorf("%q: %w", name, err)
 		}
-		if len(s.TimedOut) > 0 {
-			return fmt.Errorf("%q timed out: %q", name, s.TimedOut)
+		if len(session.TimedOut) > 0 {
+			return fmt.Errorf("%q timed out: %q", name, session.TimedOut)
 		}
 	}
 	return nil

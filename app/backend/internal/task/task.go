@@ -16,26 +16,26 @@ type Task struct {
 	Run     func(ctx context.Context) error
 }
 
-// Run runs t until ctx is done. It panics when a wait is not positive, as time.NewTicker does.
-func Run(ctx context.Context, t Task) {
+// Run runs task until ctx is done. It panics when a wait is not positive, as time.NewTicker does.
+func Run(ctx context.Context, task Task) {
 	failures := 0
 	for ctx.Err() == nil {
-		wait := t.Every
-		err := call(ctx, t)
+		wait := task.Every
+		err := call(ctx, task)
 		switch {
 		case ctx.Err() != nil:
 			return
 		case err != nil:
 			failures++
-			slog.ErrorContext(ctx, "task failed", "task", t.Name, "failures", failures, "error", err)
-			if t.Backoff != nil {
-				wait = t.Backoff(failures)
+			slog.ErrorContext(ctx, "task failed", "task", task.Name, "failures", failures, "error", err)
+			if task.Backoff != nil {
+				wait = task.Backoff(failures)
 			}
 		default:
 			failures = 0
 		}
 		if wait <= 0 {
-			panic(fmt.Sprintf("task %q: non-positive wait %v", t.Name, wait))
+			panic(fmt.Sprintf("task %q: non-positive wait %v", task.Name, wait))
 		}
 
 		timer := time.NewTimer(wait)
@@ -48,11 +48,11 @@ func Run(ctx context.Context, t Task) {
 	}
 }
 
-func call(ctx context.Context, t Task) (err error) {
+func call(ctx context.Context, task Task) (err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("panic: %v", r)
 		}
 	}()
-	return t.Run(ctx)
+	return task.Run(ctx)
 }

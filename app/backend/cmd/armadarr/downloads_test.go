@@ -118,16 +118,16 @@ func staticTorrentClient(t *testing.T, torrentName string) (string, *atomic.Int6
 
 func TestDownloadClientWritesStartMoveAndStopPolling(t *testing.T) {
 	t.Parallel()
-	a, countA := staticTorrentClient(t, "from A")
-	b, countB := staticTorrentClient(t, "from B")
+	serverA, countA := staticTorrentClient(t, "from A")
+	serverB, countB := staticTorrentClient(t, "from B")
 	rpc, _ := startDownloads(t, dbtest.NewUnmigrated(t), testEncryptionKey)
-	client := createDownloadClient(t, rpc, qbittorrentSettings("Seedbox", a, true))
+	client := createDownloadClient(t, rpc, qbittorrentSettings("Seedbox", serverA, true))
 	waitForQueue(t, rpc, downloadQueueHasOne("from A"))
-	if _, err := rpc.clients.CreateClient(t.Context(), &pb.CreateClientRequest{Client: qbittorrentSettings("Seedbox", b, true)}); connect.CodeOf(err) != connect.CodeAlreadyExists {
+	if _, err := rpc.clients.CreateClient(t.Context(), &pb.CreateClientRequest{Client: qbittorrentSettings("Seedbox", serverB, true)}); connect.CodeOf(err) != connect.CodeAlreadyExists {
 		t.Fatalf("create duplicate: got %v, want AlreadyExists", err)
 	}
 
-	client.GetQbittorrent().Url = b
+	client.GetQbittorrent().Url = serverB
 	if _, err := rpc.clients.UpdateClient(t.Context(), &pb.UpdateClientRequest{Client: client}); err != nil {
 		t.Fatal(err)
 	}

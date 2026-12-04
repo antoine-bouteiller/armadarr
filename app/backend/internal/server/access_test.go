@@ -41,20 +41,20 @@ type accessFixture struct {
 
 func newAccess(t *testing.T) (*accessFixture, auth.Verifier) {
 	t.Helper()
-	f := &accessFixture{key: rsaKey(t)}
-	f.keys.Store(map[string]*rsa.PrivateKey{"current": f.key})
+	fixture := &accessFixture{key: rsaKey(t)}
+	fixture.keys.Store(map[string]*rsa.PrivateKey{"current": fixture.key})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/cdn-cgi/access/certs" || r.Method != http.MethodGet {
 			http.NotFound(w, r)
 			return
 		}
-		f.fetches.Add(1)
-		if f.outage.Load() {
+		fixture.fetches.Add(1)
+		if fixture.outage.Load() {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
 		keys := make([]map[string]string, 0)
-		for kid, key := range f.keys.Load().(map[string]*rsa.PrivateKey) {
+		for kid, key := range fixture.keys.Load().(map[string]*rsa.PrivateKey) {
 			keys = append(keys, map[string]string{
 				"kty": "RSA", "kid": kid,
 				"n": jws.EncodeToString(key.N.Bytes()), "e": jws.EncodeToString(big.NewInt(int64(key.E)).Bytes()),
@@ -65,8 +65,8 @@ func newAccess(t *testing.T) (*accessFixture, auth.Verifier) {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	f.issuer = srv.URL
-	return f, auth.NewAccess(config.Access{TeamDomain: srv.URL, Audience: accessAudience}, srv.Client())
+	fixture.issuer = srv.URL
+	return fixture, auth.NewAccess(config.Access{TeamDomain: srv.URL, Audience: accessAudience}, srv.Client())
 }
 
 func rsaKey(t *testing.T) *rsa.PrivateKey {
@@ -130,28 +130,28 @@ func requirePublicSession(t *testing.T, srv *httptest.Server, token string) {
 }
 
 func TestAccessAuthenticatesValidAndRotatedKeys(t *testing.T) {
-	f, verifier := newAccess(t)
+	fixture, verifier := newAccess(t)
 	srv := httptest.NewServer(server.Public(fstest.MapFS{}, verifier, builtinServices()))
 	t.Cleanup(srv.Close)
-	if got := f.fetches.Load(); got != 0 {
+	if got := fixture.fetches.Load(); got != 0 {
 		t.Fatalf("key fetches before first request = %d, want 0", got)
 	}
-	requirePublicSession(t, srv, accessToken(t, f.key, "current", "RS256", f.claims()))
-	if got := f.fetches.Load(); got != 1 {
+	requirePublicSession(t, srv, accessToken(t, fixture.key, "current", "RS256", fixture.claims()))
+	if got := fixture.fetches.Load(); got != 1 {
 		t.Fatalf("key fetches after first request = %d, want 1", got)
 	}
 	t.Run("not before within leeway", func(t *testing.T) {
-		claims := f.claims()
+		claims := fixture.claims()
 		claims["nbf"] = float64(time.Now().Add(59*time.Second).UnixNano()) / float64(time.Second)
-		requirePublicSession(t, srv, accessToken(t, f.key, "current", "RS256", claims))
+		requirePublicSession(t, srv, accessToken(t, fixture.key, "current", "RS256", claims))
 	})
 	newKey := rsaKey(t)
-	f.keys.Store(map[string]*rsa.PrivateKey{"current": f.key, "rotated": newKey})
-	requirePublicSession(t, srv, accessToken(t, newKey, "rotated", "RS256", f.claims()))
+	fixture.keys.Store(map[string]*rsa.PrivateKey{"current": fixture.key, "rotated": newKey})
+	requirePublicSession(t, srv, accessToken(t, newKey, "rotated", "RS256", fixture.claims()))
 }
 
 func TestAccessRefusesUnprovenIdentity(t *testing.T) {
-	f, verifier := newAccess(t)
+	fixture, verifier := newAccess(t)
 	handler := server.Public(fstest.MapFS{}, verifier, builtinServices())
 	outsideKey := rsaKey(t)
 	for _, tc := range []struct {
@@ -160,21 +160,21 @@ func TestAccessRefusesUnprovenIdentity(t *testing.T) {
 		key    *rsa.PrivateKey
 		change func(map[string]any)
 	}{
-		{"cookie only", "RS256", f.key, nil},
-		{"Tailscale identity only", "RS256", f.key, nil},
+		{"cookie only", "RS256", fixture.key, nil},
+		{"Tailscale identity only", "RS256", fixture.key, nil},
 		{"outside key", "RS256", outsideKey, nil},
-		{"HS256 with public key", "HS256", f.key, nil},
-		{"unsigned", "none", f.key, nil},
-		{"wrong audience", "RS256", f.key, func(c map[string]any) { c["aud"] = []string{"different-app"} }},
-		{"wrong issuer", "RS256", f.key, func(c map[string]any) { c["iss"] = "https://another-team.cloudflareaccess.com" }},
-		{"expired", "RS256", f.key, func(c map[string]any) { c["exp"] = time.Now().Add(-61 * time.Second).Unix() }},
-		{"not yet valid", "RS256", f.key, func(c map[string]any) {
+		{"HS256 with public key", "HS256", fixture.key, nil},
+		{"unsigned", "none", fixture.key, nil},
+		{"wrong audience", "RS256", fixture.key, func(c map[string]any) { c["aud"] = []string{"different-app"} }},
+		{"wrong issuer", "RS256", fixture.key, func(c map[string]any) { c["iss"] = "https://another-team.cloudflareaccess.com" }},
+		{"expired", "RS256", fixture.key, func(c map[string]any) { c["exp"] = time.Now().Add(-61 * time.Second).Unix() }},
+		{"not yet valid", "RS256", fixture.key, func(c map[string]any) {
 			c["nbf"] = float64(time.Now().Add(61*time.Second).UnixNano()) / float64(time.Second)
 		}},
-		{"missing email", "RS256", f.key, func(c map[string]any) { delete(c, "email") }},
+		{"missing email", "RS256", fixture.key, func(c map[string]any) { delete(c, "email") }},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			claims := f.claims()
+			claims := fixture.claims()
 			if tc.change != nil {
 				tc.change(claims)
 			}
@@ -194,19 +194,19 @@ func TestAccessRefusesUnprovenIdentity(t *testing.T) {
 }
 
 func TestAccessRetainsCachedKeysAndThrottlesMissesDuringOutage(t *testing.T) {
-	f, verifier := newAccess(t)
+	fixture, verifier := newAccess(t)
 	handler := server.Public(fstest.MapFS{}, verifier, builtinServices())
-	known := accessToken(t, f.key, "current", "RS256", f.claims())
+	known := accessToken(t, fixture.key, "current", "RS256", fixture.claims())
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 	requirePublicSession(t, srv, known)
-	f.outage.Store(true)
+	fixture.outage.Store(true)
 	for _, kid := range []string{"unknown", "another-unknown"} {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api"+armadarrv1connect.SessionServiceGetSessionProcedure, http.NoBody)
-		req.Header.Set("Cf-Access-Jwt-Assertion", accessToken(t, f.key, kid, "RS256", f.claims()))
+		req.Header.Set("Cf-Access-Jwt-Assertion", accessToken(t, fixture.key, kid, "RS256", fixture.claims()))
 		requireUnauthorized(t, handler, req)
 	}
-	if got := f.fetches.Load(); got != 2 {
+	if got := fixture.fetches.Load(); got != 2 {
 		t.Errorf("key fetches = %d, want 2 (first use and one miss)", got)
 	}
 	requirePublicSession(t, srv, known)

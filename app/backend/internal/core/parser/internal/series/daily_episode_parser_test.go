@@ -14,7 +14,7 @@ func TestParseDailyEpisodeIntoSeasonZero(t *testing.T) {
 }
 
 func TestParseDailyEpisode(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 		title     string
 		year      int
@@ -52,20 +52,20 @@ func TestParseDailyEpisode(t *testing.T) {
 		{"Series Title - 2026-07-03 - Recap 2025 Part 2 [WEBDL-1080p]-RlsGrp", "Series Title", 2026, 7, 3},
 		{"Series Title - 2026-07-03 - Look Back At 2025 Part.1", "Series Title", 2026, 7, 3},
 	} {
-		runFixture(t, "DailyEpisodeParserFixture.should_parse_daily_episode", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			airDate := time.Date(c.year, time.Month(c.month), c.day, 0, 0, 0, 0, time.UTC)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "AirDate", result.AirDate, airDate.Format(time.DateOnly))
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
+		runFixture(t, "DailyEpisodeParserFixture.should_parse_daily_episode", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, tc.postTitle)
+			airDate := time.Date(tc.year, time.Month(tc.month), tc.day, 0, 0, 0, 0, time.UTC)
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "AirDate", result.AirDate, airDate.Format(time.DateOnly))
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
 		})
 	}
 }
 
 func TestParseDailyEpisodeWithMultipleParts(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 		title     string
 		year      int
@@ -78,21 +78,21 @@ func TestParseDailyEpisodeWithMultipleParts(t *testing.T) {
 		{"Series.Title.2015.09.07.Part.1.720p.HULU.WEBRip.AAC2.0.H.264-Sonarr", "Series Title", 2015, 9, 7, 1},
 		{"Series.Title.2015.09.07.Part.2.720p.HULU.WEBRip.AAC2.0.H.264-Sonarr", "Series Title", 2015, 9, 7, 2},
 	} {
-		runFixture(t, "DailyEpisodeParserFixture.should_parse_daily_episode_with_multiple_parts", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			airDate := time.Date(c.year, time.Month(c.month), c.day, 0, 0, 0, 0, time.UTC)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "AirDate", result.AirDate, airDate.Format(time.DateOnly))
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
-			wantValue(f, "DailyPart", result.DailyPart, c.part)
+		runFixture(t, "DailyEpisodeParserFixture.should_parse_daily_episode_with_multiple_parts", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, tc.postTitle)
+			airDate := time.Date(tc.year, time.Month(tc.month), tc.day, 0, 0, 0, 0, time.UTC)
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "AirDate", result.AirDate, airDate.Format(time.DateOnly))
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
+			wantValue(check, "DailyPart", result.DailyPart, tc.part)
 		})
 	}
 }
 
 func TestNotAcceptAncientDailySeries(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title string
 	}{
 		{"A Late Talk Show {year} {month} {day} Emma Roberts HDTV XviD BFF"},
@@ -103,15 +103,15 @@ func TestNotAcceptAncientDailySeries(t *testing.T) {
 		{"A Late Talk Show - {year}-{month}-{day} - Larry David, \"Bachelorette\" Ashley Hebert, Pitbull with Ne-Yo"},
 		{"2020.NZ.{year}.{month}.{day}.PDTV.XviD-C4TV"},
 	} {
-		runFixture(t, "DailyEpisodeParserFixture.should_not_accept_ancient_daily_series", c.title, func(f *fixtureCheck) {
-			_, ok := ParseTitle(f.s, expandDate(c.title, time.Date(1950, 10, 14, 0, 0, 0, 0, time.UTC)))
+		runFixture(t, "DailyEpisodeParserFixture.should_not_accept_ancient_daily_series", tc.title, func(f *fixtureCheck) {
+			_, ok := ParseTitle(f.s, expandDate(tc.title, time.Date(1950, 10, 14, 0, 0, 0, 0, time.UTC)))
 			wantEqual(f, "ParseTitle success", ok, false)
 		})
 	}
 }
 
 func TestAcceptDatesWithinFutureLimit(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title string
 	}{
 		{"A Late Talk Show {year} {month} {day} Emma Roberts HDTV XviD BFF"},
@@ -122,23 +122,23 @@ func TestAcceptDatesWithinFutureLimit(t *testing.T) {
 		{"A Late Talk Show - {year}-{month}-{day} - Larry David, \"Bachelorette\" Ashley Hebert, Pitbull with Ne-Yo"},
 		{"2020.NZ.{year}.{month}.{day}.PDTV.XviD-C4TV"},
 	} {
-		runFixture(t, "DailyEpisodeParserFixture.should_accept_dates_within_future_limit", c.title, func(f *fixtureCheck) {
+		runFixture(t, "DailyEpisodeParserFixture.should_accept_dates_within_future_limit", tc.title, func(f *fixtureCheck) {
 			date := time.Now().AddDate(0, 0, 2)
-			result := fixtureTitle(f, expandDate(c.title, date))
+			result := fixtureTitle(f, expandDate(tc.title, date))
 			wantEqual(f, "AirDate", result.AirDate, date.Format(time.DateOnly))
 		})
 	}
 }
 
 func TestParseEpisodesReleasedBeforeTheirAirDate(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		days int
 	}{
 		{7},
 		{14},
 	} {
-		runFixture(t, "DailyEpisodeParserFixture.should_parse_episodes_released_before_their_air_date", fmt.Sprint(c.days), func(f *fixtureCheck) {
-			date := time.Now().AddDate(0, 0, c.days)
+		runFixture(t, "DailyEpisodeParserFixture.should_parse_episodes_released_before_their_air_date", fmt.Sprint(tc.days), func(f *fixtureCheck) {
+			date := time.Now().AddDate(0, 0, tc.days)
 			result := fixtureTitle(f, "A.Talk.Show."+date.Format("2006.01.02")+".1080p.WEB-DL.H264-Sonarr")
 			wantEqual(f, "AirDate", result.AirDate, date.Format(time.DateOnly))
 		})
@@ -146,14 +146,14 @@ func TestParseEpisodesReleasedBeforeTheirAirDate(t *testing.T) {
 }
 
 func TestNotParseDatesBeyondFutureLimit(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		days int
 	}{
 		{15},
 		{366},
 	} {
-		runFixture(t, "DailyEpisodeParserFixture.should_not_parse_dates_beyond_future_limit", fmt.Sprint(c.days), func(f *fixtureCheck) {
-			date := time.Now().AddDate(0, 0, c.days)
+		runFixture(t, "DailyEpisodeParserFixture.should_not_parse_dates_beyond_future_limit", fmt.Sprint(tc.days), func(f *fixtureCheck) {
+			date := time.Now().AddDate(0, 0, tc.days)
 			_, ok := ParseTitle(f.s, "A.Talk.Show."+date.Format("2006.01.02")+".1080p.WEB-DL.H264-Sonarr")
 			wantEqual(f, "ParseTitle success", ok, false)
 		})
@@ -161,21 +161,21 @@ func TestNotParseDatesBeyondFutureLimit(t *testing.T) {
 }
 
 func TestNotParseAmbiguousDailyEpisode(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 	}{
 		{"Tmc - Quotidien - 05-06-2024 HDTV 1080p H264 AAC"},
 		{"Series.Title.12.02.2025.1080i.HDTV.MPA2.0.H.264"},
 	} {
-		runFixture(t, "DailyEpisodeParserFixture.should_not_parse_ambiguous_daily_episode", c.postTitle, func(f *fixtureCheck) {
-			_, ok := ParseTitle(f.s, c.postTitle)
+		runFixture(t, "DailyEpisodeParserFixture.should_not_parse_ambiguous_daily_episode", tc.postTitle, func(f *fixtureCheck) {
+			_, ok := ParseTitle(f.s, tc.postTitle)
 			wantEqual(f, "parse success", ok, false)
 		})
 	}
 }
 
 func TestParseDailyEpisodeUsingShortMonthFormat(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle string
 		title     string
 		year      int
@@ -186,14 +186,14 @@ func TestParseDailyEpisodeUsingShortMonthFormat(t *testing.T) {
 		{"Series 31st Jan 2025 1080 (Deep61)", "Series", 2025, 1, 31},
 		{"Series 23rd Feb 2024 (Deep61)", "Series", 2024, 2, 23},
 	} {
-		runFixture(t, "DailyEpisodeParserFixture.should_parse_daily_episode_using_short_month_format", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			airDate := time.Date(c.year, time.Month(c.month), c.day, 0, 0, 0, 0, time.UTC)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "AirDate", result.AirDate, airDate.Format(time.DateOnly))
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
+		runFixture(t, "DailyEpisodeParserFixture.should_parse_daily_episode_using_short_month_format", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, tc.postTitle)
+			airDate := time.Date(tc.year, time.Month(tc.month), tc.day, 0, 0, 0, 0, time.UTC)
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "AirDate", result.AirDate, airDate.Format(time.DateOnly))
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
 		})
 	}
 }

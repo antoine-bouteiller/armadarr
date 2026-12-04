@@ -23,8 +23,8 @@ func NewGroup[K comparable](ctx context.Context) *Group[K] {
 	return &Group[K]{ctx: ctx, entries: map[K]entry{}}
 }
 
-// Start stops the task running under key, then starts t.
-func (g *Group[K]) Start(key K, t Task) {
+// Start stops the task running under key, then starts task.
+func (g *Group[K]) Start(key K, task Task) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.stop(key)
@@ -37,7 +37,7 @@ func (g *Group[K]) Start(key K, t Task) {
 	g.wg.Go(func() {
 		defer close(e.done)
 		defer cancel()
-		Run(ctx, t)
+		Run(ctx, task)
 	})
 }
 
@@ -58,11 +58,11 @@ func (g *Group[K]) Wait() {
 }
 
 func (g *Group[K]) stop(key K) {
-	e, ok := g.entries[key]
+	entry, ok := g.entries[key]
 	if !ok {
 		return
 	}
 	delete(g.entries, key)
-	e.cancel()
-	<-e.done
+	entry.cancel()
+	<-entry.done
 }

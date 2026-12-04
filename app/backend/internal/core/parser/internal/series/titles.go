@@ -63,27 +63,27 @@ func CleanTitle(title string) string {
 	return cleanTitle(rx.NewSession(), title)
 }
 
-func cleanTitle(s *rx.Session, title string) string {
+func cleanTitle(session *rx.Session, title string) string {
 	if strings.TrimSpace(title) == "" {
 		return title
 	}
 	if _, err := strconv.ParseInt(integerInput(title), 10, 64); err == nil {
 		return title
 	}
-	title = s.Replace(percentRegex, title, "percent")
-	return removeDiacritics(lowerInvariant(normalizeRegex.Replace(s, title)))
+	title = session.Replace(percentRegex, title, "percent")
+	return removeDiacritics(lowerInvariant(normalizeRegex.Replace(session, title)))
 }
 
-func normalizeEpisodeTitle(s *rx.Session, title string) string {
+func normalizeEpisodeTitle(session *rx.Session, title string) string {
 	for _, re := range specialEpisodeTitleRegex {
-		if m := s.Match(re, title); m != nil {
+		if m := session.Match(re, title); m != nil {
 			title = rx.Group(m, "episodetitle")
 			break
 		}
 	}
-	title = s.Replace(partRegex, title, "")
-	title = s.Replace(punctuationRegex, title, " ")
-	title = s.Replace(duplicateSpacesRegex, title, " ")
+	title = session.Replace(partRegex, title, "")
+	title = session.Replace(punctuationRegex, title, " ")
+	title = session.Replace(duplicateSpacesRegex, title, " ")
 	return lowerInvariant(strings.TrimSpace(title))
 }
 
@@ -129,16 +129,16 @@ func parseNumber(value string) (int, bool) {
 }
 
 func convertToNumerals(input string) string {
-	return strings.Map(func(r rune) rune {
-		if r >= '0' && r <= '9' || r > 0xffff {
-			return r
+	return strings.Map(func(char rune) rune {
+		if char >= '0' && char <= '9' || char > 0xffff {
+			return char
 		}
 		for _, digit := range unicode.Nd.R16 {
-			if r >= rune(digit.Lo) && r <= rune(digit.Hi) && (r-rune(digit.Lo))%rune(digit.Stride) == 0 {
-				return '0' + ((r-rune(digit.Lo))/rune(digit.Stride))%10
+			if char >= rune(digit.Lo) && char <= rune(digit.Hi) && (char-rune(digit.Lo))%rune(digit.Stride) == 0 {
+				return '0' + ((char-rune(digit.Lo))/rune(digit.Stride))%10
 			}
 		}
-		return r
+		return char
 	}, norm.NFKC.String(input))
 }
 

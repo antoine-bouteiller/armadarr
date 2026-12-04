@@ -42,7 +42,7 @@ func TestBePossibleSpecialEpisodeInSeasonZeroWithoutSeriesTitle(t *testing.T) {
 }
 
 func TestFormatFullSeason(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		seasonNumbers []int
 		expected      string
 	}{
@@ -51,15 +51,15 @@ func TestFormatFullSeason(t *testing.T) {
 		{[]int{2}, "Season 02"},
 		{[]int{}, "[Unknown Season]"},
 	} {
-		runFixture(t, "ParsedEpisodeInfoFixture.should_format_full_season", fmt.Sprint(c.seasonNumbers), func(f *fixtureCheck) {
-			parsedEpisodeInfo := Info{SeriesTitle: "Series Title", SeasonNumbers: c.seasonNumbers, FullSeason: true}
-			wantEqual(f, "ToString()", strings.Contains(parsedEpisodeInfo.String(), c.expected), true)
+		runFixture(t, "ParsedEpisodeInfoFixture.should_format_full_season", fmt.Sprint(tc.seasonNumbers), func(f *fixtureCheck) {
+			parsedEpisodeInfo := Info{SeriesTitle: "Series Title", SeasonNumbers: tc.seasonNumbers, FullSeason: true}
+			wantEqual(f, "ToString()", strings.Contains(parsedEpisodeInfo.String(), tc.expected), true)
 		})
 	}
 }
 
 func TestGetReleaseType(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title    string
 		expected int
 	}{
@@ -68,8 +68,8 @@ func TestGetReleaseType(t *testing.T) {
 		{"Series.Title.S01E01-E02.1080p.BluRay.x264-RlsGrp", releaseMultiEpisode},
 		{"Series.Title.S01E01.1080p.BluRay.x264-RlsGrp", releaseSingleEpisode},
 	} {
-		runFixture(t, "ParsedEpisodeInfoFixture.should_get_release_type", c.title, func(f *fixtureCheck) {
-			wantEqual(f, "Parser.Parser.ParseTitle(title).ReleaseType", fixtureTitle(f, c.title).releaseType(), c.expected)
+		runFixture(t, "ParsedEpisodeInfoFixture.should_get_release_type", tc.title, func(f *fixtureCheck) {
+			wantEqual(f, "Parser.Parser.ParseTitle(title).ReleaseType", fixtureTitle(f, tc.title).releaseType(), tc.expected)
 		})
 	}
 }

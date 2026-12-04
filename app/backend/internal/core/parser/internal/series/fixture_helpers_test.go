@@ -26,21 +26,21 @@ func runFixture(t *testing.T, upstream, input string, check func(*fixtureCheck))
 		if reason, skipped := skippedFixtures[fixture+".cs#"+method]; skipped {
 			t.Fatalf("fixture method %s is listed as out of scope: %s", upstream, reason)
 		}
-		f := &fixtureCheck{s: rx.NewSession()}
-		check(f)
+		result := &fixtureCheck{s: rx.NewSession()}
+		check(result)
 		key := upstream + "/" + input
 		if reason, skipped := skippedCases[key]; skipped {
-			if len(f.errors) == 0 {
+			if len(result.errors) == 0 {
 				t.Fatalf("remove from skip list: %s", key)
 			}
-			t.Logf("known divergence: %s: %s; %s", key, reason, strings.Join(f.errors, "; "))
+			t.Logf("known divergence: %s: %s; %s", key, reason, strings.Join(result.errors, "; "))
 			return
 		}
-		for _, err := range f.errors {
+		for _, err := range result.errors {
 			t.Error(err)
 		}
-		if len(f.errors) != 0 && len(f.s.TimedOut) != 0 {
-			t.Logf("timed out: %v", f.s.TimedOut)
+		if len(result.errors) != 0 && len(result.s.TimedOut) != 0 {
+			t.Logf("timed out: %v", result.s.TimedOut)
 		}
 	})
 }

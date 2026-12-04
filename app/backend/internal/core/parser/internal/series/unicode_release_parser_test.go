@@ -5,7 +5,7 @@ import (
 )
 
 func TestParseChineseAnimeReleases(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle             string
 		title                 string
 		subgroup              string
@@ -28,18 +28,18 @@ func TestParseChineseAnimeReleases(t *testing.T) {
 		{"[风车字幕组][名侦探柯南][857集][米花町反复变化之谜（前篇）][简体][MP4][1080P]", "名侦探柯南", "风车字幕组", 857},
 		{"【喵萌奶茶屋】★10月新番★[后宫之乌/后宫の乌/Series Title][07][1080p][简日双语][招募翻译校对]", "Series Title", "喵萌奶茶屋", 7},
 	} {
-		runFixture(t, "UnicodeReleaseParserFixture.should_parse_chinese_anime_releases", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, xmlRelease(c.postTitle))
-			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, c.subgroup)
-			wantSlice(f, "AbsoluteEpisodeNumbers.Single()", result.AbsoluteEpisodeNumbers, []int{c.absoluteEpisodeNumber})
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
+		runFixture(t, "UnicodeReleaseParserFixture.should_parse_chinese_anime_releases", tc.postTitle, func(f *fixtureCheck) {
+			result := fixtureTitle(f, xmlRelease(tc.postTitle))
+			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, tc.subgroup)
+			wantSlice(f, "AbsoluteEpisodeNumbers.Single()", result.AbsoluteEpisodeNumbers, []int{tc.absoluteEpisodeNumber})
+			wantEqual(f, "SeriesTitle", result.SeriesTitle, tc.title)
 			wantEqual(f, "FullSeason", result.FullSeason, false)
 		})
 	}
 }
 
 func TestParseChineseAnimeSeasonEpisodeReleases(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle             string
 		title                 string
 		subgroup              string
@@ -64,18 +64,18 @@ func TestParseChineseAnimeSeasonEpisodeReleases(t *testing.T) {
 		{"[Q] 全职高手 第3季 / Series S3 - 09 (1080p HBR HEVC Multi-Sub)", "Series S3", "Q", 9},
 		{"[Q] 全职高手 第3季 | Series S3 - 09 (1080p HBR HEVC Multi-Sub)", "Series S3", "Q", 9},
 	} {
-		runFixture(t, "UnicodeReleaseParserFixture.should_parse_chinese_anime_season_episode_releases", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, xmlRelease(c.postTitle))
-			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, c.subgroup)
-			wantSlice(f, "AbsoluteEpisodeNumbers.Single()", result.AbsoluteEpisodeNumbers, []int{c.absoluteEpisodeNumber})
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
+		runFixture(t, "UnicodeReleaseParserFixture.should_parse_chinese_anime_season_episode_releases", tc.postTitle, func(f *fixtureCheck) {
+			result := fixtureTitle(f, xmlRelease(tc.postTitle))
+			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, tc.subgroup)
+			wantSlice(f, "AbsoluteEpisodeNumbers.Single()", result.AbsoluteEpisodeNumbers, []int{tc.absoluteEpisodeNumber})
+			wantEqual(f, "SeriesTitle", result.SeriesTitle, tc.title)
 			wantEqual(f, "FullSeason", result.FullSeason, false)
 		})
 	}
 }
 
 func TestParseUnbracketedChineseAnimeReleases(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle             string
 		title                 string
 		subgroup              string
@@ -91,18 +91,18 @@ func TestParseUnbracketedChineseAnimeReleases(t *testing.T) {
 		{"[Skymoon-Raws][Anime Series 海賊王][1008][ViuTV][WEB-RIP][CHT][SRTx2][1080p][MKV]", "Anime Series", "Skymoon-Raws", 1008},
 		{"[银光字幕组][名侦探柯南·Series Title][871][信长四五〇事件][繁日][HDrip][X264-AAC][720P][MP4]", "Series Title", "银光字幕组", 871},
 	} {
-		runFixture(t, "UnicodeReleaseParserFixture.should_parse_unbracketed_chinese_anime_releases", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, xmlRelease(c.postTitle))
-			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, c.subgroup)
-			wantSlice(f, "AbsoluteEpisodeNumbers.Single()", result.AbsoluteEpisodeNumbers, []int{c.absoluteEpisodeNumber})
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
+		runFixture(t, "UnicodeReleaseParserFixture.should_parse_unbracketed_chinese_anime_releases", tc.postTitle, func(f *fixtureCheck) {
+			result := fixtureTitle(f, xmlRelease(tc.postTitle))
+			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, tc.subgroup)
+			wantSlice(f, "AbsoluteEpisodeNumbers.Single()", result.AbsoluteEpisodeNumbers, []int{tc.absoluteEpisodeNumber})
+			wantEqual(f, "SeriesTitle", result.SeriesTitle, tc.title)
 			wantEqual(f, "FullSeason", result.FullSeason, false)
 		})
 	}
 }
 
 func TestParseChineseMultiepisodeReleases(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle              string
 		title                  string
 		subgroup               string
@@ -111,19 +111,19 @@ func TestParseChineseMultiepisodeReleases(t *testing.T) {
 		{"[YMDR][慕留人 -火影忍者新時代-][Anime Series Title-][2017][88-91][1080p][AVC][JAP][BIG5][MP4-AAC][繁中]", "Anime Series Title", "YMDR", []int{88, 89, 90, 91}},
 		{"[诸神字幕组][战栗杀机][ANIME SERIES TITLE][01-24完][简日双语字幕][720P][MP4]", "ANIME SERIES TITLE", "诸神字幕组", []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24}},
 	} {
-		runFixture(t, "UnicodeReleaseParserFixture.should_parse_chinese_multiepisode_releases", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, xmlRelease(c.postTitle))
-			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, c.subgroup)
-			wantEquivalent(f, "AbsoluteEpisodeNumbers", result.AbsoluteEpisodeNumbers, c.absoluteEpisodeNumbers)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
+		runFixture(t, "UnicodeReleaseParserFixture.should_parse_chinese_multiepisode_releases", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, xmlRelease(tc.postTitle))
+			wantEqual(check, "ReleaseGroup", result.ReleaseGroup, tc.subgroup)
+			wantEquivalent(check, "AbsoluteEpisodeNumbers", result.AbsoluteEpisodeNumbers, tc.absoluteEpisodeNumbers)
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
 		})
 	}
 }
 
 func TestParseGmTeamReleasesAndFiles(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle             string
 		title                 string
 		absoluteEpisodeNumber int
@@ -136,10 +136,10 @@ func TestParseGmTeamReleasesAndFiles(t *testing.T) {
 		{"[GM-Team][国漫][Anime Title][2019][234 END][AVC][GB][1080P]", "Anime Title", 234},
 		{"[GM-Team][国漫][Anime Title][2019][234 Fin][AVC][GB][1080P]", "Anime Title", 234},
 	} {
-		runFixture(t, "UnicodeReleaseParserFixture.should_parse_gm_team_releases_and_files", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			wantSlice(f, "AbsoluteEpisodeNumbers.Single()", result.AbsoluteEpisodeNumbers, []int{c.absoluteEpisodeNumber})
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
+		runFixture(t, "UnicodeReleaseParserFixture.should_parse_gm_team_releases_and_files", tc.postTitle, func(f *fixtureCheck) {
+			result := fixtureTitle(f, tc.postTitle)
+			wantSlice(f, "AbsoluteEpisodeNumbers.Single()", result.AbsoluteEpisodeNumbers, []int{tc.absoluteEpisodeNumber})
+			wantEqual(f, "SeriesTitle", result.SeriesTitle, tc.title)
 			wantEqual(f, "FullSeason", result.FullSeason, false)
 			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, "GM-Team")
 		})
@@ -147,26 +147,26 @@ func TestParseGmTeamReleasesAndFiles(t *testing.T) {
 }
 
 func TestParseUnicodeDigits(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle             string
 		title                 string
 		absoluteEpisodeNumber int
 	}{
 		{"[Subz] My Series - １５８ [h264 10-bit][1080p]", "My Series", 158},
 	} {
-		runFixture(t, "UnicodeReleaseParserFixture.should_parse_unicode_digits", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers) > 0, true)
-			wantEquivalent(f, "AbsoluteEpisodeNumbers", result.AbsoluteEpisodeNumbers, []int{c.absoluteEpisodeNumber})
-			wantEqual(f, "SpecialAbsoluteEpisodeNumbers", len(result.SpecialAbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
+		runFixture(t, "UnicodeReleaseParserFixture.should_parse_unicode_digits", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, tc.postTitle)
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers) > 0, true)
+			wantEquivalent(check, "AbsoluteEpisodeNumbers", result.AbsoluteEpisodeNumbers, []int{tc.absoluteEpisodeNumber})
+			wantEqual(check, "SpecialAbsoluteEpisodeNumbers", len(result.SpecialAbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
 		})
 	}
 }
 
 func TestParseFalsePositiveChineseAnimeReleases(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle             string
 		title                 string
 		subgroup              string
@@ -174,18 +174,18 @@ func TestParseFalsePositiveChineseAnimeReleases(t *testing.T) {
 	}{
 		{"[BeanSub][Anime_Series_Title][01][GB][1080P][x264_AAC]", "Anime Series Title", "BeanSub", 1},
 	} {
-		runFixture(t, "UnicodeReleaseParserFixture.should_parse_false_positive_chinese_anime_releases", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, xmlRelease(c.postTitle))
-			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, c.subgroup)
-			wantSlice(f, "AbsoluteEpisodeNumbers.Single()", result.AbsoluteEpisodeNumbers, []int{c.absoluteEpisodeNumber})
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
+		runFixture(t, "UnicodeReleaseParserFixture.should_parse_false_positive_chinese_anime_releases", tc.postTitle, func(f *fixtureCheck) {
+			result := fixtureTitle(f, xmlRelease(tc.postTitle))
+			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, tc.subgroup)
+			wantSlice(f, "AbsoluteEpisodeNumbers.Single()", result.AbsoluteEpisodeNumbers, []int{tc.absoluteEpisodeNumber})
+			wantEqual(f, "SeriesTitle", result.SeriesTitle, tc.title)
 			wantEqual(f, "FullSeason", result.FullSeason, false)
 		})
 	}
 }
 
 func TestParseFullSeasonReleases(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle    string
 		title        string
 		releaseGroup string
@@ -193,20 +193,20 @@ func TestParseFullSeasonReleases(t *testing.T) {
 	}{
 		{"【高清剧集网发布 www.DDHDTV.com】当我飞奔向你[全24集][国语音轨+简繁英字幕].Series.Towards.You.S01.2023.1080p.NF.WEB-DL.H264.DDP2.0-SeeWEB", "Series Towards You", "SeeWEB", 1},
 	} {
-		runFixture(t, "UnicodeReleaseParserFixture.should_parse_full_season_releases", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, xmlRelease(c.postTitle))
-			wantEqual(f, "ReleaseGroup", result.ReleaseGroup, c.releaseGroup)
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "FullSeason", result.FullSeason, true)
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.season})
+		runFixture(t, "UnicodeReleaseParserFixture.should_parse_full_season_releases", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, xmlRelease(tc.postTitle))
+			wantEqual(check, "ReleaseGroup", result.ReleaseGroup, tc.releaseGroup)
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), 0)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "FullSeason", result.FullSeason, true)
+			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, []int{tc.season})
 		})
 	}
 }
 
 func TestParseMultiEpisodeRelease(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle    string
 		title        string
 		releaseGroup string
@@ -215,13 +215,13 @@ func TestParseMultiEpisodeRelease(t *testing.T) {
 	}{
 		{"【高清剧集网发布 www.DDHDTV.com】当我飞奔向你[第01-15集][国语配音+中文字幕].Series.Towards.You.S01.2023.2160p.YK.WEB-DL.H265.AAC-BlackTV", "Series Towards You", "BlackTV", 1, []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15}},
 	} {
-		runFixture(t, "UnicodeReleaseParserFixture.should_parse_multi_episode_release", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, xmlRelease(c.postTitle))
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.season})
-			wantEquivalent(f, "EpisodeNumbers", result.EpisodeNumbers, c.episodes)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
+		runFixture(t, "UnicodeReleaseParserFixture.should_parse_multi_episode_release", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, xmlRelease(tc.postTitle))
+			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, []int{tc.season})
+			wantEquivalent(check, "EpisodeNumbers", result.EpisodeNumbers, tc.episodes)
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
 		})
 	}
 }

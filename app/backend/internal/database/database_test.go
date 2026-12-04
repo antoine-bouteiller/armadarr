@@ -48,21 +48,21 @@ func TestOpenFailsWithoutSocketEvenWhenEnvironmentNamesTCPHosts(t *testing.T) {
 
 func TestOpenRejectsHostThatIsNotOneSocketDirectory(t *testing.T) {
 	// Either host would connect if Open passed it on: TCP to this listener, or the first socket.
-	ln, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = ln.Close() })
+	t.Cleanup(func() { _ = listener.Close() })
 	dialed := make(chan struct{}, 1)
 	go func() {
-		if conn, err := ln.Accept(); err == nil {
+		if conn, err := listener.Accept(); err == nil {
 			dialed <- struct{}{}
 			_ = conn.Close()
 		}
 	}()
 	live := dbtest.New(t)
 	tcp := live
-	tcp.SocketDir, tcp.Port = "127.0.0.1", ln.Addr().(*net.TCPAddr).AddrPort().Port()
+	tcp.SocketDir, tcp.Port = "127.0.0.1", listener.Addr().(*net.TCPAddr).AddrPort().Port()
 	list := live
 	list.SocketDir += ",/tmp"
 

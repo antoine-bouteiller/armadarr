@@ -35,7 +35,7 @@ func FromContext(ctx context.Context) (Identity, bool) {
 }
 
 // Require answers 401 on refusal, and otherwise passes the identity to next.
-func Require(s Surface, v Verifier, next http.Handler) http.Handler {
+func Require(surface Surface, v Verifier, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		login, err := v.Verify(r)
 		if err != nil || login == "" {
@@ -49,11 +49,11 @@ func Require(s Surface, v Verifier, next http.Handler) http.Handler {
 					return r
 				}, message[:min(len(message), 128)])
 			}
-			slog.WarnContext(r.Context(), "authentication refused", "reason", reason, "address", callerAddress(s, r))
+			slog.WarnContext(r.Context(), "authentication refused", "reason", reason, "address", callerAddress(surface, r))
 			http.Error(w, http.StatusText(http.StatusUnauthorized), http.StatusUnauthorized)
 			return
 		}
-		ctx := context.WithValue(r.Context(), identityKey{}, Identity{Surface: s, Login: login})
+		ctx := context.WithValue(r.Context(), identityKey{}, Identity{Surface: surface, Login: login})
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }

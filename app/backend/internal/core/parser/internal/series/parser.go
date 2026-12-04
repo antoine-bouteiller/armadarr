@@ -24,30 +24,30 @@ func PrependTitlePatternForTest(re *regexp2.Regexp) (restore func()) {
 }
 
 // ParseTitle parses a release or file name as Sonarr's Parser.ParseTitle.
-func ParseTitle(s *rx.Session, title string) (Info, bool) {
-	if !validateTitle(s, title) {
+func ParseTitle(session *rx.Session, title string) (Info, bool) {
+	if !validateTitle(session, title) {
 		return Info{}, false
 	}
-	title = reverseTitle(s, title)
-	release := removeFileExtension(s, title)
+	title = reverseTitle(session, title)
+	release := removeFileExtension(session, title)
 	release = strings.NewReplacer("【", "[", "】", "]").Replace(release)
 	for _, replace := range preSubstitutionRegex {
-		replace.TryReplace(s, &release)
+		replace.TryReplace(session, &release)
 	}
-	simple := stripTitleWrappers(s, simpleTitleRegex.Replace(s, release))
+	simple := stripTitleWrappers(session, simpleTitleRegex.Replace(session, release))
 	invalidRevision := false
-	simple = s.ReplaceFunc(cleanQualityBracketsRegex, simple, func(m regexp2.Match) string {
-		q := parseQualityName(s, m.String())
+	simple = session.ReplaceFunc(cleanQualityBracketsRegex, simple, func(match regexp2.Match) string {
+		q := parseQualityName(session, match.String())
 		invalidRevision = invalidRevision || q.invalidRevision
 		if q.Quality != qualityUnknown {
 			return ""
 		}
-		return m.String()
+		return match.String()
 	})
 	if invalidRevision {
 		return Info{}, false
 	}
-	if m := s.Match(sixDigitAirDateRegex, simple); m != nil {
+	if m := session.Match(sixDigitAirDateRegex, simple); m != nil {
 		month, day := rx.Group(m, "airmonth"), rx.Group(m, "airday")
 		if month != "00" || day != "00" {
 			date := "20" + rx.Group(m, "airyear") + "." + month + "." + day
@@ -57,11 +57,11 @@ func ParseTitle(s *rx.Session, title string) (Info, bool) {
 
 	for _, patterns := range [][]*regexp2.Regexp{testTitlePatterns, reportTitleRegex} {
 		for _, re := range patterns {
-			matches := s.Matches(re, simple)
+			matches := session.Matches(re, simple)
 			if len(matches) == 0 {
 				continue
 			}
-			result, status := parseMatches(s, matches, release)
+			result, status := parseMatches(session, matches, release)
 			switch status {
 			case invalidMatch:
 				return Info{}, false
@@ -72,12 +72,12 @@ func ParseTitle(s *rx.Session, title string) (Info, bool) {
 				result.FullSeason = false
 				result.Special = true
 			}
-			result.Languages = parseLanguages(s, result.ReleaseTokens)
-			result.Quality = parseQuality(s, title)
+			result.Languages = parseLanguages(session, result.ReleaseTokens)
+			result.Quality = parseQuality(session, title)
 			if result.Quality.invalidRevision {
 				return Info{}, false
 			}
-			result.ReleaseGroup = parseReleaseGroup(s, release)
+			result.ReleaseGroup = parseReleaseGroup(session, release)
 			if subgroup := rx.Group(matches[0], "subgroup"); strings.TrimSpace(subgroup) != "" {
 				result.ReleaseGroup = subgroup
 			}
@@ -92,17 +92,17 @@ func ParseTitle(s *rx.Session, title string) (Info, bool) {
 }
 
 // ParsePath parses a forward-slash file path as Sonarr's Parser.ParsePath.
-func ParsePath(s *rx.Session, filename string) (Info, bool) {
+func ParsePath(session *rx.Session, filename string) (Info, bool) {
 	file := path.Base(filename)
 	dir := path.Base(path.Dir(filename))
 	ext := path.Ext(file)
 	for _, replace := range pathPreSubstitutionRegex {
-		replace.TryReplace(s, &file)
+		replace.TryReplace(session, &file)
 	}
-	result, ok := ParseTitle(s, file)
-	episode := s.Match(simpleEpisodeNumberRegex, file)
+	result, ok := ParseTitle(session, file)
+	episode := session.Match(simpleEpisodeNumberRegex, file)
 	if episode != nil && (!ok || result.IsMiniSeries || result.isAbsoluteNumbering()) {
-		if season := s.Match(seasonFolderRegex, dir); groupFound(season, "season") {
+		if season := session.Match(seasonFolderRegex, dir); groupFound(season, "season") {
 			episodes := rx.Captures(episode, "episode")
 			first, firstOK := parseNumber(episodes[0])
 			last, lastOK := parseNumber(episodes[len(episodes)-1])
@@ -116,12 +116,12 @@ func ParsePath(s *rx.Session, filename string) (Info, bool) {
 			if rx.Success(episode, "remaining") {
 				pathTitle += " " + rx.Group(episode, "remaining")
 			}
-			return ParseTitle(s, pathTitle)
+			return ParseTitle(session, pathTitle)
 		}
 	}
 	if !ok {
 		if number, valid := parseInt(strings.TrimSuffix(file, path.Ext(file))); valid {
-			parsed, dirOK := ParseTitle(s, dir)
+			parsed, dirOK := ParseTitle(session, dir)
 			if dirOK && slices.Contains(parsed.AbsoluteEpisodeNumbers, number) {
 				parsed.AbsoluteEpisodeNumbers = []int{number}
 				return parsed, true
@@ -131,10 +131,10 @@ func ParsePath(s *rx.Session, filename string) (Info, bool) {
 				return parsed, true
 			}
 		}
-		result, ok = ParseTitle(s, dir+" "+file)
+		result, ok = ParseTitle(session, dir+" "+file)
 	}
 	if !ok {
-		return ParseTitle(s, dir+ext)
+		return ParseTitle(session, dir+ext)
 	}
 	return result, true
 }
@@ -149,17 +149,17 @@ func parseSeasonFolder(s *rx.Session, folder string) (int, bool) {
 	return 0, false
 }
 
-func parseSeasonTitle(s *rx.Session, title string) (Info, bool) {
-	release := removeFileExtension(s, title)
-	if s.IsMatch(animeSpecialMarkerRegex, release) {
+func parseSeasonTitle(session *rx.Session, title string) (Info, bool) {
+	release := removeFileExtension(session, title)
+	if session.IsMatch(animeSpecialMarkerRegex, release) {
 		return Info{}, false
 	}
-	seasonTitle := s.Replace(animeSeasonReleaseMetadataRegex, release, " ")
-	seasonTitle = strings.TrimSpace(s.Replace(duplicateSpacesRegex, seasonTitle, " "))
+	seasonTitle := session.Replace(animeSeasonReleaseMetadataRegex, release, " ")
+	seasonTitle = strings.TrimSpace(session.Replace(duplicateSpacesRegex, seasonTitle, " "))
 	if seasonTitle == "" || strings.ContainsAny(seasonTitle, "[](){}") {
 		return Info{}, false
 	}
-	quality := parseQuality(s, title)
+	quality := parseQuality(session, title)
 	if quality.invalidRevision {
 		return Info{}, false
 	}
@@ -167,11 +167,11 @@ func parseSeasonTitle(s *rx.Session, title string) (Info, bool) {
 		ReleaseTitle: release, SeriesTitle: seasonTitle,
 		SeriesTitleInfo: seriesTitleInfo{Title: seasonTitle, TitleWithoutYear: seasonTitle},
 		FullSeason:      true, IsSeasonTitle: true,
-		Languages: parseLanguages(s, release), Quality: quality, ReleaseGroup: parseReleaseGroup(s, release),
+		Languages: parseLanguages(session, release), Quality: quality, ReleaseGroup: parseReleaseGroup(session, release),
 	}, true
 }
 
-func validateTitle(s *rx.Session, title string) bool {
+func validateTitle(session *rx.Session, title string) bool {
 	lower := lowerInvariant(title)
 	if strings.Contains(lower, "password") && strings.Contains(lower, "yenc") {
 		return false
@@ -181,14 +181,14 @@ func validateTitle(s *rx.Session, title string) bool {
 	}) {
 		return false
 	}
-	base := removeFileExtension(s, title)
+	base := removeFileExtension(session, title)
 	for _, re := range rejectHashedReleasesRegexes {
-		if s.IsMatch(re, base) {
+		if session.IsMatch(re, base) {
 			return false
 		}
 	}
 	for _, re := range seasonFolderRegexes {
-		if s.IsMatch(re, base) {
+		if session.IsMatch(re, base) {
 			return false
 		}
 	}

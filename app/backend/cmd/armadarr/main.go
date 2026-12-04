@@ -142,16 +142,16 @@ type surfaceListener struct {
 func serve(ctx context.Context, listeners []surfaceListener) error {
 	servers := make([]*http.Server, 0, len(listeners))
 	served := make(chan error, len(listeners))
-	for _, l := range listeners {
-		srv := &http.Server{Handler: l.handler, ReadHeaderTimeout: 10 * time.Second}
+	for _, listener := range listeners {
+		srv := &http.Server{Handler: listener.handler, ReadHeaderTimeout: 10 * time.Second}
 		servers = append(servers, srv)
 		go func() {
-			slog.Info("listening", "surface", l.name, "address", l.listener.Addr().String())
-			err := srv.Serve(l.listener)
+			slog.Info("listening", "surface", listener.name, "address", listener.listener.Addr().String())
+			err := srv.Serve(listener.listener)
 			if errors.Is(err, http.ErrServerClosed) {
 				served <- nil
 			} else {
-				served <- fmt.Errorf("serve %s: %w", l.name, err)
+				served <- fmt.Errorf("serve %s: %w", listener.name, err)
 			}
 		}()
 	}

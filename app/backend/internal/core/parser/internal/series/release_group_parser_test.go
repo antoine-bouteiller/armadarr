@@ -5,7 +5,7 @@ import (
 )
 
 func TestParseReleaseGroup(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title    string
 		expected string
 	}{
@@ -55,14 +55,14 @@ func TestParseReleaseGroup(t *testing.T) {
 		{"Series S01E01 VOSTFR 1080p WEB x265 EAC3 -Hveðrungr", "Hveðrungr"},
 		{"Series.S01E06.1080p.AMZN.WEB-DL.JPN.DDP2.0.H.264-ToonsHub.mkv-[N-Z-B]-xpost", "ToonsHub"},
 	} {
-		runFixture(t, "ReleaseGroupParserFixture.should_parse_release_group", c.title, func(f *fixtureCheck) {
-			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, c.title), c.expected)
+		runFixture(t, "ReleaseGroupParserFixture.should_parse_release_group", tc.title, func(f *fixtureCheck) {
+			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, tc.title), tc.expected)
 		})
 	}
 }
 
 func TestParseExceptionReleaseGroup(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title    string
 		expected string
 	}{
@@ -135,8 +135,8 @@ func TestParseExceptionReleaseGroup(t *testing.T) {
 		{"The Series (2025) S03E01 (1080p AMZN WEB-DL x265 SDR DDP 5.1 English - Celdra QxR)", "QxR"},
 		{"The Series (2025) - S03E01 - We're Already Here (1080p AMZN WEB-DL x265 Celdra)", "Celdra"},
 	} {
-		runFixture(t, "ReleaseGroupParserFixture.should_parse_exception_release_group", c.title, func(f *fixtureCheck) {
-			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, c.title), c.expected)
+		runFixture(t, "ReleaseGroupParserFixture.should_parse_exception_release_group", tc.title, func(f *fixtureCheck) {
+			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, tc.title), tc.expected)
 		})
 	}
 }
@@ -151,7 +151,7 @@ func TestNotIncludeExtensionInReleaseGroup(t *testing.T) {
 }
 
 func TestNotIncludeLanguageInReleaseGroup(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title    string
 		expected string
 	}{
@@ -159,14 +159,14 @@ func TestNotIncludeLanguageInReleaseGroup(t *testing.T) {
 		{"Series.Title.S02E04.720p.WEBRip.x264-SKGTV_English", "SKGTV"},
 		{"Series.Title.S02E04.720p.WEBRip.x264-SKGTV.English", "SKGTV"},
 	} {
-		runFixture(t, "ReleaseGroupParserFixture.should_not_include_language_in_release_group", c.title, func(f *fixtureCheck) {
-			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, c.title), c.expected)
+		runFixture(t, "ReleaseGroupParserFixture.should_not_include_language_in_release_group", tc.title, func(f *fixtureCheck) {
+			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, tc.title), tc.expected)
 		})
 	}
 }
 
 func TestNotIncludeRepostInReleaseGroup(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title    string
 		expected string
 	}{
@@ -197,14 +197,14 @@ func TestNotIncludeRepostInReleaseGroup(t *testing.T) {
 		{"Series.S01E01.Rites.of.Passage.1080p.BluRay.x264-DON-AlteZachen", "DON"},
 		{"Series.Title.S04E06.Episode.Name.720p.WEB-DL.DD5.1.H.264-HarrHD-RePACKPOST", "HarrHD"},
 	} {
-		runFixture(t, "ReleaseGroupParserFixture.should_not_include_repost_in_release_group", c.title, func(f *fixtureCheck) {
-			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, c.title), c.expected)
+		runFixture(t, "ReleaseGroupParserFixture.should_not_include_repost_in_release_group", tc.title, func(f *fixtureCheck) {
+			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, tc.title), tc.expected)
 		})
 	}
 }
 
 func TestParseAnimeReleaseGroups(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title    string
 		expected string
 	}{
@@ -214,34 +214,34 @@ func TestParseAnimeReleaseGroups(t *testing.T) {
 		{"[Anime-Koi] Series Title - S01E07 - A High-Grade Sonarr", "Anime-Koi"},
 		{"[Anime-Koi] Series Title 2 - 01 [h264-720p][28D54E2C]", "Anime-Koi"},
 	} {
-		runFixture(t, "ReleaseGroupParserFixture.should_parse_anime_release_groups", c.title, func(f *fixtureCheck) {
-			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, c.title), c.expected)
+		runFixture(t, "ReleaseGroupParserFixture.should_parse_anime_release_groups", tc.title, func(f *fixtureCheck) {
+			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, tc.title), tc.expected)
 		})
 	}
 }
 
 func TestNotParseAnimeHashAsReleaseGroup(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title string
 	}{
 		{"Terrible.Anime.Title.001.DBOX.480p.x264-iKaos [v3] [6AFFEF6B]"},
 	} {
-		runFixture(t, "ReleaseGroupParserFixture.should_not_parse_anime_hash_as_release_group", c.title, func(f *fixtureCheck) {
-			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, c.title), "")
+		runFixture(t, "ReleaseGroupParserFixture.should_not_parse_anime_hash_as_release_group", tc.title, func(f *fixtureCheck) {
+			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, tc.title), "")
 		})
 	}
 }
 
 func TestNotParseEpisodeTitleAsReleaseGroup(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title string
 	}{
 		{"Some TV (1979) - S02E10 - Hart-Shaped Murder [SDTV][AAC 2.0][x264]"},
 		{"Some TV (1979) - S02E10 - Hart-Shaped Murder [HDTV-480p][AAC 2.0][x264]"},
 		{"Some TV (1979) - S02E10 - Hart-Shaped Murder [480p-HDTV][AAC 2.0][x264]"},
 	} {
-		runFixture(t, "ReleaseGroupParserFixture.should_not_parse_episode_title_as_release_group", c.title, func(f *fixtureCheck) {
-			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, c.title), "")
+		runFixture(t, "ReleaseGroupParserFixture.should_not_parse_episode_title_as_release_group", tc.title, func(f *fixtureCheck) {
+			wantEqual(f, "Parser.ReleaseGroupParser.ParseReleaseGroup(title)", parseReleaseGroup(f.s, tc.title), "")
 		})
 	}
 }

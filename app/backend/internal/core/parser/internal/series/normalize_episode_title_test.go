@@ -5,7 +5,7 @@ import (
 )
 
 func TestNormalizeEpisodeTitle(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		input    string
 		expected string
 	}{
@@ -16,9 +16,9 @@ func TestNormalizeEpisodeTitle(t *testing.T) {
 		{"Series.Title.S01.Special.Episode.Title.720p.HDTV.x264-Sonarr", "episode title"},
 		{"Series.Title.S01E00.Episode.Title.720p.HDTV.x264-Sonarr", "episode title"},
 	} {
-		runFixture(t, "NormalizeEpisodeTitleFixture.should_normalize_episode_title", c.input, func(f *fixtureCheck) {
-			result := normalizeEpisodeTitle(f.s, c.input)
-			wantEqual(f, "result", result, c.expected)
+		runFixture(t, "NormalizeEpisodeTitleFixture.should_normalize_episode_title", tc.input, func(f *fixtureCheck) {
+			result := normalizeEpisodeTitle(f.s, tc.input)
+			wantEqual(f, "result", result, tc.expected)
 		})
 	}
 }

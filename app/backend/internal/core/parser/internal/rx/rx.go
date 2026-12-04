@@ -79,7 +79,7 @@ func (s *Session) allow() bool {
 }
 
 // run runs one match under the budget, and reports whether it completed.
-func (s *Session) run(re *regexp2.Regexp, match func() error) bool {
+func (s *Session) run(pattern *regexp2.Regexp, match func() error) bool {
 	for attempt := 0; ; attempt++ {
 		if !s.allow() {
 			return false
@@ -92,8 +92,8 @@ func (s *Session) run(re *regexp2.Regexp, match func() error) bool {
 		if errors.Is(err, regexp2.ErrMatchTimeout) && time.Since(start) < MatchTimeout && attempt < earlyTimeoutRetries {
 			continue
 		}
-		if !slices.Contains(s.TimedOut, re.String()) {
-			s.TimedOut = append(s.TimedOut, re.String())
+		if !slices.Contains(s.TimedOut, pattern.String()) {
+			s.TimedOut = append(s.TimedOut, pattern.String())
 		}
 		return false
 	}
@@ -116,13 +116,13 @@ func (s *Session) IsMatch(re *regexp2.Regexp, input string) bool {
 
 // Matches returns every match of re in input, or nil when any of them fails. The budget is checked
 // before each match, since a long input can hold many.
-func (s *Session) Matches(re *regexp2.Regexp, input string) []*regexp2.Match {
-	m := s.Match(re, input)
+func (s *Session) Matches(pattern *regexp2.Regexp, input string) []*regexp2.Match {
+	m := s.Match(pattern, input)
 	var all []*regexp2.Match
 	for m != nil {
 		all = append(all, m)
 		prev := m
-		if !s.run(re, func() (err error) { m, err = re.FindNextMatch(prev); return err }) {
+		if !s.run(pattern, func() (err error) { m, err = pattern.FindNextMatch(prev); return err }) {
 			return nil
 		}
 	}
@@ -137,78 +137,78 @@ func (s *Session) Replace(re *regexp2.Regexp, input, repl string) string {
 
 // ReplaceFunc is Replace with a function computing each replacement.
 func (s *Session) ReplaceFunc(re *regexp2.Regexp, input string, eval regexp2.MatchEvaluator) string {
-	ms := s.Matches(re, input)
-	if len(ms) == 0 {
+	matches := s.Matches(re, input)
+	if len(matches) == 0 {
 		return input
 	}
 	runes := []rune(input)
-	var b strings.Builder
+	var builder strings.Builder
 	prev := 0
-	for _, m := range ms {
-		b.WriteString(string(runes[prev:m.RuneIndex]))
-		b.WriteString(eval(*m))
+	for _, m := range matches {
+		builder.WriteString(string(runes[prev:m.RuneIndex]))
+		builder.WriteString(eval(*m))
 		prev = m.RuneIndex + m.RuneLength
 	}
-	b.WriteString(string(runes[prev:]))
-	return b.String()
+	builder.WriteString(string(runes[prev:]))
+	return builder.String()
 }
 
 // expand substitutes the .NET replacement tokens the ported patterns use: $$, $&, $N and ${name}.
 // A token naming no group stays literal, as in .NET.
-func expand(m *regexp2.Match, repl string) string {
+func expand(match *regexp2.Match, repl string) string {
 	if !strings.Contains(repl, "$") {
 		return repl
 	}
-	var b strings.Builder
+	var builder strings.Builder
 	for i := 0; i < len(repl); i++ {
 		if repl[i] != '$' || i+1 == len(repl) {
-			b.WriteByte(repl[i])
+			builder.WriteByte(repl[i])
 			continue
 		}
 		rest := repl[i+1:]
 		switch {
 		case rest[0] == '$':
-			b.WriteByte('$')
+			builder.WriteByte('$')
 			i++
 		case rest[0] == '&':
-			b.WriteString(m.String())
+			builder.WriteString(match.String())
 			i++
 		case rest[0] == '{':
 			end := strings.IndexByte(rest, '}')
 			if end < 0 {
-				b.WriteByte('$')
+				builder.WriteByte('$')
 				continue
 			}
-			g := m.GroupByName(rest[1:end])
-			if g == nil {
+			group := match.GroupByName(rest[1:end])
+			if group == nil {
 				if n, err := strconv.Atoi(rest[1:end]); err == nil {
-					g = m.GroupByNumber(n)
+					group = match.GroupByNumber(n)
 				}
 			}
-			if g == nil {
-				b.WriteByte('$')
+			if group == nil {
+				builder.WriteByte('$')
 				continue
 			}
-			b.WriteString(groupValue(g))
+			builder.WriteString(groupValue(group))
 			i += end + 1
 		case rest[0] >= '0' && rest[0] <= '9':
 			digits := len(rest) - len(strings.TrimLeft(rest, "0123456789"))
 			n, err := strconv.Atoi(rest[:digits])
-			g := (*regexp2.Group)(nil)
+			group := (*regexp2.Group)(nil)
 			if err == nil {
-				g = m.GroupByNumber(n)
+				group = match.GroupByNumber(n)
 			}
-			if g == nil {
-				b.WriteByte('$')
+			if group == nil {
+				builder.WriteByte('$')
 				continue
 			}
-			b.WriteString(groupValue(g))
+			builder.WriteString(groupValue(group))
 			i += digits
 		default:
-			b.WriteByte('$')
+			builder.WriteByte('$')
 		}
 	}
-	return b.String()
+	return builder.String()
 }
 
 func groupValue(g *regexp2.Group) string {
@@ -257,13 +257,13 @@ func Success(m *regexp2.Match, name string) bool {
 
 // Captures returns every capture of the named group, in order.
 func Captures(m *regexp2.Match, name string) []string {
-	g := m.GroupByName(name)
-	if g == nil {
+	group := m.GroupByName(name)
+	if group == nil {
 		return nil
 	}
-	out := make([]string, len(g.Captures))
-	for i := range g.Captures {
-		out[i] = g.Captures[i].String()
+	out := make([]string, len(group.Captures))
+	for i := range group.Captures {
+		out[i] = group.Captures[i].String()
 	}
 	return out
 }

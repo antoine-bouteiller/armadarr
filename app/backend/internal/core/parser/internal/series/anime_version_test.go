@@ -5,7 +5,7 @@ import (
 )
 
 func TestBeAbleToParseRepack(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		title   string
 		version int
 	}{
@@ -16,9 +16,9 @@ func TestBeAbleToParseRepack(t *testing.T) {
 		{"[SubsPlease] Anime Title - 01v2 (1080p) [B1F227CF]", 2},
 		{"[SubsPlease] Anime Title - 01 v2 (1080p) [B1F227CF]", 2},
 	} {
-		runFixture(t, "AnimeVersionFixture.should_be_able_to_parse_repack", c.title, func(f *fixtureCheck) {
-			result := parseQuality(f.s, c.title)
-			wantEqual(f, "Revision.Version", result.Revision.Version, c.version)
+		runFixture(t, "AnimeVersionFixture.should_be_able_to_parse_repack", tc.title, func(f *fixtureCheck) {
+			result := parseQuality(f.s, tc.title)
+			wantEqual(f, "Revision.Version", result.Revision.Version, tc.version)
 		})
 	}
 }

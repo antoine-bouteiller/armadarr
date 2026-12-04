@@ -80,13 +80,13 @@ func TestSyncMergesDeltaOverStoredTorrents(t *testing.T) {
 		}
 	})
 	srv, rec := newStub(t, mux)
-	c := newClient(t, srv.URL, "", "")
+	client := newClient(t, srv.URL, "", "")
 
-	if _, err := c.Sync(t.Context()); err != nil {
+	if _, err := client.Sync(t.Context()); err != nil {
 		t.Fatalf("first Sync: %v", err)
 	}
 
-	got, err := c.Sync(t.Context())
+	got, err := client.Sync(t.Context())
 	if err != nil {
 		t.Fatalf("second Sync: %v", err)
 	}
@@ -102,7 +102,7 @@ func TestSyncMergesDeltaOverStoredTorrents(t *testing.T) {
 		t.Fatalf("torrents =\n%+v\nwant\n%+v", got, want)
 	}
 
-	got, err = c.Sync(t.Context())
+	got, err = client.Sync(t.Context())
 	if err != nil {
 		t.Fatalf("third Sync: %v", err)
 	}
@@ -136,13 +136,13 @@ func TestSyncFullUpdateReplacesStoredTorrents(t *testing.T) {
 		writeJSON(w, map[string]any{"rid": rid, "full_update": true, "torrents": torrents})
 	})
 	srv, _ := newStub(t, mux)
-	c := newClient(t, srv.URL, "", "")
+	client := newClient(t, srv.URL, "", "")
 
-	if _, err := c.Sync(t.Context()); err != nil {
+	if _, err := client.Sync(t.Context()); err != nil {
 		t.Fatalf("first Sync: %v", err)
 	}
 
-	got, err := c.Sync(t.Context())
+	got, err := client.Sync(t.Context())
 	if err != nil {
 		t.Fatalf("second Sync: %v", err)
 	}
@@ -208,13 +208,13 @@ func TestSyncFailureResetsRid(t *testing.T) {
 				}
 			})
 			srv, rec := newStub(t, mux)
-			c := newClient(t, srv.URL, "", "")
+			client := newClient(t, srv.URL, "", "")
 
-			if _, err := c.Sync(t.Context()); err != nil {
+			if _, err := client.Sync(t.Context()); err != nil {
 				t.Fatalf("first Sync: %v", err)
 			}
 
-			_, err := c.Sync(t.Context())
+			_, err := client.Sync(t.Context())
 			if err == nil {
 				t.Fatal("second Sync succeeded")
 			}
@@ -222,7 +222,7 @@ func TestSyncFailureResetsRid(t *testing.T) {
 			wantReason(t, err, tc.reason)
 			recovered.Store(true)
 
-			got, err := c.Sync(t.Context())
+			got, err := client.Sync(t.Context())
 			if err != nil {
 				t.Fatalf("third Sync: %v", err)
 			}

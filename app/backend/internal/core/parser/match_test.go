@@ -39,17 +39,17 @@ func TestMatchEpisodes(t *testing.T) {
 		{"episode of another season", "standard", Episode{Season: 2, Episodes: []int{1}}, nil},
 		{"full season names no episode", "standard", Episode{Season: 1, FullSeason: true}, nil},
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got, err := MatchEpisodes(tt.seriesType, tt.episode, catalog)
-			if tt.want == nil {
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := MatchEpisodes(tc.seriesType, tc.episode, catalog)
+			if tc.want == nil {
 				if !errors.Is(err, ErrNoMatch) || got != nil {
 					t.Fatalf("got %v, %v; want ErrNoMatch", got, err)
 				}
 				return
 			}
-			if err != nil || !slices.Equal(got, tt.want) {
-				t.Fatalf("got %v, %v; want %v", got, err, tt.want)
+			if err != nil || !slices.Equal(got, tc.want) {
+				t.Fatalf("got %v, %v; want %v", got, err, tc.want)
 			}
 		})
 	}

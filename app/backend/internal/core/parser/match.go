@@ -25,26 +25,26 @@ const airDateShift = 36 * time.Hour
 // MatchEpisodes returns the ids of every episode e names, or ErrNoMatch. It tries the absolute
 // numbers of an anime series, then the air date of a daily series, then season and episode
 // numbers, and keeps the first that finds every number the name lists.
-func MatchEpisodes(seriesType string, e Episode, catalog []CatalogEpisode) ([]uuid.UUID, error) {
+func MatchEpisodes(seriesType string, episode Episode, catalog []CatalogEpisode) ([]uuid.UUID, error) {
 	if seriesType == "anime" {
-		if ids, ok := matchAll(e.Absolutes, catalog, func(c CatalogEpisode, n int) bool { return c.Absolute != 0 && c.Absolute == n }); ok {
+		if ids, ok := matchAll(episode.Absolutes, catalog, func(c CatalogEpisode, n int) bool { return c.Absolute != 0 && c.Absolute == n }); ok {
 			return ids, nil
 		}
 	}
-	if seriesType == "daily" && e.AirDate != "" {
-		if id, ok := matchAirDate(e.AirDate, catalog); ok {
+	if seriesType == "daily" && episode.AirDate != "" {
+		if id, ok := matchAirDate(episode.AirDate, catalog); ok {
 			return []uuid.UUID{id}, nil
 		}
 	}
-	if ids, ok := matchAll(e.Episodes, catalog, func(c CatalogEpisode, n int) bool {
-		return c.Season == e.Season && c.Number == n
+	if ids, ok := matchAll(episode.Episodes, catalog, func(c CatalogEpisode, n int) bool {
+		return c.Season == episode.Season && c.Number == n
 	}); ok {
 		return ids, nil
 	}
 	return nil, ErrNoMatch
 }
 
-func matchAll(numbers []int, catalog []CatalogEpisode, is func(CatalogEpisode, int) bool) ([]uuid.UUID, bool) {
+func matchAll(numbers []int, catalog []CatalogEpisode, predicate func(CatalogEpisode, int) bool) ([]uuid.UUID, bool) {
 	if len(numbers) == 0 {
 		return nil, false
 	}
@@ -52,7 +52,7 @@ func matchAll(numbers []int, catalog []CatalogEpisode, is func(CatalogEpisode, i
 	for _, n := range numbers {
 		found := false
 		for _, c := range catalog {
-			if is(c, n) {
+			if predicate(c, n) {
 				ids = append(ids, c.ID)
 				found = true
 				break

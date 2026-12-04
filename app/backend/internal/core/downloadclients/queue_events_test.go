@@ -10,20 +10,20 @@ import (
 
 func TestQueuePublishesOnlyPollChangesAfterSnapshot(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		a := Item{ID: "a", Progress: 0.2}
-		b := Item{ID: "b", Progress: 0.5}
-		updated := a
+		first := Item{ID: "a", Progress: 0.2}
+		second := Item{ID: "b", Progress: 0.5}
+		updated := first
 		updated.Progress = 0.4
-		polls := [][]Item{{a, b}, {updated, b}, {b, updated}, {updated}}
+		polls := [][]Item{{first, second}, {updated, second}, {second, updated}, {updated}}
 		calls := 0
-		q, client := runQueue(t, queueSession{poll: func(context.Context) ([]Item, error) {
+		queue, client := runQueue(t, queueSession{poll: func(context.Context) ([]Item, error) {
 			items := polls[calls]
 			calls++
 			return items, nil
 		}})
-		snapshot, events := q.Subscribe(t.Context())
-		if len(snapshot) != 1 || snapshot[0].ClientID != client.ID || !slices.Equal(snapshot[0].Items, []Item{a, b}) {
-			t.Fatalf("initial snapshot = %+v, want items %+v", snapshot, []Item{a, b})
+		snapshot, events := queue.Subscribe(t.Context())
+		if len(snapshot) != 1 || snapshot[0].ClientID != client.ID || !slices.Equal(snapshot[0].Items, []Item{first, second}) {
+			t.Fatalf("initial snapshot = %+v, want items %+v", snapshot, []Item{first, second})
 		}
 
 		time.Sleep(2 * time.Second)
@@ -42,33 +42,33 @@ func TestQueuePublishesOnlyPollChangesAfterSnapshot(t *testing.T) {
 		time.Sleep(2 * time.Second)
 		synctest.Wait()
 		changed, ok = nextQueueEvent(t, events).(ItemsChanged)
-		if !ok || changed.ClientID != client.ID || len(changed.Upserted) != 0 || !slices.Equal(changed.Removed, []string{b.ID}) {
-			t.Fatalf("removed item: got %+v, want only %s removed", changed, b.ID)
+		if !ok || changed.ClientID != client.ID || len(changed.Upserted) != 0 || !slices.Equal(changed.Removed, []string{second.ID}) {
+			t.Fatalf("removed item: got %+v, want only %s removed", changed, second.ID)
 		}
-		assertClientQueue(t, q, client.ID, ClientState{Status: Connected, SessionID: snapshot[0].State.SessionID}, updated)
+		assertClientQueue(t, queue, client.ID, ClientState{Status: Connected, SessionID: snapshot[0].State.SessionID}, updated)
 	})
 }
 
 func TestQueueResyncsSlowSubscriber(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		poll := int64(0)
-		q, client := runQueue(t, queueSession{poll: func(context.Context) ([]Item, error) {
+		queue, client := runQueue(t, queueSession{poll: func(context.Context) ([]Item, error) {
 			poll++
 			return []Item{{ID: "x", DownloadSpeed: poll}}, nil
 		}})
-		_, slow := q.Subscribe(t.Context())
-		_, current := q.Subscribe(t.Context())
+		_, slow := queue.Subscribe(t.Context())
+		_, current := queue.Subscribe(t.Context())
 		var atCapacity <-chan Event
-		for i := int64(1); i <= 257; i++ {
+		for step := int64(1); step <= 257; step++ {
 			time.Sleep(2 * time.Second)
 			synctest.Wait()
-			want := Item{ID: "x", DownloadSpeed: i + 1}
+			want := Item{ID: "x", DownloadSpeed: step + 1}
 			change, ok := nextQueueEvent(t, current).(ItemsChanged)
 			if !ok || change.ClientID != client.ID || !slices.Equal(change.Upserted, []Item{want}) {
-				t.Fatalf("event %d for current subscriber = %+v, want %+v", i, change, want)
+				t.Fatalf("event %d for current subscriber = %+v, want %+v", step, change, want)
 			}
-			if i == 1 {
-				_, atCapacity = q.Subscribe(t.Context())
+			if step == 1 {
+				_, atCapacity = queue.Subscribe(t.Context())
 			}
 		}
 		for i := int64(2); i <= 257; i++ {

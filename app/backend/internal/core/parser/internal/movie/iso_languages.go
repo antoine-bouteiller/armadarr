@@ -110,15 +110,15 @@ func findISOLanguage(code string) *isoLanguage {
 			country = strings.ToLower(parts[1])
 		}
 		var fallback *isoLanguage
-		for _, l := range isoLanguages {
-			if l.twoLetterCode != language {
+		for _, candidate := range isoLanguages {
+			if candidate.twoLetterCode != language {
 				continue
 			}
-			if len(parts) == 1 || l.countryCode == country {
-				return &l
+			if len(parts) == 1 || candidate.countryCode == country {
+				return &candidate
 			}
-			if fallback == nil && l.countryCode == "" {
-				fallback = &l
+			if fallback == nil && candidate.countryCode == "" {
+				fallback = &candidate
 			}
 		}
 		return fallback

@@ -5,7 +5,7 @@ import (
 )
 
 func TestParseSingleEpisode(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle     string
 		title         string
 		seasonNumber  int
@@ -188,20 +188,20 @@ func TestParseSingleEpisode(t *testing.T) {
 		{"Series - S3E10 - Episode #3.10 - rus 720p WEBDL (LostFilm)", "Series", 3, 10},
 		{"Series - S03E10 - Episode #3.10 - rus 720p WEBDL (LostFilm)", "Series", 3, 10},
 	} {
-		runFixture(t, "SingleEpisodeParserFixture.should_parse_single_episode", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), 1)
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.seasonNumber})
-			wantFirst(f, "EpisodeNumbers.First()", result.EpisodeNumbers, c.episodeNumber)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
+		runFixture(t, "SingleEpisodeParserFixture.should_parse_single_episode", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, tc.postTitle)
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), 1)
+			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, []int{tc.seasonNumber})
+			wantFirst(check, "EpisodeNumbers.First()", result.EpisodeNumbers, tc.episodeNumber)
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
 		})
 	}
 }
 
 func TestParseJapaneseVarietyShowFormat(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle     string
 		title         string
 		seasonNumber  int
@@ -215,20 +215,20 @@ func TestParseJapaneseVarietyShowFormat(t *testing.T) {
 		{"210810 ABC123 Series Title ep05.mp4", "ABC123 Series Title", 1, 5},
 		{"221204 乃木坂工事中 ep389.mp4", "乃木坂工事中", 1, 389},
 	} {
-		runFixture(t, "SingleEpisodeParserFixture.should_parse_japanese_variety_show_format", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), 1)
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.seasonNumber})
-			wantFirst(f, "EpisodeNumbers.First()", result.EpisodeNumbers, c.episodeNumber)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
+		runFixture(t, "SingleEpisodeParserFixture.should_parse_japanese_variety_show_format", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, tc.postTitle)
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), 1)
+			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, []int{tc.seasonNumber})
+			wantFirst(check, "EpisodeNumbers.First()", result.EpisodeNumbers, tc.episodeNumber)
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
 		})
 	}
 }
 
 func TestParseDecimalNumberAsSpecial(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle     string
 		title         string
 		seasonNumber  int
@@ -236,21 +236,21 @@ func TestParseDecimalNumberAsSpecial(t *testing.T) {
 	}{
 		{"Series Title S01E11.5 [SP]-The Poppies Bloom Red on the Battlefield", "Series Title", 1, 11},
 	} {
-		runFixture(t, "SingleEpisodeParserFixture.should_parse_decimal_number_as_special", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), 1)
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.seasonNumber})
-			wantFirst(f, "EpisodeNumbers.First()", result.EpisodeNumbers, c.episodeNumber)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
-			wantEqual(f, "Special", result.Special, true)
+		runFixture(t, "SingleEpisodeParserFixture.should_parse_decimal_number_as_special", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, tc.postTitle)
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), 1)
+			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, []int{tc.seasonNumber})
+			wantFirst(check, "EpisodeNumbers.First()", result.EpisodeNumbers, tc.episodeNumber)
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
+			wantEqual(check, "Special", result.Special, true)
 		})
 	}
 }
 
 func TestParseSplitEpisode(t *testing.T) {
-	for _, c := range []struct {
+	for _, tc := range []struct {
 		postTitle     string
 		title         string
 		seasonNumber  int
@@ -258,15 +258,15 @@ func TestParseSplitEpisode(t *testing.T) {
 	}{
 		{"Series.Title.S06E01b.Fade.Out.Fade.in.Part.2.1080p.DSNP.WEB-DL.AAC2.0.H.264-FLUX", "Series Title", 6, 1},
 	} {
-		runFixture(t, "SingleEpisodeParserFixture.should_parse_split_episode", c.postTitle, func(f *fixtureCheck) {
-			result := fixtureTitle(f, c.postTitle)
-			wantEqual(f, "EpisodeNumbers", len(result.EpisodeNumbers), 1)
-			wantSlice(f, "SeasonNumbers", result.SeasonNumbers, []int{c.seasonNumber})
-			wantFirst(f, "EpisodeNumbers.First()", result.EpisodeNumbers, c.episodeNumber)
-			wantEqual(f, "SeriesTitle", result.SeriesTitle, c.title)
-			wantEqual(f, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
-			wantEqual(f, "FullSeason", result.FullSeason, false)
-			wantEqual(f, "IsSplitEpisode", result.IsSplitEpisode, true)
+		runFixture(t, "SingleEpisodeParserFixture.should_parse_split_episode", tc.postTitle, func(check *fixtureCheck) {
+			result := fixtureTitle(check, tc.postTitle)
+			wantEqual(check, "EpisodeNumbers", len(result.EpisodeNumbers), 1)
+			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, []int{tc.seasonNumber})
+			wantFirst(check, "EpisodeNumbers.First()", result.EpisodeNumbers, tc.episodeNumber)
+			wantEqual(check, "SeriesTitle", result.SeriesTitle, tc.title)
+			wantEqual(check, "AbsoluteEpisodeNumbers", len(result.AbsoluteEpisodeNumbers), 0)
+			wantEqual(check, "FullSeason", result.FullSeason, false)
+			wantEqual(check, "IsSplitEpisode", result.IsSplitEpisode, true)
 		})
 	}
 }

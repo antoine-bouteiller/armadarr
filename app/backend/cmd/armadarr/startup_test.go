@@ -42,19 +42,19 @@ func start(t *testing.T, db config.Postgres) *started {
 	vars["GOMEMLIMIT"] = "off"
 
 	ctx, cancel := context.WithCancel(t.Context())
-	s := &started{
+	app := &started{
 		listeners: []string{dev, public},
 		health:    armadarrv1connect.NewHealthServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, "http://"+dev+"/api"))),
 		done:      make(chan error, 1),
 	}
-	go func() { s.done <- run(ctx, func(key string) string { return vars[key] }) }()
+	go func() { app.done <- run(ctx, func(key string) string { return vars[key] }) }()
 	t.Cleanup(func() {
 		cancel()
-		if s.exited {
+		if app.exited {
 			return
 		}
 		select {
-		case err := <-s.done:
+		case err := <-app.done:
 			if err != nil {
 				t.Errorf("run: %v", err)
 			}
@@ -62,7 +62,7 @@ func start(t *testing.T, db config.Postgres) *started {
 			t.Error("server did not stop")
 		}
 	})
-	return s
+	return app
 }
 
 func (s *started) assertNotServing(t *testing.T) {
@@ -143,7 +143,7 @@ CREATE TABLE fixture (id int);
 INSERT INTO fixture VALUES (1);
 `, fixtureLock)}})
 
-	s := start(t, db)
+	app := start(t, db)
 	waiting := fmt.Sprintf("SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND objid = %d AND NOT granted", fixtureLock)
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
 		var n int
@@ -157,12 +157,12 @@ INSERT INTO fixture VALUES (1);
 			t.Fatal("the fixture migration never started")
 		}
 	}
-	s.assertNotServing(t)
+	app.assertNotServing(t)
 
 	if _, err := holder.Exec(t.Context(), "SELECT pg_advisory_unlock($1)", fixtureLock); err != nil {
 		t.Fatal(err)
 	}
-	waitHealthy(t, s.health, s.done)
+	waitHealthy(t, app.health, app.done)
 	var rows int
 	if err := observer.QueryRow(t.Context(), "SELECT count(*) FROM fixture").Scan(&rows); err != nil {
 		t.Fatal(err)

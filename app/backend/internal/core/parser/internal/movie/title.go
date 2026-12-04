@@ -46,13 +46,13 @@ func removeAccent(title string) string {
 	}, norm.NFD.String(title)))
 }
 
-func lowerInvariant(s string) string {
+func lowerInvariant(value string) string {
 	return strings.Map(func(r rune) rune {
 		if r == 'İ' {
 			return r
 		}
 		return unicode.ToLower(r)
-	}, s)
+	}, value)
 }
 
 func parseInt(s string) (int, bool) {
