@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { replaceState } from '$app/navigation'
+  import { goto } from '$app/navigation'
   import { page } from '$app/state'
   import type { Client } from '@connectrpc/connect'
 
@@ -79,7 +79,8 @@
     }
     const clean = new URL(url.href)
     clean.searchParams.delete('edit')
-    replaceState(clean, page.state)
+    // Shallow routing would leave the edit parameter in Back history.
+    void goto(clean, { replace: true, reset: false, state: page.state })
   })
 
   const stateOf = (client: DownloadClient): ClientRowState => {
