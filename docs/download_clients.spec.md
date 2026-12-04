@@ -110,10 +110,10 @@ torrents, and add one by hand.
 - ~~`[SO-4.1]` An unreachable client still shows its error on Downloads and retries with capped
   backoff. An outage reported by the poller appears on Issues and clears on recovery, disable
   or delete. — demonstrated by `[VC-6]`, `[VC-18]`~~
-- `[SO-4.2]` An unreachable client shows as Unreachable and retries with capped backoff. An outage
-  or a session that cannot open is an issue, shown on Issues, Downloads and the client's settings
-  row, and clears on recovery, disable or delete. — demonstrated by `[VC-6]`, `[VC-16.1]`,
-  `[VC-18]`, `[VC-19]`
+- `[SO-4.2]` An unreachable client shows as Unreachable and retries with capped backoff. Two
+  consecutive failed polls or a session that cannot open create an issue, shown on Issues,
+  Downloads and the client's settings row. It clears on recovery, disable or delete. —
+  demonstrated by `[VC-6]`, `[VC-16.1]`, `[VC-18]`, `[VC-19]`
 - `[SO-5]` `WatchQueue` starts with a snapshot, then carries only changed items, and never skips
   changes silently. — demonstrated by `[VC-7]`, `[VC-8]`
 - ~~`[SO-6]` Updating or deleting a client restarts or stops its poller without restarting
@@ -543,8 +543,8 @@ The `download_client_issues` migration follows `tasks`. It adds `downloads.polle
 
 | Poller event                                                                | Reconcile in the scope named by the client UUID                                                                                                             |
 | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Failure at or above the threshold of consecutive failures (`[OQ-1]`)        | One issue with reason `client_unreachable`, the client UUID as subject, and a message naming the client and its error.                                      |
-| Failure below the threshold or a cancelled poll                             | No reconcile.                                                                                                                                               |
+| Second or later consecutive failed poll                                     | One issue with reason `client_unreachable`, the client UUID as subject, and a message naming the client and its error.                                      |
+| First failed poll or a cancelled poll                                       | No reconcile.                                                                                                                                               |
 | Successful poll                                                             | An empty issue set.                                                                                                                                         |
 | Session that cannot open: `secrets` that fail to decrypt, or `Open` failing | One issue with reason `client_misconfigured`, the client UUID as subject, and a message naming the client and its error, without waiting for the threshold. |
 | Session opened                                                              | An empty issue set. The count of consecutive failures starts at zero.                                                                                       |
@@ -660,11 +660,11 @@ does not clear issues.
   delete request. The current ID deletes only the named torrent on the second stub. A missing
   session ID returns `InvalidArgument`. The browser refuses to submit a confirmation if its stream
   has shown a replacement session. — demonstrates `[SO-8]`
-- `[VC-18]` On a migrated test database, two enabled clients fail enough polls to cross `[OQ-1]`.
-  `ListIssues` returns one `client_unreachable` issue per client, each naming its own client and
-  error. A successful poll for one client removes only its issue. With an issue present again,
-  disabling or deleting that client while a poll is in flight leaves no issue for it once the
-  operation completes. The other client's issue remains. — demonstrates `[SO-4.2]`
+- `[VC-18]` On a migrated test database, two enabled clients fail one poll each and `ListIssues`
+  returns no issues. After their second consecutive failures, it returns one `client_unreachable`
+  issue per client, each naming its own client and error. A successful poll for one client removes
+  only its issue. With an issue present again, disabling or deleting that client while a poll is
+  in flight leaves no issue for it once the operation completes. The other client's issue remains. — demonstrates `[SO-4.2]`
 - `[VC-19]` On a migrated test database, after a restart with another encryption key, a client has
   one `client_misconfigured` issue naming it and `stored credentials cannot be decrypted, enter them
   again`, before any poll. An `UpdateClient` with a new password removes that issue. —
@@ -710,13 +710,8 @@ does not clear issues.
   when a slow subscriber fills its buffer with large deltas.
 - ~~`[C-11]` Failures that prevent a session from opening still appear on Downloads. They do not
   create a poller issue because no poll ran.~~
-- `[C-12]` Below the `[OQ-1]` threshold, an unreachable client shows Unreachable without an error.
+- `[C-12]` After a single failed poll, the client shows Unreachable without an error.
   `ClientState.error` stays in `WatchQueue`, but no screen shows it (`docs/tasks.spec.md`
   `[KD-16]`).
 - `[C-13]` Saving a client clears its issue, as its new session opens. An outage that persists
-  shows again once polls cross the threshold.
-
-## Open Questions
-
-- `[OQ-1]` Should the first failed poll create an issue, or should the poller wait for repeated
-  failures? — needs: `tradeoff` · the poller's retry cadence, tolerance for transient alerts
+  shows again after two consecutive failed polls.
