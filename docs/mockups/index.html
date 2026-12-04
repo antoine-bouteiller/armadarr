@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="description" content="Armadarr UI mockup: shell, Today, Movies, Downloads and Settings." />
+<meta name="description" content="Armadarr UI mockup: shell, Today, Movies, Downloads, Issues and Settings." />
 <title>Armadarr · UI mockup</title>
 <link rel="icon" type="image/svg+xml" href="../../app/frontend/static/icon.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -224,10 +224,7 @@ input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var
 .wake-inline span { font: var(--t-footnote); color: var(--text-muted); }
 .wake-inline svg { width: 220px; height: 40px; overflow: visible; }
 
-.banner { display: flex; align-items: flex-start; gap: var(--s-3); padding: var(--s-3) var(--s-4); border-radius: var(--r-card); background: var(--wait-soft); margin-bottom: var(--s-5); font: var(--t-subhead); font-weight: 400; }
-.banner .icon { color: var(--wait); margin-top: 1px; }
-.banner b { font-weight: 600; }
-.banner p + p { margin-top: 2px; color: var(--text-muted); }
+.client-issues { display: grid; gap: var(--s-2); margin-bottom: var(--s-5); }
 
 .dl-toolbar { display: flex; align-items: center; gap: var(--s-3); flex-wrap: wrap; margin-bottom: var(--s-4); }
 .dl-toolbar .search { margin: 0; max-width: 280px; height: 36px; }
@@ -321,13 +318,40 @@ dialog::backdrop { background: var(--scrim); }
 .client-list .dot { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--c-soft); color: var(--c); }
 .client-list b { font: var(--t-subhead); font-weight: 600; margin-right: var(--s-2); }
 .client-list p { margin-top: 2px; color: var(--text-muted); }
-.client-list .err { font: var(--t-footnote); color: var(--fail); overflow-wrap: anywhere; }
 .dlg-foot .start { margin-right: auto; }
+
+.tasks { container: tasks / inline-size; }
+.task-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; align-items: start; gap: var(--s-3) var(--s-5); padding: var(--s-4) var(--s-5); }
+.task-list li + li { border-top: 1px solid var(--line); }
+.task-name { display: grid; justify-items: start; gap: var(--s-1); }
+.task-name .status { font: var(--t-footnote); white-space: normal; color: var(--text-muted); }
+.task-name b, .task-times dd { font: var(--t-subhead); font-weight: 600; }
+.task-times { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+.task-times dt, .task-times small { font: var(--t-footnote); color: var(--text-muted); }
+.task-times small { display: block; font-weight: 400; }
+.task-list .btn { align-self: center; }
+.task-issue { grid-column: 1 / -1; }
+@container tasks (max-width: 540px) {
+  .task-list li { grid-template-columns: minmax(0, 1fr) auto; }
+  .task-times { grid-column: 1 / -1; grid-row: 2; }
+}
+
+.issue-filter { display: inline-flex; align-items: center; gap: var(--s-2); font: var(--t-subhead); color: var(--text-muted); cursor: pointer; }
+.issue-list li { grid-template-columns: 32px minmax(0, 1fr) auto; }
+.issue-list b { overflow-wrap: anywhere; }
+.issue-list p { font: var(--t-footnote); overflow-wrap: anywhere; }
+.issue-list li.target { background: var(--accent-soft); }
+/* One look for an issue wherever it shows: a row in a list, a note on the thing it concerns. */
+.issue-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); }
+.issue-note { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2) var(--s-4); padding: var(--s-2) var(--s-3); border-radius: var(--r-btn); background: var(--fail-soft); }
+.issue-note p { flex: 1 1 280px; min-width: 0; font: var(--t-footnote); color: var(--fail); overflow-wrap: anywhere; }
+.issue-note p span { color: var(--text-muted); }
+.issue-note .link { font: var(--t-footnote); font-weight: 600; }
 
 .profiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); padding-bottom: var(--s-12); min-width: 0; }
 .profiles > .seg { justify-self: start; }
 .panel-head .hint { margin-top: 2px; }
-.sync-err { padding: 0 var(--s-5) var(--s-4); font: var(--t-footnote); color: var(--fail); overflow-wrap: anywhere; }
+.sync-issue { padding: 0 var(--s-5) var(--s-4); }
 .profile-list li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--s-3) var(--s-4); padding: var(--s-4) var(--s-5); }
 .profile-list li + li { border-top: 1px solid var(--line); }
 .profile-list .dot { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-text); }
@@ -441,6 +465,7 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
 
   .todo li { grid-template-columns: 32px 1fr; }
   .todo li .btn { grid-column: 2; justify-self: start; }
+  .todo li .issue-actions { grid-column: 2; justify-content: flex-start; }
   .agenda li { grid-template-columns: 72px 1fr; }
   .agenda li > :last-child { grid-column: 2; font: var(--t-footnote); }
 
@@ -559,6 +584,7 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
         <a href="#subtitles"><svg class="icon"><use href="#i-captions"/></svg><span>Subtitles</span><b class="count alert">7</b></a>
         <a href="#indexers"><svg class="icon"><use href="#i-radar"/></svg><span>Indexers</span></a>
         <a href="#activity"><svg class="icon"><use href="#i-history"/></svg><span>Activity</span></a>
+        <a href="#issues"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>Issues</span></a>
         <a href="#settings"><svg class="icon"><use href="#i-sliders"/></svg><span>Settings</span></a>
       </div>
     </nav>
@@ -640,10 +666,7 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
         </div>
       </div>
 
-      <div class="banner" id="client-banner" hidden>
-        <svg class="icon"><use href="#i-alert"/></svg>
-        <div><p id="banner-text"></p><p>Retrying in 8 s. Its last known downloads stay in the list, dimmed, and can't be changed until it's back. <a class="link" href="#settings/download-clients">Edit client</a></p></div>
-      </div>
+      <div class="client-issues" id="client-issues" hidden></div>
 
       <div class="dl-toolbar">
         <button class="btn primary" id="btn-add"><svg class="icon sm"><use href="#i-add"/></svg>Add torrent</button>
@@ -719,7 +742,7 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
           <section class="panel" aria-labelledby="sync-title">
             <div class="panel-head"><h2 id="sync-title">TRaSH guide</h2><span class="status" id="sync-state"></span><span class="spacer"></span><button class="btn sm" data-sync><svg class="icon sm"><use href="#i-refresh"/></svg>Sync now</button></div>
             <dl class="facts" id="sync-facts" style="border-top:0"></dl>
-            <p class="sync-err" id="sync-err" hidden></p>
+            <div class="sync-issue" id="sync-issue" hidden></div>
           </section>
 
           <section class="panel empty" id="guide-missing" hidden>
@@ -762,9 +785,9 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
           </div>
         </div>
 
-        <section class="panel" aria-labelledby="tasks-title" data-area="tasks">
-          <div class="panel-head"><div><h2 id="tasks-title">Tasks</h2><p class="hint">One task runs at a time. A task you start runs before tasks that are only due.</p></div></div>
-          <ul class="client-list" id="task-list"></ul>
+        <section class="panel tasks" aria-labelledby="tasks-title" data-area="tasks">
+          <div class="panel-head"><div><h2 id="tasks-title">Tasks</h2><p class="hint">One task runs at a time. Manual runs take priority over scheduled runs that haven’t started.</p></div></div>
+          <ul class="task-list" id="task-list" role="list"></ul>
         </section>
       </div>
 
@@ -775,8 +798,20 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
       </div>
     </main>
 
+    <main class="view" id="view-issues">
+      <div class="page-head">
+        <div><h1>Issues</h1><p class="lede">Current problems from background tasks and download clients.</p></div>
+        <span class="spacer"></span>
+        <label class="issue-filter"><input type="checkbox" id="show-dismissed" />Show dismissed</label>
+      </div>
+      <div class="panel">
+        <ul class="client-list issue-list" id="issue-list" role="list"></ul>
+        <div class="empty" id="issues-empty" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><b>Nothing needs attention</b></div>
+      </div>
+    </main>
+
     <main class="view" id="view-placeholder">
-      <div class="placeholder"><svg class="icon"><use href="#i-sliders"/></svg><h1 id="ph-title"></h1><p>Not mocked yet. Today, Movies, Downloads and Settings are.</p></div>
+      <div class="placeholder"><svg class="icon"><use href="#i-sliders"/></svg><h1 id="ph-title"></h1><p>Not mocked yet. Today, Movies, Downloads, Issues and Settings are.</p></div>
     </main>
     </div>
   </div>
@@ -890,6 +925,7 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
       <a href="#subtitles"><svg class="icon"><use href="#i-captions"/></svg>Subtitles<b class="count alert">7</b></a>
       <a href="#indexers"><svg class="icon"><use href="#i-radar"/></svg>Indexers</a>
       <a href="#activity"><svg class="icon"><use href="#i-history"/></svg>Activity</a>
+      <a href="#issues"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Issues</a>
       <a href="#settings"><svg class="icon"><use href="#i-sliders"/></svg>Settings</a>
     </nav>
     <div class="sheet-foot">
@@ -934,9 +970,9 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /* ---------- Data ---------- */
 const clients = [
-  { id: 'qb', name: 'qBittorrent', url: 'http://localhost:8080', username: '', hasPassword: false, enabled: true, status: 'connected', error: '' },
-  { id: 'sb', name: 'Seedbox', url: 'http://10.0.0.12:8080', username: 'admin', hasPassword: true, enabled: true, status: 'unreachable', error: 'dial tcp 10.0.0.12:8080: connection refused' },
-  { id: 'nas', name: 'Old NAS', url: 'http://nas.local:8080', username: 'admin', hasPassword: true, enabled: false, status: 'disabled', error: '' },
+  { id: 'qb', name: 'qBittorrent', url: 'http://localhost:8080', username: '', hasPassword: false, enabled: true, status: 'connected' },
+  { id: 'sb', name: 'Seedbox', url: 'http://10.0.0.12:8080', username: 'admin', hasPassword: true, enabled: true, status: 'unreachable' },
+  { id: 'nas', name: 'Old NAS', url: 'http://nas.local:8080', username: 'admin', hasPassword: true, enabled: false, status: 'disabled' },
 ]
 const CONN = { connected: ['Connected', 'st-completed'], connecting: ['Connecting', 'st-checking'], unreachable: ['Unreachable', 'st-stalled'], disabled: ['Disabled', 'st-paused'] }
 const STATUS = { downloading: 'Downloading', queued: 'Queued', stalled: 'Stalled', paused: 'Paused', checking: 'Checking', completed: 'Completed', failed: 'Failed' }
@@ -973,12 +1009,12 @@ function drawChart(svg, w, h) {
 }
 
 /* ---------- Routing ---------- */
-const mocked = ['today', 'downloads', 'movies', 'settings']
+const mocked = ['today', 'downloads', 'movies', 'issues', 'settings']
 let firstDownloads = true
 // /settings has no content of its own: it opens its first area.
 const SETTINGS_HOME = '#settings/download-clients'
 function route() {
-  const page = location.hash.slice(1) || 'today'
+  const [page, query] = (location.hash.slice(1) || 'today').split('?')
   if (page === 'settings') return location.replace(SETTINGS_HOME)
   const section = page.split('/')[0]
   $$('.view').forEach((v) => v.classList.remove('active'))
@@ -990,6 +1026,12 @@ function route() {
   $$('[data-area]').forEach((s) => (s.hidden = page !== 'settings/' + s.dataset.area))
   $('#actionbar').hidden = page !== 'downloads' || selected.size === 0
   renderSavebar()
+  if (page === 'settings/tasks') renderTasks()
+  if (section === 'issues') renderIssues()
+  // An issue link can open a client's edit dialog: #settings/download-clients?edit=<id>.
+  const edit = clients.find((c) => c.id === new URLSearchParams(query).get('edit'))
+  if (query) window.history.replaceState(null, '', '#' + page)
+  if (edit) openClient(edit)
   if (page === 'downloads' && firstDownloads) {
     firstDownloads = false
     loading = true; renderTable()
@@ -1020,9 +1062,9 @@ function renderClients() {
   $('#client-chips').innerHTML = on
     .map((c) => `<span class="client-chip"><svg class="icon sm"><use href="#i-server"/></svg><b>${c.name}</b><span class="status ${CONN[c.status][1]}">${CONN[c.status][0]}</span></span>`)
     .join('')
-  const down = on.find((c) => c.status === 'unreachable')
-  $('#client-banner').hidden = !down
-  if (down) $('#banner-text').innerHTML = `<b>${down.name} is unreachable:</b> ${down.error}.`
+  const down = issues.filter((i) => i.source === POLLER_SOURCE && on.some((c) => c.id === i.scope))
+  $('#client-issues').hidden = !down.length
+  $('#client-issues').innerHTML = down.map((i) => issueNote(i, 'downloads', 'Its last known downloads stay in the list, dimmed, and can’t be changed until it’s back.')).join('')
   $('#add-client').innerHTML = on.map((c) => `<option value="${c.id}">${c.name}${c.status === 'connected' ? '' : ' (unreachable)'}</option>`).join('')
   $('#btn-add').disabled = on.length === 0
   renderSettings()
@@ -1099,17 +1141,21 @@ function renderSummary() {
 function renderTodo() {
   const todo = [
     ...items.filter((i) => i.status === 'failed').map((i) => ({ st: 'failed', icon: 'alert', title: `${i.name.split('.').slice(0, 3).join(' ')} failed`, text: `${i.message}. ${clientOf(i).name} stopped it at ${Math.round(i.progress * 100)}%.`, action: 'Open', href: '#downloads' })),
-    ...clients.filter((c) => c.status === 'unreachable').map((c) => ({ st: 'stalled', icon: 'server', title: `${c.name} is unreachable`, text: 'Connection refused since 14:02. Its downloads are not updating.', action: 'Check', href: '#settings/download-clients' })),
     ...items.filter((i) => i.status === 'stalled').map((i) => ({ st: 'stalled', icon: 'clock', title: `${i.name.split('.').slice(0, 3).join(' ')} is stalled`, text: `No peers at ${Math.round(i.progress * 100)}% on ${clientOf(i).name}. Queue cleanup removes it if nothing changes.`, action: 'Open', href: '#downloads' })),
     { st: 'checking', icon: 'inbox', title: '3 requests to approve', text: 'Léa asked for Mickey 17 and The Brutalist, Hugo for Silo season 2. The oldest is 2 days old.', action: 'Review', href: '#requests' },
     { st: 'failed', icon: 'captions', title: '7 subtitles judged invalid', text: 'Out of sync with the audio after repair. 2 more languages missing for over 3 days.', action: 'Review', href: '#subtitles' },
   ]
-  $('#todo-count').textContent = todo.length ? plural(todo.length, 'item') : ''
-  $('#todo').classList.toggle('all-clear', !todo.length)
-  $('#todo').innerHTML = todo.length
-    ? todo.map((t) => `<li class="st-${t.st}"><span class="dot"><svg class="icon sm"><use href="#i-${t.icon}"/></svg></span><div><b>${t.title}</b><p>${t.text}</p></div><a class="btn sm" href="${t.href}">${t.action}</a></li>`).join('')
-    : '<li>Nothing needs you right now.</li>'
-  const problems = todo.length
+  const open = issues.filter((i) => !i.dismissed).sort(newestFirst)
+  const more = open.length - TODAY_ISSUES
+  const rows = [
+    ...open.slice(0, TODAY_ISSUES).map((i) => issueItem(i, 'today', viewIssue(i, 'btn sm'))),
+    more > 0 ? `<li class="st-failed"><span class="dot"><svg class="icon sm"><use href="#i-alert"/></svg></span><div><b>${plural(more, 'more issue')}</b></div><a class="btn sm" href="#issues">View all</a></li>` : '',
+    ...todo.map((t) => `<li class="st-${t.st}"><span class="dot"><svg class="icon sm"><use href="#i-${t.icon}"/></svg></span><div><b>${t.title}</b><p>${t.text}</p></div><a class="btn sm" href="${t.href}">${t.action}</a></li>`),
+  ].filter(Boolean)
+  const problems = todo.length + open.length
+  $('#todo-count').textContent = problems ? plural(problems, 'item') : ''
+  $('#todo').classList.toggle('all-clear', !rows.length)
+  $('#todo').innerHTML = rows.length ? rows.join('') : '<li>Nothing needs you right now.</li>'
   $('#today-lede').textContent = `${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${problems ? plural(problems, 'thing') + ' to look at' : 'all clear'}`
 }
 
@@ -1234,7 +1280,8 @@ function renderSettings() {
   $('#client-list').innerHTML = [...clients].sort((a, b) => a.name.localeCompare(b.name)).map((c) => {
     const [label, tone] = CONN[c.status]
     const login = c.username ? `${c.username}${c.hasPassword ? ' · password stored' : ''}` : 'no login'
-    return `<li class="${tone}"><span class="dot"><svg class="icon sm"><use href="#i-server"/></svg></span><div><b>${c.name}</b><span class="tag">qBittorrent</span><p class="mono ellipsis">${c.url} · ${login}</p>${c.error ? `<p class="err">${c.error}</p>` : ''}</div><span class="status ${tone}">${label}</span><button class="btn sm" data-edit="${c.id}">Edit</button></li>`
+    const issue = issues.find((i) => i.source === POLLER_SOURCE && i.scope === c.id)
+    return `<li class="${tone}"><span class="dot"><svg class="icon sm"><use href="#i-server"/></svg></span><div><b>${c.name}</b><span class="tag">qBittorrent</span><p class="mono ellipsis">${c.url} · ${login}</p></div><span class="status ${tone}">${label}</span><button class="btn sm" data-edit="${c.id}">Edit</button>${issue ? issueNote(issue, 'settings/download-clients') : ''}</li>`
   }).join('')
   $('#client-list').hidden = clients.length === 0
   $('#clients-empty').hidden = clients.length > 0
@@ -1267,16 +1314,22 @@ function openClient(c) {
 }
 // Saving restarts the client's poller: Connecting until its first poll answers (download_clients.spec.md [KD-5]).
 function restart(c) {
-  c.error = ''
   if (!c.enabled) {
     c.status = 'disabled'
     parked[c.id] = items.filter((i) => i.client === c.id)
     items = items.filter((i) => i.client !== c.id)
+    clearIssues(POLLER_SOURCE, c.id)
     return refresh()
   }
   c.status = 'connecting'
   refresh()
-  setTimeout(() => { c.status = 'connected'; items.push(...(parked[c.id] ?? [])); delete parked[c.id]; refresh() }, 1500)
+  setTimeout(() => {
+    c.status = 'connected'
+    items.push(...(parked[c.id] ?? []))
+    delete parked[c.id]
+    clearIssues(POLLER_SOURCE, c.id)
+    refresh()
+  }, 1500)
 }
 $('#client-form').addEventListener('input', validateClient)
 $('#btn-add-client').addEventListener('click', () => openClient(null))
@@ -1303,6 +1356,7 @@ $('#delete-client-dialog').addEventListener('close', () => {
   clients.splice(clients.indexOf(editing), 1)
   items = items.filter((i) => i.client !== editing.id)
   delete parked[editing.id]
+  clearIssues(POLLER_SOURCE, editing.id)
   toast(`Deleted ${editing.name}`)
   refresh()
 })
@@ -1429,11 +1483,14 @@ function until(ms) {
   if (m < 60) return m + ' min'
   return Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '')
 }
-function took(ms) { const s = Math.round(ms / 1000); return s < 60 ? s + ' s' : Math.round(s / 60) + ' min' }
+function took(ms) {
+  const s = Math.round(ms / 1000)
+  return [s >= 60 && `${Math.floor(s / 60)} min`, `${s % 60} s`].filter(Boolean).join(' ')
+}
 const guide = { ready: false, commit: '' }
 const TASKS = [
   { name: 'profiles.sync', label: 'TRaSH guide sync', every: 24, backoff: (n) => Math.min(24, 2 ** (n - 1)), ms: 1800,
-    last: { at: Date.now() - 3 * 60000, took: 4000, failures: 1, failure: { reason: 'guide_unavailable', subject: 'guide', message: 'GET https://codeload.github.com/TRaSH-Guides/Guides/tar.gz/refs/heads/master: 503 Service Unavailable' } },
+    last: { at: Date.now() - 3 * 60000, took: 4000, failures: 1 },
     run() { guide.ready = true; guide.commit = hash('guide' + Date.now()); applied = structuredClone(saved); renderSelection() } },
   { name: 'library.scan', label: 'Library scan', every: 12, ms: 4000, last: { at: Date.now() - 3 * HOUR - 17 * 60000, took: 252000, failures: 0 } },
   { name: 'library.refresh', label: 'Metadata refresh', every: 24, ms: 3000, last: { at: Date.now() - 20 * HOUR, took: 95000, failures: 0 } },
@@ -1450,7 +1507,8 @@ function pump() {
       const start = Date.now()
       setTimeout(() => {
         t.run?.()
-        t.last = { at: Date.now(), took: Date.now() - start, failures: 0, failure: null }
+        t.last = { at: Date.now(), took: Date.now() - start, failures: 0 }
+        clearIssues(t.name, 'run')
         current = null
         // Requests during a run add exactly one more.
         if (t.queued) { t.queued = false; t.requested = true }
@@ -1459,7 +1517,7 @@ function pump() {
     }
   }
   renderSync()
-  renderTasks()
+  if (location.hash === '#settings/tasks') renderTasks()
 }
 function request(t) {
   if (current === t) t.queued = true
@@ -1473,19 +1531,112 @@ function requestWithToast(t) {
 }
 
 /* Settings: tasks */
+$('#task-list').innerHTML = TASKS.map((t) => `<li>
+  <div class="task-name"><b>${t.label}</b><span class="status"></span></div>
+  <dl class="task-times">
+    <div><dt>Last run</dt><dd><time></time><small></small></dd></div>
+    <div><dt>Next run</dt><dd class="task-next"></dd></div>
+  </dl>
+  <button class="btn sm" data-run="${t.name}" aria-label="Run now: ${t.label}"><svg class="icon sm" aria-hidden="true"><use href="#i-play"/></svg>Run now</button>
+  <div class="task-issue" hidden></div>
+</li>`).join('')
+const taskRows = $$('#task-list > li')
 function renderTasks() {
-  $('#task-list').innerHTML = TASKS.map((t) => {
-    const failed = t.last.failures > 0
-    const [label, tone] = current === t ? [t.queued ? 'Running · 1 more queued' : 'Running', 'st-downloading'] : t.requested ? ['Waiting', 'st-queued'] : failed ? ['Failed', 'st-failed'] : ['Succeeded', 'st-completed']
-    const last = `Last run ${ago(Math.round((Date.now() - t.last.at) / 60000))}, took ${took(t.last.took)}${failed ? ` · ${plural(t.last.failures, 'failure')} in a row` : ''}`
-    const next = current === t ? 'running now' : t.requested ? `waits for ${current.label}` : 'next in ' + until(nextAt(t) - Date.now())
-    const err = failed ? `<p class="err">${t.last.failure.message} <a class="link" href="#issues">Open issue</a></p>` : ''
-    return `<li class="${tone}"><span class="dot"><svg class="icon sm"><use href="#i-clock"/></svg></span><div><b>${t.label}</b><span class="tag mono">${t.name}</span><p>${last} · ${next}</p>${err}</div><span class="status ${tone}">${label}</span><button class="btn sm" data-run="${t.name}" ${t.queued || t.requested ? 'disabled' : ''}>Run now</button></li>`
-  }).join('')
+  const now = Date.now()
+  TASKS.forEach((t, i) => {
+    const row = taskRows[i]
+    const failure = runIssue(t)
+    const running = current === t
+    const untilDue = nextAt(t) - now
+    const waiting = !!current && !running && (t.requested || untilDue <= 0)
+    const [label, tone] = running ? [t.queued ? 'Running · 1 more queued' : 'Running', 'st-downloading'] : waiting ? ['Waiting', 'st-queued'] : failure ? ['Failed', 'st-failed'] : ['Succeeded', 'st-completed']
+    const status = $('.status', row)
+    status.className = 'status ' + tone
+    status.textContent = label
+    const time = $('time', row)
+    time.dateTime = new Date(t.last.at).toISOString()
+    time.textContent = ago(Math.round((now - t.last.at) / 60000))
+    $('.task-times small', row).textContent = took(t.last.took)
+    $('.task-next', row).textContent = running ? 'Running now' : waiting ? `After ${current.label}` : untilDue <= 0 ? 'Due now' : `${failure ? 'Retry in' : 'In'} ${until(untilDue)}`
+    $('.btn', row).disabled = waiting || !!t.queued
+    $('.task-issue', row).hidden = !failure
+    $('.task-issue', row).innerHTML = failure ? issueNote(failure, 'settings/tasks') : ''
+  })
 }
 $('#task-list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-run]')
   if (b) requestWithToast(TASKS.find((t) => t.name === b.dataset.run))
+})
+
+const POLLER_SOURCE = 'downloads.poller'
+// The only issue state: every screen below reads it, as the client reads ListIssues (tasks.spec.md [KD-16]).
+let issues = [
+  { id: 'guide-sync', source: 'profiles.sync', scope: 'run', subject: 'guide', reason: 'guide_unavailable', firstSeenAt: TASKS[0].last.at,
+    message: 'GET https://codeload.github.com/TRaSH-Guides/Guides/tar.gz/refs/heads/master: 503 Service Unavailable' },
+  { id: 'client-sb', source: POLLER_SOURCE, scope: 'sb', subject: 'sb', reason: 'client_unreachable', firstSeenAt: Date.now() - 12 * 60000,
+    message: 'Seedbox is unreachable: dial tcp 10.0.0.12:8080: connection refused' },
+]
+// Fix links are derived by the client, never stored (tasks.spec.md [KD-15], [CT-5.1]).
+const FIX_LINKS = {
+  'downloads.poller/client_unreachable': (i) => ({ href: `#settings/download-clients?edit=${i.scope}`, label: 'Edit client' }),
+  'profiles.sync': () => ({ href: '#settings/profiles', label: 'Open profiles' }),
+}
+const linkOf = (i) => (FIX_LINKS[`${i.source}/${i.reason}`] ?? FIX_LINKS[i.source])?.(i)
+const TODAY_ISSUES = 3
+const newestFirst = (a, b) => b.firstSeenAt - a.firstSeenAt
+const runIssue = (t) => issues.find((i) => i.source === t.name && i.scope === 'run')
+const sourceLabel = (s) => (s === POLLER_SOURCE ? 'Download clients' : TASKS.find((t) => t.name === s)?.label ?? s)
+const chevron = '<svg class="icon sm" aria-hidden="true"><use href="#i-chevron"/></svg>'
+// A fix link is left out on the screen it points to.
+function fixLink(i, here, cls) {
+  const link = linkOf(i)
+  return link && link.href.slice(1).split('?')[0] !== here ? `<a class="${cls}" href="${link.href}">${link.label}${cls === 'link' ? chevron : ''}</a>` : ''
+}
+const viewIssue = (i, cls) => `<a class="${cls}" href="#issues/${i.id}">View issue${cls === 'link' ? chevron : ''}</a>`
+function issueItem(i, here, actions = '') {
+  return `<li class="${i.dismissed ? 'st-paused' : 'st-failed'}" data-issue-row="${i.id}">
+    <span class="dot"><svg class="icon sm" aria-hidden="true"><use href="#i-${i.source === POLLER_SOURCE ? 'server' : 'alert'}"/></svg></span>
+    <div><b>${i.message}</b>${i.dismissed ? '<span class="tag">Dismissed</span>' : ''}
+      <p class="mono">${i.subject}</p><p>${sourceLabel(i.source)} · ${ago(Math.round((Date.now() - i.firstSeenAt) / 60000))}</p>
+    </div>
+    <div class="issue-actions">${fixLink(i, here, 'btn sm')}${actions}</div>
+  </li>`
+}
+const issueNote = (i, here, detail = '') =>
+  `<div class="issue-note"><p>${i.message}${detail ? ` <span>${detail}</span>` : ''}</p>${fixLink(i, here, 'link')}${viewIssue(i, 'link')}</div>`
+function issuesChanged() {
+  renderClients()
+  renderTodo()
+  renderTasks()
+  renderSync()
+  if (location.hash.startsWith('#issues')) renderIssues()
+}
+function clearIssues(source, scope) {
+  issues = issues.filter((i) => i.source !== source || i.scope !== scope)
+  issuesChanged()
+}
+function renderIssues() {
+  const target = issues.find((i) => i.id === location.hash.split('/')[1])
+  if (target?.dismissed) $('#show-dismissed').checked = true
+  const showDismissed = $('#show-dismissed').checked
+  const visible = issues.filter((i) => showDismissed || !i.dismissed).sort(newestFirst)
+  const list = $('#issue-list')
+  list.innerHTML = visible.map((i) => issueItem(i, 'issues', `<button class="btn sm" data-issue="${i.id}">${i.dismissed ? 'Restore' : 'Dismiss'}</button>`)).join('')
+  list.hidden = !visible.length
+  $('#issues-empty').hidden = !!visible.length
+  const row = target && $(`[data-issue-row="${target.id}"]`, list)
+  if (row) { row.classList.add('target'); row.scrollIntoView({ block: 'center' }) }
+}
+$('#show-dismissed').addEventListener('change', renderIssues)
+$('#issue-list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-issue]')
+  if (!b) return
+  const issue = issues.find((i) => i.id === b.dataset.issue)
+  if (!issue) return renderIssues()
+  issue.dismissed = !issue.dismissed
+  issuesChanged()
+  const next = $(`[data-issue="${b.dataset.issue}"]`) ?? $('#show-dismissed')
+  next.focus()
 })
 
 /* Profiles: the guide sync is the job profiles.sync (profiles.spec.md [KD-9], [KD-10]) */
@@ -1501,8 +1652,9 @@ function renderSync() {
     <div><dt>Last sync</dt><dd>${failed ? 'Failed ' + when : when}</dd></div>
     <div><dt>Guide commit</dt><dd>${guide.commit ? `<a class="link mono" href="https://github.com/TRaSH-Guides/Guides/commit/${guide.commit}" target="_blank" rel="noreferrer">${guide.commit.slice(0, 7)}</a>` : '<span class="faint">None yet</span>'}</dd></div>
     <div><dt>Next sync</dt><dd>${current === t ? 'Running' : t.requested ? 'Waiting' : 'In ' + until(nextAt(t) - Date.now())}</dd></div>`
-  $('#sync-err').hidden = !failed
-  $('#sync-err').textContent = t.last.failure?.message ?? ''
+  const issue = runIssue(t)
+  $('#sync-issue').hidden = !issue
+  $('#sync-issue').innerHTML = issue ? issueNote(issue, 'settings/profiles') : ''
   $('#guide-missing').hidden = guide.ready
   $('#profiles-body').hidden = !guide.ready
 }
@@ -1842,8 +1994,8 @@ setInterval(() => {
   }
   history.push(totalSpeed()); history.shift()
   if (!loading) render()
-  pump()
 }, 2000)
+setInterval(pump, 5000)
 
 /* ---------- Library ---------- */
 // Wikipedia poster thumbnails stand in for TMDB artwork; offline, the title shows instead.

@@ -20,6 +20,7 @@ related:
   - docs/database_schema.spec.md
   - docs/authentication.spec.md
   - docs/styling.spec.md
+  - docs/tasks.spec.md
 ---
 
 ## Why
@@ -96,7 +97,7 @@ torrents, and add one by hand.
 - `[SO-1.2]` The operator adds, edits, enables, disables and deletes clients from the settings
   screen or the API. Each change starts, moves or stops polling without restarting Armadarr, and
   the client's queue appears in `GetQueue` within one interval. — demonstrated by `[VC-5]`,
-  `[VC-16]`
+  `[VC-16.1]`
 - ~~`[SO-2]` The qBittorrent driver keeps a correct queue from incremental updates and recovers with
   a full update after any failure. — demonstrated by `[VC-1]`, `[VC-3]`~~
 - `[SO-2.1]` The qBittorrent driver keeps a correct queue from incremental updates, recovers with
@@ -104,8 +105,15 @@ torrents, and add one by hand.
   budget. — demonstrated by `[VC-1]`, `[VC-3]`, `[VC-15]`
 - `[SO-3]` Every qBittorrent state maps to one Armadarr status, and unknown states map to
   `UNKNOWN`. — demonstrated by `[VC-2]`
-- `[SO-4]` An unreachable client shows as unreachable with the error, is retried with capped
-  backoff, and returns to connected by itself. — demonstrated by `[VC-6]`
+- ~~`[SO-4]` An unreachable client shows as unreachable with the error, is retried with capped
+  backoff, and returns to connected by itself. — demonstrated by `[VC-6]`~~
+- ~~`[SO-4.1]` An unreachable client still shows its error on Downloads and retries with capped
+  backoff. An outage reported by the poller appears on Issues and clears on recovery, disable
+  or delete. — demonstrated by `[VC-6]`, `[VC-18]`~~
+- `[SO-4.2]` An unreachable client shows as Unreachable and retries with capped backoff. An outage
+  or a session that cannot open is an issue, shown on Issues, Downloads and the client's settings
+  row, and clears on recovery, disable or delete. — demonstrated by `[VC-6]`, `[VC-16.1]`,
+  `[VC-18]`, `[VC-19]`
 - `[SO-5]` `WatchQueue` starts with a snapshot, then carries only changed items, and never skips
   changes silently. — demonstrated by `[VC-7]`, `[VC-8]`
 - ~~`[SO-6]` Updating or deleting a client restarts or stops its poller without restarting
@@ -312,7 +320,7 @@ Kind: api · Anchor: `app/backend/internal/core/downloadclients/queue.go#Queue`,
 // app/backend/internal/core/downloadclients/queue.go
 type Queue struct{ /* … */ }
 
-func NewQueue(store *Store, drivers []Driver) *Queue
+func NewQueue(store *Store, drivers []Driver, issues *tasks.Reporter) *Queue
 
 // Run starts a poller for every enabled client and returns when ctx is done and every poller has stopped.
 func (q *Queue) Run(ctx context.Context) error
@@ -474,13 +482,16 @@ Both services are admin only: neither is in `server.publicServices`, so only the
 mounts them (`docs/authentication.spec.md` `[CT-1]`, `[C-4.1]`). On the public surface the client
 renders `/downloads` and every route under `/settings` as not found (`docs/authentication.spec.md` `[CT-7]`).
 
-### [CT-7] Downloads page
+~~`[CT-7]` showed each unreachable client's error from `WatchQueue` in a banner.~~
+
+### [CT-7.1] Downloads page
 
 Kind: boundary · Anchor: `app/frontend/src/routes/downloads/+page.svelte`, `app/frontend/src/features/downloads/downloads.svelte`
 
 The page is `app/frontend/src/routes/downloads/+page.svelte`, composed from components in
-`app/frontend/src/features/downloads/`. It reads the queue only through `WatchQueue`, and client
-names and `enabled` through `ListClients`.
+`app/frontend/src/features/downloads/`. It reads the queue only through `WatchQueue`, client
+names and `enabled` through `ListClients`, and client problems through `ListIssues` with
+`include_dismissed`, every 5 s and when a client's state changes (`docs/tasks.spec.md` `[KD-16]`).
 
 | Element   | Behavior                                                                                                                                                                                                                                                                                                                          |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -492,9 +503,11 @@ names and `enabled` through `ListClients`.
 | Failure   | A failed request shows the Connect error message. The selection stays.                                                                                                                                                                                                                                                            |
 | Narrow    | The table's stacked layout (`docs/styling.spec.md` `[CT-4]`): name and progress `full`; client, status, size, download speed and ETA `inline`, ETA with its label; added date `hidden`. Speed and ETA render nothing when zero. The selection bar's dismiss is Clear.                                                             |
 | No client | Without an enabled client, an empty state replaces the table and links to `/settings/download-clients`, and Add is disabled.                                                                                                                                                                                                      |
-| Banner    | Each unreachable client shows its name and error in a banner that links to `/settings/download-clients`.                                                                                                                                                                                                                          |
+| Issues    | Each enabled client's `downloads.poller` issue shows above the table (`docs/tasks.spec.md` `[KD-14]`), adding that its last known downloads stay dimmed until it is back.                                                                                                                                                         |
 
-### [CT-8] Download clients settings
+~~`[CT-8]` showed an unreachable client's error from `WatchQueue` and had no link to a client's dialog.~~
+
+### [CT-8.1] Download clients settings
 
 Kind: boundary · Anchor: `app/frontend/src/routes/settings/+layout.svelte`, `app/frontend/src/routes/settings/download-clients/+page.svelte`
 
@@ -502,17 +515,45 @@ Kind: boundary · Anchor: `app/frontend/src/routes/settings/+layout.svelte`, `ap
 area, and `app/frontend/src/routes/settings/+page.ts` redirects to `/settings/download-clients`
 (`[KD-18]`). `app/frontend/src/routes/settings/download-clients/+page.svelte` renders the panel from
 `app/frontend/src/features/download-clients/`. The panel takes the width beside the menu. It lists
-clients through `ListClients` and reads each enabled client's state through `WatchQueue`.
+clients through `ListClients`, reads each enabled client's state through `WatchQueue`, and reads
+client problems through `ListIssues` as `[CT-7.1]` does.
 
-| Element  | Behavior                                                                                                                                                                                                                              |
-| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Menu     | One link per settings area, Download clients for now, with the current area marked. On narrow screens the menu sits above the panel.                                                                                                  |
-| List     | One row per client: name, kind, URL, the username or "no login", "password stored" when `has_password`, and the state. The state is Disabled when `enabled` is false, otherwise Connecting, Connected, or Unreachable with its error. |
-| Empty    | Without clients, the panel says so and offers Add client.                                                                                                                                                                             |
-| Dialog   | Add client and each row's Edit open one dialog with name, URL, username, password and Enabled, which starts checked. Save stays disabled until the name is set and the URL starts with `http://` or `https://`.                       |
-| Password | The field starts empty. On edit with `has_password`, its placeholder says a password is stored, and leaving it empty omits `password` from `UpdateClient` (`[KD-10]`).                                                                |
-| Save     | Sends `CreateClient` or `UpdateClient`, then closes the dialog and lists the client again. A failure keeps the dialog open with its fields and shows the Connect error message.                                                       |
-| Delete   | The edit dialog offers Delete, which asks for confirmation and states that torrents and files on the client stay. Confirming sends `DeleteClient`.                                                                                    |
+| Element  | Behavior                                                                                                                                                                                                               |
+| -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Menu     | One link per settings area, Download clients for now, with the current area marked. On narrow screens the menu sits above the panel.                                                                                   |
+| List     | One row per client: name, kind, URL, the username or "no login", "password stored" when `has_password`, and the state. The state is Disabled when `enabled` is false, otherwise Connecting, Connected, or Unreachable. |
+| Issue    | A client's `downloads.poller` issue shows under its row (`docs/tasks.spec.md` `[KD-14]`).                                                                                                                              |
+| Link     | `/settings/download-clients?edit=<client id>` opens that client's dialog and drops the parameter. An unknown id opens nothing.                                                                                         |
+| Empty    | Without clients, the panel says so and offers Add client.                                                                                                                                                              |
+| Dialog   | Add client and each row's Edit open one dialog with name, URL, username, password and Enabled, which starts checked. Save stays disabled until the name is set and the URL starts with `http://` or `https://`.        |
+| Password | The field starts empty. On edit with `has_password`, its placeholder says a password is stored, and leaving it empty omits `password` from `UpdateClient` (`[KD-10]`).                                                 |
+| Save     | Sends `CreateClient` or `UpdateClient`, then closes the dialog and lists the client again. A failure keeps the dialog open with its fields and shows the Connect error message.                                        |
+| Delete   | The edit dialog offers Delete, which asks for confirmation and states that torrents and files on the client stay. Confirming sends `DeleteClient`.                                                                     |
+
+~~`[CT-9]` reported only failed polls, so a session that could not open created no issue.~~
+
+### [CT-9.1] Poller issues
+
+Kind: boundary · Anchor: null
+
+The `download_client_issues` migration follows `tasks`. It adds `downloads.poller` to
+`issue_source`, and `client_unreachable` and `client_misconfigured` to `issue_reason` (`docs/database_schema.spec.md`
+`[CT-12.1]`). `main` gives `Queue` a reporter bound to `downloads.poller` (`docs/tasks.spec.md`
+`[CT-3]`). The queue keeps its existing pollers and does not register a scheduled job.
+
+| Poller event                                                                | Reconcile in the scope named by the client UUID                                                                                                             |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Failure at or above the threshold of consecutive failures (`[OQ-1]`)        | One issue with reason `client_unreachable`, the client UUID as subject, and a message naming the client and its error.                                      |
+| Failure below the threshold or a cancelled poll                             | No reconcile.                                                                                                                                               |
+| Successful poll                                                             | An empty issue set.                                                                                                                                         |
+| Session that cannot open: `secrets` that fail to decrypt, or `Open` failing | One issue with reason `client_misconfigured`, the client UUID as subject, and a message naming the client and its error, without waiting for the threshold. |
+| Session opened                                                              | An empty issue set. The count of consecutive failures starts at zero.                                                                                       |
+
+A successful poll resets the count of consecutive failures. Polls use the current result on each
+reconcile, so the next eligible poll retries a failed write. A write error is logged and does not
+change the queue's state or backoff. Disabling or deleting a client reconciles its scope empty
+after stopping and waiting for its poller, even if there is no poller left to stop. Shutdown alone
+does not clear issues.
 
 ## Acceptance
 
@@ -537,7 +578,7 @@ clients through `ListClients` and reads each enabled client's state through `Wat
 - `[VC-6]` Under `testing/synctest`, with `Queue` over a test-registered driver whose `Poll` fails
   three times with the message `stub down` and then returns one item named `fake-item`: the client
   state is unreachable with `stub down`, retries happen at 2 s, 4 s and 8 s, and the state then
-  becomes connected with `fake-item` in the snapshot. — demonstrates `[SO-4]`
+  becomes connected with `fake-item` in the snapshot. — demonstrates `[SO-4.2]`
 - `[VC-7]` A `WatchQueue` stream receives `snapshot` first. When one of two items changes its
   progress, the next message is `items_changed` with exactly that item. A poll with no change
   publishes nothing. — demonstrates `[SO-5]`
@@ -589,7 +630,7 @@ clients through `ListClients` and reads each enabled client's state through `Wat
   open through the idle period. During that period the stub changes the progress of 50 torrents on
   every poll. `TestMemoryBudget` passes within the unchanged budgets of 32 MiB idle and 64 MiB
   peak RSS. — demonstrates `[SO-2.1]`
-- `[VC-16]` A client test renders `/settings` over a router transport built from the generated
+- ~~`[VC-16]` A client test renders `/settings` over a router transport built from the generated
   services. It lands on `/settings/download-clients`, with Download clients marked current in the
   section menu and Settings in the sidebar. `ListClients` returns `Seedbox` with username `admin` and
   `has_password: true`, and `NAS` disabled. The `WatchQueue` snapshot has `Seedbox` unreachable
@@ -599,12 +640,35 @@ clients through `ListClients` and reads each enabled client's state through `Wat
   named `NAS`, answered with `AlreadyExists` and the message `name taken`, keeps the dialog open
   and shows `name taken`. Confirming Delete on `NAS` sends `DeleteClient` with its id. With
   `ListClients` empty, the settings panel offers Add client, and the downloads page shows a link to
-  `/settings/download-clients` with Add disabled. — demonstrates `[SO-1.2]`
+  `/settings/download-clients` with Add disabled. — demonstrates `[SO-1.2]`~~
+- `[VC-16.1]` A client test renders `/settings` over a router transport built from the generated
+  services. It lands on `/settings/download-clients`, with Download clients marked current in the
+  section menu and Settings in the sidebar. `ListClients` returns `Seedbox` with username `admin` and
+  `has_password: true`, and `NAS` disabled. The `WatchQueue` snapshot has `Seedbox` unreachable, and
+  `ListIssues` returns a `client_misconfigured` issue for `Seedbox` with the message
+  `Seedbox: stored credentials cannot be decrypted, enter them again`. The list shows `Seedbox`
+  Unreachable with that message and View issue to `/issues#<id>`, and Disabled on `NAS`. Opening
+  `/settings/download-clients?edit=<Seedbox id>` opens `Seedbox`'s dialog. Saving it untouched
+  sends `UpdateClient` without `password`, and typing `hunter2` first sends `password: "hunter2"`.
+  Adding a client named `NAS`, answered with `AlreadyExists` and the message `name taken`, keeps
+  the dialog open and shows `name taken`. Confirming Delete on `NAS` sends `DeleteClient` with its
+  id. The downloads page shows `Seedbox`'s issue above the table, with Edit client. With
+  `ListClients` empty, the settings panel offers Add client, and the downloads page shows a link to
+  `/settings/download-clients` with Add disabled. — demonstrates `[SO-1.2]`, `[SO-4.2]`
 - `[VC-17]` Two qBittorrent stubs have the same torrent hash. After the client moves to the second
   stub, `DeleteDownloads` with the first session ID returns `FailedPrecondition` and sends no
   delete request. The current ID deletes only the named torrent on the second stub. A missing
   session ID returns `InvalidArgument`. The browser refuses to submit a confirmation if its stream
   has shown a replacement session. — demonstrates `[SO-8]`
+- `[VC-18]` On a migrated test database, two enabled clients fail enough polls to cross `[OQ-1]`.
+  `ListIssues` returns one `client_unreachable` issue per client, each naming its own client and
+  error. A successful poll for one client removes only its issue. With an issue present again,
+  disabling or deleting that client while a poll is in flight leaves no issue for it once the
+  operation completes. The other client's issue remains. — demonstrates `[SO-4.2]`
+- `[VC-19]` On a migrated test database, after a restart with another encryption key, a client has
+  one `client_misconfigured` issue naming it and `stored credentials cannot be decrypted, enter them
+  again`, before any poll. An `UpdateClient` with a new password removes that issue. —
+  demonstrates `[SO-4.2]`
 
 ## Caveats
 
@@ -644,3 +708,15 @@ clients through `ListClients` and reads each enabled client's state through `Wat
   (`rid=0`, after every failure) briefly adds about 6 KB per torrent while the response decodes.
   `[VC-15]` measures 2,000 torrents with 50 changes per poll. It does not measure the memory retained
   when a slow subscriber fills its buffer with large deltas.
+- ~~`[C-11]` Failures that prevent a session from opening still appear on Downloads. They do not
+  create a poller issue because no poll ran.~~
+- `[C-12]` Below the `[OQ-1]` threshold, an unreachable client shows Unreachable without an error.
+  `ClientState.error` stays in `WatchQueue`, but no screen shows it (`docs/tasks.spec.md`
+  `[KD-16]`).
+- `[C-13]` Saving a client clears its issue, as its new session opens. An outage that persists
+  shows again once polls cross the threshold.
+
+## Open Questions
+
+- `[OQ-1]` Should the first failed poll create an issue, or should the poller wait for repeated
+  failures? — needs: `tradeoff` · the poller's retry cadence, tolerance for transient alerts

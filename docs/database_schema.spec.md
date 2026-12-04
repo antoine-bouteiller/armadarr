@@ -70,11 +70,12 @@ constraints the database enforces.
 | `[KD-13]` Migrations         | Each domain's tables arrive in one migration when its first feature lands, numbered at that time. A migration follows every migration it references (`[CT-2]`).                                                                                                                                                                                                                                                                  | A table lands with the code that uses it. Only `00001_download_clients.sql` is numbered already.                                                                                                                                                                                                                                       |
 | `[KD-14]` Indexer stats      | Every indexer call and every grab writes one `indexer_calls` row (`[CT-7]`). Prowlarr's statistics are aggregates over it. The indexers domain deletes rows older than 90 days.                                                                                                                                                                                                                                                  | Prowlarr computes its stats from its history table the same way. Its per-application and per-host breakdowns become the call `kind`, because Armadarr is the only caller. 96 RSS polls a day for 10 indexers is under 100 000 rows in 90 days.                                                                                         |
 | `[KD-15]` Indexer drivers    | `indexers.kind` names a driver compiled into the binary: `torznab`, or one Go driver per supported tracker. There are no Cardigann definitions and no definition table. A tracker without a driver is reached through an external Torznab feed, such as Jackett.                                                                                                                                                                 | Only a handful of trackers are used, as in HolyArrs, which builds in five sites. A site change ships as a release, so the binary fully defines indexer behaviour.                                                                                                                                                                      |
-| `[KD-16]` Issues             | One `issues` table holds the problems background jobs currently see, keyed by `(source, scope, subject)`, where `source` is the job. A row lasts while its job still reports it (`docs/tasks.spec.md` `[KD-7]`).                                                                                                                                                                                                                 | Problems survive a restart and share one screen and one notifier. Keeping only current problems needs no retention rule.                                                                                                                                                                                                               |
-| `[KD-17]` Subtitle wants     | No table holds subtitle wants. A movie whose `preferred_language` is `fr` wants the language profile named by `subtitles.french_profile` instead of its `language_profile_id` until its file is 7 days old, and no subtitles after that. A wanted subtitle still missing from a file is an issue of a subtitles job (`[KD-16]`). Its `first_seen_at` starts the 3-day wait before a translation or an alert.                     | Autoscan kept `french_profiles` and `missing_subtitles` because Bazarr owned the wanted list and forgot a released profile. Armadarr computes the wanted list (`[PI-2]`), and `media_files.added_at` and the issue hold the only timestamps those tables kept.                                                                         |
+| ~~`[KD-16]` Issues~~         | ~~Only scheduled jobs have issue sources.~~                                                                                                                                                                                                                                                                                                                                                                                      |                                                                                                                                                                                                                                                                                                                                        |
+| `[KD-16.1]` Issues           | One `issues` table holds current problems from scheduled jobs and other sources, keyed by `(source, scope, subject)` (`docs/tasks.spec.md` `[KD-8]`).                                                                                                                                                                                                                                                                            | Problems survive a restart and share one screen and one notifier. Keeping only current problems needs no retention rule.                                                                                                                                                                                                               |
+| `[KD-17]` Subtitle wants     | No table holds subtitle wants. A movie whose `preferred_language` is `fr` wants the language profile named by `subtitles.french_profile` instead of its `language_profile_id` until its file is 7 days old, and no subtitles after that. A wanted subtitle still missing from a file is an issue of a subtitles job (`[KD-16.1]`). Its `first_seen_at` starts the 3-day wait before a translation or an alert.                   | Autoscan kept `french_profiles` and `missing_subtitles` because Bazarr owned the wanted list and forgot a released profile. Armadarr computes the wanted list (`[PI-2]`), and `media_files.added_at` and the issue hold the only timestamps those tables kept.                                                                         |
 | `[KD-18]` Subtitle providers | Subtitle providers mirror indexers: one row per configured account with a `name`, a `priority` and an optional proxy from `proxies` (`[KD-19]`), whose `kind` names a compiled-in driver, `opensubtitlescom` or `gestdown`. Every provider call writes one `subtitle_provider_calls` row, and the subtitles domain deletes rows older than 90 days. `subtitle_files` and `subtitle_blocklist` name the driver kind, not the row. | Providers are external sources with the same operator needs as indexers: credentials, rate limits, a proxy and health figures. A subtitle id is unique per driver, so a blocklist entry blocks the subtitle for every account of that driver and outlives a deleted account.                                                           |
 | `[KD-19]` Proxies            | One `proxies` table, owned by a `proxies` domain, serves indexers and subtitle providers.                                                                                                                                                                                                                                                                                                                                        | Both reach external sites that may need the same FlareSolverr or SOCKS proxy. A domain of its own keeps the subtitles domain from depending on indexers.                                                                                                                                                                               |
-| `[KD-20]` Task runs          | `task_runs` holds the last run of each job of the task manager (`docs/tasks.spec.md` `[CT-1]`): one row per job, replaced after every run. The `tasks` domain owns it with `issues`.                                                                                                                                                                                                                                             | A restart waits for each job's due time instead of running every daily job at once. One row per job needs no retention rule. A run's failure is an issue (`docs/tasks.spec.md` `[KD-11]`), so the row keeps none.                                                                                                                      |
+| `[KD-20]` Task runs          | `task_runs` holds the last run of each job of the task manager (`docs/tasks.spec.md` `[CT-1]`): one row per job, replaced after every run. The `tasks` domain owns it with `issues`.                                                                                                                                                                                                                                             | A restart waits for each job's due time instead of running every daily job at once. One row per job needs no retention rule. A run's failure is an issue (`docs/tasks.spec.md` `[KD-6]`), so the row keeps none.                                                                                                                       |
 
 ## Outcome
 
@@ -134,6 +135,7 @@ Kind: boundary · Anchor: null
 | `downloadclients`                      | `download_clients`, `download_client_kind` | `download_clients` (`docs/download_clients.spec.md` `[CT-1.1]`)                                                                                  | —                              |
 | `settings`                             | `settings`                                 | `settings`                                                                                                                                       | —                              |
 | `tasks`                                | `tasks`                                    | `task_runs`, `issues`                                                                                                                            | —                              |
+| `downloadclients`                      | `download_client_issues`                   | none: the poller's issue source and reason (`docs/download_clients.spec.md` `[CT-9]`)                                                            | tasks                          |
 | `profiles`                             | `profiles`                                 | `quality_definitions`, `quality_profiles`, `custom_formats`, `quality_profile_scores`, `language_profiles`, `trash_guide_indexes`                | types, tasks                   |
 | `library`                              | `library`                                  | `root_folders`, `movies`, `movie_alternate_titles`, `series`, `series_alternate_titles`, `seasons`, `media_files`, `episodes`, `transcode_scans` | types, profiles, tasks         |
 | `proxies`                              | `proxies`                                  | `proxies`                                                                                                                                        | —                              |
@@ -652,21 +654,24 @@ CREATE TABLE media_request_seasons (
 
 A movie request has no season rows.
 
-### [CT-12] Issues
+~~`[CT-12]` typed `issues.source` as `task_name`.~~
+
+### [CT-12.1] Issues
 
 Kind: schema · Anchor: null
 
 ```sql
-CREATE TYPE issue_reason AS ENUM ('unexpected_error');  -- each job's migration adds its reasons
+CREATE TYPE issue_source AS ENUM ();
+CREATE TYPE issue_reason AS ENUM ('unexpected_error');
 
 CREATE TABLE issues (
-  id            uuid        PRIMARY KEY,
-  source        task_name   NOT NULL,  -- the job, such as 'library.scan' (`[CT-14]`)
-  scope         text        NOT NULL,  -- the part of the job's work one run covers, or 'run'
-  subject       text        NOT NULL,  -- what is wrong, such as a folder path
-  reason        issue_reason NOT NULL,  -- a code from the job's closed set
-  message       text        NOT NULL,
-  first_seen_at timestamptz NOT NULL,
+  id            uuid         PRIMARY KEY,
+  source        issue_source NOT NULL,
+  scope         text         NOT NULL,
+  subject       text         NOT NULL,
+  reason        issue_reason NOT NULL,
+  message       text         NOT NULL,
+  first_seen_at timestamptz  NOT NULL,
   dismissed_at  timestamptz,
   notified_at   timestamptz,
   UNIQUE (source, scope, subject)
@@ -674,10 +679,9 @@ CREATE TABLE issues (
 CREATE INDEX ON issues (first_seen_at);
 ```
 
-A subject is text, not a foreign key, so a job can report a folder that is in no table. Jobs
-share `issue_reason`, so the database does not check that a reason belongs to its source. Each
-job reports only its own, and the manager writes `unexpected_error` (`docs/tasks.spec.md`
-`[KD-5]`).
+A subject is text, not a foreign key, so a source can report a folder that is in no table. Each
+owner's migration adds its sources and reasons. The database checks both enums but not which
+reasons belong to a source. The manager writes `unexpected_error` (`docs/tasks.spec.md` `[KD-5]`).
 
 ### [CT-13] Coverage of the replaced apps
 
@@ -718,10 +722,10 @@ CREATE TABLE task_runs (
 );
 ```
 
-A job added later arrives as a `task_name` value in its owner's migration. The `tasks` migration
-creates `task_name` and `issue_reason` with `issues` and `task_runs` (`docs/tasks.spec.md`
-`[CT-2]`). Only the task manager writes a row. A job's owner reads its status through the
-manager.
+A job's owner migration adds the same name to `task_name` and `issue_source`. The `tasks`
+migration creates both enums and `issue_reason` with `issues` and `task_runs`
+(`docs/tasks.spec.md` `[CT-2]`). Only the task manager writes a `task_runs` row. A job's owner
+reads its status through the manager.
 
 ## Acceptance
 
