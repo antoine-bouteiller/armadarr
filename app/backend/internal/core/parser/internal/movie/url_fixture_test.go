@@ -1,0 +1,37 @@
+package movie
+
+import (
+	"testing"
+)
+
+func TestNotParseUrlInName(t *testing.T) {
+	runFixtureValues(t, "UrlFixture.should_not_parse_url_in_name", []fixtureValue[string]{
+		{"[www.test.com] - Movie.Title.2023.720p.HDTV.X264-DIMENSION", "Movie Title"},
+		{"test.net - Movie.Title.2023.720p.HDTV.X264-DIMENSION", "Movie Title"},
+		{"[www.test-hyphen.com] - Movie.Title.2023.720p.HDTV.X264-DIMENSION", "Movie Title"},
+		{"www.test123.org - Movie.Title.2023.720p.HDTV.X264-DIMENSION", "Movie Title"},
+		{"[test.co.uk] - Movie.Title.2023.720p.HDTV.X264-DIMENSION", "Movie Title"},
+		{"www.test-hyphen.net.au - Movie.Title.2023.720p.HDTV.X264-DIMENSION", "Movie Title"},
+		{"[www.test123.co.nz] - Movie.Title.2023.720p.HDTV.X264-DIMENSION", "Movie Title"},
+		{"test-hyphen123.org.au - Movie.Title.2023.720p.HDTV.X264-DIMENSION", "Movie Title"},
+		{"[www.test123.de] - Mad Movie Title 2023 [Bluray720p]", "Mad Movie Title"},
+		{"www.test-hyphen.de - Mad Movie Title 2023 [Bluray1080p]", "Mad Movie Title"},
+		{"www.test123.co.za - The Movie Title Bros. (2023)", "The Movie Title Bros."},
+		{"[www.test-hyphen.ca] - Movie Title (2023)", "Movie Title"},
+		{"test123.ca - Movie Time 2023 720p HDTV x264 CRON", "Movie Time"},
+		{"[www.test-hyphen123.co.za] - Movie Title 2023", "Movie Title"},
+		{"(movieawake.com) Movie Title 2023 [720p] [English Subbed]", "Movie Title"},
+	}, assertCleanParsedTitle)
+}
+
+func TestNotParseUrlInGroup(t *testing.T) {
+	runFixtureValues(t, "UrlFixture.should_not_parse_url_in_group", []fixtureValue[string]{
+		{"Movie.2023.English.HDTV.XviD-LOL[www.abb.com]", "LOL"},
+		{"Movie Title 2023 English HDTV XviD LOL[www.academy.org]", ""},
+		{"Movie Title Now 2023 DVDRip XviD RUNNER[www.aetna.net]", ""},
+		{"Movie.Title.2023.DVDRip.XviD-RUNNER[www.alfaromeo.io]", "RUNNER"},
+		{"Movie.Title.2023.English.HDTV.XviD-LOL[www.abbott.gov]", "LOL"},
+		{"Movie Title 2023 English HDTV XviD LOL[www.actor.org]", ""},
+		{"Movie Title Future 2023 DVDRip XviD RUNNER[www.allstate.net]", ""},
+	}, assertReleaseGroup)
+}
