@@ -29,3 +29,9 @@ func TestLibraryEpisodeNames(t *testing.T) {
 		})
 	}
 }
+
+func TestRejectsVersionDotNetCannotConvert(t *testing.T) {
+	if _, ok := ParseTitle(rx.NewSession(), "Show.S01E01.1v\u0663.720p.HDTV-GRP.mkv"); ok {
+		t.Fatal("parsed a version Sonarr's Convert.ToInt32 throws on")
+	}
+}

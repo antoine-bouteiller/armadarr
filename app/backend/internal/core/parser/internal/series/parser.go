@@ -35,12 +35,18 @@ func ParseTitle(s *rx.Session, title string) (Info, bool) {
 		replace.TryReplace(s, &release)
 	}
 	simple := stripTitleWrappers(s, simpleTitleRegex.Replace(s, release))
+	invalidRevision := false
 	simple = s.ReplaceFunc(cleanQualityBracketsRegex, simple, func(m regexp2.Match) string {
-		if parseQualityName(s, m.String()).Quality != qualityUnknown {
+		q := parseQualityName(s, m.String())
+		invalidRevision = invalidRevision || q.invalidRevision
+		if q.Quality != qualityUnknown {
 			return ""
 		}
 		return m.String()
 	})
+	if invalidRevision {
+		return Info{}, false
+	}
 	if m := s.Match(sixDigitAirDateRegex, simple); m != nil {
 		month, day := rx.Group(m, "airmonth"), rx.Group(m, "airday")
 		if month != "00" || day != "00" {
@@ -68,6 +74,9 @@ func ParseTitle(s *rx.Session, title string) (Info, bool) {
 			}
 			result.Languages = parseLanguages(s, result.ReleaseTokens)
 			result.Quality = parseQuality(s, title)
+			if result.Quality.invalidRevision {
+				return Info{}, false
+			}
 			result.ReleaseGroup = parseReleaseGroup(s, release)
 			if subgroup := rx.Group(matches[0], "subgroup"); strings.TrimSpace(subgroup) != "" {
 				result.ReleaseGroup = subgroup
@@ -150,11 +159,15 @@ func parseSeasonTitle(s *rx.Session, title string) (Info, bool) {
 	if seasonTitle == "" || strings.ContainsAny(seasonTitle, "[](){}") {
 		return Info{}, false
 	}
+	quality := parseQuality(s, title)
+	if quality.invalidRevision {
+		return Info{}, false
+	}
 	return Info{
 		ReleaseTitle: release, SeriesTitle: seasonTitle,
 		SeriesTitleInfo: seriesTitleInfo{Title: seasonTitle, TitleWithoutYear: seasonTitle},
 		FullSeason:      true, IsSeasonTitle: true,
-		Languages: parseLanguages(s, release), Quality: parseQuality(s, title), ReleaseGroup: parseReleaseGroup(s, release),
+		Languages: parseLanguages(s, release), Quality: quality, ReleaseGroup: parseReleaseGroup(s, release),
 	}, true
 }
 

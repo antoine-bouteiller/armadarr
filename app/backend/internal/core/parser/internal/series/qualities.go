@@ -39,6 +39,8 @@ type QualityModel struct {
 	sourceDetection     int
 	resolutionDetection int
 	revisionDetection   int
+	// Sonarr throws, and so fails the parse, on a version Convert.ToInt32 rejects.
+	invalidRevision bool
 }
 
 var (

@@ -13,7 +13,7 @@ func parseQuality(s *rx.Session, name string) QualityModel {
 		return QualityModel{Quality: qualityUnknown, Revision: Revision{Version: 1}}
 	}
 	result := parseQualityName(s, name)
-	if result.Quality == qualityUnknown && !strings.ContainsRune(name, 0) {
+	if !result.invalidRevision && result.Quality == qualityUnknown && !strings.ContainsRune(name, 0) {
 		result.Quality = qualityForExtension(path.Ext(name))
 		result.sourceDetection = detectionExtension
 		result.resolutionDetection = detectionExtension
@@ -24,6 +24,9 @@ func parseQuality(s *rx.Session, name string) QualityModel {
 func parseQualityName(s *rx.Session, name string) QualityModel {
 	normalized := strings.TrimSpace(strings.ReplaceAll(name, "_", " "))
 	result := parseQualityModifiers(s, name, normalized)
+	if result.invalidRevision {
+		return result
+	}
 	if s.IsMatch(rawHDRegex, normalized) {
 		result.sourceDetection = detectionName
 		result.resolutionDetection = detectionName
@@ -322,7 +325,12 @@ func parseQualityModifiers(s *rx.Session, name, normalized string) QualityModel 
 	match := s.Match(versionRegex, normalized)
 	version := 1
 	if match != nil {
-		version, _ = parseInt(rx.Group(match, "version"))
+		var ok bool
+		version, ok = parseInt(rx.Group(match, "version"))
+		if !ok {
+			result.invalidRevision = true
+			return result
+		}
 		result.Revision.Version = version
 		result.revisionDetection = detectionName
 	}

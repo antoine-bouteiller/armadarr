@@ -77,6 +77,33 @@ func TestMatchesAndGroups(t *testing.T) {
 	}
 }
 
+func TestReplaceExpandsDotNetTokens(t *testing.T) {
+	re := MustCompile(`(?<w>[a-z]+)(?<d>\d)?`, regexp2.None)
+	tests := []struct{ repl, want string }{
+		{"${w}-", "ab-c-"},
+		{"$1$2.", "ab1.c."},
+		{"$12", "$12$12"},
+		{"$$&", "$&$&"},
+		{"[$&]", "[ab1][c]"},
+		{"${nope}$x", "${nope}$x${nope}$x"},
+		{"$", "$$"},
+	}
+	for _, tt := range tests {
+		if got := NewSession().Replace(re, "ab1c", tt.repl); got != tt.want {
+			t.Errorf("Replace(%q) = %q, want %q", tt.repl, got, tt.want)
+		}
+		if engine, err := re.Replace("ab1c", tt.repl, -1, -1); err != nil || engine != tt.want {
+			t.Errorf("regexp2 Replace(%q) = %q, %v; the expectation is not .NET's", tt.repl, engine, err)
+		}
+	}
+}
+
+func TestReplaceKeepsNonASCIIAroundMatches(t *testing.T) {
+	if got := NewSession().Replace(MustCompile(`é+`, regexp2.None), "aéébéc", "_"); got != "a_b_c" {
+		t.Fatalf("got %q", got)
+	}
+}
+
 func TestReplacerUsesDotNetReplacementSyntax(t *testing.T) {
 	s := NewSession()
 	r := Replacer{Re: MustCompile(`(?<w>\w+)\.`, regexp2.None), With: "${w} "}

@@ -3,6 +3,10 @@
 package rx
 
 import (
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/dlclark/regexp2/v2"
@@ -47,9 +51,9 @@ func MustCompile(pattern string, opts regexp2.RegexOptions) *regexp2.Regexp {
 type Session struct {
 	deadline time.Time
 	spent    bool
-	// TimedOut lists the source of every pattern whose match failed, then Budget once the budget
-	// is spent. A failure is a timeout or regexp2's backtracking stack limit: both mean the input
-	// drove the pattern pathological.
+	// TimedOut lists, once each, the source of every pattern whose match failed, then Budget once
+	// the budget is spent. A failure is a timeout or regexp2's backtracking stack limit: both mean
+	// the input drove the pattern pathological.
 	TimedOut []string
 }
 
@@ -57,6 +61,10 @@ type Session struct {
 func NewSession() *Session {
 	return &Session{deadline: time.Now().Add(ParseBudget)}
 }
+
+// regexp2 reads deadlines from a clock goroutine that falls behind when every CPU is busy, so a
+// match can report a timeout microseconds after it starts. Such a match is run again.
+const earlyTimeoutRetries = 3
 
 func (s *Session) allow() bool {
 	if s.spent {
@@ -70,18 +78,31 @@ func (s *Session) allow() bool {
 	return true
 }
 
-func (s *Session) fail(re *regexp2.Regexp) {
-	s.TimedOut = append(s.TimedOut, re.String())
+// run runs one match under the budget, and reports whether it completed.
+func (s *Session) run(re *regexp2.Regexp, match func() error) bool {
+	for attempt := 0; ; attempt++ {
+		if !s.allow() {
+			return false
+		}
+		start := time.Now()
+		err := match()
+		if err == nil {
+			return true
+		}
+		if errors.Is(err, regexp2.ErrMatchTimeout) && time.Since(start) < MatchTimeout && attempt < earlyTimeoutRetries {
+			continue
+		}
+		if !slices.Contains(s.TimedOut, re.String()) {
+			s.TimedOut = append(s.TimedOut, re.String())
+		}
+		return false
+	}
 }
 
 // Match returns the first match of re in input, or nil.
 func (s *Session) Match(re *regexp2.Regexp, input string) *regexp2.Match {
-	if !s.allow() {
-		return nil
-	}
-	m, err := re.FindStringMatch(input)
-	if err != nil {
-		s.fail(re)
+	var m *regexp2.Match
+	if !s.run(re, func() (err error) { m, err = re.FindStringMatch(input); return err }) {
 		return nil
 	}
 	return m
@@ -89,59 +110,112 @@ func (s *Session) Match(re *regexp2.Regexp, input string) *regexp2.Match {
 
 // IsMatch reports whether re matches input.
 func (s *Session) IsMatch(re *regexp2.Regexp, input string) bool {
-	if !s.allow() {
-		return false
-	}
-	ok, err := re.MatchString(input)
-	if err != nil {
-		s.fail(re)
-		return false
-	}
-	return ok
+	var ok bool
+	return s.run(re, func() (err error) { ok, err = re.MatchString(input); return err }) && ok
 }
 
-// Matches returns every match of re in input, or nil when any of them fails.
+// Matches returns every match of re in input, or nil when any of them fails. The budget is checked
+// before each match, since a long input can hold many.
 func (s *Session) Matches(re *regexp2.Regexp, input string) []*regexp2.Match {
-	if !s.allow() {
-		return nil
-	}
+	m := s.Match(re, input)
 	var all []*regexp2.Match
-	m, err := re.FindStringMatch(input)
-	for ; m != nil && err == nil; m, err = re.FindNextMatch(m) {
+	for m != nil {
 		all = append(all, m)
-	}
-	if err != nil {
-		s.fail(re)
-		return nil
+		prev := m
+		if !s.run(re, func() (err error) { m, err = re.FindNextMatch(prev); return err }) {
+			return nil
+		}
 	}
 	return all
 }
 
 // Replace replaces every match of re in input with the .NET replacement pattern repl. It returns
-// input unchanged when the match fails.
+// input unchanged when a match fails.
 func (s *Session) Replace(re *regexp2.Regexp, input, repl string) string {
-	if !s.allow() {
-		return input
-	}
-	out, err := re.Replace(input, repl, -1, -1)
-	if err != nil {
-		s.fail(re)
-		return input
-	}
-	return out
+	return s.ReplaceFunc(re, input, func(m regexp2.Match) string { return expand(&m, repl) })
 }
 
 // ReplaceFunc is Replace with a function computing each replacement.
 func (s *Session) ReplaceFunc(re *regexp2.Regexp, input string, eval regexp2.MatchEvaluator) string {
-	if !s.allow() {
+	ms := s.Matches(re, input)
+	if len(ms) == 0 {
 		return input
 	}
-	out, err := re.ReplaceFunc(input, eval, -1, -1)
-	if err != nil {
-		s.fail(re)
-		return input
+	runes := []rune(input)
+	var b strings.Builder
+	prev := 0
+	for _, m := range ms {
+		b.WriteString(string(runes[prev:m.RuneIndex]))
+		b.WriteString(eval(*m))
+		prev = m.RuneIndex + m.RuneLength
 	}
-	return out
+	b.WriteString(string(runes[prev:]))
+	return b.String()
+}
+
+// expand substitutes the .NET replacement tokens the ported patterns use: $$, $&, $N and ${name}.
+// A token naming no group stays literal, as in .NET.
+func expand(m *regexp2.Match, repl string) string {
+	if !strings.Contains(repl, "$") {
+		return repl
+	}
+	var b strings.Builder
+	for i := 0; i < len(repl); i++ {
+		if repl[i] != '$' || i+1 == len(repl) {
+			b.WriteByte(repl[i])
+			continue
+		}
+		rest := repl[i+1:]
+		switch {
+		case rest[0] == '$':
+			b.WriteByte('$')
+			i++
+		case rest[0] == '&':
+			b.WriteString(m.String())
+			i++
+		case rest[0] == '{':
+			end := strings.IndexByte(rest, '}')
+			if end < 0 {
+				b.WriteByte('$')
+				continue
+			}
+			g := m.GroupByName(rest[1:end])
+			if g == nil {
+				if n, err := strconv.Atoi(rest[1:end]); err == nil {
+					g = m.GroupByNumber(n)
+				}
+			}
+			if g == nil {
+				b.WriteByte('$')
+				continue
+			}
+			b.WriteString(groupValue(g))
+			i += end + 1
+		case rest[0] >= '0' && rest[0] <= '9':
+			digits := len(rest) - len(strings.TrimLeft(rest, "0123456789"))
+			n, err := strconv.Atoi(rest[:digits])
+			g := (*regexp2.Group)(nil)
+			if err == nil {
+				g = m.GroupByNumber(n)
+			}
+			if g == nil {
+				b.WriteByte('$')
+				continue
+			}
+			b.WriteString(groupValue(g))
+			i += digits
+		default:
+			b.WriteByte('$')
+		}
+	}
+	return b.String()
+}
+
+func groupValue(g *regexp2.Group) string {
+	if len(g.Captures) == 0 {
+		return ""
+	}
+	return g.String()
 }
 
 // Replacer is a pattern with its replacement, as Sonarr's and Radarr's RegexReplace.

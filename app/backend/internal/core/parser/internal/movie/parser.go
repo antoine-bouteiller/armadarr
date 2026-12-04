@@ -56,12 +56,18 @@ func parseMovieTitle(s *rx.Session, title string, isDir bool) (Info, bool) {
 	simpleTitle = websitePrefixRegex.Replace(s, simpleTitle)
 	simpleTitle = websitePostfixRegex.Replace(s, simpleTitle)
 	simpleTitle = cleanTorrentSuffixRegex.Replace(s, simpleTitle)
+	invalidRevision := false
 	simpleTitle = s.ReplaceFunc(cleanQualityBracketsRegex, simpleTitle, func(m regexp2.Match) string {
-		if parseQualityName(s, m.String()).Quality.ID != qualityUnknown.ID {
+		q := parseQualityName(s, m.String())
+		invalidRevision = invalidRevision || q.invalidRevision
+		if q.Quality.ID != qualityUnknown.ID {
 			return ""
 		}
 		return m.String()
 	})
+	if invalidRevision {
+		return Info{}, false
+	}
 
 	m := matchMovie(s, simpleTitle, reportMovieTitleRegex)
 	if m == nil && isDir {
