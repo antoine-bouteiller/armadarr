@@ -7,7 +7,6 @@
   import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
   import AppShell from '@/components/app-shell/app-shell.svelte'
-  import { CheckResponseSchema, HealthService, Status } from '@/gen/armadarr/v1/health_pb'
   import { IssueSchema } from '@/gen/armadarr/v1/issues_pb'
   import { Surface } from '@/gen/armadarr/v1/session_pb'
   import { TaskSchema, TaskService, TaskState } from '@/gen/armadarr/v1/tasks_pb'
@@ -141,13 +140,6 @@
   const narrow = stubTasks(jobs)
   const screen = stubTasks(jobs)
   const screenNarrow = stubTasks(jobs)
-
-  const health = createClient(
-    HealthService,
-    createRouterTransport(({ service }) => {
-      service(HealthService, { check: () => create(CheckResponseSchema, { status: Status.OK }) })
-    })
-  )
 
   const area = '/settings/tasks'
   const onArea = { layout: 'fullscreen', sveltekit_experimental: { state: { page: { url: new URL(area, location.origin) } } } }
@@ -388,7 +380,7 @@
     await canvas.findByText('TRaSH guide sync')
   }}
 >
-  <AppShell currentPath={area} {health} surface={Surface.PRIVATE}>
+  <AppShell currentPath={area} surface={Surface.PRIVATE}>
     <SettingsLayout><Tasks client={screen.client} /></SettingsLayout>
   </AppShell>
 </Story>
@@ -408,7 +400,7 @@
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
   }}
 >
-  <AppShell currentPath={area} {health} surface={Surface.PRIVATE}>
+  <AppShell currentPath={area} surface={Surface.PRIVATE}>
     <SettingsLayout><Tasks client={screenNarrow.client} /></SettingsLayout>
   </AppShell>
 </Story>

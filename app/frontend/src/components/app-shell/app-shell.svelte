@@ -1,15 +1,12 @@
 <script lang="ts">
-  import type { Client } from '@connectrpc/connect'
   import type { Snippet } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
 
   import { isVisibleOn } from '@/components/navigation/surface-routes'
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
-  import type { HealthService } from '@/gen/armadarr/v1/health_pb'
   import type { Surface } from '@/gen/armadarr/v1/session_pb'
 
   import NotFound from './not-found.svelte'
-  import ServerStatus from './server-status.svelte'
   import Sidebar from './sidebar.svelte'
   import TabBar from './tab-bar.svelte'
   import ThemeSwitcher from './theme-switcher.svelte'
@@ -18,14 +15,12 @@
   interface Props {
     children: Snippet
     currentPath: string
-    health: Client<typeof HealthService>
     surface: Surface
   }
 
-  const { children, currentPath, health, surface }: Props = $props()
+  const { children, currentPath, surface }: Props = $props()
 
   const visible = $derived(isVisibleOn(surface, currentPath))
-  const check = $derived(health.check({}))
   const narrow = new MediaQuery('(max-width: 860px)')
 </script>
 
@@ -37,7 +32,6 @@
   <Sidebar {currentPath} {surface}>
     {#snippet footer()}
       <ThemeSwitcher />
-      <ServerStatus {check} />
     {/snippet}
   </Sidebar>
   <div class="main">
@@ -50,7 +44,7 @@
       {/if}
     </main>
   </div>
-  {#if narrow.current}<TabBar {check} {currentPath} {surface} />{/if}
+  {#if narrow.current}<TabBar {currentPath} {surface} />{/if}
 </div>
 <Toaster />
 

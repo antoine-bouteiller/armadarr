@@ -1,40 +1,24 @@
 <script module lang="ts">
-  import { create } from '@bufbuild/protobuf'
-  import { ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
   import { desktop, phone, widthOf } from '@storybook-helpers/viewports'
   import { defineMeta } from '@storybook/addon-svelte-csf'
   import { expect, userEvent, waitFor, within } from 'storybook/test'
 
-  import { CheckResponseSchema, HealthService, Status } from '@/gen/armadarr/v1/health_pb'
   import { Surface } from '@/gen/armadarr/v1/session_pb'
   import { setTheme } from '@/lib/client/theme.svelte'
 
   import AppShell from './app-shell.svelte'
 
   const { Story } = defineMeta({ parameters: { layout: 'fullscreen' }, title: 'App Shell/App Shell' })
-
-  const healthAnswering = (check: () => ReturnType<typeof create<typeof CheckResponseSchema>>) =>
-    createClient(
-      HealthService,
-      createRouterTransport(({ service }) => {
-        service(HealthService, { check })
-      })
-    )
-
-  const reachable = healthAnswering(() => create(CheckResponseSchema, { status: Status.OK }))
-  const unreachable = healthAnswering(() => {
-    throw new ConnectError('down')
-  })
 </script>
 
 <Story name="Overview" asChild>
-  <AppShell currentPath="/downloads" health={reachable} surface={Surface.PRIVATE}>
+  <AppShell currentPath="/downloads" surface={Surface.PRIVATE}>
     <h1>Downloads</h1>
   </AppShell>
 </Story>
 
 <Story name="Public surface" asChild>
-  <AppShell currentPath="/requests" health={reachable} surface={Surface.PUBLIC}>
+  <AppShell currentPath="/requests" surface={Surface.PUBLIC}>
     <h1>Requests</h1>
   </AppShell>
 </Story>
@@ -48,7 +32,6 @@
     const canvas = within(canvasElement)
     const sidebar = within(await canvas.findByRole('complementary'))
     await expect(window.innerWidth).toBe(widthOf('desktop'))
-    await waitFor(() => expect(sidebar.getByRole('status')).toHaveTextContent('Server connected'))
     await expect(sidebar.getByRole('link', { name: 'Downloads' })).toHaveAttribute('aria-current', 'page')
     await expect(sidebar.getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current')
     await expect(canvas.queryByRole('button', { name: 'More' })).toBeNull()
@@ -67,7 +50,7 @@
     }
   }}
 >
-  <AppShell currentPath="/downloads" health={reachable} surface={Surface.PRIVATE}>
+  <AppShell currentPath="/downloads" surface={Surface.PRIVATE}>
     <h1>Downloads</h1>
   </AppShell>
 </Story>
@@ -102,7 +85,6 @@
       'Issues',
       'Settings',
     ])
-    await waitFor(() => expect(dialog.getByRole('status')).toHaveTextContent('Server connected'))
     try {
       await userEvent.click(within(dialog.getByRole('group', { name: 'Theme' })).getByRole('button', { name: 'Dark' }))
       await expect(document.documentElement).toHaveAttribute('data-theme', 'dark')
@@ -115,21 +97,7 @@
     }
   }}
 >
-  <AppShell currentPath="/downloads" health={reachable} surface={Surface.PRIVATE}>
+  <AppShell currentPath="/downloads" surface={Surface.PRIVATE}>
     <h1>Downloads</h1>
-  </AppShell>
-</Story>
-
-<Story
-  name="Server unreachable"
-  asChild
-  tags={['!dev']}
-  globals={desktop}
-  play={async ({ canvasElement }) => {
-    await waitFor(() => expect(within(canvasElement).getByRole('status')).toHaveTextContent('Server unreachable'))
-  }}
->
-  <AppShell currentPath="/" health={unreachable} surface={Surface.PRIVATE}>
-    <h1>Today</h1>
   </AppShell>
 </Story>

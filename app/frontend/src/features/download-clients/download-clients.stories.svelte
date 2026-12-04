@@ -16,7 +16,6 @@
     QbittorrentSettingsSchema,
   } from '@/gen/armadarr/v1/download_clients_pb'
   import type { ClientQueue, DownloadClient, UpdateClientRequest, WatchQueueResponseSchema } from '@/gen/armadarr/v1/download_clients_pb'
-  import { CheckResponseSchema, HealthService, Status } from '@/gen/armadarr/v1/health_pb'
   import { IssueSchema, IssueService } from '@/gen/armadarr/v1/issues_pb'
   import type { Issue } from '@/gen/armadarr/v1/issues_pb'
   import { Surface } from '@/gen/armadarr/v1/session_pb'
@@ -252,13 +251,6 @@
   const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 100))
 
   const closed = (canvas: ReturnType<typeof within>) => waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
-
-  const health = createClient(
-    HealthService,
-    createRouterTransport(({ service }) => {
-      service(HealthService, { check: () => create(CheckResponseSchema, { status: Status.OK }) })
-    })
-  )
 
   const screenOverview = seeded()
   const screenWide = seeded()
@@ -682,7 +674,7 @@
 </Story>
 
 <Story name="Screen overview" asChild parameters={onArea} beforeEach={() => screenOverview.reset()}>
-  <AppShell currentPath={area} {health} surface={Surface.PRIVATE}>
+  <AppShell currentPath={area} surface={Surface.PRIVATE}>
     <SettingsLayout
       ><DownloadClientsPanel clients={screenOverview.clients} issues={screenOverview.issues} queue={screenOverview.queue} /></SettingsLayout
     >
@@ -729,7 +721,7 @@
     await expect(nasRow.getByText('Disabled')).toBeVisible()
   }}
 >
-  <AppShell currentPath={area} {health} surface={Surface.PRIVATE}>
+  <AppShell currentPath={area} surface={Surface.PRIVATE}>
     <SettingsLayout><DownloadClientsPanel clients={screenWide.clients} issues={screenWide.issues} queue={screenWide.queue} /></SettingsLayout>
   </AppShell>
 </Story>
@@ -761,7 +753,7 @@
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
   }}
 >
-  <AppShell currentPath={area} {health} surface={Surface.PRIVATE}>
+  <AppShell currentPath={area} surface={Surface.PRIVATE}>
     <SettingsLayout><DownloadClientsPanel clients={screenNarrow.clients} issues={screenNarrow.issues} queue={screenNarrow.queue} /></SettingsLayout>
   </AppShell>
 </Story>
@@ -781,7 +773,7 @@
     await openedDialog(canvas, 'Add download client')
   }}
 >
-  <AppShell currentPath={area} {health} surface={Surface.PRIVATE}>
+  <AppShell currentPath={area} surface={Surface.PRIVATE}>
     <SettingsLayout><DownloadClientsPanel clients={screenEmpty.clients} issues={screenEmpty.issues} queue={screenEmpty.queue} /></SettingsLayout>
   </AppShell>
 </Story>
@@ -801,7 +793,7 @@
     await expect(screenHidden.listClients).not.toHaveBeenCalled()
   }}
 >
-  <AppShell currentPath="/settings" {health} surface={Surface.PUBLIC}>
+  <AppShell currentPath="/settings" surface={Surface.PUBLIC}>
     <SettingsLayout><DownloadClientsPanel clients={screenHidden.clients} issues={screenHidden.issues} queue={screenHidden.queue} /></SettingsLayout>
   </AppShell>
 </Story>

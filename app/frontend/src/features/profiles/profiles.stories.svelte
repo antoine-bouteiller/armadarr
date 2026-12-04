@@ -1,6 +1,5 @@
 <script module lang="ts">
-  import { create } from '@bufbuild/protobuf'
-  import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
+  import { Code, ConnectError } from '@connectrpc/connect'
   import { at, guideFailure, guideFixture, hour, stubProfiles, syncedProfile, task } from '@storybook-helpers/profiles-stub'
   import type { Seed, SettingsInit } from '@storybook-helpers/profiles-stub'
   import { desktop, phone, widthOf } from '@storybook-helpers/viewports'
@@ -8,7 +7,6 @@
   import { expect, userEvent, waitFor, within } from 'storybook/test'
 
   import AppShell from '@/components/app-shell/app-shell.svelte'
-  import { CheckResponseSchema, HealthService, Status } from '@/gen/armadarr/v1/health_pb'
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import { Surface } from '@/gen/armadarr/v1/session_pb'
   import SettingsLayout from '@/routes/settings/+layout.svelte'
@@ -95,13 +93,6 @@
     profiles: { movie: [streamingProfile] },
     settings: { movie: { customFormatGroups: {}, qualityProfiles: [{ trashId: 'movie-sqp1' }, { trashId: 'movie-hd' }] } },
   })
-
-  const health = createClient(
-    HealthService,
-    createRouterTransport(({ service }) => {
-      service(HealthService, { check: () => create(CheckResponseSchema, { status: Status.OK }) })
-    })
-  )
   const screenWide = stubProfiles(usedSeed)
   const screenNarrow = stubProfiles({
     ...usedSeed,
@@ -621,7 +612,7 @@
 </Story>
 
 <Story name="Screen overview" asChild parameters={onArea} beforeEach={() => overview.reset()}>
-  <AppShell currentPath={area} {health} surface={Surface.PRIVATE}>
+  <AppShell currentPath={area} surface={Surface.PRIVATE}>
     <SettingsLayout><Profiles profiles={overview.profiles} sync={overview.sync} /></SettingsLayout>
   </AppShell>
 </Story>
@@ -641,7 +632,7 @@
     await expect(await canvas.findByRole('region', { name: 'Quality profiles' })).toBeVisible()
   }}
 >
-  <AppShell currentPath={area} {health} surface={Surface.PRIVATE}>
+  <AppShell currentPath={area} surface={Surface.PRIVATE}>
     <SettingsLayout><Profiles profiles={screenWide.profiles} sync={screenWide.sync} /></SettingsLayout>
   </AppShell>
 </Story>
@@ -670,7 +661,7 @@
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
   }}
 >
-  <AppShell currentPath={area} {health} surface={Surface.PRIVATE}>
+  <AppShell currentPath={area} surface={Surface.PRIVATE}>
     <SettingsLayout><Profiles profiles={screenNarrow.profiles} sync={screenNarrow.sync} /></SettingsLayout>
   </AppShell>
 </Story>

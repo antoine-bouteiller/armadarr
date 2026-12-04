@@ -3,19 +3,16 @@
   import { tabBarItems } from '@/components/navigation/surface-routes'
   import Menu from '@/components/ui/data-display/icons/menu.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
-  import type { CheckResponse } from '@/gen/armadarr/v1/health_pb'
   import type { Surface } from '@/gen/armadarr/v1/session_pb'
 
-  import ServerStatus from './server-status.svelte'
   import ThemeSwitcher from './theme-switcher.svelte'
 
   interface Props {
-    check: Promise<CheckResponse>
     currentPath: string
     surface: Surface
   }
 
-  const { check, currentPath, surface }: Props = $props()
+  const { currentPath, surface }: Props = $props()
 
   const { more: moreItems, tabs } = $derived(tabBarItems(surface))
   const moreCurrent = $derived(moreItems.some((item) => isCurrentPath(currentPath, item.href)))
@@ -56,7 +53,6 @@
   {/if}
   <div class="more-footer">
     <ThemeSwitcher iconOnly={false} />
-    <ServerStatus {check} />
   </div>
 </Dialog>
 
