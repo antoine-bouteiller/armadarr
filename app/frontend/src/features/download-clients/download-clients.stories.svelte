@@ -222,7 +222,18 @@
   const removal = seeded()
   const removalFailure = seeded()
   const connecting = stubDownloads({ clients: [] })
-  const narrow = seeded()
+  const remote = downloadClientFixture({
+    hasPassword: true,
+    id: 'remote',
+    name: 'Remote',
+    url: 'https://qbittorrent.seedbox.example.org:8080',
+    username: 'admin',
+  })
+  const narrow = stubDownloads({
+    clients: [seedbox, nas, remote],
+    issues: [seedboxIssue],
+    queues: [queueFixture('seedbox', ConnectionStatus.UNREACHABLE, queueError)],
+  })
   const lateFailure = seeded()
   const lateSuccess = seeded()
   const lateDelete = seeded()
@@ -279,7 +290,8 @@
       return row
     })
     await expect(seedboxRow.getByText('qBittorrent')).toBeVisible()
-    await expect(seedboxRow.getByText('http://10.0.0.12:8080 · admin · password stored')).toBeVisible()
+    await expect(seedboxRow.getByText('http://10.0.0.12:8080')).toBeVisible()
+    await expect(seedboxRow.getByText('admin · password stored')).toBeVisible()
     await expect(await seedboxRow.findByText(credentialsLost)).toBeVisible()
     await expect(seedboxRow.queryByText(queueError)).toBeNull()
     await expect(seedboxRow.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#credential-issue')
@@ -288,7 +300,8 @@
     await expect(rowOf(canvas, 'NAS').queryByText(credentialsLost)).toBeNull()
     const local = rowOf(canvas, 'Localhost')
     await expect(local.getByText('Connected')).toBeVisible()
-    await expect(local.getByText('http://localhost:8080 · no login')).toBeVisible()
+    await expect(local.getByText('http://localhost:8080')).toBeVisible()
+    await expect(local.getByText('no login')).toBeVisible()
 
     const identity = seedboxRow.getByText('Seedbox').getBoundingClientRect()
     const status = seedboxRow.getByText('Unreachable').getBoundingClientRect()
@@ -321,6 +334,9 @@
     await expect(edit.top).toBeLessThan(status.top)
     await expect(edit.right).toBeLessThanOrEqual(window.innerWidth)
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
+    const remoteRow = rowOf(canvas, 'Remote')
+    const urlText = remoteRow.getByText('https://qbittorrent.seedbox.example.org:8080')
+    await expect(urlText.getBoundingClientRect().height).toBeLessThan(1.5 * parseFloat(getComputedStyle(urlText).lineHeight))
   }}
 >
   <DownloadClientsPanel clients={narrow.clients} issues={narrow.issues} queue={narrow.queue} />

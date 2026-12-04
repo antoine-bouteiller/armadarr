@@ -31,7 +31,7 @@
     <p class="name">
       <b>{client.name}</b>{#if settings}<Tag>qBittorrent</Tag>{/if}
     </p>
-    {#if settings}<p class="detail">{settings.url} · {login}</p>{/if}
+    {#if settings}<p class="detail"><span class="url" title={settings.url}>{settings.url}</span><span class="login">{login}</span></p>{/if}
     {#if issue}<IssueDisplay {issue} here="/settings/download-clients" />{/if}
   </div>
   <span class="state"><Status label={state.label} tone={state.tone} /></span>
@@ -94,10 +94,29 @@
   }
 
   .detail {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--s-2);
     margin-top: 2px;
-    overflow-wrap: anywhere;
     color: var(--text-muted);
+  }
+
+  .url {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
     font-family: var(--font-mono);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .login {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .login::before {
+    content: '· ';
   }
 
   /* The list is the size container: the status drops under the name when it gets narrow. */
@@ -115,6 +134,14 @@
     .action {
       grid-column: 3;
       grid-row: 1;
+    }
+
+    .detail {
+      flex-direction: column;
+    }
+
+    .login::before {
+      content: none;
     }
   }
 </style>
