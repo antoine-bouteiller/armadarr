@@ -78,9 +78,9 @@ func run(ctx context.Context, getenv func(string) string) error {
 	}
 	store := downloadclients.NewStore(pool, cipher)
 	drivers := []downloadclients.Driver{qbittorrent.Driver{}}
-	queue := downloadclients.NewQueue(store, drivers)
-	downloadsService := downloads.New(store, queue, drivers)
 	taskStore := tasks.NewStore(pool)
+	queue := downloadclients.NewQueue(store, drivers, taskStore.Reporter("downloads.poller"))
+	downloadsService := downloads.New(store, queue, drivers)
 	manager := tasks.NewManager(taskStore)
 	services := []server.Service{
 		server.HealthService(), server.SessionService(), downloadsService.Register,

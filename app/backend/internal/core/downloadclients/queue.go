@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"sync"
@@ -11,15 +12,20 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/task"
 )
 
-const pollInterval = 2 * time.Second
+const (
+	pollInterval     = 2 * time.Second
+	unreachablePolls = 2
+)
 
 // Queue keeps a live view of enabled download clients. Its lifetime is owned by Run.
 type Queue struct {
 	store   *Store
 	drivers map[Kind]Driver
+	issues  *tasks.Reporter
 	ready   chan struct{}
 
 	// Serialize lifecycle changes separately: Group.Start and Group.Stop can wait
@@ -38,16 +44,19 @@ type clientPoller struct {
 	session Session
 	state   ClientState
 	items   map[string]Item
+
+	// Only the poll task touches this count until the group has stopped it.
+	failures int
 }
 
 // NewQueue builds a queue over the store and registered drivers.
-func NewQueue(store *Store, drivers []Driver) *Queue {
+func NewQueue(store *Store, drivers []Driver, issues *tasks.Reporter) *Queue {
 	byKind := make(map[Kind]Driver, len(drivers))
 	for _, driver := range drivers {
 		byKind[driver.Kind()] = driver
 	}
 	return &Queue{
-		store: store, drivers: byKind, ready: make(chan struct{}),
+		store: store, drivers: byKind, issues: issues, ready: make(chan struct{}),
 		clients: make(map[uuid.UUID]*clientPoller), subscribers: make(map[chan Event]func() bool),
 	}
 }
@@ -111,6 +120,13 @@ func (q *Queue) Start(client Client) {
 func (q *Queue) start(client Client) {
 	session, err := q.openSession(client)
 	q.group.Stop(client.ID)
+	if q.ctx.Err() == nil {
+		if err != nil {
+			q.reportFailure(q.ctx, client, "client_misconfigured", err)
+		} else {
+			q.reconcileIssues(q.ctx, client.ID, nil)
+		}
+	}
 
 	q.mu.Lock()
 	if q.ctx.Err() != nil {
@@ -130,13 +146,14 @@ func (q *Queue) start(client Client) {
 		state.SessionID = uuid.New()
 	}
 	poller.session = session
+	poller.failures = 0
 	q.setState(client.ID, poller, state)
 	q.mu.Unlock()
 
 	if session != nil {
 		q.group.Start(client.ID, task.Task{
 			Name: "download client " + client.ID.String(), Every: pollInterval, Backoff: pollBackoff,
-			Run: func(ctx context.Context) error { return q.poll(ctx, client.ID, poller, session) },
+			Run: func(ctx context.Context) error { return q.poll(ctx, client, poller, session) },
 		})
 	}
 }
@@ -162,6 +179,7 @@ func (q *Queue) Stop(id uuid.UUID) {
 	defer q.lifecycle.Unlock()
 	if q.group != nil {
 		q.group.Stop(id)
+		q.reconcileIssues(q.ctx, id, nil)
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -179,8 +197,22 @@ func pollBackoff(failures int) time.Duration {
 	return pollInterval << (failures - 1)
 }
 
-func (q *Queue) poll(ctx context.Context, id uuid.UUID, poller *clientPoller, session Session) error {
+func (q *Queue) poll(ctx context.Context, client Client, poller *clientPoller, session Session) error {
 	items, err := session.Poll(ctx)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	id := client.ID
+	if err != nil {
+		poller.failures++
+		if poller.failures >= unreachablePolls {
+			q.reportFailure(ctx, client, "client_unreachable", err)
+		}
+	} else {
+		poller.failures = 0
+		q.reconcileIssues(ctx, id, nil)
+	}
+
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if ctx.Err() != nil {
@@ -195,6 +227,21 @@ func (q *Queue) poll(ctx context.Context, id uuid.UUID, poller *clientPoller, se
 	q.updateItems(id, poller, items)
 	q.setState(id, poller, ClientState{Status: Connected, SessionID: sessionID})
 	return nil
+}
+
+func (q *Queue) reportFailure(ctx context.Context, client Client, reason tasks.IssueReason, err error) {
+	q.reconcileIssues(ctx, client.ID, []tasks.Issue{{
+		Subject: client.ID.String(), Reason: reason, Message: client.Name + ": " + err.Error(),
+	}})
+}
+
+func (q *Queue) reconcileIssues(ctx context.Context, id uuid.UUID, issues []tasks.Issue) {
+	if q.issues == nil {
+		return
+	}
+	if err := q.issues.Reconcile(ctx, id.String(), issues); err != nil && ctx.Err() == nil {
+		slog.ErrorContext(ctx, "download client issues not reconciled", "client", id, "error", err)
+	}
 }
 
 // setState, updateItems and snapshot are called with mu held.

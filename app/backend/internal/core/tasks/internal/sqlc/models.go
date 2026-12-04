@@ -16,7 +16,9 @@ import (
 type IssueReason string
 
 const (
-	IssueReasonUnexpectedError IssueReason = "unexpected_error"
+	IssueReasonUnexpectedError     IssueReason = "unexpected_error"
+	IssueReasonClientUnreachable   IssueReason = "client_unreachable"
+	IssueReasonClientMisconfigured IssueReason = "client_misconfigured"
 )
 
 func (e *IssueReason) Scan(src interface{}) error {
@@ -56,7 +58,9 @@ func (ns NullIssueReason) Value() (driver.Value, error) {
 
 type IssueSource string
 
-const ()
+const (
+	IssueSourceDownloadspoller IssueSource = "downloads.poller"
+)
 
 func (e *IssueSource) Scan(src interface{}) error {
 	switch s := src.(type) {

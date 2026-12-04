@@ -1,6 +1,6 @@
 ---
 title: Download Clients, qBittorrent Queue and Downloads Page
-status: amended
+status: implementing
 author: Antoine Bouteiller
 date: 2026-11-30
 module:

@@ -53,7 +53,7 @@ func TestQueueReplacementKeepsInFlightDelete(t *testing.T) {
 				return oldSession, nil
 			}
 			return newSession, nil
-		}}})
+		}}}, nil)
 		client := Client{ID: uuid.New(), Enabled: true, Kind: KindQbittorrent, Settings: json.RawMessage(`"old"`)}
 		ctx, cancel := context.WithCancel(t.Context())
 		t.Cleanup(cancel)

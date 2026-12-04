@@ -29,6 +29,7 @@ const testHash = "aa000000000000000000000000000000000000aa"
 type downloadClients struct {
 	clients armadarrv1connect.DownloadClientServiceClient
 	queue   armadarrv1connect.DownloadQueueServiceClient
+	issues  armadarrv1connect.IssueServiceClient
 }
 
 func startDownloads(t *testing.T, db config.Postgres, key string, options ...connecthttp.Option) (downloadClients, func()) {
@@ -58,6 +59,7 @@ func startDownloads(t *testing.T, db config.Postgres, key string, options ...con
 	return downloadClients{
 		clients: armadarrv1connect.NewDownloadClientServiceClient(client),
 		queue:   armadarrv1connect.NewDownloadQueueServiceClient(client),
+		issues:  armadarrv1connect.NewIssueServiceClient(client),
 	}, stop
 }
 
@@ -220,9 +222,26 @@ func TestSealedDownloadPasswordCanBeReplacedAfterKeyLoss(t *testing.T) {
 	if requests.Load() != before {
 		t.Fatal("client with undecryptable credentials contacted qBittorrent")
 	}
+	issueResponse, err := rpc.issues.ListIssues(t.Context(), &pb.ListIssuesRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if issues := issueResponse.GetIssues(); len(issues) != 1 ||
+		issues[0].GetSource() != "downloads.poller" || issues[0].GetReason() != "client_misconfigured" ||
+		issues[0].GetScope() != created.GetId() || issues[0].GetSubject() != created.GetId() ||
+		issues[0].GetMessage() != "Seedbox: stored credentials cannot be decrypted, enter them again" {
+		t.Fatalf("unexpected credential issue: %v", issues)
+	}
 	settingsAfterRestart.Password = new("replacement")
 	if _, err := rpc.clients.UpdateClient(t.Context(), &pb.UpdateClientRequest{Client: listed}); err != nil {
 		t.Fatal(err)
+	}
+	issueResponse, err = rpc.issues.ListIssues(t.Context(), &pb.ListIssuesRequest{IncludeDismissed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if issues := issueResponse.GetIssues(); len(issues) != 0 {
+		t.Fatalf("issue was not cleared when the replacement session opened: %v", issues)
 	}
 	wantLogin(t, passwords, "replacement")
 	waitForQueue(t, rpc, downloadQueueHasOne("authenticated torrent"))

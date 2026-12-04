@@ -93,7 +93,7 @@ func TestQueuePollBackoff(t *testing.T) {
 // runQueue starts queue scheduling without putting PostgreSQL I/O in the synctest bubble.
 func runQueue(t *testing.T, session Session) (*Queue, Client) {
 	t.Helper()
-	queue := NewQueue(nil, []Driver{queueDriver{open: func(_, _ json.RawMessage) (Session, error) { return session, nil }}})
+	queue := NewQueue(nil, []Driver{queueDriver{open: func(_, _ json.RawMessage) (Session, error) { return session, nil }}}, nil)
 	client := Client{ID: uuid.MustParse("018fca2c-e0d5-711b-a690-e887339ea581"), Kind: KindQbittorrent, Enabled: true}
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)

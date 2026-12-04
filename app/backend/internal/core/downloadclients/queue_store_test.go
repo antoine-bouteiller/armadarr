@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/secrets"
@@ -45,7 +46,7 @@ func TestQueueLoadsPersistedClientsAndShutsDown(t *testing.T) {
 			<-waitToExit
 			return nil, ctx.Err()
 		}}, nil
-	}}})
+	}}}, nil)
 	watchCtx := t.Context()
 	ctx, cancel := context.WithTimeout(watchCtx, 5*time.Second)
 	done := make(chan error, 1)
@@ -156,7 +157,7 @@ func TestQueuePollsFromLoadedCredentialsWithoutDatabase(t *testing.T) {
 				return nil, errors.New("driver did not receive settings and credentials from the loaded client")
 			}
 			return queueSession{poll: func(context.Context) ([]Item, error) { return nil, nil }}, nil
-		}}})
+		}}}, tasks.NewStore(store.pool).Reporter("downloads.poller"))
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		go queue.run(ctx, clients)
@@ -169,7 +170,7 @@ func TestQueuePollsFromLoadedCredentialsWithoutDatabase(t *testing.T) {
 func TestQueueStartupErrorDoesNotSignalReady(t *testing.T) {
 	store := newQueueTestStore(t)
 	store.pool.Close()
-	queue := NewQueue(store, nil)
+	queue := NewQueue(store, nil, nil)
 	_, events := queue.Subscribe(t.Context())
 	if err := queue.Run(t.Context()); err == nil {
 		t.Fatal("Run did not report failed client listing")

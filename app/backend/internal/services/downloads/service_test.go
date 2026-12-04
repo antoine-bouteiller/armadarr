@@ -57,7 +57,7 @@ func testStore(t *testing.T) *downloadclients.Store {
 func serveDownloads(t *testing.T, store *downloadclients.Store, driver downloadclients.Driver) *connect.Client {
 	t.Helper()
 	drivers := []downloadclients.Driver{driver}
-	queue := downloadclients.NewQueue(store, drivers)
+	queue := downloadclients.NewQueue(store, drivers, nil)
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
