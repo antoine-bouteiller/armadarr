@@ -144,6 +144,10 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		return errors.Join(err, <-managerDone)
 	case <-queue.Ready():
 	}
+	if err := notifyReady(cfg.NotifySocket); err != nil {
+		cancelWork()
+		return errors.Join(err, <-queueDone, <-managerDone)
+	}
 	err = serve(workCtx, listeners)
 	cancelWork()
 	return errors.Join(err, <-queueDone, <-managerDone)

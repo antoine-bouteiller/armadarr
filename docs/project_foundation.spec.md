@@ -113,6 +113,8 @@ server and the browser both compile against. Without these, each feature would i
   fails when it exceeds its budget. — demonstrated by `[VC-9]`
 - `[SO-10]` Stored credentials are sealed. A sealed value opens only under the key and in the cell
   it was sealed for. — demonstrated by `[VC-10]`, `[VC-12]`
+- `[SO-11]` Under systemd, the service becomes active only once it can serve, so a startup that
+  fails fails `systemctl start` and the deployment. — demonstrated by `[VC-13]`
 
 ## Contracts
 
@@ -286,9 +288,11 @@ func (g *Group[K]) Wait()               // returns once ctx is done and every ta
 - A task must not call `Start` or `Stop` on its own group: both wait for the replaced task to
   return while holding the group's lock.
 
-### [CT-6.2] Startup order
+### [CT-6.3] Startup order
 
-Kind: invariant · Anchor: `app/backend/cmd/armadarr/main.go#run`
+Kind: invariant · Anchor: `app/backend/cmd/armadarr/main.go#run`, `app/backend/cmd/armadarr/notify.go#notifyReady`, `flake.nix#nixosModules.default`
+
+~~`[CT-6.2]` started serving without telling systemd, so the unit was active before migrations ran.~~
 
 ~~`app/backend/cmd/armadarr` applies the memory limit (`[CT-10]`), loads the configuration, opens the pool, runs `Migrate`, builds domains and
 features, starts their tasks, then starts the HTTP server. A migration failure exits the process
@@ -303,6 +307,11 @@ either listener (`docs/authentication.spec.md` `[CT-1]`). A database connection 
 exits the process without serving HTTP. Systemd may already have bound the private socket.
 On `SIGINT` or `SIGTERM`, the servers shut down within 30 s, the tasks stop, and then the pool
 closes.
+
+When `NOTIFY_SOCKET` is set, `run` sends `READY=1` to it after the listeners are open and the
+download queue is ready, and before serving HTTP. A failed send exits like a migration error. The
+NixOS unit is `Type=notify` with `Restart=on-failure` and `RestartSec=5s`, so a process that exits
+before `READY=1` fails its start instead of showing as active.
 
 ### [CT-7] API contract
 
@@ -498,6 +507,9 @@ Kind: boundary · Anchor: `app/backend/internal/database/dbtest/dbtest.go#Main`
 - `[VC-12]` A value sealed under a fixed 32-byte key and committed in the tests opens to its
   plaintext, so a change to the key derivation or the sealed format fails. — demonstrates
   `[SO-10]`
+- `[VC-13]` With `NOTIFY_SOCKET` naming a test datagram socket, the application started on a
+  fresh database sends `READY=1`, and a health check sent right after it succeeds. With a failing
+  fixture migration, it exits and sends nothing. — demonstrates `[SO-11]`
 
 ## Caveats
 
@@ -542,3 +554,5 @@ Kind: boundary · Anchor: `app/backend/internal/database/dbtest/dbtest.go#Main`
   them unreadable.
 - `[C-14]` When shutdown exceeds 30 s, the servers close their connections without waiting for
   running handlers. `pool.Close` then waits for the connections those handlers hold.
+- `[C-15]` No test runs the NixOS unit. On the deployment, check that a startup failure, such as
+  an unreachable database, leaves `armadarr.service` failed and retrying every 5 s.

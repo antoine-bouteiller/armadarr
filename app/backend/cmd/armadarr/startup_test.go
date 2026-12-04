@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"net"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -18,6 +21,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/config"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
+	armadarrv1 "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/trash"
 )
@@ -48,6 +52,11 @@ func emptyTestGuide(context.Context) (*trash.Guide, error) {
 
 func startWithGuide(t *testing.T, db config.Postgres, download func(context.Context) (*trash.Guide, error)) *started {
 	t.Helper()
+	return startWithEnv(t, db, download, nil)
+}
+
+func startWithEnv(t *testing.T, db config.Postgres, download func(context.Context) (*trash.Guide, error), extra map[string]string) *started {
+	t.Helper()
 	dev := net.JoinHostPort("127.0.0.1", fmt.Sprint(freePort(t)))
 	public := net.JoinHostPort("127.0.0.1", fmt.Sprint(freePort(t)))
 	vars := databaseEnv(db)
@@ -56,6 +65,7 @@ func startWithGuide(t *testing.T, db config.Postgres, download func(context.Cont
 	vars["ARMADARR_ACCESS_TEAM_DOMAIN"] = "https://example.cloudflareaccess.com"
 	vars["ARMADARR_ACCESS_AUD"] = "armadarr"
 	vars["GOMEMLIMIT"] = "off"
+	maps.Copy(vars, extra)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	app := &started{
@@ -195,9 +205,59 @@ INSERT INTO fixture VALUES (1);
 
 func TestExitsWhenMigrationFails(t *testing.T) {
 	useMigrations(t, fstest.MapFS{"99999_failing.sql": {Data: []byte("-- +goose Up\nSELECT 1/0;\n")}})
-	s := start(t, dbtest.NewUnmigrated(t))
+	socket, notifications := listenNotify(t)
+	s := startWithEnv(t, dbtest.NewUnmigrated(t), unavailableGuide, map[string]string{"NOTIFY_SOCKET": socket})
 
 	if err := s.exitError(t); !strings.Contains(err.Error(), "migrate") {
 		t.Fatalf("run error = %v, want the migration failure", err)
 	}
+	if got, ok := readNotification(t, notifications, 0); ok {
+		t.Fatalf("systemd was notified %q after a failed startup", got)
+	}
+}
+
+func TestNotifiesSystemdOnceServing(t *testing.T) {
+	socket, notifications := listenNotify(t)
+	app := startWithEnv(t, dbtest.NewUnmigrated(t), unavailableGuide, map[string]string{"NOTIFY_SOCKET": socket})
+
+	got, ok := readNotification(t, notifications, 10*time.Second)
+	if !ok || got != "READY=1" {
+		t.Fatalf("notification = %q, %v, want READY=1", got, ok)
+	}
+	if _, err := app.health.Check(t.Context(), &armadarrv1.CheckRequest{}); err != nil {
+		t.Fatalf("health check right after READY=1: %v", err)
+	}
+}
+
+// listenNotify stands in for systemd's notification socket.
+func listenNotify(t *testing.T) (string, *net.UnixConn) {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "sd") //nolint:usetesting // t.TempDir can exceed the ~100-byte Unix socket path limit
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	path := filepath.Join(dir, "notify")
+	conn, err := net.ListenUnixgram("unixgram", &net.UnixAddr{Name: path, Net: "unixgram"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.Close() })
+	return path, conn
+}
+
+func readNotification(t *testing.T, conn *net.UnixConn, wait time.Duration) (string, bool) {
+	t.Helper()
+	if err := conn.SetReadDeadline(time.Now().Add(wait)); err != nil {
+		t.Fatal(err)
+	}
+	buf := make([]byte, 256)
+	size, err := conn.Read(buf)
+	if errors.Is(err, os.ErrDeadlineExceeded) {
+		return "", false
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(buf[:size]), true
 }

@@ -331,6 +331,7 @@
             wantedBy = ["multi-user.target"];
 
             serviceConfig = {
+              Type = "notify";
               ExecStart = "${cfg.package}/bin/armadarr";
 
               StateDirectory = "armadarr";
@@ -340,6 +341,7 @@
               User = cfg.user;
               Group = cfg.group;
               Restart = "on-failure";
+              RestartSec = "5s";
 
               CapabilityBoundingSet = "";
               NoNewPrivileges = true;

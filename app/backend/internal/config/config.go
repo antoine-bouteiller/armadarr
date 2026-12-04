@@ -20,6 +20,8 @@ type Config struct {
 	PrivateFD    uintptr
 	Access       Access
 	AdminHost    string
+	// NotifySocket is systemd's notification socket, empty outside a Type=notify unit.
+	NotifySocket string
 	Postgres     Postgres
 	// EncryptionKey seals the credentials the Postgres stores hold.
 	EncryptionKey []byte
@@ -73,6 +75,7 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 
+	cfg.NotifySocket = getenv("NOTIFY_SOCKET")
 	if cfg.Postgres, err = loadPostgres(getenv); err != nil {
 		return Config{}, err
 	}
