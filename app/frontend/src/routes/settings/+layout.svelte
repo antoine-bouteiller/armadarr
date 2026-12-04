@@ -112,7 +112,17 @@
     .menu {
       position: static;
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      /* Room for the current link's shadow, which the scroll container would otherwise clip. */
+      margin: calc(-1 * var(--s-1));
+      padding: var(--s-1);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .menu a {
+      flex: none;
+      white-space: nowrap;
     }
   }
 </style>
