@@ -290,6 +290,7 @@
 
   .kind {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s-5);
     min-width: 0;
   }

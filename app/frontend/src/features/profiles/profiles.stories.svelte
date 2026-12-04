@@ -103,7 +103,17 @@
     })
   )
   const screenWide = stubProfiles(usedSeed)
-  const screenNarrow = stubProfiles(usedSeed)
+  const screenNarrow = stubProfiles({
+    ...usedSeed,
+    settings: {
+      movie: {
+        customFormatGroups: {},
+        qualityDefinition: { qualities: [], type: 'sqp-streaming' },
+        qualityProfiles: [{ trashId: 'movie-sqp1' }, { trashId: 'movie-hd' }],
+      },
+      series: { customFormatGroups: {}, qualityProfiles: [{ trashId: 'series-web' }] },
+    },
+  })
   const area = '/settings/profiles'
   const onArea = { layout: 'fullscreen', sveltekit_experimental: { state: { page: { url: new URL(area, location.origin) } } } }
 

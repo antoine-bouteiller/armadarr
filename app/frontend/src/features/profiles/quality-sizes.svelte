@@ -224,5 +224,49 @@
     .tools > :global(*) {
       width: 100%;
     }
+
+    /* Each quality's name takes its own line above its three sizes, so the sizes fit a phone. */
+    table,
+    thead,
+    tbody {
+      display: block;
+    }
+
+    tr {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--s-2) var(--s-3);
+      padding: var(--s-2) var(--s-5);
+    }
+
+    tbody tr:not(:last-child) {
+      border-bottom: 1px solid var(--line);
+    }
+
+    tbody tr:not(:last-child) td {
+      border-bottom: none;
+    }
+
+    th,
+    td,
+    th:first-child,
+    td:first-child,
+    th:last-child,
+    td:last-child {
+      width: auto;
+      padding: 0;
+    }
+
+    th:first-child {
+      display: none;
+    }
+
+    td:first-child {
+      grid-column: 1 / -1;
+    }
+
+    .cell {
+      width: 100%;
+    }
   }
 </style>
