@@ -96,10 +96,10 @@ func (q *Queue) run(ctx context.Context, clients []Client) {
 
 	<-ctx.Done()
 	q.closeSubscriptions()
+	group.Wait()
 	q.lifecycle.Lock()
 	q.ctx, q.group = nil, nil
 	q.lifecycle.Unlock()
-	group.Wait()
 }
 
 // Start replaces the client's poller with one for the supplied settings. A disabled client is stopped.
@@ -179,8 +179,11 @@ func (q *Queue) Stop(id uuid.UUID) {
 	defer q.lifecycle.Unlock()
 	if q.group != nil {
 		q.group.Stop(id)
-		q.reconcileIssues(q.ctx, id, nil)
 	}
+	// A committed disable or delete can arrive after Run has stopped.
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	q.reconcileIssues(ctx, id, nil)
+	cancel()
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	if _, ok := q.clients[id]; ok {
@@ -239,7 +242,7 @@ func (q *Queue) reconcileIssues(ctx context.Context, id uuid.UUID, issues []task
 	if q.issues == nil {
 		return
 	}
-	if err := q.issues.Reconcile(ctx, id.String(), issues); err != nil && ctx.Err() == nil {
+	if err := q.issues.Reconcile(ctx, id.String(), issues); err != nil {
 		slog.ErrorContext(ctx, "download client issues not reconciled", "client", id, "error", err)
 	}
 }

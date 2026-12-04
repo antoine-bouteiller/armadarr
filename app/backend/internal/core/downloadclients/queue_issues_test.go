@@ -140,3 +140,40 @@ func TestPollerIssuesNeedTwoFailuresAndClearOnRecoveryOrRemoval(t *testing.T) {
 		})
 	}
 }
+
+func TestRemovalClearsAnIssueAfterTheQueueHasStopped(t *testing.T) {
+	store := newQueueTestStore(t)
+	client := createQueueTestClient(t, store, "Off", false, nil)
+	issues := tasks.NewStore(store.pool)
+	reporter := issues.Reporter("downloads.poller")
+	scope := client.ID.String()
+	if err := reporter.Reconcile(t.Context(), scope, []tasks.Issue{{
+		Subject: scope, Reason: "client_misconfigured", Message: "Off: credentials missing",
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	queue := NewQueue(store, nil, reporter)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- queue.Run(ctx) }()
+	select {
+	case <-queue.Ready():
+	case <-ctx.Done():
+		t.Fatal("queue did not start")
+	}
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if listed, err := issues.ListIssues(t.Context(), true); err != nil || len(listed) != 1 {
+		t.Fatalf("shutdown alone cleared the issue: listed %v, err %v", listed, err)
+	}
+	if err := store.Delete(t.Context(), client.ID); err != nil {
+		t.Fatal(err)
+	}
+	queue.Stop(client.ID)
+	if listed, err := issues.ListIssues(t.Context(), true); err != nil || len(listed) != 0 {
+		t.Fatalf("removing the client left an issue: listed %v, err %v", listed, err)
+	}
+}
