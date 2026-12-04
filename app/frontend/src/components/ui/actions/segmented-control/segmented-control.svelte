@@ -16,13 +16,12 @@
     iconOnly?: boolean
     options: readonly Option[]
     value: T
-    width?: 'auto' | 'full'
   }
 
-  let { 'aria-label': ariaLabel, iconOnly = false, options, value = $bindable(), width = 'auto' }: Props = $props()
+  let { 'aria-label': ariaLabel, iconOnly = false, options, value = $bindable() }: Props = $props()
 </script>
 
-<div aria-label={ariaLabel} class={['group', width]} role="group">
+<div aria-label={ariaLabel} class="group" role="group">
   {#each options as option (option.value)}
     <button
       aria-label={option.ariaLabel}
@@ -40,16 +39,12 @@
 
 <style>
   .group {
-    display: inline-flex;
+    display: flex;
+    width: 100%;
     gap: 2px;
     padding: 3px;
     border-radius: var(--r-btn);
     background: var(--surface-3);
-  }
-
-  .full {
-    display: flex;
-    width: 100%;
   }
 
   .segment {
@@ -57,19 +52,15 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
+    flex: 1;
     height: 28px;
-    padding: 0 var(--s-3);
+    padding: 0;
     border-radius: 8px;
     color: var(--text-muted);
     font: var(--t-footnote);
     transition:
       color var(--dur-fast),
       background-color var(--dur-fast);
-  }
-
-  .full .segment {
-    flex: 1;
-    padding: 0;
   }
 
   .segment:hover {

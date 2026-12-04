@@ -14,4 +14,4 @@
   ] as const
 </script>
 
-<SegmentedControl aria-label="Theme" {iconOnly} {options} width="full" bind:value={() => theme.preference, setTheme} />
+<SegmentedControl aria-label="Theme" {iconOnly} {options} bind:value={() => theme.preference, setTheme} />

@@ -107,7 +107,7 @@
 </script>
 
 <Dialog bind:open title="Add torrent">
-  <SegmentedControl aria-label="Source" options={sources} width="full" bind:value={source} />
+  <SegmentedControl aria-label="Source" options={sources} bind:value={source} />
   {#if source === 'magnet'}
     <TextField
       autocomplete="off"

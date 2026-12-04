@@ -34,9 +34,9 @@
     <StorySection title="Labels">
       <SegmentedControl aria-label="Source" options={sources} bind:value={source} />
     </StorySection>
-    <StorySection title="Icons only, full width">
+    <StorySection title="Icons only, narrow container">
       <div class="narrow">
-        <SegmentedControl aria-label="Theme" iconOnly options={themes} width="full" bind:value={theme} />
+        <SegmentedControl aria-label="Theme" iconOnly options={themes} bind:value={theme} />
       </div>
     </StorySection>
   </div>
