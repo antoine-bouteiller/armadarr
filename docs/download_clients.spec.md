@@ -1,6 +1,6 @@
 ---
 title: Download Clients, qBittorrent Queue and Downloads Page
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-11-30
 module:
@@ -47,7 +47,7 @@ torrents, and add one by hand.
 - ~~`[NG-1]` Acting on downloads: removing, pausing, blocklisting or adding torrents.~~
 - `[NG-1.1]` Blocklisting a download, and any action on downloads that the operator did not ask
   for.
-- `[NG-2]` Stall detection and cleanup. A later spec adds it on top of `[CT-5]`.
+- `[NG-2]` Stall detection and cleanup. A later spec adds it on top of `[CT-5.1]`.
 - `[NG-3]` Drivers other than qBittorrent.
 - `[NG-4]` qBittorrent API-key authentication.
 - `[NG-5]` The rest of qui: torrent details (files, trackers, peers), recheck, force start, category
@@ -73,7 +73,7 @@ torrents, and add one by hand.
 | `[KD-6]` Change delivery              | Each subscriber has a buffered channel of 256 events. A subscriber whose buffer is full receives `Resync` and is dropped. It subscribes before reading the snapshot.                                                         | Publishing never blocks on a slow reader, memory stays bounded, and the reader knows to start again.                                                                                                                                                             |
 | `[KD-7]` Browser transport            | `DownloadQueueService.WatchQueue`, a Connect server stream whose first message is a snapshot.                                                                                                                                | The browser gets the same generated, typed client as other RPCs. A reconnect starts from a snapshot.                                                                                                                                                             |
 | `[KD-8]` Settings storage             | One `download_clients` row per client. Driver settings are a JSON document in a `text` column, decoded by the driver.                                                                                                        | Each driver owns its settings shape without a table per driver.                                                                                                                                                                                                  |
-| `[KD-9]` Typed settings in the API    | Each driver's settings are their own message in a `oneof` (`[CT-6]`). The driver kind is the `oneof` case and cannot change on update.                                                                                       | The browser edits typed fields, not free-form JSON.                                                                                                                                                                                                              |
+| `[KD-9]` Typed settings in the API    | Each driver's settings are their own message in a `oneof` (`[CT-6.1]`). The driver kind is the `oneof` case and cannot change on update.                                                                                     | The browser edits typed fields, not free-form JSON.                                                                                                                                                                                                              |
 | `[KD-10]` Write-only password         | Responses carry `has_password`, never the password. An update without a password keeps the stored one.                                                                                                                       | The UI can edit a client without reading its secret back.                                                                                                                                                                                                        |
 | ~~`[KD-11]` Forward compatibility~~   | ~~Item ids are stable across polls and restarts (the torrent info-hash). `Session` is where removal will be added when cleanup lands.~~                                                                                      | ~~The cleanup needs to track each item over time and then remove it through the same driver.~~                                                                                                                                                                   |
 | `[KD-11.1]` Forward compatibility     | Item ids are stable across polls and restarts (the torrent info-hash). The future cleanup removes items through `Session.Delete`.                                                                                            | The cleanup needs to track each item over time and then remove it through the same driver.                                                                                                                                                                       |
@@ -128,7 +128,9 @@ torrents, and add one by hand.
 
 ## Contracts
 
-### [CT-1.1] Client settings
+~~`[CT-1.1]` used a UUIDv7 assigned by Armadarr as the client id.~~
+
+### [CT-1.2] Client settings
 
 Kind: schema · Anchor: `app/backend/internal/database/migrations/00001_download_clients.sql`, `app/backend/internal/core/downloadclients/store.go#Store`, `app/backend/internal/core/downloadclients/qbittorrent/settings.go#Settings`
 
@@ -140,7 +142,7 @@ migration converts it (`docs/database_schema.spec.md` `[KD-4]`).
 CREATE TYPE download_client_kind AS ENUM ('qbittorrent');
 
 CREATE TABLE download_clients (
-  id       uuid    PRIMARY KEY,  -- UUIDv7, generated by Armadarr
+  id       integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   name     text    NOT NULL UNIQUE,
   kind     download_client_kind NOT NULL,
   enabled  boolean NOT NULL,
@@ -165,8 +167,10 @@ Without a username, the session sends no login, which matches qBittorrent's `Loc
 false` on the current server.
 
 - `Open` rejects a `URL` that is not an absolute `http` or `https` URL with a host.
-- The store writes `secrets` as `NULL` when every credential is empty. `has_password` is
-  `secrets IS NOT NULL`, so listing clients opens nothing.
+- `Store.Create` inserts the row with `secrets` `NULL` and reads back the assigned id. In the same
+  transaction, it seals any credentials with aad `download_clients.secrets:<id>` using the
+  decimal id and updates `secrets`. Without credentials, `secrets` stays `NULL`.
+  `has_password` is `secrets IS NOT NULL`, so listing clients opens nothing.
 - A client whose `secrets` fails to open starts no poller. Its state is `Unreachable` with the
   error `stored credentials cannot be decrypted, enter them again`. An `UpdateClient` with a
   password replaces them.
@@ -312,7 +316,9 @@ Session protocol:
 - `Add` fails with `Rejected` on `415`, on `409` (WebAPI 2.14.0 and later), and on a `200` whose
   body is `Fails.` (before 2.14.0). Any other `200` or `202` succeeds.
 
-### [CT-5] Queue service and events
+~~`[CT-5]` used UUIDs for client ids in `Queue` and its events.~~
+
+### [CT-5.1] Queue service and events
 
 Kind: api · Anchor: `app/backend/internal/core/downloadclients/queue.go#Queue`, `app/backend/internal/core/downloadclients/queue_events.go#Subscribe`
 
@@ -328,13 +334,13 @@ func (q *Queue) Snapshot() []ClientQueue
 // Subscribe returns the snapshot and the events after it. The channel closes after Resync or when ctx is done.
 func (q *Queue) Subscribe(ctx context.Context) ([]ClientQueue, <-chan Event)
 func (q *Queue) Start(client Client) // restarts a running poller
-func (q *Queue) Stop(id uuid.UUID)
+func (q *Queue) Stop(id int32)
 
-func (q *Queue) Pause(ctx context.Context, clientID uuid.UUID, ids []string) error
-func (q *Queue) Resume(ctx context.Context, clientID uuid.UUID, ids []string) error
-func (q *Queue) Delete(ctx context.Context, clientID, sessionID uuid.UUID, ids []string, deleteFiles bool) error
-func (q *Queue) Add(ctx context.Context, clientID uuid.UUID, a Addition) error
-func (q *Queue) Categories(ctx context.Context, clientID uuid.UUID) ([]string, error)
+func (q *Queue) Pause(ctx context.Context, clientID int32, ids []string) error
+func (q *Queue) Resume(ctx context.Context, clientID int32, ids []string) error
+func (q *Queue) Delete(ctx context.Context, clientID int32, sessionID uuid.UUID, ids []string, deleteFiles bool) error
+func (q *Queue) Add(ctx context.Context, clientID int32, a Addition) error
+func (q *Queue) Categories(ctx context.Context, clientID int32) ([]string, error)
 
 var (
 	ErrClientNotFound = errors.New("download client not found")
@@ -350,7 +356,7 @@ type ClientState struct {
 }
 
 type ClientQueue struct {
-	ClientID uuid.UUID
+	ClientID int32
 	State    ClientState
 	Items    []Item
 }
@@ -359,15 +365,15 @@ type ClientQueue struct {
 type Event interface{ isEvent() }
 
 type ItemsChanged struct {
-	ClientID uuid.UUID
+	ClientID int32
 	Upserted []Item
 	Removed  []string
 }
 type ClientStateChanged struct {
-	ClientID uuid.UUID
+	ClientID int32
 	State    ClientState
 }
-type ClientRemoved struct{ ClientID uuid.UUID }
+type ClientRemoved struct{ ClientID int32 }
 type Resync struct{}
 ```
 
@@ -383,7 +389,9 @@ type Resync struct{}
 - `Add` returns `ErrInvalidAddition`, before calling the session, unless exactly one source is set
   and that source matches `[KD-14]`.
 
-### [CT-6] API
+~~`[CT-6]` encoded client row ids and references as strings.~~
+
+### [CT-6.1] API
 
 Kind: api · Anchor: `proto/armadarr/v1/download_clients.proto`, `app/backend/internal/services/downloads/service.go#Service`
 
@@ -407,7 +415,7 @@ service DownloadQueueService {
 }
 
 message DownloadClient {
-  string id = 1;
+  int32 id = 1;
   string name = 2;
   bool enabled = 3;
   oneof settings {
@@ -433,7 +441,7 @@ message WatchQueueResponse {
 }
 
 message ListCategoriesRequest {
-  string client_id = 1;
+  int32 client_id = 1;
 }
 
 message ListCategoriesResponse {
@@ -442,19 +450,19 @@ message ListCategoriesResponse {
 
 // ResumeDownloadsRequest has the same fields.
 message PauseDownloadsRequest {
-  string client_id = 1;
+  int32 client_id = 1;
   repeated string item_ids = 2;
 }
 
 message DeleteDownloadsRequest {
-  string client_id = 1;
+  int32 client_id = 1;
   repeated string item_ids = 2;
   bool delete_files = 3;
   string session_id = 4; // required; the session shown at confirmation
 }
 
 message AddDownloadRequest {
-  string client_id = 1;
+  int32 client_id = 1;
   oneof source {
     string magnet_uri = 2;
     bytes torrent_file = 3;
@@ -463,14 +471,14 @@ message AddDownloadRequest {
 }
 ```
 
-| RPC                                                                                     | Connect errors                                                                                                                   |
-| --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `CreateClient`                                                                          | `InvalidArgument` for settings the driver rejects, `AlreadyExists` for a used name                                               |
-| `UpdateClient`                                                                          | the same, plus `NotFound`, and `InvalidArgument` when the `oneof` case changes                                                   |
-| `DeleteClient`                                                                          | `NotFound`                                                                                                                       |
-| `ListCategories`, `PauseDownloads`, `ResumeDownloads`, `DeleteDownloads`, `AddDownload` | `NotFound` for an unknown client. `Unavailable` for a disabled client, and for a client that is unreachable or refuses the login |
-| `PauseDownloads`, `ResumeDownloads`, `DeleteDownloads`                                  | also `InvalidArgument` for an empty or invalid item id list                                                                      |
-| `AddDownload`                                                                           | also `InvalidArgument` for an invalid source and for a torrent the client rejects                                                |
+| RPC                                                                                     | Connect errors                                                                                                                              |
+| --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CreateClient`                                                                          | `InvalidArgument` for settings the driver rejects, `AlreadyExists` for a used name                                                          |
+| `UpdateClient`                                                                          | the same, plus `NotFound` for id 0 or an unknown id, and `InvalidArgument` when the `oneof` case changes                                    |
+| `DeleteClient`                                                                          | `NotFound` for id 0 or an unknown id                                                                                                        |
+| `ListCategories`, `PauseDownloads`, `ResumeDownloads`, `DeleteDownloads`, `AddDownload` | `NotFound` for client id 0 or an unknown id. `Unavailable` for a disabled client, and for a client that is unreachable or refuses the login |
+| `PauseDownloads`, `ResumeDownloads`, `DeleteDownloads`                                  | also `InvalidArgument` for an empty or invalid item id list                                                                                 |
+| `AddDownload`                                                                           | also `InvalidArgument` for an invalid source and for a torrent the client rejects                                                           |
 
 `WatchQueue` sends a `snapshot` first and ends after `resync`. The queue's `ClientState` includes
 `session_id` when a session is open, in snapshots and state changes. `DeleteDownloads` returns
@@ -523,7 +531,7 @@ client problems through `ListIssues` as `[CT-7.1]` does.
 | Menu     | One link per settings area, with the current area marked. On narrow screens the menu sits above the panel.                                                                                                             |
 | List     | One row per client: name, kind, URL, the username or "no login", "password stored" when `has_password`, and the state. The state is Disabled when `enabled` is false, otherwise Connecting, Connected, or Unreachable. |
 | Issue    | A client's `downloads.poller` issue shows under its row (`docs/tasks.spec.md` `[KD-14]`).                                                                                                                              |
-| Link     | `/settings/download-clients?edit=<client id>` opens that client's dialog and drops the parameter. An unknown id opens nothing.                                                                                         |
+| Link     | `/settings/download-clients?edit=<client id>` opens that client's dialog and drops the parameter. A value that does not parse with `Number` to a positive integer, or matches no client, opens nothing.                |
 | Empty    | Without clients, the panel says so and offers Add client.                                                                                                                                                              |
 | Dialog   | Add client and each row's Edit open one dialog with name, URL, username, password and Enabled, which starts checked. Save stays disabled until the name is set and the URL starts with `http://` or `https://`.        |
 | Password | The field starts empty. On edit with `has_password`, its placeholder says a password is stored, and leaving it empty omits `password` from `UpdateClient` (`[KD-10]`).                                                 |
@@ -532,22 +540,24 @@ client problems through `ListIssues` as `[CT-7.1]` does.
 
 ~~`[CT-9]` reported only failed polls, so a session that could not open created no issue.~~
 
-### [CT-9.1] Poller issues
+~~`[CT-9.1]` used a client UUID as the scope and subject.~~
+
+### [CT-9.2] Poller issues
 
 Kind: boundary · Anchor: `app/backend/internal/core/downloadclients/queue.go#Queue`, `app/backend/internal/database/migrations/00003_download_client_issues.sql`
 
 The `download_client_issues` migration follows `tasks`. It adds `downloads.poller` to
 `issue_source`, and `client_unreachable` and `client_misconfigured` to `issue_reason` (`docs/database_schema.spec.md`
 `[CT-12.1]`). `main` gives `Queue` a reporter bound to `downloads.poller` (`docs/tasks.spec.md`
-`[CT-3]`). The queue keeps its existing pollers and does not register a scheduled job.
+`[CT-3.1]`). The queue keeps its existing pollers and does not register a scheduled job.
 
-| Poller event                                                                | Reconcile in the scope named by the client UUID                                                                                                             |
-| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Second or later consecutive failed poll                                     | One issue with reason `client_unreachable`, the client UUID as subject, and a message naming the client and its error.                                      |
-| First failed poll or a cancelled poll                                       | No reconcile.                                                                                                                                               |
-| Successful poll                                                             | An empty issue set.                                                                                                                                         |
-| Session that cannot open: `secrets` that fail to decrypt, or `Open` failing | One issue with reason `client_misconfigured`, the client UUID as subject, and a message naming the client and its error, without waiting for the threshold. |
-| Session opened                                                              | An empty issue set. The count of consecutive failures starts at zero.                                                                                       |
+| Poller event                                                                | Reconcile in the scope named by the decimal client id                                                                                                             |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Second or later consecutive failed poll                                     | One issue with reason `client_unreachable`, the decimal client id as subject, and a message naming the client and its error.                                      |
+| First failed poll or a cancelled poll                                       | No reconcile.                                                                                                                                                     |
+| Successful poll                                                             | An empty issue set.                                                                                                                                               |
+| Session that cannot open: `secrets` that fail to decrypt, or `Open` failing | One issue with reason `client_misconfigured`, the decimal client id as subject, and a message naming the client and its error, without waiting for the threshold. |
+| Session opened                                                              | An empty issue set. The count of consecutive failures starts at zero.                                                                                             |
 
 A successful poll resets the count of consecutive failures. Polls use the current result on each
 reconcile, so the next eligible poll retries a failed write. A write error is logged and does not

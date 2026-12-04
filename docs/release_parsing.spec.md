@@ -1,6 +1,6 @@
 ---
 title: Release Parsing and Episode Matching
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-03
 module:
@@ -112,14 +112,16 @@ When a parse succeeds, `media_files.quality` is `Quality.Name`, `quality_revisio
 and `release_group` and `edition` come from the same result. The library owns the fallback for a
 movie name that does not parse (`docs/library.spec.md` `[CT-1.1]`).
 
-### [CT-2] Episode matching
+~~`[CT-2]` used UUIDs for catalog episode ids.~~
+
+### [CT-2.1] Episode matching
 
 Kind: api · Anchor: `app/backend/internal/core/parser/match.go#MatchEpisodes`
 
 ```go
 // app/backend/internal/core/parser/match.go
 type CatalogEpisode struct {
-	ID       uuid.UUID
+	ID       int32
 	Season   int
 	Number   int
 	Absolute int        // 0 when none
@@ -127,7 +129,7 @@ type CatalogEpisode struct {
 }
 
 // MatchEpisodes returns the ids of every episode e names, or ErrNoMatch.
-func MatchEpisodes(seriesType string, e Episode, catalog []CatalogEpisode) ([]uuid.UUID, error)
+func MatchEpisodes(seriesType string, e Episode, catalog []CatalogEpisode) ([]int32, error)
 
 var ErrNoMatch = errors.New("episodes not in the catalog")
 ```

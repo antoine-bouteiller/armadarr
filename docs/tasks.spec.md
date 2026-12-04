@@ -1,6 +1,6 @@
 ---
 title: Tasks and Issues
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-04
 module:
@@ -47,7 +47,7 @@ operator can see current problems without following logs or notifications.
 - `[G-4]` Mark which problems have been notified, so a notifier sends each new problem once and
   never a dismissed one.
 - `[NG-1]` Sending notifications. The notifications spec, which also takes over Autoscan's Telegram
-  bot, reads and sets `notified_at` through `PendingIssues` and `MarkNotified` (`[CT-3]`).
+  bot, reads and sets `notified_at` through `PendingIssues` and `MarkNotified` (`[CT-3.1]`).
 - `[NG-2]` History of past runs and of resolved problems. Only each job's last run and the current
   problems are stored.
 - `[NG-3]` Problems the operator reports by hand, and Seerr's issues
@@ -75,7 +75,7 @@ operator can see current problems without following logs or notifications.
 | `[KD-9]` Reason change            | An issue whose `reason` changes is a new problem: `first_seen_at` restarts, and its dismissal and notification are cleared. A change of `message` alone keeps them.                                                                                                                                                                                                                                                                                           | A dismissed `Notes` folder must not hide a later, different problem at the same path. A message can carry changing detail, such as an error text.                                                                          |
 | `[KD-10]` Dismissal               | Dismissing hides an issue from the default list and from notification while it lasts. When the source reconciles the scope without it, the row is deleted, so a return is a new, visible issue.                                                                                                                                                                                                                                                               | An expected oddity stays quiet without an exclusion list that outlives the problem.                                                                                                                                        |
 | `[KD-11]` Closed sets             | `source` is an `issue_source` value, separate from `task_name`. Each owner's migration adds its sources and reasons. A scheduled job uses its name in both enums. The source writes the message the screen and notifier show (`docs/database_schema.spec.md` `[CT-12.1]`).                                                                                                                                                                                    | The database rejects a misspelled source or reason without requiring a source to be a scheduled job.                                                                                                                       |
-| `[KD-12]` Download-client pollers | Pollers keep `task.Group`. They report unreachable clients as `downloads.poller` without registering a job or writing `task_runs` (`docs/download_clients.spec.md` `[CT-9.1]`).                                                                                                                                                                                                                                                                               | The poll already checks the connection. Reporting its result does not require a second probe or a turn in the task manager's slot.                                                                                         |
+| `[KD-12]` Download-client pollers | Pollers keep `task.Group`. They report unreachable clients as `downloads.poller` without registering a job or writing `task_runs` (`docs/download_clients.spec.md` `[CT-9.2]`).                                                                                                                                                                                                                                                                               | The poll already checks the connection. Reporting its result does not require a second probe or a turn in the task manager's slot.                                                                                         |
 | `[KD-13]` Screens                 | `/settings/tasks` is a settings area. `/issues` is an entry in the Manage group, before Settings. Both are on the private surface only.                                                                                                                                                                                                                                                                                                                       | Tasks sit with the settings that start them. Issues name paths and errors meant for the operator (`docs/authentication.spec.md` `[CT-1]`).                                                                                 |
 | `[KD-14]` Issue display           | One component in `app/frontend/src/features/issues` renders an issue wherever a screen shows one: its message, its fix link (`[KD-15]`), and View issue, which opens `/issues#<id>`. A note on the object an issue concerns shows it even when dismissed.                                                                                                                                                                                                     | The operator recognizes a problem the same way on every screen and reaches both its fix and its row on Issues.                                                                                                             |
 | `[KD-15]` Fix links               | The client derives an issue's fix link from its source, reason and scope with one map in `app/frontend/src/features/issues` (`[CT-5]`). An issue without an entry has no fix link, and a screen leaves out a link to itself.                                                                                                                                                                                                                                  | Routes are a client concern: no column or proto field stores them, and moving a route needs no migration.                                                                                                                  |
@@ -127,7 +127,7 @@ func (f *Failure) Error() string
 
 type Report struct{ /* … */ }
 
-// Reconcile makes issues the current set of one of the job's scopes (`[CT-3]`).
+// Reconcile makes issues the current set of one of the job's scopes (`[CT-3.1]`).
 func (r *Report) Reconcile(ctx context.Context, scope string, issues []Issue) error
 
 type State int
@@ -187,7 +187,9 @@ The `tasks` migration creates `task_name`, `issue_source`, `issue_reason`, `task
 `issue_reason`. It precedes migrations that add jobs or issue sources. The task manager writes
 `task_runs`. The issue store writes `issues` on behalf of its callers.
 
-### [CT-3] Issues
+~~`[CT-3]` used UUIDs for stored issue ids.~~
+
+### [CT-3.1] Issues
 
 Kind: api · Anchor: `app/backend/internal/core/tasks/issues.go#Store`, `app/backend/internal/core/tasks/issues.go#Reporter`
 
@@ -207,7 +209,7 @@ type Reporter struct{ /* … */ }
 func (r *Reporter) Reconcile(ctx context.Context, scope string, issues []Issue) error
 
 type StoredIssue struct {
-	ID          uuid.UUID
+	ID          int32
 	Source      IssueSource
 	Scope       string
 	Issue
@@ -218,14 +220,14 @@ type StoredIssue struct {
 
 // ListIssues returns issues by FirstSeenAt, newest first, dismissed ones only when asked.
 func (s *Store) ListIssues(ctx context.Context, includeDismissed bool) ([]StoredIssue, error)
-func (s *Store) DismissIssue(ctx context.Context, id uuid.UUID) error
-func (s *Store) RestoreIssue(ctx context.Context, id uuid.UUID) error
+func (s *Store) DismissIssue(ctx context.Context, id int32) error
+func (s *Store) RestoreIssue(ctx context.Context, id int32) error
 
 // PendingIssues returns issues neither dismissed nor notified, by FirstSeenAt, oldest first.
 func (s *Store) PendingIssues(ctx context.Context) ([]StoredIssue, error)
 
 // MarkNotified sets NotifiedAt of an issue still first seen at firstSeenAt.
-func (s *Store) MarkNotified(ctx context.Context, id uuid.UUID, firstSeenAt time.Time) error
+func (s *Store) MarkNotified(ctx context.Context, id int32, firstSeenAt time.Time) error
 
 var ErrIssueNotFound = errors.New("issue not found")
 ```
@@ -254,7 +256,9 @@ or the manager recording a run, makes the stored set match in one transaction:
   advanced at database precision. Acknowledging a gone or changed issue changes nothing,
   without error.
 
-### [CT-4] API
+~~`[CT-4]` encoded issue ids as strings and rejected malformed ids with `InvalidArgument`.~~
+
+### [CT-4.1] API
 
 Kind: api · Anchor: `proto/armadarr/v1/tasks.proto`, `proto/armadarr/v1/issues.proto`
 
@@ -307,7 +311,7 @@ message ListIssuesRequest {
 }
 
 message Issue {
-  string id = 1;
+  int32 id = 1;
   string source = 2;
   string subject = 3;
   string reason = 4;
@@ -322,22 +326,22 @@ message ListIssuesResponse {
 }
 
 message DismissIssueRequest {
-  string id = 1;
+  int32 id = 1;
 }
 
 message DismissIssueResponse {}
 
 message RestoreIssueRequest {
-  string id = 1;
+  int32 id = 1;
 }
 
 message RestoreIssueResponse {}
 ```
 
-| RPC                            | Errors                                                               |
-| ------------------------------ | -------------------------------------------------------------------- |
-| `RunTask`                      | `NotFound` for a name no job registered.                             |
-| `DismissIssue`, `RestoreIssue` | `InvalidArgument` for a malformed id, `NotFound` for an unknown one. |
+| RPC                            | Errors                                   |
+| ------------------------------ | ---------------------------------------- |
+| `RunTask`                      | `NotFound` for a name no job registered. |
+| `DismissIssue`, `RestoreIssue` | `NotFound` for 0 or an unknown id.       |
 
 `tasks.proto` imports `Issue` from `issues.proto`. Both services are private
 (`docs/authentication.spec.md` `[CT-1]`).
@@ -419,7 +423,7 @@ issues on the screens of their objects, before the client lands.
   `profiles.sync` shows its failure's message, Open profiles to `/settings/profiles`, and View
   issue to `/issues#<id>`. Run now sends `RunTask` with the job's name, and is disabled for a job
   with a queued run. On the Issues screen, a `downloads.poller` issue with reason
-  `client_unreachable` and scope `c1` links Edit client to `/settings/download-clients?edit=c1`, and
+  `client_unreachable` and scope `7` links Edit client to `/settings/download-clients?edit=7`, and
   an issue of an unmapped source has no fix link. Opening `/issues#<id>` of the stub's dismissed
   issue lists dismissed issues and marks its row. Dismiss on a row sends `DismissIssue` with its id
   and removes it. Restore sends `RestoreIssue`. A `NotFound` reply lists the issues again. —
