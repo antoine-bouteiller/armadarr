@@ -1,6 +1,6 @@
 overrides:
   # Vite+ bundles its own Vite build; plugins peer-depend on `vite`.
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
 
 minimumReleaseAgeExclude:
   - '@antoine-bouteiller/devkit'
