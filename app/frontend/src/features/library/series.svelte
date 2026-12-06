@@ -217,7 +217,7 @@
 
 <TitleFrame back={{ href: '/series', label: 'Series' }} {failure} {gone} loading={series === undefined} onretry={load}>
   {#if series !== undefined && summary !== undefined}
-    <TitleHeader {facts} overview={series.overview} posterPath={summary.posterPath} {status} {title}>
+    <TitleHeader {facts} folder={series.path} overview={series.overview} posterPath={summary.posterPath} {status} {title}>
       {#snippet actions()}
         <Button disabled={refreshing} onclick={refresh} size="sm">Refresh metadata</Button>
         <Button onclick={() => (deleting = true)} size="sm"><Trash size="sm" />Delete</Button>
@@ -241,7 +241,6 @@
         {/each}
       </Panel>
       <TitleSettings
-        folder={series.path}
         onchange={save}
         {profilesFailure}
         providers={[

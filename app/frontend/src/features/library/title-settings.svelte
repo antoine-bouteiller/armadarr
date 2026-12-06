@@ -8,7 +8,6 @@
   interface Props {
     /** The field that differs by kind: minimum availability or series type. */
     extra: Snippet
-    folder: string
     /** Called after the operator changed a field. */
     onchange: () => void
     /** The stored profile id. It stays selectable when the list lacks it. */
@@ -20,7 +19,7 @@
     providers: readonly { href?: string; label: string; value: number }[]
   }
 
-  let { extra, folder, onchange, profile = $bindable(), profiles, profilesFailure, providers }: Props = $props()
+  let { extra, onchange, profile = $bindable(), profiles, profilesFailure, providers }: Props = $props()
 
   const options = $derived([
     ...profiles.map((candidate) => ({ label: candidate.name, value: String(candidate.id) })),
@@ -35,8 +34,6 @@
     {#if profilesFailure !== undefined}<p class="error" role="alert">Profiles could not be listed: {profilesFailure}</p>{/if}
   </form>
   <dl class="kv">
-    <dt>Folder</dt>
-    <dd class="mono">{folder}</dd>
     {#each providers as provider (provider.label)}
       <dt>{provider.label}</dt>
       <dd>
@@ -80,10 +77,6 @@
   dd {
     font: var(--t-subhead);
     overflow-wrap: anywhere;
-  }
-
-  .mono {
-    font-family: var(--font-mono);
   }
 
   a {

@@ -156,7 +156,7 @@
 
 <TitleFrame back={{ href: '/movies', label: 'Movies' }} {failure} {gone} loading={movie === undefined} onretry={load}>
   {#if movie !== undefined && summary !== undefined}
-    <TitleHeader {facts} overview={movie.overview} posterPath={summary.posterPath} {status} {title}>
+    <TitleHeader {facts} folder={movie.path} overview={movie.overview} posterPath={summary.posterPath} {status} {title}>
       {#snippet actions()}
         <Button disabled={refreshing} onclick={refresh} size="sm">Refresh metadata</Button>
         <Button onclick={() => (deleting = true)} size="sm"><Trash size="sm" />Delete</Button>
@@ -177,7 +177,6 @@
         </section>
       {/if}
       <TitleSettings
-        folder={movie.path}
         onchange={save}
         {profilesFailure}
         providers={[{ href: `https://www.themoviedb.org/movie/${movie.tmdbId}`, label: 'TMDB', value: movie.tmdbId }]}

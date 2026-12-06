@@ -9,6 +9,7 @@
     actions: Snippet
     /** Short facts about the title, shown in a row after its name. */
     facts: readonly string[]
+    folder: string
     overview: string
     posterPath: string
     /** What the library holds of the title. */
@@ -16,7 +17,7 @@
     title: string
   }
 
-  const { actions, facts, overview, posterPath, status, title }: Props = $props()
+  const { actions, facts, folder, overview, posterPath, status, title }: Props = $props()
 
   const src = $derived(posterUrl(posterPath))
   let failed = $state(false)
@@ -36,6 +37,7 @@
       {#each facts as fact, index (index)}<span>{fact}</span><span aria-hidden="true" class="dot">·</span>{/each}
       <Status label={status.label} tone={status.tone} />
     </p>
+    <p class="folder">{folder}</p>
     {#if overview !== ''}<p class="overview">{overview}</p>{/if}
     <div class="actions">{@render actions()}</div>
   </div>
@@ -90,6 +92,14 @@
     margin-top: var(--s-2);
     color: var(--text-muted);
     font: var(--t-subhead);
+  }
+
+  .folder {
+    margin-top: var(--s-2);
+    color: var(--text-muted);
+    font: var(--t-footnote);
+    font-family: var(--font-mono);
+    overflow-wrap: anywhere;
   }
 
   .dot {

@@ -329,10 +329,11 @@
     await expect(canvas.getByText('167 min')).toBeVisible()
     await expect(canvas.getByText('Original language: English')).toBeVisible()
     await expect(canvas.getByText('In library')).toBeVisible()
+    await expect(canvas.getByText(dunePath)).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'Movies' })).toHaveAttribute('href', '/movies')
 
     const media = within(canvas.getByRole('region', { name: 'Media' }))
-    await expect(media.getByText(duneFile.path)).toBeVisible()
+    await expect(media.getByText(`${duneName}.mkv`)).toBeVisible()
     await expect(media.getByText('31 GB')).toBeVisible()
     await expect(media.getByText('Bluray-2160p')).toBeVisible()
     await expect(media.getByText('FraMeSToR')).toBeVisible()
@@ -585,7 +586,7 @@
 
     const card = canvas.getByRole('region', { name: 'Media' })
     const media = within(card)
-    await expect(media.getByText(`${severancePath}/Season 01/Severance (2022) - S01E01.mkv`)).toBeVisible()
+    await expect(media.getByText('Severance (2022) - S01E01.mkv')).toBeVisible()
     await expect(media.getByText('H.264 · 1920×1080 · 8-bit')).toBeVisible()
     await expect(media.getByText('Dolby Digital Plus · 5.1 · English')).toBeVisible()
     const german = rowOf(media, 'German')

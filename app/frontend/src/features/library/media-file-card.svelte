@@ -21,13 +21,14 @@
       ...file.subtitleFiles.map(externalSubtitle),
     ].toSorted((first, second) => first.language.localeCompare(second.language) || Number(second.embedded) - Number(first.embedded))
   )
+  const name = $derived(file.path.slice(file.path.lastIndexOf('/') + 1))
   const quality = $derived(file.qualityRevision > 1 ? `${file.quality} (revision ${file.qualityRevision})` : file.quality)
 </script>
 
 <section aria-label="Media" class={['card', variant]}>
   <dl class="kv">
-    <dt>Path</dt>
-    <dd class="mono">{file.path}</dd>
+    <dt>File</dt>
+    <dd class="mono">{name}</dd>
     <dt>Size</dt>
     <dd>{formatBytes(file.sizeBytes)}</dd>
     <dt>Quality</dt>
@@ -56,9 +57,9 @@
       {#each tracks as track (track.index)}
         <li>
           <span class="kind">{track.kind === 'video' ? 'Video' : 'Audio'}</span>
-          <span>
+          <span class="value">
             {trackText(track)}
-            {#each trackFlags(track) as flag (flag)}<span class="flag"><Tag>{flag}</Tag></span>{/each}
+            {#each trackFlags(track) as flag (flag)}<Tag>{flag}</Tag>{/each}
           </span>
         </li>
       {/each}
@@ -73,11 +74,11 @@
       {#each subtitles as subtitle, index (index)}
         <li>
           <span class="language">{subtitle.language}</span>
-          <span class="format">
+          <span class="value format">
             {subtitle.format}
-            {#each subtitle.flags as flag (flag)}<span class="flag"><Tag>{flag}</Tag></span>{/each}
-            <span class="flag"><Tag>{subtitle.embedded ? 'Embedded' : 'External'}</Tag></span>
-            {#if subtitle.origin !== ''}<span class="flag"><Tag>{subtitle.origin}</Tag></span>{/if}
+            {#each subtitle.flags as flag (flag)}<Tag>{flag}</Tag>{/each}
+            <Tag>{subtitle.embedded ? 'Embedded' : 'External'}</Tag>
+            {#if subtitle.origin !== ''}<Tag>{subtitle.origin}</Tag>{/if}
           </span>
         </li>
       {/each}
@@ -135,27 +136,26 @@
     display: grid;
     grid-template-columns: 80px minmax(0, 1fr);
     gap: var(--s-3);
+    align-items: center;
+    min-height: 40px;
     padding: var(--s-2) var(--s-5);
     font: var(--t-subhead);
     font-weight: 400;
   }
 
   .kind {
-    padding-top: 2px;
     color: var(--text-muted);
     font: var(--t-footnote);
   }
 
-  .subtitles li {
+  .value {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s-1) var(--s-2);
     align-items: center;
-    min-height: 40px;
   }
 
   .format {
     color: var(--text-muted);
-  }
-
-  .flag {
-    margin-left: var(--s-1);
   }
 </style>
