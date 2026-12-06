@@ -29,6 +29,7 @@ ICONS = {
     'magnet': 'Magnet',
     'menu': 'Menu01',
     'monitor': 'Computer',
+    'more': 'MoreHorizontal',
     'moon': 'Moon02',
     'pause': 'Pause',
     'play': 'Play',

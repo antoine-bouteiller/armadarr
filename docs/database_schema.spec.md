@@ -10,7 +10,7 @@ related:
   - docs/project_foundation.spec.md
   - docs/download_clients.spec.md
   - docs/authentication.spec.md
-  - docs/library.spec.md
+  - docs/library/library.spec.md
   - docs/tasks.spec.md
 ---
 
@@ -53,29 +53,29 @@ constraints the database enforces.
   span tables, such as a movie's quality profile having `media_kind = 'movie'`, are enforced by the
   owning domain and named in its contract.
 
-| Decision                     | Choice                                                                                                                                                                                                                                                                                                                                                                                                                           | Rationale                                                                                                                                                                                                                                                                                                                              |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[KD-1.1]` Identity          | Entity tables have an `integer GENERATED ALWAYS AS IDENTITY` key that PostgreSQL assigns. External ids are unique columns. Join tables use composite keys.                                                                                                                                                                                                                                                                       | Integers are readable across many joins, in logs and URLs. A single server needs no global uniqueness; 2³¹−1 ids per table is enough, and `int32` reaches the browser as a `number`.                                                                                                                                                   |
-| `[KD-2]` Metadata source     | TMDB anchors movies and series: `tmdb_id` is required on both. A series also requires `tvdb_id`, the source of its seasons and episodes. `imdb_id` is an optional cross-reference.                                                                                                                                                                                                                                               | Autoscan, Seerr and the Plex folder names (`{tmdb-N}`) use TMDB ids. Release names and the files Sonarr named follow TVDB episode order, which TMDB does not always share (`docs/library.spec.md` `[KD-16]`).                                                                                                                          |
-| `[KD-3]` Episode numbering   | Episodes follow TVDB aired order, carry `tvdb_id`, and carry nullable `scene_season_number`, `scene_episode_number` and `scene_absolute_number`.                                                                                                                                                                                                                                                                                 | Scene numbering differs from TVDB mostly for anime. A column per episode handles the remap without a mapping table.                                                                                                                                                                                                                    |
-| `[KD-4]` Closed sets         | Closed sets are PostgreSQL enum types, including driver kinds, setting keys, quality names, languages, task names and issue reasons. A driver, setting key, language or job added later adds its values in a new migration. `quality_profiles.cutoff` stays `text` because it can name an operator-defined group.                                                                                                                | sqlc generates a Go type and constants for each enum, so Go and the database share one list, and the database rejects a value outside it on input. Adding a value is one `ALTER TYPE … ADD VALUE`. Removing one still takes a rename, create, cast and drop, as Autoscan's migration `20261106120000_drop_forced_removed_verdict` did. |
-| `[KD-5]` JSON documents      | `text` columns decoded by the owning Go type, only for values the database never filters or joins on: driver settings, profile items, format specifications, `media_info`, history data, setting values.                                                                                                                                                                                                                         | Same choice and rationale as `docs/download_clients.spec.md` `[KD-8]`.                                                                                                                                                                                                                                                                 |
-| `[KD-6]` Media files         | One `media_files` table for movie and episode files, owned by a movie or a series. Episodes point to their file, so a multi-episode file is one row. A new video gets a new row.                                                                                                                                                                                                                                                 | Subtitles and scans reference one table. Replacing a video cascades their deletion, which Autoscan's path keys could not do: two re-downloaded subtitles inherited the verdict of the files they replaced.                                                                                                                             |
-| `[KD-7]` Media language      | Autoscan's `media` table becomes `original_language` and `preferred_language` on `movies` and `series`. A metadata refresh writes `original_language` only.                                                                                                                                                                                                                                                                      | One row per title (`[G-2]`). Autoscan's upsert reset the operator's preference on every refresh (its media spec `[C-2]`).                                                                                                                                                                                                              |
-| `[KD-8]` Activity            | One `history` table records release and subtitle events. A download maps to its media through its `grabbed` rows' `download_id`.                                                                                                                                                                                                                                                                                                 | One activity feed per title. Sonarr derives tracked downloads from history the same way, and no download state is stored (`[NG-6]`).                                                                                                                                                                                                   |
-| `[KD-9]` Singleton settings  | `settings` is a key-value table with a JSON value per key. Each key has one owner domain.                                                                                                                                                                                                                                                                                                                                        | Naming templates, import mode, defaults and the Plex link each exist once. A table per singleton would be a table with one row.                                                                                                                                                                                                        |
-| `[KD-10]` Profiles           | The profiles domain holds quality definitions, quality profiles, custom formats and Bazarr's language profiles. A row with a `trash_id` is managed by TRaSH guide sync.                                                                                                                                                                                                                                                          | They are the per-title "what to want" criteria and are referenced together by movies and series. `trash_id` lets the sync update, and delete, only the rows it created, as Recyclarr's `delete_old_custom_formats` does.                                                                                                               |
-| `[KD-11]` Requests           | A request names `(media_kind, tmdb_id)` and seasons. Availability is joined from the library by `tmdb_id`, never stored.                                                                                                                                                                                                                                                                                                         | A request exists before its title is in the library. A stored status would drift from the files.                                                                                                                                                                                                                                       |
-| `[KD-12]` In-memory state    | Indexer and subtitle provider backoff, queue-cleanup strikes and Telegram dialog state have no table.                                                                                                                                                                                                                                                                                                                            | They are short-lived and rebuild after a restart, as in Autoscan (its queue cleanup spec `[NG-3]`).                                                                                                                                                                                                                                    |
-| `[KD-13]` Migrations         | Each domain's tables arrive in one migration when its first feature lands, numbered at that time. A migration follows every migration it references (`[CT-2]`).                                                                                                                                                                                                                                                                  | A table lands with the code that uses it. Only `00001_download_clients.sql` is numbered already.                                                                                                                                                                                                                                       |
-| `[KD-14]` Indexer stats      | Every indexer call and every grab writes one `indexer_calls` row (`[CT-7]`). Prowlarr's statistics are aggregates over it. The indexers domain deletes rows older than 90 days.                                                                                                                                                                                                                                                  | Prowlarr computes its stats from its history table the same way. Its per-application and per-host breakdowns become the call `kind`, because Armadarr is the only caller. 96 RSS polls a day for 10 indexers is under 100 000 rows in 90 days.                                                                                         |
-| `[KD-15]` Indexer drivers    | `indexers.kind` names a driver compiled into the binary: `torznab`, or one Go driver per supported tracker. There are no Cardigann definitions and no definition table. A tracker without a driver is reached through an external Torznab feed, such as Jackett.                                                                                                                                                                 | Only a handful of trackers are used, as in HolyArrs, which builds in five sites. A site change ships as a release, so the binary fully defines indexer behaviour.                                                                                                                                                                      |
-| ~~`[KD-16]` Issues~~         | ~~Only scheduled jobs have issue sources.~~                                                                                                                                                                                                                                                                                                                                                                                      |                                                                                                                                                                                                                                                                                                                                        |
-| `[KD-16.1]` Issues           | One `issues` table holds current problems from scheduled jobs and other sources, keyed by `(source, scope, subject)` (`docs/tasks.spec.md` `[KD-8]`).                                                                                                                                                                                                                                                                            | Problems survive a restart and share one screen and one notifier. Keeping only current problems needs no retention rule.                                                                                                                                                                                                               |
-| `[KD-17]` Subtitle wants     | No table holds subtitle wants. A movie whose `preferred_language` is `fr` wants the language profile named by `subtitles.french_profile` instead of its `language_profile_id` until its file is 7 days old, and no subtitles after that. A wanted subtitle still missing from a file is an issue of a subtitles job (`[KD-16.1]`). Its `first_seen_at` starts the 3-day wait before a translation or an alert.                   | Autoscan kept `french_profiles` and `missing_subtitles` because Bazarr owned the wanted list and forgot a released profile. Armadarr computes the wanted list (`[PI-2]`), and `media_files.added_at` and the issue hold the only timestamps those tables kept.                                                                         |
-| `[KD-18]` Subtitle providers | Subtitle providers mirror indexers: one row per configured account with a `name`, a `priority` and an optional proxy from `proxies` (`[KD-19]`), whose `kind` names a compiled-in driver, `opensubtitlescom` or `gestdown`. Every provider call writes one `subtitle_provider_calls` row, and the subtitles domain deletes rows older than 90 days. `subtitle_files` and `subtitle_blocklist` name the driver kind, not the row. | Providers are external sources with the same operator needs as indexers: credentials, rate limits, a proxy and health figures. A subtitle id is unique per driver, so a blocklist entry blocks the subtitle for every account of that driver and outlives a deleted account.                                                           |
-| `[KD-19]` Proxies            | One `proxies` table, owned by a `proxies` domain, serves indexers and subtitle providers.                                                                                                                                                                                                                                                                                                                                        | Both reach external sites that may need the same FlareSolverr or SOCKS proxy. A domain of its own keeps the subtitles domain from depending on indexers.                                                                                                                                                                               |
-| `[KD-20]` Task runs          | `task_runs` holds the last run of each job of the task manager (`docs/tasks.spec.md` `[CT-1]`): one row per job, replaced after every run. The `tasks` domain owns it with `issues`.                                                                                                                                                                                                                                             | A restart waits for each job's due time instead of running every daily job at once. One row per job needs no retention rule. A run's failure is an issue (`docs/tasks.spec.md` `[KD-6]`), so the row keeps none.                                                                                                                       |
+| Decision                     | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Rationale                                                                                                                                                                                                                                                                                                                              |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[KD-1.1]` Identity          | Entity tables have an `integer GENERATED ALWAYS AS IDENTITY` key that PostgreSQL assigns. External ids are unique columns. Join tables use composite keys.                                                                                                                                                                                                                                                                                               | Integers are readable across many joins, in logs and URLs. A single server needs no global uniqueness; 2³¹−1 ids per table is enough, and `int32` reaches the browser as a `number`.                                                                                                                                                   |
+| `[KD-2]` Metadata source     | TMDB anchors movies and series: `tmdb_id` is required on both. A series also requires `tvdb_id`, the source of its seasons and episodes. `imdb_id` is an optional cross-reference.                                                                                                                                                                                                                                                                       | Autoscan, Seerr and the Plex folder names (`{tmdb-N}`) use TMDB ids. Release names and the files Sonarr named follow TVDB episode order, which TMDB does not always share (`docs/library/metadata.spec.md` `[KD-4]`).                                                                                                                  |
+| `[KD-3]` Episode numbering   | Episodes follow TVDB aired order, carry `tvdb_id`, and carry nullable `scene_season_number`, `scene_episode_number` and `scene_absolute_number`.                                                                                                                                                                                                                                                                                                         | Scene numbering differs from TVDB mostly for anime. A column per episode handles the remap without a mapping table.                                                                                                                                                                                                                    |
+| `[KD-4]` Closed sets         | Closed sets are PostgreSQL enum types, including driver kinds, setting keys, quality names, languages, task names and issue reasons. A driver, setting key, language or job added later adds its values in a new migration. `quality_profiles.cutoff` stays `text` because it can name an operator-defined group.                                                                                                                                        | sqlc generates a Go type and constants for each enum, so Go and the database share one list, and the database rejects a value outside it on input. Adding a value is one `ALTER TYPE … ADD VALUE`. Removing one still takes a rename, create, cast and drop, as Autoscan's migration `20261106120000_drop_forced_removed_verdict` did. |
+| `[KD-5]` JSON documents      | `text` columns decoded by the owning Go type, only for values the database never filters or joins on: driver settings, profile items, format specifications, `media_info`, history data, setting values.                                                                                                                                                                                                                                                 | Same choice and rationale as `docs/download_clients.spec.md` `[KD-8]`.                                                                                                                                                                                                                                                                 |
+| `[KD-6]` Media files         | One `media_files` table for movie and episode files, owned by a movie or a series. Episodes point to their file, so a multi-episode file is one row. A new video gets a new row.                                                                                                                                                                                                                                                                         | Subtitles and scans reference one table. Replacing a video cascades their deletion, which Autoscan's path keys could not do: two re-downloaded subtitles inherited the verdict of the files they replaced.                                                                                                                             |
+| `[KD-7]` Media language      | `movies` and `series` store TMDB's `original_language`, which metadata refresh updates.                                                                                                                                                                                                                                                                                                                                                                  | A title's source language is distinct from the audio languages available in a file.                                                                                                                                                                                                                                                    |
+| `[KD-8]` Activity            | One `history` table records release and subtitle events. A download maps to its media through its `grabbed` rows' `download_id`.                                                                                                                                                                                                                                                                                                                         | One activity feed per title. Sonarr derives tracked downloads from history the same way, and no download state is stored (`[NG-6]`).                                                                                                                                                                                                   |
+| `[KD-9]` Singleton settings  | `settings` is a key-value table with a JSON value per key. Each key has one owner domain.                                                                                                                                                                                                                                                                                                                                                                | Naming templates, import mode, defaults and the Plex link each exist once. A table per singleton would be a table with one row.                                                                                                                                                                                                        |
+| `[KD-10]` Profiles           | The profiles domain holds quality definitions, quality profiles, custom formats and Bazarr's language profiles. A row with a `trash_id` is managed by TRaSH guide sync.                                                                                                                                                                                                                                                                                  | They are the per-title "what to want" criteria and are referenced together by movies and series. `trash_id` lets the sync update, and delete, only the rows it created, as Recyclarr's `delete_old_custom_formats` does.                                                                                                               |
+| `[KD-11]` Requests           | A request names `(media_kind, tmdb_id)` and seasons. Availability is joined from the library by `tmdb_id`, never stored.                                                                                                                                                                                                                                                                                                                                 | A request exists before its title is in the library. A stored status would drift from the files.                                                                                                                                                                                                                                       |
+| `[KD-12]` In-memory state    | Indexer and subtitle provider backoff, queue-cleanup strikes and Telegram dialog state have no table.                                                                                                                                                                                                                                                                                                                                                    | They are short-lived and rebuild after a restart, as in Autoscan (its queue cleanup spec `[NG-3]`).                                                                                                                                                                                                                                    |
+| `[KD-13]` Migrations         | Each domain's tables arrive in one migration when its first feature lands, numbered at that time. A migration follows every migration it references (`[CT-2]`).                                                                                                                                                                                                                                                                                          | A table lands with the code that uses it. Only `00001_download_clients.sql` is numbered already.                                                                                                                                                                                                                                       |
+| `[KD-14]` Indexer stats      | Every indexer call and every grab writes one `indexer_calls` row (`[CT-7]`). Prowlarr's statistics are aggregates over it. The indexers domain deletes rows older than 90 days.                                                                                                                                                                                                                                                                          | Prowlarr computes its stats from its history table the same way. Its per-application and per-host breakdowns become the call `kind`, because Armadarr is the only caller. 96 RSS polls a day for 10 indexers is under 100 000 rows in 90 days.                                                                                         |
+| `[KD-15]` Indexer drivers    | `indexers.kind` names a driver compiled into the binary: `torznab`, or one Go driver per supported tracker. There are no Cardigann definitions and no definition table. A tracker without a driver is reached through an external Torznab feed, such as Jackett.                                                                                                                                                                                         | Only a handful of trackers are used, as in HolyArrs, which builds in five sites. A site change ships as a release, so the binary fully defines indexer behaviour.                                                                                                                                                                      |
+| ~~`[KD-16]` Issues~~         | ~~Only scheduled jobs have issue sources.~~                                                                                                                                                                                                                                                                                                                                                                                                              |                                                                                                                                                                                                                                                                                                                                        |
+| `[KD-16.1]` Issues           | One `issues` table holds current problems from scheduled jobs and other sources, keyed by `(source, scope, subject)` (`docs/tasks.spec.md` `[KD-8]`).                                                                                                                                                                                                                                                                                                    | Problems survive a restart and share one screen and one notifier. Keeping only current problems needs no retention rule.                                                                                                                                                                                                               |
+| `[KD-17]` Subtitle wants     | No table holds subtitle wants. The subtitles spec defines how to identify French-audio movies. A French-audio movie wants the language profile named by `subtitles.french_profile` instead of its `language_profile_id` until its file is 7 days old, and no subtitles after that. A wanted subtitle still missing from a file is an issue of a subtitles job (`[KD-16.1]`). Its `first_seen_at` starts the 3-day wait before a translation or an alert. | Autoscan kept `french_profiles` and `missing_subtitles` because Bazarr owned the wanted list and forgot a released profile. Armadarr computes the wanted list (`[PI-2]`), and `media_files.added_at` and the issue hold the only timestamps those tables kept.                                                                         |
+| `[KD-18]` Subtitle providers | Subtitle providers mirror indexers: one row per configured account with a `name`, a `priority` and an optional proxy from `proxies` (`[KD-19]`), whose `kind` names a compiled-in driver, `opensubtitlescom` or `gestdown`. Every provider call writes one `subtitle_provider_calls` row, and the subtitles domain deletes rows older than 90 days. `subtitle_files` and `subtitle_blocklist` name the driver kind, not the row.                         | Providers are external sources with the same operator needs as indexers: credentials, rate limits, a proxy and health figures. A subtitle id is unique per driver, so a blocklist entry blocks the subtitle for every account of that driver and outlives a deleted account.                                                           |
+| `[KD-19]` Proxies            | One `proxies` table, owned by a `proxies` domain, serves indexers and subtitle providers.                                                                                                                                                                                                                                                                                                                                                                | Both reach external sites that may need the same FlareSolverr or SOCKS proxy. A domain of its own keeps the subtitles domain from depending on indexers.                                                                                                                                                                               |
+| `[KD-20]` Task runs          | `task_runs` holds the last run of each job of the task manager (`docs/tasks.spec.md` `[CT-1]`): one row per job, replaced after every run. The `tasks` domain owns it with `issues`.                                                                                                                                                                                                                                                                     | A restart waits for each job's due time instead of running every daily job at once. One row per job needs no retention rule. A run's failure is an issue (`docs/tasks.spec.md` `[KD-6]`), so the row keeps none.                                                                                                                       |
 
 ## Outcome
 
@@ -130,21 +130,21 @@ A movie's quality is in Radarr's list and a series' in Sonarr's (`docs/release_p
 
 Kind: boundary · Anchor: null
 
-| Domain (`app/backend/internal/core/…`) | Migration name                             | Tables                                                                                                                                           | References                     |
-| -------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
-| —                                      | `types`                                    | none: the shared enum types (`[CT-1]`)                                                                                                           | —                              |
-| `downloadclients`                      | `download_clients`, `download_client_kind` | `download_clients` (`docs/download_clients.spec.md` `[CT-1.2]`)                                                                                  | —                              |
-| `settings`                             | `settings`                                 | `settings`                                                                                                                                       | —                              |
-| `tasks`                                | `tasks`                                    | `task_runs`, `issues`                                                                                                                            | —                              |
-| `downloadclients`                      | `download_client_issues`                   | none: the poller's issue source and reason (`docs/download_clients.spec.md` `[CT-9.2]`)                                                          | tasks                          |
-| `profiles`                             | `profiles`                                 | `quality_definitions`, `quality_profiles`, `custom_formats`, `quality_profile_scores`, `language_profiles`, `trash_guide_indexes`                | types, tasks                   |
-| `library`                              | `library`                                  | `root_folders`, `movies`, `movie_alternate_titles`, `series`, `series_alternate_titles`, `seasons`, `media_files`, `episodes`, `transcode_scans` | types, profiles, tasks         |
-| `proxies`                              | `proxies`                                  | `proxies`                                                                                                                                        | —                              |
-| `indexers`                             | `indexers`                                 | `indexers`, `indexer_calls`                                                                                                                      | proxies                        |
-| `activity`                             | `activity`                                 | `history`, `release_blocklist`                                                                                                                   | types, library, indexers       |
-| `subtitles`                            | `subtitles`                                | `subtitle_providers`, `subtitle_provider_calls`, `subtitle_files`, `subtitle_scans`, `subtitle_blocklist`                                        | types, library, proxies, tasks |
-| `users`                                | `users`                                    | `users`                                                                                                                                          | —                              |
-| `requests`                             | `requests`                                 | `media_requests`, `media_request_seasons`                                                                                                        | types, users                   |
+| Domain (`app/backend/internal/core/…`) | Migration name                             | Tables                                                                                                                                                             | References                     |
+| -------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
+| —                                      | `types`                                    | none: the shared enum types (`[CT-1]`)                                                                                                                             | —                              |
+| `downloadclients`                      | `download_clients`, `download_client_kind` | `download_clients` (`docs/download_clients.spec.md` `[CT-1.2]`)                                                                                                    | —                              |
+| `settings`                             | `settings`                                 | `settings`                                                                                                                                                         | —                              |
+| `tasks`                                | `tasks`                                    | `task_runs`, `issues`                                                                                                                                              | —                              |
+| `downloadclients`                      | `download_client_issues`                   | none: the poller's issue source and reason (`docs/download_clients.spec.md` `[CT-9.2]`)                                                                            | tasks                          |
+| `profiles`                             | `profiles`                                 | `quality_definitions`, `quality_profiles`, `custom_formats`, `quality_profile_scores`, `language_profiles`, `trash_guide_indexes`                                  | types, tasks                   |
+| `library`                              | `library`                                  | `root_folders`, `movies`, `movie_alternate_titles`, `series`, `series_alternate_titles`, `seasons`, `media_files`, `episodes`, `subtitle_files`, `transcode_scans` | types, profiles, tasks         |
+| `proxies`                              | `proxies`                                  | `proxies`                                                                                                                                                          | —                              |
+| `indexers`                             | `indexers`                                 | `indexers`, `indexer_calls`                                                                                                                                        | proxies                        |
+| `activity`                             | `activity`                                 | `history`, `release_blocklist`                                                                                                                                     | types, library, indexers       |
+| `subtitles`                            | `subtitles`                                | `subtitle_providers`, `subtitle_provider_calls`, `subtitle_scans`, `subtitle_blocklist`, the provider columns of `subtitle_files`                                  | types, library, proxies, tasks |
+| `users`                                | `users`                                    | `users`                                                                                                                                                            | —                              |
+| `requests`                             | `requests`                                 | `media_requests`, `media_request_seasons`                                                                                                                          | types, users                   |
 
 `transcode_scans` belongs to `library` because both the transcoding and the subtitle features read
 it, and services cannot import each other (`docs/project_foundation.spec.md` `[KD-15]`).
@@ -192,14 +192,14 @@ CREATE TABLE settings (
 );
 ```
 
-| Key                        | Owner     | Holds                                                                                                                                        |
-| -------------------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| `library.naming`           | library   | folder and file name templates for movies, series, seasons and episodes                                                                      |
-| `library.media_management` | library   | import mode (hardlink or copy) and empty-folder cleanup                                                                                      |
-| `library.add_defaults`     | library   | per media kind: root folder, quality profile, language profile and monitoring for new titles, including those added from an approved request |
-| `profiles.trash_sync`      | profiles  | per media kind: the TRaSH guide profiles, custom-format groups and quality-definition preset to sync (Recyclarr's configuration)             |
-| `subtitles.french_profile` | subtitles | the language profile French-audio movies want (`[KD-17]`, Autoscan's `BAZARR_FRENCH_PROFILE`)                                                |
-| `plex.link`                | plex      | `{"auth_token", "client_identifier", "linked_at"}`, Autoscan's single `plex_tokens` row                                                      |
+| Key                        | Owner     | Holds                                                                                                                                     |
+| -------------------------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `library.naming`           | library   | folder and file name templates for movies, series, seasons and episodes                                                                   |
+| `library.media_management` | library   | import mode (hardlink or copy) and empty-folder cleanup                                                                                   |
+| `library.add_defaults`     | library   | per media kind: root folder, quality profile and language profile defaults for new titles, including those added from an approved request |
+| `profiles.trash_sync`      | profiles  | per media kind: the TRaSH guide profiles, custom-format groups and quality-definition preset to sync (Recyclarr's configuration)          |
+| `subtitles.french_profile` | subtitles | the language profile French-audio movies want (`[KD-17]`, Autoscan's `BAZARR_FRENCH_PROFILE`)                                             |
+| `plex.link`                | plex      | `{"auth_token", "client_identifier", "linked_at"}`, Autoscan's single `plex_tokens` row                                                   |
 
 The `settings` domain owns the table and gives typed access per key. Only the owner writes a key.
 A key added later arrives as a `setting_key` value in its owner's migration.
@@ -297,12 +297,10 @@ CREATE TABLE movies (
   poster_path          text,                  -- TMDB image path
   runtime_minutes      integer,
   original_language    language    NOT NULL,
-  preferred_language   language    NOT NULL,
   in_cinemas_on        date,
   digital_release_on   date,
   physical_release_on  date,
   path                 text        NOT NULL UNIQUE,
-  monitored            boolean     NOT NULL,
   minimum_availability minimum_availability NOT NULL,
   quality_profile_id   integer     NOT NULL REFERENCES quality_profiles,
   language_profile_id  integer     REFERENCES language_profiles ON DELETE SET NULL,
@@ -331,12 +329,9 @@ CREATE TABLE series (
   poster_path         text,
   runtime_minutes     integer,
   original_language   language    NOT NULL,
-  preferred_language  language    NOT NULL,
   status              series_status NOT NULL,
   series_type         series_type NOT NULL,
   path                text        NOT NULL UNIQUE,
-  monitored           boolean     NOT NULL,
-  monitor_new_seasons boolean     NOT NULL,
   season_folder       boolean     NOT NULL,
   quality_profile_id  integer     NOT NULL REFERENCES quality_profiles,
   language_profile_id integer     REFERENCES language_profiles ON DELETE SET NULL,
@@ -357,7 +352,7 @@ CREATE INDEX ON series_alternate_titles (clean_title);
 CREATE TABLE seasons (
   series_id     integer NOT NULL REFERENCES series ON DELETE CASCADE,
   season_number integer NOT NULL CHECK (season_number >= 0),  -- 0 holds specials
-  monitored     boolean NOT NULL,
+  selected      boolean NOT NULL,
   PRIMARY KEY (series_id, season_number)
 );
 
@@ -373,7 +368,7 @@ CREATE TABLE media_files (
   release_group    text,
   edition          text,
   scene_name       text,       -- release name the file was imported from
-  media_info       text,       -- JSON from ffprobe; NULL until probed
+  media_info       text,       -- normalized probe snapshot; NULL when unavailable
   added_at         timestamptz NOT NULL,
   CHECK ((movie_id IS NULL) <> (series_id IS NULL))
 );
@@ -392,12 +387,26 @@ CREATE TABLE episodes (
   overview              text        NOT NULL,
   aired_at              timestamptz,
   runtime_minutes       integer,
-  monitored             boolean     NOT NULL,
   media_file_id         integer     REFERENCES media_files ON DELETE SET NULL,
   FOREIGN KEY (series_id, season_number) REFERENCES seasons ON DELETE CASCADE,
   UNIQUE (series_id, season_number, episode_number)
 );
 CREATE INDEX ON episodes (series_id, scene_season_number, scene_episode_number);
+
+CREATE TYPE subtitle_origin AS ENUM ('provider', 'translated', 'extracted', 'external');
+
+CREATE TABLE subtitle_files (
+  id                   integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  media_file_id        integer     NOT NULL REFERENCES media_files ON DELETE CASCADE,
+  path                 text        NOT NULL UNIQUE,
+  language             language    NOT NULL,
+  forced               boolean     NOT NULL,
+  hearing_impaired     boolean     NOT NULL,
+  origin               subtitle_origin NOT NULL,
+  size_bytes           bigint      NOT NULL,  -- stat at the last library scan
+  modified_at          timestamptz NOT NULL,
+  added_at             timestamptz NOT NULL
+);
 
 CREATE TABLE transcode_scans (
   media_file_id     integer     PRIMARY KEY REFERENCES media_files ON DELETE CASCADE,
@@ -410,9 +419,13 @@ CREATE TABLE transcode_scans (
 - A movie has at most one file. Importing an upgrade deletes the old `media_files` row and
   inserts the new one in one transaction, in that order.
 - Transcoding rewrites its file's row in place: the release is the same, so its subtitles and
-  scans survive.
+  scans survive. It replaces or clears the probe snapshot with the file stat update
+  (`docs/library/scan.spec.md` `[CT-2]`).
 - The library domain keeps an episode's file in the episode's series, and a title's profiles in
   its `media_kind`.
+- The library scan writes `subtitle_files` rows of origin `external` and keeps the stat of every
+  row current (`docs/library/scan.spec.md` `[CT-3]`). The subtitles and transcoding features write
+  the other origins.
 
 ### [CT-6] Proxies
 
@@ -528,7 +541,6 @@ Kind: schema · Anchor: null
 CREATE TYPE subtitle_provider_kind AS ENUM ('opensubtitlescom', 'gestdown');  -- `[KD-18]`
 CREATE TYPE subtitle_provider_call_kind AS ENUM ('automatic_search', 'interactive_search', 'download', 'auth', 'test');
 CREATE TYPE subtitle_provider_call_failure AS ENUM ('unreachable', 'unauthorized', 'rate_limited', 'quota_exceeded', 'invalid_response');
-CREATE TYPE subtitle_origin AS ENUM ('provider', 'translated', 'extracted', 'external');
 CREATE TYPE subtitle_verdict AS ENUM ('passed', 'invalid', 'inconclusive');
 CREATE TYPE subtitle_evidence AS ENUM ('audio', 'reference');
 
@@ -556,22 +568,12 @@ CREATE TABLE subtitle_provider_calls (
 CREATE INDEX ON subtitle_provider_calls (subtitle_provider_id, occurred_at);
 CREATE INDEX ON subtitle_provider_calls (occurred_at);
 
-CREATE TABLE subtitle_files (
-  id                   integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  media_file_id        integer     NOT NULL REFERENCES media_files ON DELETE CASCADE,
-  path                 text        NOT NULL UNIQUE,
-  language             language    NOT NULL,
-  forced               boolean     NOT NULL,
-  hearing_impaired     boolean     NOT NULL,
-  origin               subtitle_origin NOT NULL,
-  provider             subtitle_provider_kind,
-  provider_subtitle_id text,
-  size_bytes           bigint      NOT NULL,  -- stat at the last library scan
-  modified_at          timestamptz NOT NULL,
-  added_at             timestamptz NOT NULL,
-  CHECK ((origin = 'provider') = (provider IS NOT NULL)),
-  CHECK ((provider IS NULL) = (provider_subtitle_id IS NULL))
-);
+-- subtitle_files lands with the library (`[CT-5]`).
+ALTER TABLE subtitle_files
+  ADD COLUMN provider             subtitle_provider_kind,
+  ADD COLUMN provider_subtitle_id text,
+  ADD CHECK ((origin = 'provider') = (provider IS NOT NULL)),
+  ADD CHECK ((provider IS NULL) = (provider_subtitle_id IS NULL));
 
 CREATE TABLE subtitle_scans (
   subtitle_file_id integer     PRIMARY KEY REFERENCES subtitle_files ON DELETE CASCADE,
@@ -623,7 +625,8 @@ CREATE TABLE users (
 
 A row is a person who signs in to the public surface (`docs/authentication.spec.md` `[KD-3]`). A
 row created on first sign-in has `auto_approve` false.
-Admins are Tailscale logins and have no row. Cloudflare Access replaces Plex sign-in and issues the
+An admin is a Tailscale login. An admin whose login is an email shares the row of that email
+(`docs/requests.spec.md` `[KD-6]`). The row grants no admin rights. Cloudflare Access replaces Plex sign-in and issues the
 session, which removes `plex_account_id`, `avatar_url`, `is_admin` and the `user_sessions` table.
 
 ### [CT-11] Requests
@@ -635,14 +638,16 @@ CREATE TYPE request_status AS ENUM ('pending', 'approved', 'declined');
 
 CREATE TABLE media_requests (
   id           integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  user_id      integer     NOT NULL REFERENCES users ON DELETE CASCADE,
+  user_id      integer     REFERENCES users ON DELETE CASCADE,  -- NULL when requested_by is set
+  requested_by text,                  -- admin's Tailscale login when it is not an email
   media_kind   media_kind  NOT NULL,
   tmdb_id      integer     NOT NULL,
   status       request_status NOT NULL,
   requested_at timestamptz NOT NULL,
   decided_at   timestamptz,
   decided_by   text,                  -- Tailscale login of the admin; NULL for an auto-approval
-  CHECK ((status = 'pending') = (decided_at IS NULL))
+  CHECK ((status = 'pending') = (decided_at IS NULL)),
+  CHECK ((user_id IS NULL) <> (requested_by IS NULL))
 );
 CREATE INDEX ON media_requests (media_kind, tmdb_id);
 
@@ -653,7 +658,8 @@ CREATE TABLE media_request_seasons (
 );
 ```
 
-A movie request has no season rows.
+A movie request has no season rows. Every add is a request, the admin's included
+(`docs/requests.spec.md` `[KD-1]`).
 
 ~~`[CT-12]` typed `issues.source` as `task_name`.~~
 
@@ -698,15 +704,15 @@ Kind: boundary · Anchor: null
 | Seerr       | `users`, `media_requests`, `media_request_seasons`                                                                                                                                                                                     |
 | qBittorrent | `download_clients`                                                                                                                                                                                                                     |
 
-| Autoscan table or state                       | Armadarr                                                                       |
-| --------------------------------------------- | ------------------------------------------------------------------------------ |
-| `media` (`tmdb_id`, `type`, languages, title) | `movies` and `series`, `original_language` and `preferred_language` (`[KD-7]`) |
-| `plex_tokens`                                 | `plex.link` setting, sealed                                                    |
-| `transcode_scans` keyed by `file_path`        | `transcode_scans` keyed by `media_file_id`                                     |
-| `subtitle_scans` keyed by `file_path`         | `subtitle_scans` keyed by `subtitle_file_id`, without `sync_requested`         |
-| `missing_subtitles` keyed by Bazarr item      | `issues` of a subtitles job (`[KD-17]`)                                        |
-| `french_profiles` keyed by Bazarr item        | derived from `preferred_language` and `media_files.added_at` (`[KD-17]`)       |
-| Queue-cleanup strikes, in memory              | in memory (`[KD-12]`)                                                          |
+| Autoscan table or state                       | Armadarr                                                                                                |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `media` (`tmdb_id`, `type`, languages, title) | `movies` and `series`, with `original_language` (`[KD-7]`)                                              |
+| `plex_tokens`                                 | `plex.link` setting, sealed                                                                             |
+| `transcode_scans` keyed by `file_path`        | `transcode_scans` keyed by `media_file_id`                                                              |
+| `subtitle_scans` keyed by `file_path`         | `subtitle_scans` keyed by `subtitle_file_id`, without `sync_requested`                                  |
+| `missing_subtitles` keyed by Bazarr item      | `issues` of a subtitles job (`[KD-17]`)                                                                 |
+| `french_profiles` keyed by Bazarr item        | derived from the subtitles feature's French-audio classification and `media_files.added_at` (`[KD-17]`) |
+| Queue-cleanup strikes, in memory              | in memory (`[KD-12]`)                                                                                   |
 
 ### [CT-14] Task runs
 

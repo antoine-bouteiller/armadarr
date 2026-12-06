@@ -25,7 +25,7 @@ related:
   - docs/database_schema.spec.md
   - docs/authentication.spec.md
   - docs/profiles.spec.md
-  - docs/library.spec.md
+  - docs/library/library.spec.md
   - docs/download_clients.spec.md
 ---
 
@@ -448,5 +448,5 @@ issues on the screens of their objects, before the client lands.
   in-flight work cannot reconcile the scope after that clear.
 - `[C-4]` Renaming or removing a source leaves its issues until a migration deletes them. If the
   source is a scheduled job, the migration also removes the old `task_runs` row.
-- `[C-5]` This spec lands before `docs/profiles.spec.md` and `docs/library.spec.md`, whose jobs
+- `[C-5]` This spec lands before `docs/profiles.spec.md` and `docs/library/library.spec.md`, whose jobs
   register with the manager and whose reasons extend `issue_reason`.

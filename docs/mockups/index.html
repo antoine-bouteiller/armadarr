@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="description" content="Armadarr UI mockup: shell, Today, Movies, Downloads, Issues and Settings." />
+<meta name="description" content="Armadarr UI mockup: shell, Today, Movies, Series, title pages, Downloads, Issues and Settings." />
 <title>Armadarr · UI mockup</title>
 <link rel="icon" type="image/svg+xml" href="../../app/frontend/static/icon.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -186,18 +186,11 @@ input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var
 .disk { padding: 0 var(--s-5) var(--s-5); }
 .disk p { display: flex; justify-content: space-between; font: var(--t-footnote); color: var(--text-muted); margin-bottom: var(--s-2); }
 
-.agenda li { display: grid; grid-template-columns: 88px 1fr auto; gap: var(--s-4); align-items: center; padding: var(--s-3) var(--s-5); }
-.agenda li + li { border-top: 1px solid var(--line); }
-.agenda .day { font: var(--t-footnote); color: var(--text-muted); }
-.agenda .day.today-day { color: var(--accent-text); font-weight: 600; }
-.agenda b { font: var(--t-subhead); font-weight: 600; }
-.agenda .ep { color: var(--text-muted); font: var(--t-footnote); }
-
 /* ---------- Posters ---------- */
 .shelf { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(140px, 1fr); gap: var(--s-4); overflow-x: auto; padding-bottom: var(--s-2); scroll-snap-type: x mandatory; }
 .shelf > * { scroll-snap-align: start; }
 .poster-grid { display: grid; gap: var(--s-6) var(--s-4); grid-template-columns: repeat(auto-fill, minmax(148px, 1fr)); }
-.poster { display: grid; gap: var(--s-2); align-content: start; }
+.poster { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-2); align-content: start; min-width: 0; }
 .poster .art {
   position: relative; aspect-ratio: var(--poster-ratio); border-radius: var(--r-card); overflow: hidden;
   background: var(--surface-2); box-shadow: 0 0 0 1px var(--line);
@@ -210,7 +203,7 @@ input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var
 .poster .name { font: var(--t-subhead); font-weight: 600; }
 .poster .meta { font: var(--t-footnote); color: var(--text-muted); }
 .badge { position: absolute; top: 8px; right: 8px; z-index: 1; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; box-shadow: 0 0 0 2px rgb(0 0 0 / 25%); }
-.badge.have { background: #1f9d48; } .badge.dl { background: #2f6fe4; } .badge.miss { background: #d92d20; } .badge.wait { background: #f0a020; color: #2a1a00; }
+.badge.have { background: #1f9d48; } .badge.dl { background: #2f6fe4; } .badge.miss { background: #d92d20; } .badge.wait { background: #f0a020; color: #2a1a00; } .badge.part { background: #e8590c; }
 .badge .icon { width: 13px; height: 13px; stroke-width: 2.4; }
 
 /* ---------- Downloads ---------- */
@@ -393,6 +386,7 @@ dialog::backdrop { background: var(--scrim); }
 
 .pick-list { display: grid; gap: var(--s-1); max-height: 248px; overflow-y: auto; }
 .pick-list .check-row:has(:checked) { background: var(--accent-soft); }
+.pick-list .check-row:has(:disabled) { cursor: default; background: var(--surface-2); color: var(--text-muted); }
 input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; }
 #profile-view { width: min(720px, calc(100vw - 32px)); }
 #profile-view .dlg-head > div { flex: 1; }
@@ -408,6 +402,73 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
 .scores li span:first-child { flex: 1; }
 .scores .neg { color: var(--fail); }
 .scores .zero { color: var(--text-faint); }
+
+/* ---------- Library pages ---------- */
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); min-width: 0; padding-bottom: var(--s-12); }
+.back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: var(--s-4); font: var(--t-subhead); color: var(--text-muted); }
+.back:hover { color: var(--text); }
+.back .icon { transform: rotate(180deg); }
+.title-head { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--s-6); align-items: start; margin-bottom: var(--s-6); }
+.title-head .poster:hover .art { transform: none; box-shadow: 0 0 0 1px var(--line); }
+.title-head h1 { font: var(--t-title1); letter-spacing: var(--t-title1-track); }
+.title-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-top: var(--s-2); color: var(--text-muted); font: var(--t-subhead); }
+.title-head .overview { margin-top: var(--s-4); max-width: 68ch; }
+.title-head .actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-5); }
+.title-issues { display: grid; gap: var(--s-2); margin-bottom: var(--s-5); }
+.title-body { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: var(--s-5); align-items: start; }
+.kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s-2) var(--s-5); padding: var(--s-4) var(--s-5); }
+.kv dt { font: var(--t-footnote); color: var(--text-muted); padding-top: 2px; }
+.kv dd { font: var(--t-subhead); overflow-wrap: anywhere; }
+.tracks-head { padding: var(--s-3) var(--s-5) var(--s-2); border-top: 1px solid var(--line); font: var(--t-footnote); color: var(--text-muted); }
+.tracks li { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: var(--s-3); padding: var(--s-2) var(--s-5); font: var(--t-subhead); font-weight: 400; }
+.tracks .kind { font: var(--t-footnote); color: var(--text-muted); padding-top: 2px; }
+.tracks .tag { margin-left: var(--s-1); }
+.tracks-none { padding: var(--s-2) var(--s-5) var(--s-4); }
+.subtitle-list li { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s-2) var(--s-3); padding: var(--s-3) var(--s-5); }
+.subtitle-list li + li { border-top: 1px solid var(--line); }
+.subtitle-list li > div:first-child { flex: 1 1 220px; min-width: 0; }
+.subtitle-tracks li { grid-template-columns: 80px minmax(0, 1fr) auto; align-items: center; min-height: 46px; }
+.subtitle-tracks li > :nth-child(2) { color: var(--text-muted); }
+.menu { inset: auto; margin: var(--s-1) 0; position-area: block-end span-inline-start; position-try-fallbacks: flip-block; min-width: 160px; padding: var(--s-1); border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--surface-1); color: var(--text); box-shadow: var(--shadow-modal); }
+.menu:popover-open { display: grid; }
+.menu button { display: flex; align-items: center; gap: var(--s-2); height: 32px; padding: 0 var(--s-3); border-radius: 6px; font: var(--t-subhead); text-align: left; }
+.menu button:hover, .menu button:focus-visible { background: var(--surface-2); }
+.menu .danger { color: var(--fail); }
+.edit-fields { display: grid; gap: var(--s-4); padding: var(--s-4) var(--s-5) var(--s-5); }
+.edit-fields h3 { font: var(--t-subhead); font-weight: 600; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); align-items: end; }
+.season + .season { border-top: 1px solid var(--line); }
+.season-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); padding-right: var(--s-5); }
+.season-actions { display: flex; align-items: center; gap: var(--s-2); }
+.confirm-files { display: grid; gap: var(--s-2); max-height: min(240px, 34dvh); overflow: auto; overflow-wrap: anywhere; padding: var(--s-3); border-radius: var(--r-btn); background: var(--surface-2); }
+.season-toggle { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 60px; padding: var(--s-2) 0 var(--s-2) var(--s-5); text-align: left; border-radius: 0; }
+.season-toggle:disabled { opacity: 1; cursor: default; }
+.season-toggle .chev { color: var(--text-faint); transition: transform var(--dur-fast) var(--ease-out); }
+.season-toggle:disabled .chev { visibility: hidden; }
+.season-toggle[aria-expanded='true'] .chev { transform: rotate(90deg); }
+.season-toggle:not(:disabled):hover b { text-decoration: underline; text-underline-offset: 3px; }
+.season-toggle b { font: var(--t-subhead); font-weight: 600; }
+.season-toggle p { font: var(--t-footnote); color: var(--text-muted); }
+.season-toggle .miss { color: var(--fail); font-weight: 600; }
+.episodes > li { border-top: 1px solid var(--line); }
+.ep-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto 15px; gap: var(--s-3); align-items: center; width: 100%; min-height: 44px; padding: var(--s-2) var(--s-5) var(--s-2) calc(var(--s-5) + 15px + var(--s-3)); text-align: left; font: var(--t-subhead); font-weight: 400; }
+button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, transparent); }
+.ep-row .chev { color: var(--text-faint); transition: transform var(--dur-fast) var(--ease-out); }
+.ep-row[aria-expanded='true'] .chev { transform: rotate(90deg); }
+.ep-n { font: var(--t-footnote); font-family: var(--font-mono); color: var(--text-muted); }
+.ep-state { font: var(--t-footnote); color: var(--text-muted); text-align: right; white-space: nowrap; }
+.ep-state.miss { color: var(--fail); font-weight: 600; }
+.ep-detail { margin: var(--s-2) var(--s-5) var(--s-4) calc(var(--s-5) + 15px + var(--s-3)); }
+.ep-detail > .file-detail-card { background: var(--surface-2); }
+.root-list li { grid-template-columns: 32px minmax(0, 1fr) auto auto; }
+.unmatched li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: var(--s-3) var(--s-5); align-items: center; padding: var(--s-4) var(--s-5); }
+.unmatched li + li { border-top: 1px solid var(--line); }
+.unmatched b { font: var(--t-subhead); font-weight: 600; overflow-wrap: anywhere; }
+.unmatched p { margin-top: 2px; font: var(--t-footnote); color: var(--text-muted); overflow-wrap: anywhere; }
+.unmatched .match { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+.unmatched .match > div { flex: 1; min-width: 0; }
+.unmatched .select { height: 32px; width: 180px; }
+.match-search { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: var(--s-3); }
 
 /* ---------- Phone navigation ---------- */
 .topbar-brand, .tabbar { display: none; }
@@ -434,6 +495,7 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
 @media (max-width: 1100px) {
   .today { grid-template-columns: 1fr; }
   .dl-head { grid-template-columns: 1fr; }
+  .title-body { grid-template-columns: 1fr; }
 }
 /* Narrow screens: the sidebar gives way to a bottom tab bar. */
 @media (max-width: 860px) {
@@ -466,8 +528,16 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
   .todo li { grid-template-columns: 32px 1fr; }
   .todo li .btn { grid-column: 2; justify-self: start; }
   .todo li .issue-actions { grid-column: 2; justify-content: flex-start; }
-  .agenda li { grid-template-columns: 72px 1fr; }
-  .agenda li > :last-child { grid-column: 2; font: var(--t-footnote); }
+  .title-head { grid-template-columns: 112px minmax(0, 1fr); gap: var(--s-4); }
+  .title-head h1 { font: var(--t-title2); letter-spacing: var(--t-title2-track); }
+  .three, .match-search { grid-template-columns: 1fr; }
+  .ep-row { grid-template-columns: 56px minmax(0, 1fr) auto 15px; padding-left: var(--s-5); }
+  .ep-detail { margin-left: var(--s-5); }
+  .unmatched li { grid-template-columns: minmax(0, 1fr); }
+  .unmatched .issue-actions { justify-content: flex-start; }
+  .root-list li { grid-template-columns: 32px minmax(0, 1fr) auto; align-items: start; }
+  .root-list li > .status { grid-column: 2; grid-row: 2; }
+  .root-list li > .btn { grid-column: 3; grid-row: 1; }
 
   .pills { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(-1 * var(--gutter)); padding: 0 var(--gutter); scrollbar-width: none; }
   .dl-toolbar .pills { order: 3; flex: 1 0 100%; }
@@ -528,6 +598,7 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-logo" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#0F1E3A"/><g stroke="#F2A93B" stroke-width="24" stroke-linecap="round" fill="none"><path d="M256 68V444M68 256H444M123 123L389 389M389 123L123 389"/></g><g fill="#F2A93B"><circle cx="256" cy="68" r="24"/><circle cx="256" cy="444" r="24"/><circle cx="68" cy="256" r="24"/><circle cx="444" cy="256" r="24"/><circle cx="123" cy="123" r="24"/><circle cx="389" cy="389" r="24"/><circle cx="389" cy="123" r="24"/><circle cx="123" cy="389" r="24"/></g><circle cx="256" cy="256" r="140" fill="none" stroke="#F2A93B" stroke-width="32"/><circle cx="256" cy="256" r="64" fill="#F2A93B"/><path d="M238 222V290L294 256Z" fill="#0F1E3A" stroke="#0F1E3A" stroke-width="8" stroke-linejoin="round"/></symbol>
+  <symbol id="i-half" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></symbol>
   <!-- hugeicons:start -->
 <!-- @hugeicons/core-free-icons 4.4.0, MIT, docs/mockups/icons/LICENSE.md -->
   <symbol id="i-add" viewBox="0 0 24 24"><path d="M12.001 4.00101V20.001"/><path d="M20.001 12.001L4.00098 12.001"/></symbol>
@@ -548,6 +619,7 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5L20 5"/><path d="M4 12L20 12"/><path d="M4 19L20 19"/></symbol>
   <symbol id="i-monitor" viewBox="0 0 24 24"><path d="M14 21H16M14 21C13.1716 21 12.5 20.3284 12.5 19.5V17L12 17M14 21H10M10 21H8M10 21C10.8284 21 11.5 20.3284 11.5 19.5V17L12 17M12 17V21"/><path d="M16 3H8C5.17157 3 3.75736 3 2.87868 3.87868C2 4.75736 2 6.17157 2 9V11C2 13.8284 2 15.2426 2.87868 16.1213C3.75736 17 5.17157 17 8 17H16C18.8284 17 20.2426 17 21.1213 16.1213C22 15.2426 22 13.8284 22 11V9C22 6.17157 22 4.75736 21.1213 3.87868C20.2426 3 18.8284 3 16 3Z"/></symbol>
   <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21.5 14.0784C20.3003 14.7189 18.9301 15.0821 17.4751 15.0821C12.7491 15.0821 8.91792 11.2509 8.91792 6.52485C8.91792 5.06986 9.28105 3.69968 9.92163 2.5C5.66765 3.49698 2.5 7.31513 2.5 11.8731C2.5 17.1899 6.8101 21.5 12.1269 21.5C16.6849 21.5 20.503 18.3324 21.5 14.0784Z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><path d="M6.00449 12.5V12M18.0045 12.5V12M12.0045 12.5V12M7.00449 12.5C7.00449 11.9477 6.55677 11.5 6.00449 11.5C5.4522 11.5 5.00449 11.9477 5.00449 12.5C5.00449 13.0523 5.4522 13.5 6.00449 13.5C6.55677 13.5 7.00449 13.0523 7.00449 12.5ZM19.0045 12.5C19.0045 11.9477 18.5568 11.5 18.0045 11.5C17.4522 11.5 17.0045 11.9477 17.0045 12.5C17.0045 13.0523 17.4522 13.5 18.0045 13.5C18.5568 13.5 19.0045 13.0523 19.0045 12.5ZM13.0045 12.5C13.0045 11.9477 12.5568 11.5 12.0045 11.5C11.4522 11.5 11.0045 11.9477 11.0045 12.5C11.0045 13.0523 11.4522 13.5 12.0045 13.5C12.5568 13.5 13.0045 13.0523 13.0045 12.5Z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><path d="M4 7C4 5.58579 4 4.87868 4.43934 4.43934C4.87868 4 5.58579 4 7 4C8.41421 4 9.12132 4 9.56066 4.43934C10 4.87868 10 5.58579 10 7V17C10 18.4142 10 19.1213 9.56066 19.5607C9.12132 20 8.41421 20 7 20C5.58579 20 4.87868 20 4.43934 19.5607C4 19.1213 4 18.4142 4 17V7Z"/><path d="M14 7C14 5.58579 14 4.87868 14.4393 4.43934C14.8787 4 15.5858 4 17 4C18.4142 4 19.1213 4 19.5607 4.43934C20 4.87868 20 5.58579 20 7V17C20 18.4142 20 19.1213 19.5607 19.5607C19.1213 20 18.4142 20 17 20C15.5858 20 14.8787 20 14.4393 19.5607C14 19.1213 14 18.4142 14 17V7Z"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M18.8906 12.846C18.5371 14.189 16.8667 15.138 13.5257 17.0361C10.296 18.8709 8.6812 19.7884 7.37983 19.4196C6.8418 19.2671 6.35159 18.9776 5.95624 18.5787C5 17.6139 5 15.7426 5 12C5 8.2574 5 6.3861 5.95624 5.42132C6.35159 5.02245 6.8418 4.73288 7.37983 4.58042C8.6812 4.21165 10.296 5.12907 13.5257 6.96393C16.8667 8.86197 18.5371 9.811 18.8906 11.154C19.0365 11.7084 19.0365 12.2916 18.8906 12.846Z"/></symbol>
   <symbol id="i-radar" viewBox="0 0 24 24"><path d="M16.5962 16.5962C14.0578 19.1346 9.94221 19.1346 7.40381 16.5962C4.8654 14.0578 4.8654 9.94221 7.40381 7.40381C8.92815 5.87946 11.0212 5.27051 13 5.57693"/><path d="M12 12L16.9497 7.05025C17.9829 6.01707 18.4995 5.50048 18.3867 4.75173C18.2739 4.00298 17.7382 3.7198 16.6667 3.15343C15.2736 2.41699 13.6855 2 12 2C6.47715 2 2 6.47715 2 12C2 17.5228 6.47715 22 12 22C17.5228 22 22 17.5228 22 12C22 10.5778 21.7031 9.22492 21.1679 8"/></symbol>
@@ -581,7 +653,7 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
       <div class="nav-group">
         <p class="nav-label">Manage</p>
         <a href="#downloads"><svg class="icon"><use href="#i-download"/></svg><span>Downloads</span><b class="count" id="nav-dl-count"></b></a>
-        <a href="#subtitles"><svg class="icon"><use href="#i-captions"/></svg><span>Subtitles</span><b class="count alert">7</b></a>
+        <a href="#subtitles"><svg class="icon"><use href="#i-captions"/></svg><span>Subtitles</span><b class="count alert" data-subtitle-count hidden></b></a>
         <a href="#indexers"><svg class="icon"><use href="#i-radar"/></svg><span>Indexers</span></a>
         <a href="#activity"><svg class="icon"><use href="#i-history"/></svg><span>Activity</span></a>
         <a href="#issues"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg><span>Issues</span></a>
@@ -616,10 +688,6 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
           <section class="panel" aria-labelledby="todo-title">
             <div class="panel-head"><h2 id="todo-title">Needs you</h2><span class="spacer"></span><span class="muted" id="todo-count"></span></div>
             <ul class="todo" id="todo"></ul>
-          </section>
-          <section class="panel" aria-labelledby="agenda-title">
-            <div class="panel-head"><h2 id="agenda-title">Airing this week</h2></div>
-            <ul class="agenda" id="agenda"></ul>
           </section>
         </div>
 
@@ -709,16 +777,29 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
     <main class="view" id="view-movies">
       <div class="page-head">
         <h1>Movies</h1>
-        <div class="pills" role="group" aria-label="Show">
-          <button class="pill" aria-pressed="true">All <span class="n">412</span></button>
-          <button class="pill" aria-pressed="false">Missing <span class="n">9</span></button>
-          <button class="pill" aria-pressed="false">Downloading <span class="n">3</span></button>
-          <button class="pill" aria-pressed="false">Unmonitored <span class="n">21</span></button>
-        </div>
+        <div class="pills" role="group" aria-label="Show" data-pills="movie"></div>
         <span class="spacer"></span>
-        <button class="btn primary"><svg class="icon sm"><use href="#i-add"/></svg>Add movie</button>
+        <a class="btn primary" href="#discover"><svg class="icon sm"><use href="#i-add"/></svg>Add movie</a>
       </div>
       <div class="poster-grid" id="movie-grid"></div>
+      <div class="empty" id="movie-empty" hidden><svg class="icon"><use href="#i-check"/></svg><b>Nothing is missing</b><p>Every available movie has a file.</p></div>
+    </main>
+
+    <!-- Series -->
+    <main class="view" id="view-series">
+      <div class="page-head">
+        <h1>Series</h1>
+        <div class="pills" role="group" aria-label="Show" data-pills="series"></div>
+        <span class="spacer"></span>
+        <a class="btn primary" href="#discover"><svg class="icon sm"><use href="#i-add"/></svg>Add series</a>
+      </div>
+      <div class="poster-grid" id="series-grid"></div>
+      <div class="empty" id="series-empty" hidden><svg class="icon"><use href="#i-check"/></svg><b>No series here</b><p>No series matches this filter.</p></div>
+    </main>
+
+    <!-- Movie or series page -->
+    <main class="view" id="view-title">
+      <div id="title-page"></div>
     </main>
 
     <!-- Settings -->
@@ -730,6 +811,7 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
         <nav class="subnav" aria-label="Settings">
           <a href="#settings/download-clients"><svg class="icon sm"><use href="#i-server"/></svg>Download clients</a>
           <a href="#settings/profiles"><svg class="icon sm"><use href="#i-ranking"/></svg>Profiles</a>
+          <a href="#settings/library"><svg class="icon sm"><use href="#i-film"/></svg>Library</a>
           <a href="#settings/tasks"><svg class="icon sm"><use href="#i-clock"/></svg>Tasks</a>
         </nav>
         <section class="panel" aria-labelledby="dc-title" data-area="download-clients">
@@ -785,6 +867,35 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
           </div>
         </div>
 
+        <div class="stack" data-area="library">
+          <section class="panel" aria-labelledby="roots-title">
+            <div class="panel-head"><div><h2 id="roots-title">Root folders</h2><p class="hint">Every folder inside is a title. Folders named with a TMDB, TVDB or IMDb id are added on the next scan.</p></div><span class="spacer"></span><button class="btn sm" id="btn-add-root"><svg class="icon sm"><use href="#i-add"/></svg>Add root folder</button></div>
+            <ul class="client-list root-list" id="root-list" role="list"></ul>
+          </section>
+
+          <section class="panel" aria-labelledby="scan-title">
+            <div class="panel-head"><h2 id="scan-title">Scan</h2><span class="status" id="scan-state"></span><span class="spacer"></span><button class="btn sm" id="btn-scan"><svg class="icon sm"><use href="#i-refresh"/></svg>Scan now</button></div>
+            <dl class="facts" id="scan-facts" style="border-top:0"></dl>
+            <ul class="client-list" id="scan-links" role="list"></ul>
+          </section>
+
+          <section class="panel" aria-labelledby="defaults-title">
+            <div class="panel-head"><div><h2 id="defaults-title">Defaults for new titles</h2><p class="hint">Prefilled on every request. A title found by a scan keeps the root folder it is in.</p></div></div>
+            <div class="edit-fields" id="defaults"></div>
+          </section>
+        </div>
+
+        <div class="stack" data-area="library/import">
+          <div>
+            <a class="back" href="#settings/library"><svg class="icon sm"><use href="#i-chevron"/></svg>Library</a>
+            <section class="panel" aria-labelledby="unmatched-title">
+              <div class="panel-head"><div><h2 id="unmatched-title">Unmatched folders</h2><p class="hint">These folders have no id in their name. Confirm the TMDB match or pick another. The folder keeps its name.</p></div></div>
+              <ul class="unmatched" id="unmatched" role="list"></ul>
+              <div class="empty" id="unmatched-empty" hidden><svg class="icon"><use href="#i-check"/></svg><b>Every folder is matched</b><p>A folder without an id lands here after the next scan.</p></div>
+            </section>
+          </div>
+        </div>
+
         <section class="panel tasks" aria-labelledby="tasks-title" data-area="tasks">
           <div class="panel-head"><div><h2 id="tasks-title">Tasks</h2><p class="hint">One task runs at a time. Manual runs take priority over scheduled runs that haven’t started.</p></div></div>
           <ul class="task-list" id="task-list" role="list"></ul>
@@ -810,8 +921,16 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
       </div>
     </main>
 
+    <main class="view" id="view-subtitles">
+      <div class="page-head"><div><h1>Missing subtitles</h1><p class="lede">Open a movie or episode to manage its subtitles.</p></div></div>
+      <section class="panel" aria-label="Files with missing subtitles">
+        <ul class="subtitle-list" id="missing-subtitles" role="list"></ul>
+        <div class="empty" id="subtitles-empty" hidden><b>No missing subtitles</b></div>
+      </section>
+    </main>
+
     <main class="view" id="view-placeholder">
-      <div class="placeholder"><svg class="icon"><use href="#i-sliders"/></svg><h1 id="ph-title"></h1><p>Not mocked yet. Today, Movies, Downloads, Issues and Settings are.</p></div>
+      <div class="placeholder"><svg class="icon"><use href="#i-sliders"/></svg><h1 id="ph-title"></h1><p>Not mocked yet. Today, Movies, Series, Downloads, Subtitles, Issues and Settings are.</p></div>
     </main>
     </div>
   </div>
@@ -908,6 +1027,58 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
   </div>
 </dialog>
 
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <div class="dlg-head"><h2 id="confirm-title"></h2></div>
+    <div class="dlg-body">
+      <p class="muted" id="confirm-text"></p>
+      <p class="mono" id="confirm-path" style="overflow-wrap:anywhere" hidden></p>
+      <ul class="mono confirm-files" id="confirm-files" aria-label="Files to delete" tabindex="0" hidden></ul>
+    </div>
+    <div class="dlg-foot"><button class="btn ghost" value="cancel" autofocus>Cancel</button><button class="btn danger" value="ok" id="confirm-ok"></button></div>
+  </form>
+</dialog>
+
+<dialog id="season-dialog" aria-labelledby="season-title">
+  <form method="dialog" id="season-form">
+    <div class="dlg-head"><h2 id="season-title">Request</h2><button class="btn ghost icon-only" value="cancel" formnovalidate aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <div class="pick-list" id="season-list" role="group" aria-label="Seasons"></div>
+      <small class="hint">A requested season keeps getting the episodes that air later.</small>
+    </div>
+    <div class="dlg-foot"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="request" id="season-submit" disabled>Request</button></div>
+  </form>
+</dialog>
+
+<dialog id="root-dialog" aria-labelledby="root-title">
+  <form method="dialog" id="root-form">
+    <div class="dlg-head"><h2 id="root-title">Add root folder</h2><button class="btn ghost icon-only" value="cancel" formnovalidate aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <div class="seg" role="group" aria-label="Media kind" style="justify-self:start">
+        <button type="button" data-root-kind="movie" aria-pressed="true"><svg class="icon sm"><use href="#i-film"/></svg>Movies</button>
+        <button type="button" data-root-kind="series" aria-pressed="false"><svg class="icon sm"><use href="#i-tv"/></svg>Series</button>
+      </div>
+      <label class="field"><span>Path</span><input class="input mono" id="root-path" placeholder="/mnt/media/library/movies" autocomplete="off" spellcheck="false" /><small class="hint" id="root-hint"></small></label>
+    </div>
+    <div class="dlg-foot"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="add" id="root-add" disabled>Add root folder</button></div>
+  </form>
+</dialog>
+
+<dialog id="match-dialog" aria-labelledby="match-title">
+  <form method="dialog" id="match-form">
+    <div class="dlg-head"><h2 id="match-title">Match folder</h2><button class="btn ghost icon-only" value="cancel" formnovalidate aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <p class="mono" id="match-folder" style="overflow-wrap:anywhere"></p>
+      <div class="match-search">
+        <label class="field"><span>Title</span><input class="input" id="match-query" autocomplete="off" /></label>
+        <label class="field"><span>Year</span><input class="input" id="match-year" inputmode="numeric" placeholder="Any" autocomplete="off" /></label>
+      </div>
+      <div class="pick-list" id="match-results" role="radiogroup" aria-label="TMDB results"></div>
+    </div>
+    <div class="dlg-foot"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="use" id="match-use" disabled>Use this match</button></div>
+  </form>
+</dialog>
+
 <nav class="tabbar" aria-label="Main">
   <a href="#today"><svg class="icon"><use href="#i-home"/></svg>Today</a>
   <a href="#movies"><svg class="icon"><use href="#i-film"/></svg>Movies</a>
@@ -922,7 +1093,7 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
     <nav class="sheet-nav" aria-label="More">
       <a href="#discover"><svg class="icon"><use href="#i-sparkles"/></svg>Discover</a>
       <a href="#requests"><svg class="icon"><use href="#i-inbox"/></svg>Requests<b class="count">3</b></a>
-      <a href="#subtitles"><svg class="icon"><use href="#i-captions"/></svg>Subtitles<b class="count alert">7</b></a>
+      <a href="#subtitles"><svg class="icon"><use href="#i-captions"/></svg>Subtitles<b class="count alert" data-subtitle-count hidden></b></a>
       <a href="#indexers"><svg class="icon"><use href="#i-radar"/></svg>Indexers</a>
       <a href="#activity"><svg class="icon"><use href="#i-history"/></svg>Activity</a>
       <a href="#issues"><svg class="icon" aria-hidden="true"><use href="#i-alert"/></svg>Issues</a>
@@ -1009,7 +1180,7 @@ function drawChart(svg, w, h) {
 }
 
 /* ---------- Routing ---------- */
-const mocked = ['today', 'downloads', 'movies', 'issues', 'settings']
+const mocked = ['today', 'downloads', 'movies', 'series', 'subtitles', 'issues', 'settings']
 let firstDownloads = true
 // /settings has no content of its own: it opens its first area.
 const SETTINGS_HOME = '#settings/download-clients'
@@ -1018,16 +1189,24 @@ function route() {
   if (page === 'settings') return location.replace(SETTINGS_HOME)
   const section = page.split('/')[0]
   $$('.view').forEach((v) => v.classList.remove('active'))
-  if (mocked.includes(section)) $('#view-' + section).classList.add('active')
+  if (['movies', 'series'].includes(section) && page.includes('/')) $('#view-title').classList.add('active')
+  else if (mocked.includes(section)) $('#view-' + section).classList.add('active')
   else { $('#ph-title').textContent = section[0].toUpperCase() + section.slice(1); $('#view-placeholder').classList.add('active') }
   $$('.nav a, .tabbar a, .sheet-nav a').forEach((a) => (a.getAttribute('href') === '#' + section ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
   if ($$('.sheet-nav a').some((a) => a.getAttribute('href') === '#' + section)) $('#tab-more').setAttribute('aria-current', 'page')
-  $$('.subnav a').forEach((a) => (a.getAttribute('href') === '#' + page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
+  $$('.subnav a').forEach((a) => (('#' + page + '/').startsWith(a.getAttribute('href') + '/') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
   $$('[data-area]').forEach((s) => (s.hidden = page !== 'settings/' + s.dataset.area))
   $('#actionbar').hidden = page !== 'downloads' || selected.size === 0
   renderSavebar()
   if (page === 'settings/tasks') renderTasks()
   if (section === 'issues') renderIssues()
+  const episode = page.match(/^series\/([^/]+)\/(\d+)\/(\d+)$/)
+  if (episode) {
+    const [, id, season, number] = episode
+    openSeasons.add(`${id}/${season}`)
+    openEpisodes.add(`${id}/${season}/${number}`)
+  }
+  renderLibraryPage(page)
   // An issue link can open a client's edit dialog: #settings/download-clients?edit=<id>.
   const edit = clients.find((c) => c.id === new URLSearchParams(query).get('edit'))
   if (query) window.history.replaceState(null, '', '#' + page)
@@ -1037,7 +1216,10 @@ function route() {
     loading = true; renderTable()
     setTimeout(() => { loading = false; render() }, 700)
   }
-  window.scrollTo(0, 0)
+  const subtitles = episode ? $(`[data-file-episode="${episode[2]}/${episode[3]}"] .subtitle-files`)
+    : section === 'movies' && page.endsWith('/subtitles') ? $('#title-page .subtitle-files') : null
+  if (subtitles) { subtitles.scrollIntoView(); subtitles.focus({ preventScroll: true }) }
+  else window.scrollTo(0, 0)
 }
 addEventListener('hashchange', route)
 
@@ -1139,11 +1321,13 @@ function renderSummary() {
 
 /* ---------- Today: things that need a decision ---------- */
 function renderTodo() {
+  const gaps = subtitleGaps()
+  $$('[data-subtitle-count]').forEach((badge) => { badge.hidden = !gaps.length; badge.textContent = gaps.length })
   const todo = [
     ...items.filter((i) => i.status === 'failed').map((i) => ({ st: 'failed', icon: 'alert', title: `${i.name.split('.').slice(0, 3).join(' ')} failed`, text: `${i.message}. ${clientOf(i).name} stopped it at ${Math.round(i.progress * 100)}%.`, action: 'Open', href: '#downloads' })),
     ...items.filter((i) => i.status === 'stalled').map((i) => ({ st: 'stalled', icon: 'clock', title: `${i.name.split('.').slice(0, 3).join(' ')} is stalled`, text: `No peers at ${Math.round(i.progress * 100)}% on ${clientOf(i).name}. Queue cleanup removes it if nothing changes.`, action: 'Open', href: '#downloads' })),
     { st: 'checking', icon: 'inbox', title: '3 requests to approve', text: 'Léa asked for Mickey 17 and The Brutalist, Hugo for Silo season 2. The oldest is 2 days old.', action: 'Review', href: '#requests' },
-    { st: 'failed', icon: 'captions', title: '7 subtitles judged invalid', text: 'Out of sync with the audio after repair. 2 more languages missing for over 3 days.', action: 'Review', href: '#subtitles' },
+    ...(gaps.length ? [{ st: 'stalled', icon: 'captions', title: 'Missing subtitles', text: `${plural(gaps.length, 'video')} with missing subtitle files or tracks.`, action: 'Review', href: '#subtitles' }] : []),
   ]
   const open = issues.filter((i) => !i.dismissed).sort(newestFirst)
   const more = open.length - TODAY_ISSUES
@@ -1518,6 +1702,7 @@ function pump() {
   }
   renderSync()
   if (location.hash === '#settings/tasks') renderTasks()
+  if (currentPage() === 'settings/library') renderScan()
 }
 function request(t) {
   if (current === t) t.queued = true
@@ -1610,6 +1795,7 @@ function issuesChanged() {
   renderTasks()
   renderSync()
   if (location.hash.startsWith('#issues')) renderIssues()
+  libraryChanged()
 }
 function clearIssues(source, scope) {
   issues = issues.filter((i) => i.source !== source || i.scope !== scope)
@@ -1997,49 +2183,703 @@ setInterval(() => {
 }, 2000)
 setInterval(pump, 5000)
 
-/* ---------- Library ---------- */
-// Wikipedia poster thumbnails stand in for TMDB artwork; offline, the title shows instead.
+/* ---------- Library (docs/library/library.spec.md) ---------- */
+// Wikipedia poster thumbnails stand in for TMDB artwork; offline, or without one, the title shows instead.
 const WP = 'https://upload.wikimedia.org/wikipedia/en/'
-const movies = [
-  ['Dune: Part Two', 2024, 'dl', '5/52/Dune_Part_Two_poster.jpeg'],
-  ['Oppenheimer', 2023, 'dl', '4/4a/Oppenheimer_%28film%29.jpg'],
-  ['Perfect Days', 2023, 'dl', 'c/c9/Perfect_Days_poster.jpg'],
-  ['The Holdovers', 2023, 'miss', '6/62/Holdovers_film_poster.jpg'],
-  ['Past Lives', 2023, 'have', 'd/da/Past_Lives_film_poster.png'],
-  ['Anatomy of a Fall', 2023, 'have', '8/88/Anatomy_of_a_Fall_%282023%29_film_poster.jpg'],
-  ['Aftersun', 2022, 'have', '1/11/Aftersun.jpg'],
-  ['The Zone of Interest', 2023, 'have', '2/24/The_Zone_of_Interest_film_poster.jpg'],
-  ['Poor Things', 2023, 'have', 'f/f3/Poor_Things_poster.jpg'],
-  ['Killers of the Flower Moon', 2023, 'miss', '8/88/Killers_of_the_Flower_Moon_film_poster.jpg'],
-  ['Drive My Car', 2021, 'have', '3/3d/Drive_My_Car_movie_poster.jpeg'],
-  ['Portrait of a Lady on Fire', 2019, 'have', 'c/cb/Portrait_of_a_Lady_on_Fire.jpg'],
-  ['Parasite', 2019, 'have', '5/53/Parasite_%282019_film%29.png'],
-  ['Mickey 17', 2025, 'wait', '2/2d/Mickey_17_film_poster.png'],
-  ['Decision to Leave', 2022, 'have', '8/82/Decision_to_Leave_film_poster.jpg'],
-  ['The Brutalist', 2024, 'have', '7/7c/TheBrutalist2024.png'],
-  ['Conclave', 2024, 'have', '7/76/Conclave_film_poster.jpg'],
-  ['Anora', 2024, 'have', '2/2b/Anora_%282024_film%29_poster.jpg'],
-]
-const badges = {
-  have: '<span class="badge have" title="In library"><svg class="icon"><use href="#i-check"/></svg></span>',
-  dl: '<span class="badge dl" title="Downloading"><svg class="icon"><use href="#i-down"/></svg></span>',
-  miss: '<span class="badge miss" title="Missing"><svg class="icon"><use href="#i-x"/></svg></span>',
-  wait: '<span class="badge wait" title="Not released yet"><svg class="icon"><use href="#i-calendar"/></svg></span>',
-}
-const BADGE_LABEL = { have: 'In library', dl: 'Downloading', miss: 'Missing', wait: 'Not released yet' }
-const poster = ([t, y, b, img], meta = `${y} · ${BADGE_LABEL[b]}`) =>
-  `<a class="poster" href="#movies"><div class="art"><span class="fallback">${t}</span><img src="${WP + img}" alt="Poster of ${t}" loading="lazy" onload="this.classList.add('loaded')" onerror="this.remove()" />${badges[b]}</div><div><p class="name ellipsis">${t}</p><p class="meta">${meta}</p></div></a>`
-$('#movie-grid').innerHTML = movies.map((m) => poster(m)).join('')
-$('#shelf-recent').innerHTML = [['Past Lives', '2 h'], ['Anatomy of a Fall', '1 d'], ['Aftersun', '1 d'], ['The Zone of Interest', '3 d'], ['Conclave', '4 d'], ['Anora', '6 d'], ['The Brutalist', '1 w']]
-  .map(([t, when]) => { const m = movies.find((x) => x[0] === t); return poster(m, `${m[1]} · added ${when} ago`) }).join('')
+const DAY = 24 * HOUR
+const NOW = Date.now()
 
-$('#agenda').innerHTML = [
-  ['Today', '21:00', 'Severance', 'S02E08 · Sweet Vitriol', 'Monitored'],
-  ['Tomorrow', '03:00', 'Silo', 'S02E09 · The Safeguard', 'Monitored'],
-  ['Wed 2 Dec', '06:00', 'The Bear', 'S04E01 · Season premiere', 'Monitored'],
-  ['Wed 2 Dec', '09:00', 'Slow Horses', 'S04E03 · Hello Goodbye', 'Monitored'],
-  ['Fri 4 Dec', '03:00', 'Andor', 'S02E04 · Ever Been to Ghorman?', 'Not monitored'],
-].map(([d, h, s, e, m]) => `<li><span class="day ${d === 'Today' ? 'today-day' : ''}">${d}<br><span class="faint">${h}</span></span><div><b>${s}</b><div class="ep">${e}</div></div><span class="${m === 'Monitored' ? 'muted' : 'faint'}">${m}</span></li>`).join('')
+const LANG = { en: ['eng', 'English'], ja: ['jpn', 'Japanese'], ko: ['kor', 'Korean'], fr: ['fre', 'French'], de: ['ger', 'German'] }
+const LANG3 = Object.fromEntries(Object.values(LANG))
+const CODEC = { hevc: 'HEVC', h264: 'H.264', truehd: 'TrueHD', eac3: 'E-AC-3', subrip: 'SubRip' }
+const PROFILES = { movie: Object.keys(USED.movie), series: Object.keys(USED.series) }
+const AVAIL = { announced: 'Announced', in_cinemas: 'In cinemas', released: 'Released' }
+const SERIES_TYPE = { standard: 'Standard', daily: 'Daily', anime: 'Anime' }
+const BADGES = { have: ['check', 'Available'], part: ['half', 'Partial'], miss: ['x', 'Missing'], wait: ['calendar', 'Upcoming'] }
+const pad = (n) => String(n).padStart(2, '0')
+const fmtDate = (d) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+const opts = (values, cur, label = (v) => v) => values.map((v) => `<option value="${v}" ${v === cur ? 'selected' : ''}>${label(v)}</option>`).join('')
+// Radarr's and Sonarr's CleanTitle, which TRaSH's folder formats use (docs/library/catalog.spec.md [KD-3]).
+const cleanTitle = (t) => t.replace(/&/g, 'and').replace(/[:'?,](?=\s|$)/g, '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+const slug = (t) => cleanTitle(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
+
+const roots = [
+  { id: 1, kind: 'movie', path: '/mnt/media/library/movies', available: true },
+  { id: 2, kind: 'series', path: '/mnt/media/library/series', available: true },
+  { id: 3, kind: 'movie', path: '/mnt/usb/movies', available: false },
+]
+const rootOf = (t) => roots.find((r) => r.id === t.rootId)
+const rootOfPath = (p) => roots.find((r) => p.startsWith(r.path + '/'))
+const pathOf = (t) => `${rootOf(t).path}/${t.folder}`
+
+function tracksFor(quality, lang) {
+  const uhd = quality.includes('2160'), disc = quality.startsWith('Bluray')
+  const video = uhd
+    ? { kind: 'video', codec: 'hevc', width: 3840, height: 2160, bit_depth: 10, hdr: disc ? 'Dolby Vision, HDR10' : 'HDR10' }
+    : { kind: 'video', codec: 'h264', width: 1920, height: 1080, bit_depth: 8 }
+  const audio = { kind: 'audio', codec: disc ? 'truehd' : 'eac3', profile: disc && uhd ? 'TrueHD Atmos' : undefined, layout: disc ? '7.1' : '5.1', language: LANG[lang][0], default: true }
+  const subs = lang === 'en'
+    ? [{ kind: 'subtitle', codec: 'subrip', language: 'eng', forced: true }, { kind: 'subtitle', codec: 'subrip', language: 'fre' }]
+    : [{ kind: 'subtitle', codec: 'subrip', language: 'eng', default: true }, { kind: 'subtitle', codec: 'subrip', language: 'fre' }]
+  return { container: 'matroska,webm', tracks: [video, audio, ...subs] }
+}
+const releaseTags = (q) => `[${q}][${q.startsWith('Bluray') ? (q.includes('2160') ? 'TrueHD Atmos 7.1' : 'TrueHD 7.1') : 'EAC3 5.1'}][${q.includes('2160') ? 'h265' : 'h264'}]`
+// Sidecar subtitles in the library folder (docs/library/scan.spec.md [CT-3]).
+const subsFor = (lang, seed) => (lang === 'en'
+  ? seed % 2 ? [{ language: 'fr', origin: 'external' }, { language: 'en', forced: true, origin: 'external' }] : []
+  : [{ language: 'en', origin: 'external' }, { language: 'fr', hi: seed % 3 === 0, origin: seed % 2 ? 'provider' : 'external' }])
+function movieFile(t, quality, group) {
+  return {
+    quality, group, tracks: tracksFor(quality, t.lang), added: NOW - (t.tmdb % 400) * DAY, subs: subsFor(t.lang, t.tmdb),
+    size: (quality.includes('2160') ? 48 : quality.startsWith('Bluray') ? 14 : 6) * GB + (t.tmdb % 900) * MB,
+    name: `${cleanTitle(t.title)} (${t.year}) {tmdb-${t.tmdb}} - ${releaseTags(quality)}-${group}.mkv`,
+  }
+}
+// [number, episodes, aired, with a file, selected]
+function buildSeasons(t, list, quality) {
+  const latest = Math.max(...list.map(([n]) => n))
+  return list.map(([n, count, aired, files, selected]) => ({
+    n, selected,
+    eps: Array.from({ length: count }, (_, k) => {
+      const i = k + 1
+      const airedAt = i <= aired ? NOW - ((aired - i) * 7 + 3 + (latest - Math.max(n, 1)) * 365) * DAY : i <= aired + 2 ? NOW + ((i - aired) * 7 - 3) * DAY : null
+      const title = n ? `Episode ${i}` : `Special ${i}`
+      const file = i <= files && {
+        quality, group: 'FLUX', tracks: tracksFor(quality, t.lang), size: (quality.includes('2160') ? 7 : 2.4) * GB + i * 37 * MB,
+        added: airedAt + 2 * HOUR, subs: subsFor(t.lang, t.tmdb + i), dir: `Season ${pad(n)}`,
+        name: `${cleanTitle(t.title)} (${t.year}) - S${pad(n)}E${pad(i)} - ${title} ${releaseTags(quality)}-FLUX.mkv`,
+      }
+      return { n: i, title, airedAt, file: file || null }
+    }),
+  }))
+}
+
+// [title, year, root, state, poster, quality, group, original language, TMDB id, overview]
+const movies = [
+  ['Dune: Part Two', 2024, 1, 'miss', '5/52/Dune_Part_Two_poster.jpeg', null, null, 'en', 693134, 'Paul Atreides unites with the Fremen while on a path of revenge against the conspirators who destroyed his family.'],
+  ['Oppenheimer', 2023, 1, 'miss', '4/4a/Oppenheimer_%28film%29.jpg', null, null, 'en', 872585],
+  ['Perfect Days', 2023, 1, 'miss', 'c/c9/Perfect_Days_poster.jpg', null, null, 'ja', 976893],
+  ['The Holdovers', 2023, 1, 'miss', '6/62/Holdovers_film_poster.jpg', null, null, 'en', 840430],
+  ['Past Lives', 2023, 1, 'have', 'd/da/Past_Lives_film_poster.png', 'WEBDL-1080p', 'FLUX', 'ko', 666277, 'Nora and Hae Sung, two childhood friends, are reunited in New York for one fateful week.'],
+  ['Anatomy of a Fall', 2023, 1, 'have', '8/88/Anatomy_of_a_Fall_%282023%29_film_poster.jpg', 'Bluray-1080p', 'CtrlHD', 'fr', 915935],
+  ['Aftersun', 2022, 1, 'have', '1/11/Aftersun.jpg', 'WEBDL-1080p', 'NTb', 'en', 965150],
+  ['The Zone of Interest', 2023, 1, 'have', '2/24/The_Zone_of_Interest_film_poster.jpg', 'Bluray-2160p', 'W4NK3R', 'de', 467244],
+  ['Poor Things', 2023, 1, 'have', 'f/f3/Poor_Things_poster.jpg', 'Bluray-2160p', 'FraMeSToR', 'en', 792307, 'Brought back to life by an unorthodox scientist, a young woman runs off with a lawyer on a whirlwind adventure across the continents.'],
+  ['Killers of the Flower Moon', 2023, 1, 'miss', '8/88/Killers_of_the_Flower_Moon_film_poster.jpg', null, null, 'en', 466420],
+  ['Drive My Car', 2021, 1, 'have', '3/3d/Drive_My_Car_movie_poster.jpeg', 'Bluray-1080p', 'SbR', 'ja', 758866, 'A stage actor and director, still grieving his wife, is assigned a young chauffeur while directing a play in Hiroshima.'],
+  ['Portrait of a Lady on Fire', 2019, 3, 'have', 'c/cb/Portrait_of_a_Lady_on_Fire.jpg', 'Bluray-1080p', 'DON', 'fr', 531428],
+  ['Parasite', 2019, 3, 'have', '5/53/Parasite_%282019_film%29.png', 'Bluray-2160p', 'FraMeSToR', 'ko', 496243],
+  ['Dune: Part Three', 2026, 1, 'wait', null, null, null, 'en', 1170608, 'The third chapter of the saga follows Paul Atreides as Emperor.'],
+  ['Decision to Leave', 2022, 1, 'have', '8/82/Decision_to_Leave_film_poster.jpg', 'WEBDL-1080p', 'FLUX', 'ko', 705996],
+  ['The Brutalist', 2024, 1, 'have', '7/7c/TheBrutalist2024.png', 'Bluray-1080p', 'DON', 'en', 549509],
+  ['Conclave', 2024, 1, 'have', '7/76/Conclave_film_poster.jpg', 'WEBDL-2160p', 'FLUX', 'en', 974576],
+  ['Anora', 2024, 1, 'have', '2/2b/Anora_%282024_film%29_poster.jpg', 'WEBDL-1080p', 'BYNDR', 'en', 1064213],
+].map(([title, year, rootId, state, img, quality, group, lang, tmdb, overview]) => {
+  const t = {
+    kind: 'movie', id: slug(title), title, year, rootId, state, img, lang, tmdb, overview, profile: PROFILES.movie[0], minAvail: 'released',
+    folder: `${cleanTitle(title)} (${year}) {tmdb-${tmdb}}`, runtime: 95 + (tmdb % 70), refreshed: NOW - (tmdb % 20) * DAY,
+  }
+  t.file = quality ? movieFile(t, quality, group) : null
+  return t
+})
+const movieById = (id) => movies.find((m) => m.id === id)
+movieById('dune-part-three').cinemas = '2026-12-18'
+movieById('drive-my-car').file.tracks = null
+const pastLives = movieById('past-lives').file
+pastLives.wantedSubtitles = ['en', 'fr']
+pastLives.tracks.tracks = pastLives.tracks.tracks.filter((track) => track.kind !== 'subtitle')
+pastLives.subs = pastLives.subs.filter((sub) => sub.language !== 'fr')
+
+// [title, year, status, type, TMDB id, TVDB id, folder token, quality, original language, seasons, overview]
+const series = [
+  ['Severance', 2022, 'continuing', 'standard', 95396, 371980, 'tmdb', 'WEBDL-2160p', 'en', [[1, 9, 9, 9, true], [2, 10, 10, 8, true], [3, 0, 0, 0, true]], 'Mark leads a team of office workers whose memories have been surgically divided between their work and personal lives.'],
+  ['Silo', 2023, 'continuing', 'standard', 125988, 403245, 'tmdb', 'WEBDL-2160p', 'en', [[1, 10, 10, 10, true], [2, 10, 10, 10, true], [3, 10, 3, 3, true]]],
+  ['The Bear', 2022, 'continuing', 'standard', 136315, 412107, 'tmdb', 'WEBDL-1080p', 'en', [[1, 8, 8, 8, true], [2, 10, 10, 10, true], [3, 10, 10, 10, true], [4, 10, 10, 10, true]]],
+  ['Slow Horses', 2022, 'continuing', 'standard', 95480, 377312, 'tmdb', 'WEBDL-1080p', 'en', [[0, 1, 1, 0, false], [1, 6, 6, 6, true], [2, 6, 6, 6, true], [3, 6, 6, 6, true], [4, 6, 6, 6, true], [5, 6, 6, 6, true]], 'A team of British intelligence agents who serve in a dumping ground department of MI5.'],
+  ['Andor', 2022, 'ended', 'standard', 83867, 393189, 'tvdb', 'WEBDL-2160p', 'en', [[1, 12, 12, 12, true], [2, 12, 12, 12, true]]],
+  ['Shōgun', 2024, 'continuing', 'standard', 126308, 392573, 'tmdb', 'WEBDL-1080p', 'en', [[1, 10, 10, 10, true], [2, 0, 0, 0, false]]],
+  ['Arcane', 2021, 'ended', 'standard', 94605, 371028, 'tmdb', 'WEBDL-1080p', 'en', [[1, 9, 9, 9, true], [2, 9, 9, 9, true]]],
+  ["Frieren: Beyond Journey's End", 2023, 'continuing', 'anime', 209867, 424536, 'tmdb', 'WEBDL-1080p', 'ja', [[1, 28, 28, 28, true], [2, 10, 6, 4, true]]],
+  ['Dark', 2017, 'ended', 'standard', 70523, 334824, null, 'WEBDL-1080p', 'de', [[1, 10, 10, 10, true], [2, 8, 8, 0, false], [3, 8, 8, 0, false]], 'A missing child sets four families on a frantic hunt for answers as they unearth a mind-bending mystery that spans three generations.'],
+  ['Pluribus', 2025, 'continuing', 'standard', 225171, 452355, 'tvdb', 'WEBDL-2160p', 'en', [[1, 9, 6, 0, true]], 'The most miserable person on Earth must save the world from happiness.'],
+  ['Succession', 2018, 'ended', 'standard', 76331, 338186, 'tmdb', 'WEBDL-1080p', 'en', [[1, 10, 10, 10, true], [2, 10, 10, 10, true], [3, 9, 9, 9, true], [4, 10, 10, 10, true]]],
+].map(([title, year, status, type, tmdb, tvdb, token, quality, lang, seasons, overview]) => {
+  const t = {
+    kind: 'series', id: slug(title), title, year, status, type, tmdb, tvdb, lang, overview, rootId: 2, img: null, profile: PROFILES.series[0],
+    folder: token === 'tmdb' ? `${cleanTitle(title)} (${year}) {tmdb-${tmdb}}` : token === 'tvdb' ? `${cleanTitle(title)} (${year}) {tvdb-${tvdb}}` : `${title} (${year})`,
+    refreshed: NOW - (tmdb % 3) * DAY,
+  }
+  t.seasons = buildSeasons(t, seasons, quality)
+  return t
+})
+series.find((t) => t.id === 'dark').seasons[0].eps[0].file.wantedSubtitles = ['en', 'fr', 'ja']
+
+const listOf = (kind) => (kind === 'movie' ? movies : series)
+const sectionOf = (kind) => (kind === 'movie' ? 'movies' : 'series')
+const isMissing = (e) => !e.file && e.airedAt !== null && e.airedAt <= NOW
+const missingEps = (t) => t.seasons.filter((s) => s.selected).flatMap((s) => s.eps).filter(isMissing).length
+// Availability counts the aired episodes of selected seasons (docs/library/catalog.spec.md [CT-5]).
+function availability(eps) {
+  const aired = eps.filter((e) => e.airedAt !== null && e.airedAt <= NOW)
+  const have = aired.filter((e) => e.file).length
+  return !aired.length ? 'wait' : have === aired.length ? 'have' : have ? 'part' : 'miss'
+}
+const stateOf = (t) => (t.kind === 'movie' ? t.state : availability(t.seasons.filter((s) => s.selected).flatMap((s) => s.eps)))
+// The caption carries facts about the title; the badge carries availability.
+const metaOf = (t) => `${t.year} · ${t.kind === 'movie' ? `${t.runtime} min` : t.status === 'ended' ? 'Ended' : 'Continuing'}`
+const badgeLabel = (t) => (t.kind === 'series' && ['part', 'miss'].includes(stateOf(t)) ? `${BADGES[stateOf(t)][1]}: ${plural(missingEps(t), 'episode')} missing` : BADGES[stateOf(t)][1])
+function art(t) {
+  const [icon] = BADGES[stateOf(t)]
+  const img = t.img ? `<img src="${WP + t.img}" alt="Poster of ${t.title}" loading="lazy" onload="this.classList.add('loaded')" onerror="this.remove()" />` : ''
+  return `<div class="art"><span class="fallback">${t.title}</span>${img}<span class="badge ${stateOf(t)}" title="${badgeLabel(t)}" aria-label="${badgeLabel(t)}"><svg class="icon"><use href="#i-${icon}"/></svg></span></div>`
+}
+const poster = (t, meta = metaOf(t)) => `<a class="poster" href="#${sectionOf(t.kind)}/${t.id}">${art(t)}<div><p class="name ellipsis">${t.title}</p><p class="meta">${meta}</p></div></a>`
+
+function renderShelf() {
+  $('#shelf-recent').innerHTML = [['Past Lives', '2 h'], ['Anatomy of a Fall', '1 d'], ['Aftersun', '1 d'], ['The Zone of Interest', '3 d'], ['Conclave', '4 d'], ['Anora', '6 d'], ['The Brutalist', '1 w']]
+    .map(([title, when]) => [movies.find((m) => m.title === title), when]).filter(([m]) => m)
+    .map(([m, when]) => poster(m, `${m.year} · added ${when} ago`)).join('')
+}
+
+/* Library issues: the scan's path subjects and the refresh's title scopes (docs/library/scan.spec.md [KD-7], docs/library/metadata.spec.md [CT-3]) */
+const titleAt = (path) => [...movies, ...series].find((t) => path === pathOf(t) || path.startsWith(pathOf(t) + '/'))
+const titleLink = (kind, id) => ({ href: `#${sectionOf(kind)}/${id}`, label: `Open ${kind}` })
+Object.assign(FIX_LINKS, {
+  'library.scan/unmatched_folder': () => ({ href: '#settings/library/import', label: 'Match folder' }),
+  'library.scan/root_folder_unavailable': () => ({ href: '#settings/library', label: 'Open library settings' }),
+  'library.scan': (i) => { const t = titleAt(i.subject); return t && titleLink(t.kind, t.id) },
+  'library.refresh': (i) => titleLink(...i.scope.split('/')),
+})
+const drive = movieById('drive-my-car')
+issues.push(
+  { id: 'root-3', source: 'library.scan', scope: '3', subject: '/mnt/usb/movies', reason: 'root_folder_unavailable', firstSeenAt: NOW - 2 * DAY,
+    message: '/mnt/usb/movies is missing or unreadable, so the scan skipped it. Its movies and their files stay in the library.' },
+  { id: 'unmatched-pi', source: 'library.scan', scope: '1/titles', subject: '/mnt/media/library/movies/Life of Pi (2012)', reason: 'unmatched_folder', firstSeenAt: NOW - 3 * HOUR,
+    message: 'The folder name has no TMDB or IMDb id.' },
+  { id: 'unmatched-fleabag', source: 'library.scan', scope: '2/titles', subject: '/mnt/media/library/series/Fleabag', reason: 'unmatched_folder', firstSeenAt: NOW - 3 * HOUR,
+    message: 'The folder name has no TVDB, TMDB or IMDb id.' },
+  { id: 'gone-killers', source: 'library.scan', scope: '1/titles', subject: pathOf(movieById('killers-of-the-flower-moon')), reason: 'title_folder_missing', firstSeenAt: NOW - 4 * DAY,
+    message: 'The folder is gone. The movie stays in the library and is Missing.' },
+  { id: 'probe-drive', source: 'library.scan', scope: '1/titles', subject: `${pathOf(drive)}/${drive.file.name}`, reason: 'probe_failed', firstSeenAt: NOW - 1 * DAY,
+    message: 'ffprobe failed: Invalid data found when processing input.' },
+  { id: 'stray-poster', source: 'library.scan', scope: '1/titles', subject: `${pathOf(movieById('past-lives'))}/poster.jpg`, reason: 'unexpected_file', firstSeenAt: NOW - 3 * HOUR,
+    message: 'poster.jpg is not a video or a subtitle of one.' },
+  { id: 'stray-sub', source: 'library.scan', scope: '2/titles', subject: '/mnt/media/library/series/Severance (2022) {tmdb-95396}/Season 02/Severance (2022) - S02E09 - Episode 9.en.srt', reason: 'unexpected_file', firstSeenAt: NOW - 3 * HOUR,
+    message: 'Severance (2022) - S02E09 - Episode 9.en.srt has no video of the same name next to it.' },
+  { id: 'stray-root', source: 'library.scan', scope: '1/titles', subject: '/mnt/media/library/movies/notes.txt', reason: 'unexpected_file', firstSeenAt: NOW - 3 * HOUR,
+    message: 'notes.txt is directly in the root folder, outside any title folder.' },
+  { id: 'conflict-slow', source: 'library.refresh', scope: 'series/slow-horses', subject: 'S01E04', reason: 'episode_number_conflict', firstSeenAt: NOW - 20 * HOUR,
+    message: 'TVDB now numbers episode 9101 as S01E04, but the file there belongs to episode 7104, which TVDB dropped. The series keeps its previous episodes.' },
+)
+const titleIssues = (t) => issues.filter((i) => !i.dismissed && (i.subject === pathOf(t) || i.subject.startsWith(pathOf(t) + '/') || i.scope === `${t.kind}/${t.id}`))
+
+/* Movies and Series grids */
+const libFilter = { movie: 'all', series: 'all' }
+function renderGrid(kind) {
+  const all = listOf(kind)
+  const filters = kind === 'movie'
+    ? [['all', 'All'], ['miss', 'Missing']]
+    : [['all', 'All'], ['have', 'Available'], ['part', 'Partial'], ['miss', 'Missing']]
+  const match = (f) => (f === 'all' ? all : all.filter((t) => stateOf(t) === f))
+  $(`[data-pills="${kind}"]`).innerHTML = filters
+    .map(([f, label]) => `<button class="pill" data-lib-filter="${f}" aria-pressed="${libFilter[kind] === f}">${label} <span class="n">${match(f).length}</span></button>`).join('')
+  const shown = match(libFilter[kind])
+  $(`#${kind}-grid`).innerHTML = shown.map((t) => poster(t)).join('')
+  $(`#${kind}-empty`).hidden = shown.length > 0
+}
+$$('[data-pills]').forEach((el) => el.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-lib-filter]')
+  if (b) { libFilter[el.dataset.pills] = b.dataset.libFilter; renderGrid(el.dataset.pills) }
+}))
+
+/* Movie and series pages */
+function trackLine(tr) {
+  const flags = [['default', 'Default'], ['forced', 'Forced'], ['hearing_impaired', 'SDH']].filter(([f]) => tr[f]).map(([, l]) => `<span class="tag">${l}</span>`).join('')
+  const lang = tr.language ? LANG3[tr.language] ?? tr.language : 'Unknown language'
+  const text = tr.kind === 'video' ? [CODEC[tr.codec], `${tr.width}×${tr.height}`, `${tr.bit_depth}-bit`, tr.hdr].filter(Boolean).join(' · ')
+    : [tr.profile ?? CODEC[tr.codec], tr.layout, lang].join(' · ')
+  return `<li><span class="kind">${tr.kind === 'video' ? 'Video' : 'Audio'}</span><span>${text}${flags}</span></li>`
+}
+const trackList = (info) => (info ? `<ul class="tracks">${info.tracks.filter((tr) => tr.kind !== 'subtitle').map(trackLine).join('')}</ul>` : '<p class="hint tracks-none">Track information unavailable.</p>')
+
+function filePanel(t) {
+  if (!t.file) {
+    const why = t.state === 'wait'
+      ? `Not available yet. It is in cinemas from ${fmtDate(t.cinemas)}, and becomes Missing once it is ${AVAIL[t.minAvail].toLowerCase()}.`
+      : 'Missing: the movie is available under its minimum availability, and its folder holds no video file.'
+    return `<section class="panel" aria-label="Media"><div class="empty"><svg class="icon"><use href="#i-file"/></svg><b>No file</b><p>${why}</p></div></section>`
+  }
+  return fileDetailCard(t, t.file)
+}
+const ORIGIN = { provider: 'Downloaded', translated: 'Translated', extracted: 'Extracted' }
+const relativeFile = (f, name = f.name) => f.dir ? `${f.dir}/${name}` : name
+const subtitleSuffix = (sub) => [sub.language, sub.forced && 'forced', sub.hi && 'sdh', 'srt'].filter(Boolean).join('.')
+const subtitleName = (f, sub) => `${f.name.replace(/\.[^.]+$/, '')}.${subtitleSuffix(sub)}`
+let menuSeq = 0
+const tags = (labels) => labels.filter(Boolean).map((l) => `<span class="tag">${l}</span>`).join('')
+const subtitleRow = ({ language, format, flags, action = '' }) =>
+  `<li><span>${language}</span><span>${format}${tags(flags)}</span>${action}</li>`
+function subtitleMenu(i, label) {
+  const id = `sub-menu-${++menuSeq}`
+  return `<button class="btn sm ghost icon-only" popovertarget="${id}" style="anchor-name: --${id}" aria-label="Actions for ${label}"><svg class="icon sm"><use href="#i-more"/></svg></button>
+    <div class="menu" id="${id}" popover style="position-anchor: --${id}">
+      <button data-validate-subtitle="${i}"><svg class="icon sm"><use href="#i-check"/></svg>Validate</button>
+      <button class="danger" data-delete-subtitle="${i}"><svg class="icon sm"><use href="#i-trash"/></svg>Delete</button>
+    </div>`
+}
+function fileDetailCard(t, f) {
+  const embedded = (f.tracks?.tracks ?? []).filter((tr) => tr.kind === 'subtitle').map((tr) => ({
+    language: LANG3[tr.language] ?? tr.language ?? 'Unknown', embedded: true, format: CODEC[tr.codec],
+    flags: [tr.forced && 'Forced', tr.hearing_impaired && 'SDH', 'Embedded'],
+  }))
+  const external = f.subs.map((sub, i) => ({
+    language: LANG[sub.language][1], format: ['SubRip', ORIGIN[sub.origin]].filter(Boolean).join(' · '),
+    flags: [sub.forced && 'Forced', sub.hi && 'SDH', 'External'],
+    action: subtitleMenu(i, `${LANG[sub.language][1]} subtitle file`),
+  }))
+  const rows = [...embedded, ...external].sort((a, b) => a.language.localeCompare(b.language) || b.embedded - a.embedded).map(subtitleRow)
+  const missing = missingSubtitles(f).map((language) => subtitleRow({ language: LANG[language][1], format: '<span class="status st-stalled">Missing</span>', flags: [],
+    action: `<button class="btn sm" data-search-subtitle="${language}" aria-label="Search for ${LANG[language][1]} subtitles">Search</button>` }))
+  return `<section class="panel file-detail-card" aria-label="Media">
+    <dl class="kv"><dt>Path</dt><dd class="mono">${pathOf(t)}/${relativeFile(f)}</dd><dt>Size</dt><dd>${bytes(f.size)}</dd><dt>Quality</dt><dd>${f.quality}</dd><dt>Release group</dt><dd>${f.group}</dd>${f.tracks ? `<dt>Container</dt><dd>${f.tracks.container}</dd>` : ''}<dt>Added</dt><dd>${ago(Math.max(0, Math.round((NOW - f.added) / 60000)))}</dd></dl>
+    <h3 class="tracks-head">Video and audio</h3>${trackList(f.tracks)}
+    <div class="subtitle-files" tabindex="-1">
+      <h3 class="tracks-head">Subtitles</h3>
+      ${rows.length || missing.length ? `<ul class="tracks subtitle-tracks" role="list">${rows.join('')}${missing.join('')}</ul>` : '<p class="hint tracks-none">No subtitles.</p>'}
+    </div>
+  </section>`
+}
+
+function missingSubtitles(file) {
+  return (file?.wantedSubtitles ?? []).filter((language) =>
+    !file.subs.some((sub) => sub.language === language && !sub.forced) &&
+    !file.tracks?.tracks.some((track) => track.kind === 'subtitle' && track.language === LANG[language][0] && !track.forced))
+}
+function subtitleGaps() {
+  const gaps = []
+  const add = (label, href, file) => {
+    const missing = missingSubtitles(file)
+    if (missing.length) gaps.push({ label, href, missing })
+  }
+  for (const t of movies) add(t.title, `#movies/${t.id}/subtitles`, t.file)
+  for (const t of series) for (const s of t.seasons) for (const e of s.eps) {
+    add(`${t.title} · S${pad(s.n)}E${pad(e.n)}`, `#series/${t.id}/${s.n}/${e.n}`, e.file)
+  }
+  return gaps
+}
+function renderSubtitles() {
+  const gaps = subtitleGaps()
+  $('#missing-subtitles').innerHTML = gaps.map(({ label, href, missing }) => `<li><div><b>${label}</b><p class="hint">${missing.map((language) => LANG[language][1]).join(', ')}</p></div><a class="btn sm" href="${href}" aria-label="Open ${label}">Open file</a></li>`).join('')
+  $('#subtitles-empty').hidden = gaps.length > 0
+}
+
+const openSeasons = new Set()
+const openEpisodes = new Set()
+function episodeRow(t, s, e) {
+  const aired = e.airedAt !== null && e.airedAt <= NOW
+  const state = e.file ? e.file.quality : e.airedAt === null ? 'No air date' : !aired ? `Airs ${fmtDate(e.airedAt)}` : s.selected ? 'Missing' : 'No file'
+  const cells = `<span class="ep-n">S${pad(s.n)}E${pad(e.n)}</span><span>${e.title}${aired ? `<span class="faint"> · ${fmtDate(e.airedAt)}</span>` : ''}</span><span class="ep-state ${!e.file && aired && s.selected ? 'miss' : ''}">${state}</span>`
+  if (!e.file) return `<li><div class="ep-row">${cells}<span></span></div></li>`
+  const open = openEpisodes.has(`${t.id}/${s.n}/${e.n}`)
+  return `<li><button class="ep-row" data-episode="${s.n}/${e.n}" aria-expanded="${open}">${cells}<svg class="icon sm chev" aria-hidden="true"><use href="#i-chevron"/></svg></button>${open ? `<div class="ep-detail" data-file-episode="${s.n}/${e.n}">${fileDetailCard(t, e.file)}</div>` : ''}</li>`
+}
+const SEASON_STATUS = { have: ['Available', 'st-completed'], part: ['Partial', 'st-stalled'], miss: ['Missing', 'st-failed'], wait: ['Upcoming', 'st-queued'] }
+const seasonStatus = (s) => { const [label, tone] = SEASON_STATUS[availability(s.eps)]; return `<span class="status ${tone}">${label}</span>` }
+function seasonRow(t, s) {
+  const files = s.eps.filter((e) => e.file).length
+  const miss = s.selected ? s.eps.filter(isMissing).length : 0
+  const next = s.eps.find((e) => e.airedAt > NOW)
+  const sub = s.eps.length
+    ? [`${files} of ${s.eps.length} episodes`, miss && `<span class="miss">${miss} missing</span>`, next && `next ${fmtDate(next.airedAt)}`].filter(Boolean).join(' · ')
+    : 'No episodes announced yet'
+  const name = s.n ? `Season ${s.n}` : 'Specials'
+  const open = openSeasons.has(`${t.id}/${s.n}`)
+  return `<div class="season">
+    <div class="season-row">
+      <button class="season-toggle" data-expand="${s.n}" aria-expanded="${open}" ${s.eps.length ? '' : 'disabled'}><svg class="icon sm chev" aria-hidden="true"><use href="#i-chevron"/></svg><span><b>${name}</b><p>${sub}</p></span></button>
+      <div class="season-actions">
+        ${s.selected ? `${seasonStatus(s)}<button class="btn sm ghost" data-remove-season="${s.n}" aria-label="Remove ${name}">Remove</button>` : '<span class="faint">Not requested</span>'}
+      </div>
+    </div>
+    ${open ? `<ul class="episodes">${s.eps.map((e) => episodeRow(t, s, e)).join('')}</ul>` : ''}
+  </div>`
+}
+function seasonsPanel(t) {
+  const ordered = [...t.seasons].sort((a, b) => (a.n || 1e9) - (b.n || 1e9))
+  return `<section class="panel"><div class="panel-head"><div><h2>Seasons</h2><p class="hint">A requested season keeps getting the episodes that air later.</p></div></div>
+    ${ordered.map((s) => seasonRow(t, s)).join('')}</section>`
+}
+function settingsPanel(t) {
+  const second = t.kind === 'movie'
+    ? `<label class="field"><span>Minimum availability</span><select class="select" data-field="minAvail">${opts(Object.keys(AVAIL), t.minAvail, (v) => AVAIL[v])}</select></label>`
+    : `<label class="field"><span>Series type</span><select class="select" data-field="type">${opts(Object.keys(SERIES_TYPE), t.type, (v) => SERIES_TYPE[v])}</select></label>`
+  return `<section class="panel"><div class="panel-head"><h2>Settings</h2></div>
+    <div class="edit-fields"><label class="field"><span>Quality profile</span><select class="select" data-field="profile">${opts(PROFILES[t.kind], t.profile)}</select></label>${second}</div>
+    <dl class="kv" style="border-top:1px solid var(--line)">
+      <dt>Folder</dt><dd class="mono">${pathOf(t)}</dd>
+      <dt>TMDB</dt><dd><a class="link" href="https://www.themoviedb.org/${t.kind === 'movie' ? 'movie' : 'tv'}/${t.tmdb}" target="_blank" rel="noreferrer">${t.tmdb}</a></dd>
+      ${t.kind === 'series' ? `<dt>TVDB</dt><dd>${t.tvdb}</dd>` : ''}
+      <dt>Metadata</dt><dd>Refreshed ${ago(Math.round((Date.now() - t.refreshed) / 60000))}</dd>
+    </dl>
+  </section>`
+}
+const seasonName = (s) => (s.n ? `Season ${s.n}` : 'Specials')
+// Movies in the library and series with every season wanted have nothing left to request.
+function requestButton(t) {
+  if (t.kind === 'movie' || t.seasons.every((s) => s.selected)) return ''
+  return `<button class="btn sm primary" data-request-seasons><svg class="icon sm"><use href="#i-add"/></svg>${t.seasons.some((s) => s.selected) ? 'Request more' : 'Request'}</button>`
+}
+function openSeasonDialog(t) {
+  const ordered = [...t.seasons].sort((a, b) => (a.n || 1e9) - (b.n || 1e9))
+  $('#season-title').textContent = t.seasons.some((s) => s.selected) ? `Request more of ${t.title}` : `Request ${t.title}`
+  $('#season-list').innerHTML = ordered.map((s) => `<label class="check-row"><input type="checkbox" value="${s.n}" ${s.selected ? 'checked disabled' : ''} /><span><b>${seasonName(s)}</b><span>${s.selected ? 'Already wanted' : s.eps.length ? plural(s.eps.length, 'episode') : 'No episodes announced yet'}</span></span></label>`).join('')
+  seasonPicked()
+  $('#season-dialog').returnValue = ''
+  $('#season-dialog').showModal()
+}
+function seasonPicked() {
+  const n = $$('#season-list input:checked:not(:disabled)').length
+  $('#season-submit').disabled = n === 0
+  $('#season-submit').textContent = n ? `Request ${plural(n, 'season')}` : 'Request'
+}
+$('#season-list').addEventListener('change', seasonPicked)
+$('#season-dialog').addEventListener('close', () => {
+  const t = currentTitle()
+  if ($('#season-dialog').returnValue !== 'request' || !t) return
+  // An admin's request is approved on submit and selects its seasons (requests.spec.md [KD-2], [KD-4]).
+  const picked = $$('#season-list input:checked:not(:disabled)').map((input) => t.seasons.find((s) => s.n === +input.value))
+  for (const s of picked) s.selected = true
+  toast(`Requested ${picked.map(seasonName).join(', ')}. ${picked.length > 1 ? 'They are' : 'It is'} wanted now.`)
+  renderTitle(sectionOf(t.kind))
+})
+function currentTitle() {
+  const [section, id] = currentPage().split('/')
+  return id && listOf(section === 'movies' ? 'movie' : 'series').find((t) => t.id === id)
+}
+function renderTitle(section) {
+  const t = currentTitle()
+  const back = `<a class="back" href="#${section}"><svg class="icon sm"><use href="#i-chevron"/></svg>${section === 'movies' ? 'Movies' : 'Series'}</a>`
+  if (!t) { $('#title-page').innerHTML = `${back}<div class="empty"><svg class="icon"><use href="#i-search"/></svg><b>Not in the library</b><p>It may have been deleted.</p></div>`; return }
+  const facts = [t.year, t.kind === 'movie' ? `${t.runtime} min` : t.status === 'ended' ? 'Ended' : 'Continuing', `Original language: ${LANG[t.lang][1]}`]
+  const notes = titleIssues(t).map((i) => issueNote(i, `${section}/${t.id}`)).join('')
+  $('#title-page').innerHTML = `${back}
+    <div class="title-head">
+      <div class="poster">${art(t)}</div>
+      <div>
+        <h1>${t.title}</h1>
+        <p class="title-facts">${facts.map((f) => `<span>${f}</span>`).join('<span class="faint">·</span>')}<span class="tag ${['part', 'miss'].includes(stateOf(t)) ? 'accent' : ''}">${t.kind === 'movie' ? { have: 'In library', miss: 'Missing', wait: 'Not available yet' }[t.state] : BADGES[stateOf(t)][1]}</span></p>
+        ${t.overview ? `<p class="overview">${t.overview}</p>` : ''}
+        <div class="actions">
+          ${requestButton(t)}
+          <button class="btn sm" data-refresh><svg class="icon sm"><use href="#i-refresh"/></svg>Refresh metadata</button>
+          <button class="btn sm" data-delete-title><svg class="icon sm"><use href="#i-trash"/></svg>Delete</button>
+        </div>
+      </div>
+    </div>
+    ${notes ? `<div class="title-issues">${notes}</div>` : ''}
+    <div class="title-body">${t.kind === 'movie' ? filePanel(t) : seasonsPanel(t)}${settingsPanel(t)}</div>`
+}
+$('#title-page').addEventListener('change', (e) => {
+  const t = currentTitle()
+  if (!t || !e.target.dataset.field) return
+  t[e.target.dataset.field] = e.target.value
+  toast('Saved')
+})
+$('#title-page').addEventListener('click', (e) => {
+  const t = currentTitle()
+  const b = e.target.closest('button')
+  if (!t || !b) return
+  const section = sectionOf(t.kind)
+  const toggle = (set, key) => { set.has(key) ? set.delete(key) : set.add(key); renderTitle(section) }
+  if (b.dataset.expand !== undefined) toggle(openSeasons, `${t.id}/${b.dataset.expand}`)
+  if (b.dataset.episode) toggle(openEpisodes, `${t.id}/${b.dataset.episode}`)
+  if (b.dataset.searchSubtitle) toast(`Search requested for ${LANG[b.dataset.searchSubtitle][1]} subtitles`)
+  if (b.dataset.validateSubtitle !== undefined || b.dataset.deleteSubtitle !== undefined) {
+    const scope = b.closest('.ep-detail')
+    const [season, episode] = scope ? scope.dataset.fileEpisode.split('/').map(Number) : []
+    const file = scope ? t.seasons.find((s) => s.n === season).eps.find((e) => e.n === episode).file : t.file
+    b.closest('[popover]').hidePopover()
+    const sub = file.subs[+(b.dataset.validateSubtitle ?? b.dataset.deleteSubtitle)]
+    const name = subtitleName(file, sub)
+    if (b.dataset.validateSubtitle !== undefined) toast(`Validation requested for ${LANG[sub.language][1]} subtitles`)
+    else confirmDialog({ title: 'Delete subtitle file?', text: 'Only this subtitle file is deleted. The video and its embedded tracks are unchanged.',
+      path: `${pathOf(t)}/${relativeFile(file, name)}`, action: 'Delete subtitle' }, () => {
+      file.subs.splice(file.subs.indexOf(sub), 1)
+      renderTitle(section)
+      renderTodo()
+      toast('Subtitle file deleted')
+      $(scope ? `[data-file-episode="${scope.dataset.fileEpisode}"] .subtitle-files` : '#title-page .subtitle-files')?.focus({ preventScroll: true })
+    })
+  }
+  if ('requestSeasons' in b.dataset) openSeasonDialog(t)
+  if (b.dataset.removeSeason !== undefined) {
+    const season = t.seasons.find((s) => s.n === +b.dataset.removeSeason)
+    const name = season.n ? `Season ${season.n}` : 'Specials'
+    const files = season.eps.filter((e) => e.file).flatMap(({ file }) => [
+      relativeFile(file), ...file.subs.map((sub) => relativeFile(file, subtitleName(file, sub))),
+    ])
+    const effect = files.length ? `This deletes ${plural(files.length, 'file')} from disk and stops automatic grabs for this season.` : 'This stops automatic grabs for this season. There are no files to delete.'
+    confirmDialog({ title: `Remove ${name} from ${t.title}?`, text: `${effect} You can request it again later.`, path: files.length ? pathOf(t) : '', files, action: 'Remove season' }, () => {
+      season.selected = false
+      for (const e of season.eps) {
+        e.file = null
+        openEpisodes.delete(`${t.id}/${season.n}/${e.n}`)
+      }
+      toast(`Removed ${name} from ${t.title}`)
+      renderTitle(section)
+      $('[data-request-seasons]', $('#title-page')).focus({ preventScroll: true })
+    })
+  }
+  if ('refresh' in b.dataset) {
+    b.disabled = true
+    setTimeout(() => {
+      // RefreshTitle returns a conflict to the caller and changes nothing (docs/library/metadata.spec.md [CT-3]).
+      const conflict = issues.find((i) => i.source === 'library.refresh' && i.scope === `${t.kind}/${t.id}`)
+      if (conflict) toast(`Not refreshed: TVDB reuses ${conflict.subject} for another episode. Nothing changed.`, 'error')
+      else { t.refreshed = Date.now(); toast(`Refreshed ${t.title}`) }
+      renderTitle(section)
+    }, 900)
+  }
+  if ('deleteTitle' in b.dataset) {
+    const path = pathOf(t)
+    confirmDialog({ title: `Delete ${t.title}?`, text: 'The folder and every file in it are deleted from disk. This can’t be undone.', path, action: 'Delete folder' }, () => {
+      listOf(t.kind).splice(listOf(t.kind).indexOf(t), 1)
+      issues = issues.filter((i) => !(i.subject === path || i.subject.startsWith(path + '/') || i.scope === `${t.kind}/${t.id}`))
+      toast(`Deleted ${t.title}`)
+      location.hash = '#' + section
+      issuesChanged()
+    })
+  }
+})
+
+let onConfirm = null
+function confirmDialog({ title, text, path = '', files = [], action }, then) {
+  $('#confirm-title').textContent = title
+  $('#confirm-text').textContent = text
+  $('#confirm-path').textContent = path
+  $('#confirm-path').hidden = !path
+  const list = $('#confirm-files')
+  list.replaceChildren(...files.map((file) => {
+    const item = document.createElement('li')
+    item.textContent = file
+    return item
+  }))
+  list.hidden = files.length === 0
+  $('#confirm-ok').textContent = action
+  onConfirm = then
+  $('#confirm-dialog').returnValue = ''
+  $('#confirm-dialog').showModal()
+}
+$('#confirm-dialog').addEventListener('close', () => {
+  if ($('#confirm-dialog').returnValue === 'ok') onConfirm?.()
+  onConfirm = null
+})
+
+/* Settings: library */
+const scanJob = TASKS.find((t) => t.name === 'library.scan')
+const addDefaults = { movie: { rootId: 1, profile: PROFILES.movie[0], minAvail: 'released' }, series: { rootId: 2, profile: PROFILES.series[0], seasonFolder: true } }
+const titlesIn = (r) => listOf(r.kind).filter((t) => t.rootId === r.id).length
+const unmatchedIssues = () => issues.filter((i) => i.source === 'library.scan' && i.reason === 'unmatched_folder' && rootOfPath(i.subject))
+function renderScan() {
+  const t = scanJob
+  const [label, tone] = current === t ? ['Scanning', 'st-downloading'] : t.requested ? [`Waiting for ${current?.label}`, 'st-queued'] : ['Idle', 'st-completed']
+  $('#scan-state').className = 'status ' + tone
+  $('#scan-state').textContent = label
+  $('#scan-facts').innerHTML = `
+    <div><dt>Last scan</dt><dd>${ago(Math.round((Date.now() - t.last.at) / 60000))}</dd></div>
+    <div><dt>Took</dt><dd>${took(t.last.took)}</dd></div>
+    <div><dt>Next scan</dt><dd>${current === t ? 'Running' : t.requested ? 'Waiting' : 'In ' + until(nextAt(t) - Date.now())}</dd></div>`
+  const unmatched = unmatchedIssues().length
+  const open = issues.filter((i) => i.source.startsWith('library.') && !i.dismissed).length
+  $('#scan-links').innerHTML = `
+    <li class="${unmatched ? 'st-stalled' : 'st-completed'}"><span class="dot"><svg class="icon sm"><use href="#i-search"/></svg></span><div><b>${unmatched ? plural(unmatched, 'unmatched folder') : 'Every folder is matched'}</b><p>A folder without an id waits for you to pick its title.</p></div><span></span><a class="btn sm" href="#settings/library/import">Match folders</a></li>
+    <li class="${open ? 'st-failed' : 'st-completed'}"><span class="dot"><svg class="icon sm"><use href="#i-alert"/></svg></span><div><b>${open ? plural(open, 'library issue') : 'No library issues'}</b><p>From the scan and the metadata refresh.</p></div><span></span><a class="btn sm" href="#issues">View issues</a></li>`
+}
+function renderLibrarySettings() {
+  $('#root-list').innerHTML = roots.map((r) => {
+    const issue = issues.find((i) => i.source === 'library.scan' && i.scope === String(r.id) && !i.dismissed)
+    const [label, tone] = r.available ? ['Available', 'st-completed'] : ['Unavailable', 'st-stalled']
+    return `<li class="${tone}"><span class="dot"><svg class="icon sm"><use href="#i-${r.kind === 'movie' ? 'film' : 'tv'}"/></svg></span>
+      <div><b>${r.path}</b><span class="tag">${r.kind === 'movie' ? 'Movies' : 'Series'}</span><p>${titles(r.kind, titlesIn(r))}</p></div>
+      <span class="status ${tone}">${label}</span><button class="btn sm" data-remove-root="${r.id}">Remove</button>${issue ? issueNote(issue, 'settings/library') : ''}</li>`
+  }).join('')
+  renderScan()
+  const d = addDefaults
+  const rootOpts = (kind) => opts(roots.filter((r) => r.kind === kind).map((r) => String(r.id)), String(d[kind].rootId), (id) => roots.find((r) => r.id === +id).path)
+  $('#defaults').innerHTML = `
+    <h3>Movies</h3>
+    <div class="three">
+      <label class="field"><span>Root folder</span><select class="select" data-default="movie.rootId">${rootOpts('movie')}</select></label>
+      <label class="field"><span>Quality profile</span><select class="select" data-default="movie.profile">${opts(PROFILES.movie, d.movie.profile)}</select></label>
+      <label class="field"><span>Minimum availability</span><select class="select" data-default="movie.minAvail">${opts(Object.keys(AVAIL), d.movie.minAvail, (v) => AVAIL[v])}</select></label>
+    </div>
+    <h3>Series</h3>
+    <div class="three">
+      <label class="field"><span>Root folder</span><select class="select" data-default="series.rootId">${rootOpts('series')}</select></label>
+      <label class="field"><span>Quality profile</span><select class="select" data-default="series.profile">${opts(PROFILES.series, d.series.profile)}</select></label>
+      <label class="check-row"><input type="checkbox" data-default="series.seasonFolder" ${d.series.seasonFolder ? 'checked' : ''} /><span><b>Season folders</b></span></label>
+    </div>`
+}
+$('#defaults').addEventListener('change', (e) => {
+  const [kind, field] = e.target.dataset.default.split('.')
+  addDefaults[kind][field] = e.target.type === 'checkbox' ? e.target.checked : field === 'rootId' ? +e.target.value : e.target.value
+  toast('Saved')
+})
+$('#btn-scan').addEventListener('click', () => requestWithToast(scanJob))
+$('#root-list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-remove-root]')
+  if (!b) return
+  const r = roots.find((x) => x.id === +b.dataset.removeRoot)
+  const n = titlesIn(r)
+  confirmDialog({ title: `Remove ${r.path}?`, text: `${n ? `Its ${titles(r.kind, n)} leave the library.` : 'No title is in it.'} Nothing is deleted from disk.`, action: 'Remove root folder' }, () => {
+    const list = listOf(r.kind)
+    const gone = list.filter((t) => t.rootId === r.id).map((t) => `${t.kind}/${t.id}`)
+    for (let k = list.length - 1; k >= 0; k--) if (list[k].rootId === r.id) list.splice(k, 1)
+    roots.splice(roots.indexOf(r), 1)
+    issues = issues.filter((i) => !(i.source === 'library.scan' && (i.scope === String(r.id) || i.scope === `${r.id}/titles`)) && !gone.includes(i.scope))
+    toast(`Removed ${r.path}`)
+    issuesChanged()
+  })
+})
+
+let rootKind = 'movie'
+function setRootKind(k) { rootKind = k; $$('[data-root-kind]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.rootKind === k))) }
+const rootPath = () => $('#root-path').value.trim().replace(/(.)\/+$/, '$1')
+function validateRoot() {
+  const p = rootPath()
+  const clash = roots.find((r) => p === r.path || p.startsWith(r.path + '/') || r.path.startsWith(p + '/'))
+  const err = !p ? '' : !p.startsWith('/') ? 'Use an absolute path, starting with /.' : clash ? (clash.path === p ? 'This root folder is already added.' : `It overlaps ${clash.path}.`) : ''
+  $('#root-path').setAttribute('aria-invalid', String(!!err))
+  $('#root-hint').textContent = err || 'An absolute path the server can write to. Every folder inside becomes a title.'
+  $('#root-hint').classList.toggle('error', !!err)
+  $('#root-add').disabled = !p || !!err
+}
+$$('[data-root-kind]').forEach((b) => b.addEventListener('click', () => setRootKind(b.dataset.rootKind)))
+$('#root-path').addEventListener('input', validateRoot)
+$('#btn-add-root').addEventListener('click', () => {
+  $('#root-form').reset()
+  setRootKind('movie')
+  validateRoot()
+  $('#root-dialog').returnValue = ''
+  $('#root-dialog').showModal()
+})
+$('#root-dialog').addEventListener('close', () => {
+  if ($('#root-dialog').returnValue !== 'add') return
+  const path = rootPath()
+  roots.push({ id: Math.max(0, ...roots.map((r) => r.id)) + 1, kind: rootKind, path, available: true })
+  toast(`Added ${path}. The scan adds its titles.`)
+  request(scanJob)
+  libraryChanged()
+})
+
+/* Settings: unmatched folders (docs/library/scan.spec.md [CT-5] MatchFolder) */
+const TMDB = [
+  { kind: 'movie', title: 'Life of Pi', year: 2012, tmdb: 87827 },
+  { kind: 'movie', title: "Monty Python's Life of Brian", year: 1979, tmdb: 583 },
+  { kind: 'movie', title: 'Pi', year: 1998, tmdb: 473 },
+  { kind: 'movie', title: 'The Life of Pi: Behind the Scenes', year: 2013, tmdb: 1015212 },
+  { kind: 'series', title: 'Fleabag', year: 2016, tmdb: 67070, tvdb: 318408 },
+]
+const searchTmdb = (kind, query, year) => {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  return TMDB.filter((r) => r.kind === kind && words.length && words.every((w) => r.title.toLowerCase().includes(w)) && (!year || r.year === year))
+}
+function parseFolder(name) {
+  const year = +(name.match(/\((\d{4})\)\s*$/)?.[1] ?? 0)
+  const query = name.replace(/[{[](?:tmdb|tvdb|tvdbid|imdb|imdbid)-[^}\]]*[}\]]/gi, '').replace(/\(\d{4}\)\s*$/, '').trim()
+  return { query, year }
+}
+const matches = {}
+function matchOf(issue) {
+  const r = rootOfPath(issue.subject)
+  if (!matches[issue.id]) {
+    const parsed = parseFolder(issue.subject.slice(r.path.length + 1))
+    matches[issue.id] = { ...parsed, pick: searchTmdb(r.kind, parsed.query, parsed.year)[0] ?? null, profile: addDefaults[r.kind].profile }
+  }
+  return matches[issue.id]
+}
+function renderImport() {
+  const rows = unmatchedIssues()
+  $('#unmatched').innerHTML = rows.map((i) => {
+    const r = rootOfPath(i.subject)
+    const m = matchOf(i)
+    const searched = `“${m.query}”${m.year ? ` (${m.year})` : ''}`
+    return `<li data-unmatched="${i.id}">
+      <div><b>${i.subject.slice(r.path.length + 1)}</b><p>${r.path} · ${r.kind === 'movie' ? 'Movies' : 'Series'}</p></div>
+      <div class="match">${m.pick ? `<div><b>${m.pick.title}</b> <span class="muted">${m.pick.year}</span><p>First TMDB result for ${searched}</p></div>` : `<div><b class="muted">No match</b><p>TMDB found nothing for ${searched}</p></div>`}<button class="btn sm ghost" data-change>Change</button></div>
+      <div class="issue-actions"><select class="select" data-profile aria-label="Quality profile">${opts(PROFILES[r.kind], m.profile)}</select><button class="btn sm primary" data-import ${m.pick ? '' : 'disabled'}>Import</button></div>
+    </li>`
+  }).join('')
+  $('#unmatched').hidden = !rows.length
+  $('#unmatched-empty').hidden = !!rows.length
+}
+function importFolder(issue) {
+  const r = rootOfPath(issue.subject)
+  const m = matchOf(issue)
+  const t = { kind: r.kind, id: slug(m.pick.title), title: m.pick.title, year: m.pick.year, rootId: r.id, img: null, lang: 'en', tmdb: m.pick.tmdb, profile: m.profile, folder: issue.subject.slice(r.path.length + 1), refreshed: Date.now() }
+  if (r.kind === 'movie') Object.assign(t, { state: 'have', minAvail: addDefaults.movie.minAvail, runtime: 127, file: movieFile(t, 'Bluray-1080p', 'CtrlHD') })
+  else Object.assign(t, { status: 'ended', type: 'standard', tvdb: m.pick.tvdb, seasons: buildSeasons(t, [[1, 6, 6, 6, true], [2, 6, 6, 6, true]], 'WEBDL-1080p') })
+  listOf(r.kind).push(t)
+  issues = issues.filter((i) => i !== issue)
+  delete matches[issue.id]
+  toast(`Imported ${t.title}. Its folder keeps its name.`)
+  request(scanJob)
+  issuesChanged()
+}
+$('#unmatched').addEventListener('change', (e) => {
+  if ('profile' in e.target.dataset) matches[e.target.closest('[data-unmatched]').dataset.unmatched].profile = e.target.value
+})
+$('#unmatched').addEventListener('click', (e) => {
+  const li = e.target.closest('[data-unmatched]')
+  const b = e.target.closest('button')
+  if (!li || !b) return
+  const issue = issues.find((i) => i.id === li.dataset.unmatched)
+  if ('change' in b.dataset) openMatch(issue)
+  if ('import' in b.dataset) importFolder(issue)
+})
+
+let matching = null
+let matchPick = null
+let matchResults = []
+function renderMatchResults() {
+  const kind = rootOfPath(matching.subject).kind
+  matchResults = searchTmdb(kind, $('#match-query').value, +$('#match-year').value || 0)
+  if (!matchResults.includes(matchPick)) matchPick = null
+  $('#match-results').innerHTML = matchResults.length
+    ? matchResults.map((r, k) => `<label class="check-row"><input type="radio" name="match" value="${k}" ${r === matchPick ? 'checked' : ''} /><span><b>${r.title} (${r.year})</b><span>${listOf(kind).some((t) => t.tmdb === r.tmdb) ? 'Already in the library' : `TMDB ${r.tmdb}`}</span></span></label>`).join('')
+    : '<p class="hint">No TMDB result. Try fewer words, or clear the year.</p>'
+  $('#match-use').disabled = !matchPick
+}
+function openMatch(issue) {
+  matching = issue
+  const m = matchOf(issue)
+  matchPick = m.pick
+  $('#match-folder').textContent = issue.subject
+  $('#match-query').value = m.query
+  $('#match-year').value = m.year || ''
+  renderMatchResults()
+  $('#match-dialog').returnValue = ''
+  $('#match-dialog').showModal()
+}
+$('#match-query').addEventListener('input', renderMatchResults)
+$('#match-year').addEventListener('input', renderMatchResults)
+$('#match-results').addEventListener('change', (e) => { matchPick = matchResults[+e.target.value]; $('#match-use').disabled = false })
+$('#match-dialog').addEventListener('close', () => {
+  if ($('#match-dialog').returnValue !== 'use') return
+  matches[matching.id].pick = matchPick
+  renderImport()
+})
+
+function currentPage() { return (location.hash.slice(1) || 'today').split('?')[0] }
+function renderLibraryPage(page) {
+  const [section, id] = page.split('/')
+  if (section === 'movies' || section === 'series') return id ? renderTitle(section) : renderGrid(section === 'movies' ? 'movie' : 'series')
+  if (page === 'subtitles') renderSubtitles()
+  if (page === 'settings/library') renderLibrarySettings()
+  if (page === 'settings/library/import') renderImport()
+}
+function libraryChanged() { renderShelf(); renderLibraryPage(currentPage()) }
+renderShelf()
 
 renderClients()
 render()

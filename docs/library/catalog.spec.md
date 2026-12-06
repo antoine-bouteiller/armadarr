@@ -1,0 +1,428 @@
+---
+title: Library Catalog and Administration
+status: accepted
+author: Antoine Bouteiller
+date: 2026-12-02
+module:
+  - app/backend/cmd/armadarr
+  - app/backend/internal/core/library/add.go
+  - app/backend/internal/core/library/catalog.go
+  - app/backend/internal/core/library/remove.go
+  - app/backend/internal/core/library/store.go
+  - app/backend/internal/core/library/queries.sql
+  - app/backend/internal/core/library/internal/sqlc
+  - app/backend/internal/services/library
+  - app/backend/internal/database/migrations
+  - proto/armadarr/v1/library.proto
+  - sqlc.yaml
+  - app/frontend/src/features/library
+  - app/frontend/src/features/library-settings
+  - app/frontend/src/features/issues
+  - app/frontend/src/routes/movies
+  - app/frontend/src/routes/series
+  - app/frontend/src/routes/settings
+  - flake.nix
+  - docs/mockups/index.html
+related:
+  - docs/library/library.spec.md
+  - docs/library/scan.spec.md
+  - docs/library/metadata.spec.md
+  - docs/database_schema.spec.md
+  - docs/tasks.spec.md
+  - docs/requests.spec.md
+---
+
+## Why
+
+The catalog owns administrative changes to titles, roots and season selection. It exposes the
+shared Library RPCs to the operator and the add contract to requests.
+
+## Design
+
+The catalog owns schema, serialization and title mutations. The scan and metadata refresh use
+the same lock so their observations do not undo an administrative change.
+
+| Decision                     | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Rationale                                                                                                                                                                                                             |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[KD-1]` Removal             | Removing a title deletes its folder and files after a confirmation that names the path. No exclusion list.                                                                                                                                                                                                                                                                                                                                                                                                                                               | With auto-add, a title whose folder stays comes back on the next scan (`docs/library/library.spec.md` `[PI-1]`).                                                                                                      |
+| `[KD-2]` Serialization       | The scan takes the library lock for one title at a time. Title add, folder matching, season removal, title deletion and refresh, and root folder removal take the same lock. Under the lock, the scan checks that the root id is still registered before changing catalog rows or reconciling issues. It rechecks that a candidate folder still exists before adding or moving a title.                                                                                                                                                                  | A scan cannot re-create a removed title from a stale listing or re-create issues for a root that was unregistered.                                                                                                    |
+| `[KD-3]` Folder name on add  | Movies use TRaSH's `plex-tmdb` folder format, `{Movie CleanTitle} ({Release Year}) {tmdb-{TmdbId}}`. Series use its `plex-tvdb` format, `{Series CleanTitleWithoutYear} {(Series Year)} {tvdb-{TvdbId}}`. `CleanTitle` reproduces Radarr's and Sonarr's `FileNameBuilder.CleanTitle`: `&` becomes `and`, and accents, brackets, and `:`, `'`, `?` and `,` before a space or the end of the title are dropped. `WithoutYear` first strips a trailing `(YYYY)` from the title. A missing year omits the year and its parentheses. `<>:"/\|?*` are removed. | The guide's Plex formats. Existing `{tmdb-N}` series folders keep their names. Naming sync from the guide and renames arrive with import (`docs/library/library.spec.md` `[NG-1]`, `docs/profiles.spec.md` `[NG-4]`). |
+| `[KD-4]` Delete precondition | `DeleteTitle` carries the path the confirmation showed, and fails with `FailedPrecondition` when the title's path differs.                                                                                                                                                                                                                                                                                                                                                                                                                               | Same reason as `docs/download_clients.spec.md` `[KD-20]`: a rename between confirmation and request must not delete another folder.                                                                                   |
+| `[KD-5]` Root folder removal | Deleting a root folder removes its titles from the catalog and leaves the disk untouched.                                                                                                                                                                                                                                                                                                                                                                                                                                                                | The folder is no longer scanned, so its titles do not return. Unregistering a mount must not delete media.                                                                                                            |
+| `[KD-6]` Posters             | The browser loads posters from `image.tmdb.org` with the stored `poster_path`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Proxying images would cost server memory (`docs/project_foundation.spec.md` `[CT-10]`) for no gain on the tailnet.                                                                                                    |
+| `[KD-7]` Season selection    | A movie is wanted as a whole until deleted. A series is wanted by season (`[CT-5]`). The admin can remove a selected season without deleting the series. Removal deselects the season and deletes its files, including files shared with retained episodes (`[CT-6]`). A later request can select it again (`docs/requests.spec.md` `[KD-4]`).                                                                                                                                                                                                           | One add flow records who asked for every season. Following a show does not require requesting each new season or taking on its whole back catalogue.                                                                  |
+
+## Outcome
+
+- `[SO-1]` An approved request adds a title and its requested seasons. Deleting a title removes
+  its folder without touching files outside its root. — demonstrated by `[VC-1]`, `[VC-2]`
+- `[SO-2]` The operator manages root folders and add defaults and matches unresolved folders
+  from Issues. Removing a root leaves its files in place. — demonstrated by `[VC-3]`,
+  `docs/library/library.spec.md` `[VC-1]`
+- `[SO-3]` Title pages show availability and let the operator request or remove individual
+  seasons. Removal acts on the confirmed file list and reports partial deletion. — demonstrated
+  by `[VC-3]`, `[VC-4]`, `[VC-5]`, `[VC-6]`
+
+## Contracts
+
+### [CT-1] Tables
+
+Kind: schema · Anchor: null
+
+`app/backend/internal/database/migrations/<NNNNN>_library.sql` is one append-only Goose migration
+with an `Up` section. It follows `00006_profiles.sql` so title foreign keys can reference the
+profile tables. Start with these task and issue registrations:
+
+```sql
+-- +goose Up
+ALTER TYPE task_name ADD VALUE IF NOT EXISTS 'library.scan';
+ALTER TYPE task_name ADD VALUE IF NOT EXISTS 'library.refresh';
+ALTER TYPE issue_source ADD VALUE IF NOT EXISTS 'library.scan';
+ALTER TYPE issue_source ADD VALUE IF NOT EXISTS 'library.refresh';
+ALTER TYPE issue_source ADD VALUE IF NOT EXISTS 'library.remove_season';
+```
+
+The same migration adds the reasons from `docs/library/scan.spec.md` `[CT-1]`,
+`docs/library/metadata.spec.md` `[CT-3]` and `[CT-6]` below to `issue_reason`. Use the DDL in
+`docs/database_schema.spec.md` `[CT-5]` for the library types and tables. Define `root_folders`
+before `movies` and `series`. Define the title tables before alternate titles, `seasons` and
+`media_files`. Define `seasons` and `media_files` before `episodes`, and `media_files` before
+`subtitle_files` and `transcode_scans`. The library creates `transcode_scans` but does not
+write it.
+
+| Column             | Catalog value                                                         |
+| ------------------ | --------------------------------------------------------------------- |
+| `clean_title`      | the release parser's title normalization                              |
+| `seasons.selected` | set by `[CT-5]`; there is no movie, series or episode monitoring flag |
+
+For provider-derived values, see `docs/library/metadata.spec.md` `[CT-4]`. For file columns
+written by the scan, see `docs/library/scan.spec.md` `[CT-4]`.
+
+### [CT-2] Add defaults
+
+Kind: config · Anchor: null
+
+```json
+{
+  "movie": { "root_folder_id": "…", "quality_profile_id": "…", "minimum_availability": "released" },
+  "series": { "root_folder_id": "…", "quality_profile_id": "…", "season_folder": true }
+}
+```
+
+This is the `library.add_defaults` setting (`docs/database_schema.spec.md` `[CT-3]`). A scanned
+title uses its own root folder and the other defaults. A missing or dangling quality profile id
+falls back to the first profile of the media kind by name. An unset value elsewhere falls back to
+the values shown. Season selection is not an add default: a request names its seasons
+(`[CT-5]`). The requests flow prefills a request's root folder and profile from it.
+
+### [CT-3] API
+
+Kind: api · Anchor: null
+
+```proto
+// proto/armadarr/v1/library.proto
+service LibraryService {
+  rpc ListMovies(ListMoviesRequest) returns (ListMoviesResponse);       // NO_SIDE_EFFECTS
+  rpc GetMovie(GetMovieRequest) returns (GetMovieResponse);             // NO_SIDE_EFFECTS
+  rpc ListSeries(ListSeriesRequest) returns (ListSeriesResponse);       // NO_SIDE_EFFECTS
+  rpc GetSeries(GetSeriesRequest) returns (GetSeriesResponse);          // NO_SIDE_EFFECTS, with seasons, episodes and files
+  rpc SearchTitles(SearchTitlesRequest) returns (SearchTitlesResponse); // NO_SIDE_EFFECTS, query and optional year, TMDB results marked with the library id when present
+  rpc MatchFolder(MatchFolderRequest) returns (MatchFolderResponse);    // root folder, folder name, TMDB id, quality profile
+  rpc UpdateMovie(UpdateMovieRequest) returns (UpdateMovieResponse);    // quality profile, minimum availability
+  rpc UpdateSeries(UpdateSeriesRequest) returns (UpdateSeriesResponse); // quality profile, series type
+  rpc PreviewRemoveSeason(PreviewRemoveSeasonRequest) returns (PreviewRemoveSeasonResponse); // NO_SIDE_EFFECTS, series id and season number → current file paths and preview token
+  rpc RemoveSeason(RemoveSeasonRequest) returns (RemoveSeasonResponse); // series id, season number and preview token ([CT-6])
+  rpc DeleteTitle(DeleteTitleRequest) returns (DeleteTitleResponse);    // id and the confirmed path (`[KD-4]`)
+  rpc RefreshTitle(RefreshTitleRequest) returns (RefreshTitleResponse); // one title, bypasses the scheduled policy
+}
+
+service LibrarySettingsService {
+  rpc ListRootFolders(ListRootFoldersRequest) returns (ListRootFoldersResponse); // NO_SIDE_EFFECTS, with title counts
+  rpc AddRootFolder(AddRootFolderRequest) returns (AddRootFolderResponse);
+  rpc DeleteRootFolder(DeleteRootFolderRequest) returns (DeleteRootFolderResponse);
+  rpc GetAddDefaults(GetAddDefaultsRequest) returns (GetAddDefaultsResponse);    // NO_SIDE_EFFECTS
+  rpc UpdateAddDefaults(UpdateAddDefaultsRequest) returns (UpdateAddDefaultsResponse);
+}
+```
+
+| RPC                           | Errors                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MatchFolder`                 | `NotFound` for an unknown root folder, folder, TMDB id or profile. `AlreadyExists` when the folder is a title's path, or the TMDB id belongs to a title whose folder exists. `FailedPrecondition` for a series TMDB links to no TVDB id, or whose TVDB id another series holds. `Unavailable` when TMDB or TVDB fails. |
+| `DeleteTitle`                 | `NotFound` for an unknown id. `FailedPrecondition` when the path differs. `Internal` when the folder cannot be removed; the row then stays.                                                                                                                                                                            |
+| `RefreshTitle`                | `NotFound` for an unknown id. `Unavailable` if a provider fails or no longer knows the title. `FailedPrecondition` with the affected episode number and TVDB ids for an episode number conflict. Neither failure changes the title.                                                                                    |
+| `AddRootFolder`               | `InvalidArgument` for a path that is not absolute, not a writable directory, or inside or around another root folder. `AlreadyExists` for a duplicate.                                                                                                                                                                 |
+| `UpdateMovie`, `UpdateSeries` | `InvalidArgument` for a quality profile of the other media kind (`docs/database_schema.spec.md` `[PI-3]`).                                                                                                                                                                                                             |
+
+Both services are private (`docs/authentication.spec.md` `[CT-1]`). In
+`app/backend/internal/services/library`, `service.go` delegates to one `*library.Library` and
+maps domain errors to Connect codes. `wire.go` converts domain values to protobuf messages.
+Neither file imports pgx or sqlc or calls a metadata provider directly. Season removal errors
+are in `[CT-6]`.
+
+```go
+// app/backend/internal/core/library/add.go
+type AddRequest struct {
+	Kind             MediaKind
+	TMDBID           int
+	RootFolderID     int32
+	QualityProfileID int32
+	Seasons          []int // TVDB season numbers to select; empty for a movie
+}
+
+// Add adds a title, or selects more seasons of a series already in the catalog.
+func (l *Library) Add(ctx context.Context, req AddRequest) (id int32, err error)
+```
+
+- `Add` is the library's only entry point for a new title outside scan and import. The requests
+  service calls it on approval. It creates the folder named by `[KD-3]` under the root folder,
+  adopting an existing folder of that name, then inserts the title.
+- For a title already in the catalog, `Add` ignores the root folder and profile. It selects the
+  listed seasons of a series and leaves the others as they were.
+- `Add` fails, changing nothing, for an unknown TMDB id, root folder, profile or season, for a
+  series TMDB links to no TVDB id or whose TVDB id another series holds, and when TMDB or TVDB
+  fails. The requests service maps these to `NotFound`, `FailedPrecondition` and `Unavailable`.
+
+- Folder matching follows `docs/library/scan.spec.md` `[CT-5]`.
+- Metadata refresh follows `docs/library/metadata.spec.md` `[CT-3]`.
+- `DeleteTitle` removes the folder, then the row. It removes only a direct child of a registered
+  root folder of the title's kind, and never follows a symbolic link out of it. A folder that is
+  already absent counts as removed.
+
+### [CT-4] Screens
+
+Kind: boundary · Anchor: null
+
+| Route                     | Shows                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/movies`                 | Poster grid with All and Missing counts and Add movie, which opens Discover. Missing: available under `minimum_availability` and has no file.                                                                                                                                                                                                                                                                              |
+| `/series`                 | Same grid with Add series, and All, Available, Partial and Missing counts (`[CT-5]`). A poster's caption shows the year and whether the series ended. Its badge shows availability.                                                                                                                                                                                                                                        |
+| `/movies/[id]`            | Metadata, file path, size and quality, container and tracks, subtitle files, quality profile, minimum availability, Refresh metadata, Delete.                                                                                                                                                                                                                                                                              |
+| `/series/[id]`            | Metadata, seasons with their episodes and files, container and tracks, subtitle files, each selected season with its availability, quality profile, series type, Request or Request more, Remove on each selected season (`[CT-6]`), Refresh metadata, Delete. Request more submits a request for the seasons picked, approved on submit for the admin (`docs/requests.spec.md` `[KD-2]`, `[KD-8]`), even before they air. |
+| `/issues`                 | A `library.scan` issue with reason `unmatched_folder` offers Match folder. The dialog shows the folder path, preselects the first TMDB result, and lets the operator search for another. It prefills the quality profile from `[CT-2]` and sends `MatchFolder` on confirmation.                                                                                                                                            |
+| Delete title confirmation | Names the folder path and states that the folder and every file in it are deleted.                                                                                                                                                                                                                                                                                                                                         |
+| `/settings/library`       | A new settings area: root folders with their kind and title count, Add root folder, Delete with the title count, the add defaults, Scan now and the scan status through `TaskService` (`docs/tasks.spec.md` `[CT-4.1]`), and the unmatched folder and library issue counts linking to `/issues`.                                                                                                                           |
+
+The Match folder dialog reads the root id from the issue's `<id>/titles` scope and the path from
+its subject. Its initial search strips id tokens from the folder name, then separates a trailing
+`(YYYY)` into the year field. The dialog applies to every `unmatched_folder` case in
+`docs/library/scan.spec.md` `[CT-1]`, including an id token the scan could not resolve.
+
+The series page fetches a removal preview before opening the confirmation dialog. The dialog shows
+all paths the server returned and says that removal stops automatic grabs for the season. If any
+video is shared, it warns that other episodes lose access to it. It does not open on a preview
+failure. If removal rejects a stale preview, the client fetches a new one for confirmation. If a
+deletion fails, the client shows the error and reloads the series.
+
+A movie is available when `minimum_availability` is `announced`, or `in_cinemas` and
+`in_cinemas_on` has passed. Under `in_cinemas` or `released`, it is also available once the
+earlier of `digital_release_on` and `physical_release_on` has passed or, with neither date, 90
+days after `in_cinemas_on`. A date has passed when it is the server's current UTC date or earlier.
+
+Title pages show current issues from the shared issue store using the standard issue display
+(`docs/tasks.spec.md` `[KD-14]`). The scan's path subjects match the title folder or a path
+under it. Refresh and season removal issues match the title's scope. The card links to its row
+in `/issues`.
+Browse filters read file availability independently of issues. Missing is not itself an issue.
+
+The title pages render the title component of `docs/requests.spec.md` `[KD-7]` with the library
+block.
+
+Movie files and expanded episode files use the same Svelte component for the entire file detail
+card. Its Subtitles section lists embedded tracks and sidecar files by language, format and
+flags. Rows identify whether the subtitle is embedded or external and show the origin for an
+external file where applicable. The card does not show subtitle filenames. The episode card uses
+a contrasting background to distinguish it from the surrounding season panel.
+
+When the subtitles feature lands, this card shows missing subtitles and hosts per-file management,
+including deletion of subtitle files and quick actions. The Delete confirmation shows the file's
+full path. The subtitles spec owns those actions.
+The separate `/subtitles` screen is a read-only overview of missing subtitles with links to the
+relevant movie or expanded episode card.
+
+`docs/mockups/index.html` is the visual reference for the library grids, title pages and library
+settings.
+
+### [CT-5] Season selection
+
+Kind: invariant · Anchor: null
+
+- `Add` selects the requested seasons. When a scan or `MatchFolder` adds a series from an
+  existing folder, select each regular season with at least one file matched while adding it.
+  Later scans do not change selection.
+- `Add` accepts any catalogued season, including one with no episodes or air dates yet. Only
+  `RemoveSeason` deselects a retained season (`[CT-6]`). The season and its episode metadata
+  stay in the catalog.
+- On refresh, use the highest regular season number known before the refresh. If that season
+  was selected, select any newly discovered regular season with a higher number, regardless
+  of air date. Otherwise leave new seasons unselected. Do not select a newly discovered earlier
+  season or season 0 automatically. Retained seasons keep their selection.
+- An episode belongs to the selection of its season, including episodes discovered later and
+  episodes with `aired_at = NULL`. An episode is Missing when its season is selected, its
+  `aired_at <= now` and it has no file. An undated episode is never Missing.
+- A season's availability, and a series' over its selected seasons, counts their aired episodes:
+  Available when every one has a file, Partial when some do, Missing when none does, and Upcoming
+  when none has aired. An Available season stays selected, so episodes that air later are wanted
+  too.
+
+### [CT-6] Season removal
+
+Kind: invariant · Anchor: null
+
+- `PreviewRemoveSeason` takes the library lock and reads the current file inventory for a
+  selected season. It lists the present videos linked to its episodes and their present
+  sidecars, even when a linked video is absent. Include catalogued sidecars and discover
+  unscanned sidecars using `docs/library/scan.spec.md` `[CT-3]`. The preview lists each absolute
+  path once and indicates whether another season shares any listed video. The preview token
+  binds the series, season, title folder and affected episode links, as well as each listed
+  file's path, size and modification time (`docs/library/scan.spec.md` `[KD-3]`). An empty list
+  still requires confirmation to deselect the season.
+- `RemoveSeason` takes the same lock and rebuilds the preview before changing any state. A
+  different preview returns `FailedPrecondition` without removing files or deselecting the
+  season. Both calls return `NotFound` for an unknown series or season, `FailedPrecondition` for
+  an unselected season, and `Internal` for an unreadable inventory, including an unavailable
+  root under `docs/library/scan.spec.md` `[KD-4]`. Neither call follows a symlink out of the
+  registered root or title folder. `RemoveSeason` deletes only previewed paths.
+- With a matching preview, deselect the season and attempt every listed deletion. A video
+  shared with another season is deleted once, along with its sidecars. Remove rows for the
+  season's videos and sidecars confirmed absent, clearing all episode links to those videos.
+  A retained episode with no file is Missing only if it meets `[CT-5]`. Keep the season and
+  episode metadata. The deselected season stops being a target for automatic grabs and can be
+  requested again.
+- If a deletion fails, keep the season deselected and return `Internal` without rolling back
+  successful deletions. Report `season_delete_failed` under `library.remove_season`, with scope
+  `series/<id>` and one subject per failed path. Preserve failures for other paths in that scope.
+  A complete scan of the title clears failure issues for paths it confirms absent and reports
+  leftover sidecars without a video as `unexpected_file` (`docs/library/scan.spec.md`
+  `[CT-3]`). Removing the title or its root clears the removal issue scope.
+
+### [CT-7] Deployment
+
+Kind: config · Anchor: null
+
+`services.armadarr` in `flake.nix` gains `secrets.tmdbTokenFile`, `secrets.tvdbApiKeyFile` and the
+optional `secrets.tvdbPinFile`. They map to the provider `_FILE` variables in
+`docs/library/metadata.spec.md` `[CT-2]`.
+
+The deployment gives the service user write access to the media folders, for example through
+`users.users.armadarr.extraGroups`, as plex-nix does for Radarr.
+The NixOS service and development shell provide `ffprobe` on `PATH` through `flake.nix`.
+Other deployments provide it on `PATH` themselves. The server fails to start without it.
+
+### [CT-8] Library store
+
+Kind: boundary · Anchor: null
+
+Only `app/backend/internal/core/library` imports the generated queries. Its `store.go` owns
+`Store` over the existing `pgxpool.Pool` and uses `queries.WithTx(tx)` when a catalog change
+spans rows. Callers outside the package receive domain values, never sqlc rows.
+
+Add this entry to the existing `sql` list in `sqlc.yaml`:
+
+```yaml
+- engine: postgresql
+  schema: app/backend/internal/database/migrations
+  queries: app/backend/internal/core/library/queries.sql
+  gen:
+    go:
+      package: sqlc
+      out: app/backend/internal/core/library/internal/sqlc
+      sql_package: pgx/v5
+      emit_pointers_for_null_types: true
+      omit_unused_structs: true
+```
+
+`store.go` reads and writes `[CT-2]` through the existing settings domain:
+
+```go
+var addDefaultsKey = settings.JSON[AddDefaults]("library.add_defaults")
+```
+
+### [CT-9] Startup and job registration
+
+Kind: boundary · Anchor: null
+
+`app/backend/cmd/armadarr/main.go` wires the library into the existing `runWithGuide` startup:
+
+```text
+config.Load → provider credentials and endpoints
+exec.LookPath("ffprobe") → required executable path
+open PostgreSQL pool and apply pending migrations
+construct the library store, provider adapters and ffprobe adapter
+construct one Library with those dependencies and the season-removal issue reporter
+register library.scan and library.refresh with the existing task manager
+register both library RPCs on the private surface
+start the existing task manager and HTTP listeners
+```
+
+The reporter comes from `taskStore.Reporter("library.remove_season")`. `catalog.go` retains the
+job handles to request scans and clear scopes when titles or roots are removed:
+
+```go
+func (l *Library) RegisterJobs(manager *tasks.Manager) {
+	l.scanJob = manager.Register(tasks.Job{
+		Name: "library.scan", Every: 12 * time.Hour, Run: l.scan,
+	})
+	l.refreshJob = manager.Register(tasks.Job{
+		Name: "library.refresh", Every: 24 * time.Hour, Run: l.refresh,
+	})
+}
+```
+
+The library does not start its own worker or force a scan during startup. Generate the wire
+bindings from `library.proto` with `just generate` and the repository queries with
+`sqlc generate` from the repository root.
+
+## Acceptance
+
+- `[VC-1]` `Add` for the stub's `Mission: Impossible` (1996, `tmdb-954`) creates
+  `Mission Impossible (1996) {tmdb-954}` and the movie. Adding it again returns the same id and
+  changes nothing. `Add` for the stub's series `Law & Order: Special Victims Unit` (1999, TVDB
+  `75692`) with season 1 creates `Law and Order Special Victims Unit (1999) {tvdb-75692}` and
+  selects only season 1. A second `Add` with season 2 selects season 2 and keeps season 1. — demonstrates `[SO-1]`
+- `[VC-2]` `DeleteTitle` with the shown path removes the folder and the movie, and the next scan
+  does not add it again. With another path, it returns `FailedPrecondition` and the folder stays.
+  For a title folder that is a symbolic link to a directory outside the root folder, it removes
+  the link and leaves the directory's files. For a title whose folder is already gone, it
+  removes the title. — demonstrates `[SO-1]`
+- `[VC-3]` Client stories render over a router transport built from the generated services. The
+  Movies grid shows the All and Missing counts from the stub. Missing lists only the missing
+  movie. The delete
+  confirmation shows the path and sends it in `DeleteTitle`. A series page marks wanted seasons,
+  and Request more with a season with no air date picked sends a request for that season only.
+  Library settings lists root folders and sends `DeleteRootFolder` after a confirmation naming
+  the title count. On Issues, Match folder for `Life of Pi (2012) {tmdb-999999}` searches for
+  `Life of Pi` in `2012`, preselects the first result, and sends `MatchFolder` with the root id,
+  folder name, selected TMDB id and quality profile when confirmed. — demonstrates `[SO-2]`, `[SO-3]`
+- `[VC-4]` Given series A and B with seasons 1 and 2 and no missing episodes, `Add` selects
+  season 2 on A and season 1 on B. Refresh with a new season 3 that has no episodes and an undated episode
+  in season 2 of both series. Both stay Available. Both list season 3, but only A has it
+  selected. When the stub dates the new season 2 episodes in the past, only A is Partial.
+  `Add` selects the empty season 3 on B, which is Upcoming. When the stub adds an aired episode to
+  that season, B is Partial without another selection, and a series C whose only selected season
+  has aired episodes and no file is Missing. — demonstrates `[SO-3]`
+- `[VC-5]` Given two selected seasons with aired episodes sharing one video, add a matching
+  sidecar after the last scan. The Remove confirmation lists the video once, includes the new
+  sidecar, and warns that another season shares the video. Change the video's size at the same
+  path before confirming. `RemoveSeason` rejects that
+  preview without deleting anything or deselecting the season. After a new preview and
+  confirmation, both files are gone, only the removed season is deselected, and the episode in
+  the other season is Missing. A new request can select the removed season again. — demonstrates `[SO-3]`
+- `[VC-6]` Given a selected season with a video and a sidecar, let deletion remove the video but
+  fail for the sidecar. The season stays deselected, all links to the removed video are cleared,
+  and `season_delete_failed` names the sidecar path. The next scan reports it as `unexpected_file`.
+  Removing the sidecar and rescanning clears both issues. — demonstrates `[SO-3]`
+
+## Caveats
+
+- `[C-1]` This spec depends on `docs/tasks.spec.md`, for the task manager and `issues`, on
+  `docs/profiles.spec.md`, for the `settings` domain, the `quality_profiles` table and its first
+  synced profiles, and on `docs/release_parsing.spec.md`, for `clean_title`, quality, release
+  group, edition, and `MatchEpisodes`, which maps a series file to its episodes. All three land
+  first.
+- `[C-2]` During the parallel run, a title added from a request gets a folder that Radarr and
+  Sonarr ignore, and removing a title deletes files those apps still track. Adding and removing
+  titles is for after cutover. Scanning is safe before.
+- `[C-3]` Posters load from `image.tmdb.org` directly, so the browser contacts TMDB.
+- `[C-4]` Season selection is inferred from files, not migrated from Sonarr's monitoring. A
+  continuing series whose latest season has no file starts with that season unselected, so
+  `[CT-5]` does not select later seasons until the operator requests it.
