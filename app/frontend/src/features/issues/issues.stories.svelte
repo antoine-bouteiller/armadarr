@@ -5,7 +5,7 @@
   import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
   import type { ConnectRouter } from '@connectrpc/connect'
   import { desktop, phone, widthOf } from '@storybook-helpers/viewports'
-  import { defineMeta } from '@storybook/addon-svelte-csf'
+  import { defineMeta } from '@storybook/sveltekit'
   import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
   import { IssueSchema, IssueService } from '@/gen/armadarr/v1/issues_pb'
@@ -407,8 +407,10 @@
   asChild
   tags={['!dev']}
   globals={desktop}
-  beforeEach={() => targeted.reset()}
-  parameters={{ sveltekit_experimental: { state: { page: { url: new URL('/issues#7', location.origin) } } } }}
+  beforeEach={() => {
+    targeted.reset()
+    page.url = new URL('/issues#7', location.origin)
+  }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const row = await waitFor(() => rowOf(canvas, dismissed.message))

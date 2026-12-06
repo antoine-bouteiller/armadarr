@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { phone, widthOf } from '@storybook-helpers/viewports'
-  import { defineMeta } from '@storybook/addon-svelte-csf'
+  import { defineMeta } from '@storybook/sveltekit'
   import { expect, userEvent, within } from 'storybook/test'
 
   import FilterPills from './filter-pills.svelte'

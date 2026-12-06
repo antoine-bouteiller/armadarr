@@ -1,9 +1,10 @@
 <script module lang="ts">
+  import { page } from '$app/state'
   import { Code, ConnectError } from '@connectrpc/connect'
   import { at, guideFailure, guideFixture, hour, stubProfiles, syncedProfile, task } from '@storybook-helpers/profiles-stub'
   import type { Seed, SettingsInit } from '@storybook-helpers/profiles-stub'
   import { desktop, phone, widthOf } from '@storybook-helpers/viewports'
-  import { defineMeta } from '@storybook/addon-svelte-csf'
+  import { defineMeta } from '@storybook/sveltekit'
   import { expect, userEvent, waitFor, within } from 'storybook/test'
 
   import AppShell from '@/components/app-shell/app-shell.svelte'
@@ -106,7 +107,10 @@
     },
   })
   const area = '/settings/profiles'
-  const onArea = { layout: 'fullscreen', sveltekit_experimental: { state: { page: { url: new URL(area, location.origin) } } } }
+  const fullscreen = { layout: 'fullscreen' }
+  const atArea = () => {
+    page.url = new URL(area, location.origin)
+  }
 
   const obsolete = stubProfiles({
     guide: guideFixture,
@@ -611,7 +615,15 @@
   <Profiles profiles={rejected.profiles} sync={rejected.sync} />
 </Story>
 
-<Story name="Screen overview" asChild parameters={onArea} beforeEach={() => overview.reset()}>
+<Story
+  name="Screen overview"
+  asChild
+  parameters={fullscreen}
+  beforeEach={() => {
+    overview.reset()
+    atArea()
+  }}
+>
   <AppShell currentPath={area} surface={Surface.PRIVATE}>
     <SettingsLayout><Profiles profiles={overview.profiles} sync={overview.sync} /></SettingsLayout>
   </AppShell>
@@ -622,8 +634,11 @@
   asChild
   tags={['!dev']}
   globals={desktop}
-  parameters={onArea}
-  beforeEach={() => screenWide.reset()}
+  parameters={fullscreen}
+  beforeEach={() => {
+    screenWide.reset()
+    atArea()
+  }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(window.innerWidth).toBe(widthOf('desktop'))
@@ -642,8 +657,11 @@
   asChild
   tags={['!dev']}
   globals={phone}
-  parameters={onArea}
-  beforeEach={() => screenNarrow.reset()}
+  parameters={fullscreen}
+  beforeEach={() => {
+    screenNarrow.reset()
+    atArea()
+  }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(window.innerWidth).toBe(widthOf('phone'))

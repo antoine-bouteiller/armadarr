@@ -23,7 +23,6 @@
   "devDependencies": {
     "@antoine-bouteiller/devkit": "0.5.2",
     "@bufbuild/protoc-gen-es": "2.17.0",
-    "@storybook/addon-svelte-csf": "5.1.6",
     "@storybook/addon-vitest": "11.0.2",
     "@storybook/sveltekit": "11.0.2",
     "@sveltejs/adapter-static": "4.0.1",

@@ -1,7 +1,7 @@
 <script module lang="ts">
   import StorySection from '@storybook-helpers/story-section.svelte'
   import { desktop } from '@storybook-helpers/viewports'
-  import { defineMeta } from '@storybook/addon-svelte-csf'
+  import { defineMeta } from '@storybook/sveltekit'
   import { expect, userEvent, within } from 'storybook/test'
 
   import SearchInput from './search-input.svelte'

@@ -1,9 +1,10 @@
 <script module lang="ts">
+  import { page } from '$app/state'
   import { create } from '@bufbuild/protobuf'
   import { timestampFromDate } from '@bufbuild/protobuf/wkt'
   import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
   import { desktop, phone, widthOf } from '@storybook-helpers/viewports'
-  import { defineMeta } from '@storybook/addon-svelte-csf'
+  import { defineMeta } from '@storybook/sveltekit'
   import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
   import AppShell from '@/components/app-shell/app-shell.svelte'
@@ -183,7 +184,10 @@
   const narrow = stubSettings()
 
   const area = '/settings/library'
-  const onArea = { layout: 'fullscreen', sveltekit_experimental: { state: { page: { url: new URL(area, location.origin) } } } }
+  const fullscreen = { layout: 'fullscreen' }
+  const atArea = () => {
+    page.url = new URL(area, location.origin)
+  }
 
   const choose = (canvas: ReturnType<typeof within>, label: string, option: string) => userEvent.selectOptions(canvas.getByLabelText(label), option)
 </script>
@@ -362,8 +366,11 @@
   asChild
   tags={['!dev']}
   globals={phone}
-  parameters={onArea}
-  beforeEach={() => narrow.reset()}
+  parameters={fullscreen}
+  beforeEach={() => {
+    narrow.reset()
+    atArea()
+  }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(window.innerWidth).toBe(widthOf('phone'))

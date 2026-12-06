@@ -1,9 +1,10 @@
 <script module lang="ts">
+  import { page } from '$app/state'
   import { create } from '@bufbuild/protobuf'
   import { timestampFromDate } from '@bufbuild/protobuf/wkt'
   import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
   import { desktop, phone, widthOf } from '@storybook-helpers/viewports'
-  import { defineMeta } from '@storybook/addon-svelte-csf'
+  import { defineMeta } from '@storybook/sveltekit'
   import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
   import AppShell from '@/components/app-shell/app-shell.svelte'
@@ -142,7 +143,10 @@
   const screenNarrow = stubTasks(jobs)
 
   const area = '/settings/tasks'
-  const onArea = { layout: 'fullscreen', sveltekit_experimental: { state: { page: { url: new URL(area, location.origin) } } } }
+  const fullscreen = { layout: 'fullscreen' }
+  const atArea = () => {
+    page.url = new URL(area, location.origin)
+  }
 </script>
 
 <Story name="Overview" asChild beforeEach={() => overview.reset()}>
@@ -362,8 +366,11 @@
   asChild
   tags={['!dev']}
   globals={desktop}
-  parameters={onArea}
-  beforeEach={() => screen.reset()}
+  parameters={fullscreen}
+  beforeEach={() => {
+    screen.reset()
+    atArea()
+  }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const sidebar = within(await canvas.findByRole('complementary'))
@@ -390,8 +397,11 @@
   asChild
   tags={['!dev']}
   globals={phone}
-  parameters={onArea}
-  beforeEach={() => screenNarrow.reset()}
+  parameters={fullscreen}
+  beforeEach={() => {
+    screenNarrow.reset()
+    atArea()
+  }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const tabBar = within(await canvas.findByRole('navigation', { name: 'Main' }))

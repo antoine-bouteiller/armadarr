@@ -1,9 +1,10 @@
 <script module lang="ts">
+  import { page } from '$app/state'
   import { create } from '@bufbuild/protobuf'
   import type { MessageInitShape } from '@bufbuild/protobuf'
   import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
   import { desktop, phone, widthOf } from '@storybook-helpers/viewports'
-  import { defineMeta } from '@storybook/addon-svelte-csf'
+  import { defineMeta } from '@storybook/sveltekit'
   import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
   import AppShell from '@/components/app-shell/app-shell.svelte'
@@ -261,13 +262,18 @@
   const screenEmpty = stubDownloads({ clients: [] })
 
   const area = '/settings/download-clients'
-  const editURL = (id: string) => ({ sveltekit_experimental: { state: { page: { url: new URL(`${area}?edit=${id}`, location.origin) } } } })
+  const atEdit = (id: string) => {
+    page.url = new URL(`${area}?edit=${id}`, location.origin)
+  }
   const noEditDialog = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     const canvas = within(canvasElement)
     await canvas.findByRole('button', { name: 'Edit Seedbox' })
     await expect(canvas.queryByRole('dialog')).toBeNull()
   }
-  const onArea = { layout: 'fullscreen', sveltekit_experimental: { state: { page: { url: new URL(area, location.origin) } } } }
+  const fullscreen = { layout: 'fullscreen' }
+  const atArea = () => {
+    page.url = new URL(area, location.origin)
+  }
 
   const boxOf = (element: HTMLElement) => element.getBoundingClientRect()
 </script>
@@ -363,8 +369,10 @@
   name="Editing without a new password"
   asChild
   tags={['!dev']}
-  beforeEach={() => untouched.reset()}
-  parameters={editURL('7')}
+  beforeEach={() => {
+    untouched.reset()
+    atEdit('7')
+  }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const dialog = within(await openedDialog(canvas, 'Edit Seedbox'))
@@ -393,14 +401,25 @@
   name="Malformed client edit link"
   asChild
   tags={['!dev']}
-  beforeEach={() => invalidLink.reset()}
-  parameters={editURL('abc')}
+  beforeEach={() => {
+    invalidLink.reset()
+    atEdit('abc')
+  }}
   play={noEditDialog}
 >
   <DownloadClientsPanel clients={invalidLink.clients} issues={invalidLink.issues} queue={invalidLink.queue} />
 </Story>
 
-<Story name="Unknown client edit link" asChild tags={['!dev']} beforeEach={() => invalidLink.reset()} parameters={editURL('8')} play={noEditDialog}>
+<Story
+  name="Unknown client edit link"
+  asChild
+  tags={['!dev']}
+  beforeEach={() => {
+    invalidLink.reset()
+    atEdit('8')
+  }}
+  play={noEditDialog}
+>
   <DownloadClientsPanel clients={invalidLink.clients} issues={invalidLink.issues} queue={invalidLink.queue} />
 </Story>
 
@@ -696,7 +715,15 @@
   <DownloadClientsPanel clients={lateDelete.clients} issues={lateDelete.issues} queue={lateDelete.queue} />
 </Story>
 
-<Story name="Screen overview" asChild parameters={onArea} beforeEach={() => screenOverview.reset()}>
+<Story
+  name="Screen overview"
+  asChild
+  parameters={fullscreen}
+  beforeEach={() => {
+    screenOverview.reset()
+    atArea()
+  }}
+>
   <AppShell currentPath={area} surface={Surface.PRIVATE}>
     <SettingsLayout
       ><DownloadClientsPanel clients={screenOverview.clients} issues={screenOverview.issues} queue={screenOverview.queue} /></SettingsLayout
@@ -709,8 +736,11 @@
   asChild
   tags={['!dev']}
   globals={desktop}
-  parameters={onArea}
-  beforeEach={() => screenWide.reset()}
+  parameters={fullscreen}
+  beforeEach={() => {
+    screenWide.reset()
+    atArea()
+  }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(window.innerWidth).toBe(widthOf('desktop'))
@@ -754,8 +784,11 @@
   asChild
   tags={['!dev']}
   globals={phone}
-  parameters={onArea}
-  beforeEach={() => screenNarrow.reset()}
+  parameters={fullscreen}
+  beforeEach={() => {
+    screenNarrow.reset()
+    atArea()
+  }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(window.innerWidth).toBe(widthOf('phone'))
@@ -786,8 +819,11 @@
   asChild
   tags={['!dev']}
   globals={desktop}
-  parameters={onArea}
-  beforeEach={() => screenEmpty.reset()}
+  parameters={fullscreen}
+  beforeEach={() => {
+    screenEmpty.reset()
+    atArea()
+  }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const panel = within(await canvas.findByRole('region', { name: 'Download clients' }))
