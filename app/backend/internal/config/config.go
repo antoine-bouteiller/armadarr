@@ -2,6 +2,7 @@
 package config
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"net"
@@ -25,6 +26,21 @@ type Config struct {
 	Postgres     Postgres
 	// EncryptionKey seals the credentials the Postgres stores hold.
 	EncryptionKey []byte
+	TMDB          TMDB
+	TVDB          TVDB
+}
+
+// TMDB configures title metadata.
+type TMDB struct {
+	Token string
+	URL   string
+}
+
+// TVDB configures the aired-order episode source.
+type TVDB struct {
+	APIKey string
+	PIN    string
+	URL    string
 }
 
 // Postgres locates the database, which is reached only over its Unix socket.
@@ -87,6 +103,24 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, fmt.Errorf("ARMADARR_ENCRYPTION_KEY must be at least %d bytes", minEncryptionKey)
 	}
 	cfg.EncryptionKey = []byte(key)
+
+	if cfg.TMDB.Token, err = secret(getenv, "TMDB_API_TOKEN"); err != nil {
+		return Config{}, err
+	}
+	if strings.TrimSpace(cfg.TMDB.Token) == "" {
+		return Config{}, errors.New("TMDB_API_TOKEN is required")
+	}
+	cfg.TMDB.URL = cmp.Or(getenv("TMDB_API_URL"), "https://api.themoviedb.org/3")
+	if cfg.TVDB.APIKey, err = secret(getenv, "TVDB_API_KEY"); err != nil {
+		return Config{}, err
+	}
+	if strings.TrimSpace(cfg.TVDB.APIKey) == "" {
+		return Config{}, errors.New("TVDB_API_KEY is required")
+	}
+	if cfg.TVDB.PIN, err = secret(getenv, "TVDB_PIN"); err != nil {
+		return Config{}, err
+	}
+	cfg.TVDB.URL = cmp.Or(getenv("TVDB_API_URL"), "https://api4.thetvdb.com/v4")
 	return cfg, nil
 }
 

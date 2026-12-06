@@ -55,12 +55,14 @@ func TestLoadRejectsUnsafeListenerConfiguration(t *testing.T) {
 const testKey = "0123456789abcdef0123456789abcdef"
 
 func validEnv() map[string]string {
-	return map[string]string{
+	return map[string]string{ //nolint:gosec // Provider credentials are test fixtures.
 		"ARMADARR_DEV_LISTEN":     "127.0.0.1:3000",
 		"POSTGRES_HOST":           "/run/postgresql",
 		"POSTGRES_DATABASE":       "armadarr",
 		"POSTGRES_USERNAME":       "armadarr",
 		"ARMADARR_ENCRYPTION_KEY": testKey,
+		"TMDB_API_TOKEN":          "test-tmdb-token",
+		"TVDB_API_KEY":            "test-tvdb-key",
 	}
 }
 
@@ -123,6 +125,50 @@ func TestLoadReadsSecretsFromFiles(t *testing.T) {
 	}
 	if string(cfg.EncryptionKey) != testKey {
 		t.Fatalf("EncryptionKey = %q, want the file's content without its newline", cfg.EncryptionKey)
+	}
+}
+
+func TestLoadRequiresMetadataProviderCredentials(t *testing.T) {
+	for _, key := range []string{"TMDB_API_TOKEN", "TVDB_API_KEY"} {
+		t.Run(key, func(t *testing.T) {
+			_, err := config.Load(env(with(validEnv(), key, "")))
+			if err == nil || !strings.Contains(err.Error(), key) {
+				t.Fatalf("Load error = %v, want an error naming %s", err, key)
+			}
+		})
+	}
+}
+
+func TestLoadDefaultsMetadataEndpointsAndLeavesPINOptional(t *testing.T) {
+	cfg, err := config.Load(env(validEnv()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TMDB.Token != "test-tmdb-token" || cfg.TMDB.URL != "https://api.themoviedb.org/3" {
+		t.Fatal("TMDB did not use the environment token and default endpoint")
+	}
+	if cfg.TVDB.APIKey != "test-tvdb-key" || cfg.TVDB.PIN != "" || cfg.TVDB.URL != "https://api4.thetvdb.com/v4" {
+		t.Fatal("TVDB did not use the environment key, no PIN and default endpoint")
+	}
+}
+
+func TestLoadReadsMetadataCredentialsFromFilesAndConfiguredEndpoints(t *testing.T) {
+	vars := validEnv()
+	vars["TVDB_PIN"] = "ignored"
+	vars["TMDB_API_TOKEN_FILE"] = writeFile(t, "tmdb-from-file\n")
+	vars["TVDB_API_KEY_FILE"] = writeFile(t, "tvdb-from-file\r\n")
+	vars["TVDB_PIN_FILE"] = writeFile(t, "tvdb-pin-from-file\n")
+	vars["TMDB_API_URL"] = "http://localhost:1234/3"
+	vars["TVDB_API_URL"] = "http://localhost:1235/v4"
+	cfg, err := config.Load(env(vars))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.TMDB.Token != "tmdb-from-file" || cfg.TMDB.URL != vars["TMDB_API_URL"] {
+		t.Fatal("TMDB did not use the token file without its newline and configured endpoint")
+	}
+	if cfg.TVDB.APIKey != "tvdb-from-file" || cfg.TVDB.PIN != "tvdb-pin-from-file" || cfg.TVDB.URL != vars["TVDB_API_URL"] {
+		t.Fatal("TVDB did not use the key and PIN files without their newlines and configured endpoint")
 	}
 }
 

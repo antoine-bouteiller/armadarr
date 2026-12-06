@@ -11,6 +11,9 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
 
 // MediaKind describes the media held by a root folder or title.
@@ -22,20 +25,38 @@ const (
 	MediaSeries MediaKind = "series"
 )
 
-// Errors returned for invalid settings or a duplicate root.
+// Errors returned for invalid arguments, missing entries and duplicates.
 var (
 	ErrInvalidArgument = errors.New("invalid library argument")
+	ErrNotFound        = errors.New("library entry not found")
 	ErrAlreadyExists   = errors.New("library entry already exists")
 )
 
-// Library coordinates access to the catalog.
-type Library struct {
-	store *Store
-	mu    sync.Mutex // Shared by catalog mutations, scan reconciliation and metadata refresh.
+// Dependencies supplies the library's external metadata providers and clock.
+// A nil Now uses the system clock.
+type Dependencies struct {
+	Metadata Metadata
+	Episodes EpisodeSource
+	Now      func() time.Time
 }
 
-// New returns the library on store.
-func New(store *Store) *Library { return &Library{store: store} }
+// Library coordinates access to the catalog.
+type Library struct {
+	store      *Store
+	metadata   Metadata
+	episodes   EpisodeSource
+	now        func() time.Time
+	refreshJob *tasks.Handle
+	mu         sync.Mutex // Shared by catalog mutations, scan reconciliation and metadata refresh.
+}
+
+// New returns the library on store with the given dependencies.
+func New(store *Store, deps Dependencies) *Library {
+	if deps.Now == nil {
+		deps.Now = time.Now
+	}
+	return &Library{store: store, metadata: deps.Metadata, episodes: deps.Episodes, now: deps.Now}
+}
 
 // AddRootFolder registers the resolved path of a writable, non-overlapping directory.
 func (l *Library) AddRootFolder(ctx context.Context, kind MediaKind, path string) (RootFolder, error) {

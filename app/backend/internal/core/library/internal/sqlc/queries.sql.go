@@ -7,7 +7,116 @@ package sqlc
 
 import (
 	"context"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+const deleteEpisodes = `-- name: DeleteEpisodes :exec
+DELETE FROM episodes WHERE id = ANY($1::integer[])
+`
+
+func (q *Queries) DeleteEpisodes(ctx context.Context, ids []int32) error {
+	_, err := q.db.Exec(ctx, deleteEpisodes, ids)
+	return err
+}
+
+const deleteUnlistedEmptySeasons = `-- name: DeleteUnlistedEmptySeasons :exec
+DELETE FROM seasons s WHERE s.series_id = $1 AND NOT (s.season_number = ANY($2::integer[]))
+  AND NOT EXISTS (SELECT 1 FROM episodes e WHERE (e.series_id, e.season_number) = (s.series_id, s.season_number))
+`
+
+type DeleteUnlistedEmptySeasonsParams struct {
+	SeriesID      int32
+	SeasonNumbers []int32
+}
+
+func (q *Queries) DeleteUnlistedEmptySeasons(ctx context.Context, arg DeleteUnlistedEmptySeasonsParams) error {
+	_, err := q.db.Exec(ctx, deleteUnlistedEmptySeasons, arg.SeriesID, arg.SeasonNumbers)
+	return err
+}
+
+const insertEpisode = `-- name: InsertEpisode :exec
+INSERT INTO episodes (series_id, season_number, episode_number, tvdb_id, absolute_number, title, overview, aired_at, runtime_minutes)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+`
+
+type InsertEpisodeParams struct {
+	SeriesID       int32
+	SeasonNumber   int32
+	EpisodeNumber  int32
+	TvdbID         int32
+	AbsoluteNumber *int32
+	Title          string
+	Overview       string
+	AiredAt        pgtype.Timestamptz
+	RuntimeMinutes *int32
+}
+
+func (q *Queries) InsertEpisode(ctx context.Context, arg InsertEpisodeParams) error {
+	_, err := q.db.Exec(ctx, insertEpisode,
+		arg.SeriesID,
+		arg.SeasonNumber,
+		arg.EpisodeNumber,
+		arg.TvdbID,
+		arg.AbsoluteNumber,
+		arg.Title,
+		arg.Overview,
+		arg.AiredAt,
+		arg.RuntimeMinutes,
+	)
+	return err
+}
+
+const insertMovie = `-- name: InsertMovie :one
+INSERT INTO movies (tmdb_id, imdb_id, title, clean_title, year, overview, poster_path, runtime_minutes,
+  original_language, in_cinemas_on, digital_release_on, physical_release_on, path, minimum_availability,
+  quality_profile_id, added_at, refreshed_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
+RETURNING id
+`
+
+type InsertMovieParams struct {
+	TmdbID              int32
+	ImdbID              *string
+	Title               string
+	CleanTitle          string
+	Year                *int32
+	Overview            string
+	PosterPath          *string
+	RuntimeMinutes      *int32
+	OriginalLanguage    Language
+	InCinemasOn         pgtype.Date
+	DigitalReleaseOn    pgtype.Date
+	PhysicalReleaseOn   pgtype.Date
+	Path                string
+	MinimumAvailability MinimumAvailability
+	QualityProfileID    int32
+	AddedAt             pgtype.Timestamptz
+}
+
+func (q *Queries) InsertMovie(ctx context.Context, arg InsertMovieParams) (int32, error) {
+	row := q.db.QueryRow(ctx, insertMovie,
+		arg.TmdbID,
+		arg.ImdbID,
+		arg.Title,
+		arg.CleanTitle,
+		arg.Year,
+		arg.Overview,
+		arg.PosterPath,
+		arg.RuntimeMinutes,
+		arg.OriginalLanguage,
+		arg.InCinemasOn,
+		arg.DigitalReleaseOn,
+		arg.PhysicalReleaseOn,
+		arg.Path,
+		arg.MinimumAvailability,
+		arg.QualityProfileID,
+		arg.AddedAt,
+	)
+	var id int32
+	err := row.Scan(&id)
+	return id, err
+}
 
 const insertRootFolder = `-- name: InsertRootFolder :one
 INSERT INTO root_folders (media_kind, path) VALUES ($1, $2)
@@ -24,6 +133,142 @@ func (q *Queries) InsertRootFolder(ctx context.Context, arg InsertRootFolderPara
 	var id int32
 	err := row.Scan(&id)
 	return id, err
+}
+
+const insertSeason = `-- name: InsertSeason :exec
+INSERT INTO seasons (series_id, season_number, selected) VALUES ($1, $2, $3)
+`
+
+type InsertSeasonParams struct {
+	SeriesID     int32
+	SeasonNumber int32
+	Selected     bool
+}
+
+func (q *Queries) InsertSeason(ctx context.Context, arg InsertSeasonParams) error {
+	_, err := q.db.Exec(ctx, insertSeason, arg.SeriesID, arg.SeasonNumber, arg.Selected)
+	return err
+}
+
+const insertSeries = `-- name: InsertSeries :one
+INSERT INTO series (tmdb_id, tvdb_id, imdb_id, title, clean_title, year, overview, poster_path, runtime_minutes,
+  original_language, status, series_type, path, season_folder, quality_profile_id, added_at, refreshed_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
+RETURNING id
+`
+
+type InsertSeriesParams struct {
+	TmdbID           int32
+	TvdbID           int32
+	ImdbID           *string
+	Title            string
+	CleanTitle       string
+	Year             *int32
+	Overview         string
+	PosterPath       *string
+	RuntimeMinutes   *int32
+	OriginalLanguage Language
+	Status           SeriesStatus
+	SeriesType       SeriesType
+	Path             string
+	SeasonFolder     bool
+	QualityProfileID int32
+	AddedAt          pgtype.Timestamptz
+}
+
+func (q *Queries) InsertSeries(ctx context.Context, arg InsertSeriesParams) (int32, error) {
+	row := q.db.QueryRow(ctx, insertSeries,
+		arg.TmdbID,
+		arg.TvdbID,
+		arg.ImdbID,
+		arg.Title,
+		arg.CleanTitle,
+		arg.Year,
+		arg.Overview,
+		arg.PosterPath,
+		arg.RuntimeMinutes,
+		arg.OriginalLanguage,
+		arg.Status,
+		arg.SeriesType,
+		arg.Path,
+		arg.SeasonFolder,
+		arg.QualityProfileID,
+		arg.AddedAt,
+	)
+	var id int32
+	err := row.Scan(&id)
+	return id, err
+}
+
+const listEpisodesForRefresh = `-- name: ListEpisodesForRefresh :many
+SELECT id, tvdb_id, season_number, episode_number, media_file_id FROM episodes WHERE series_id = $1
+ORDER BY season_number, episode_number
+`
+
+type ListEpisodesForRefreshRow struct {
+	ID            int32
+	TvdbID        int32
+	SeasonNumber  int32
+	EpisodeNumber int32
+	MediaFileID   *int32
+}
+
+func (q *Queries) ListEpisodesForRefresh(ctx context.Context, seriesID int32) ([]ListEpisodesForRefreshRow, error) {
+	rows, err := q.db.Query(ctx, listEpisodesForRefresh, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListEpisodesForRefreshRow
+	for rows.Next() {
+		var i ListEpisodesForRefreshRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.TvdbID,
+			&i.SeasonNumber,
+			&i.EpisodeNumber,
+			&i.MediaFileID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRefreshTitles = `-- name: ListRefreshTitles :many
+SELECT 'movie'::media_kind AS kind, id FROM movies
+UNION ALL
+SELECT 'series'::media_kind AS kind, id FROM series
+ORDER BY kind, id
+`
+
+type ListRefreshTitlesRow struct {
+	Kind MediaKind
+	ID   int32
+}
+
+func (q *Queries) ListRefreshTitles(ctx context.Context) ([]ListRefreshTitlesRow, error) {
+	rows, err := q.db.Query(ctx, listRefreshTitles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRefreshTitlesRow
+	for rows.Next() {
+		var i ListRefreshTitlesRow
+		if err := rows.Scan(&i.Kind, &i.ID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listRootFolders = `-- name: ListRootFolders :many
@@ -92,6 +337,150 @@ func (q *Queries) ListRootPaths(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const listSeriesSeasons = `-- name: ListSeriesSeasons :many
+SELECT season_number, selected FROM seasons WHERE series_id = $1 ORDER BY season_number
+`
+
+type ListSeriesSeasonsRow struct {
+	SeasonNumber int32
+	Selected     bool
+}
+
+func (q *Queries) ListSeriesSeasons(ctx context.Context, seriesID int32) ([]ListSeriesSeasonsRow, error) {
+	rows, err := q.db.Query(ctx, listSeriesSeasons, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListSeriesSeasonsRow
+	for rows.Next() {
+		var i ListSeriesSeasonsRow
+		if err := rows.Scan(&i.SeasonNumber, &i.Selected); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const readMovieForRefresh = `-- name: ReadMovieForRefresh :one
+SELECT tmdb_id, refreshed_at, digital_release_on, physical_release_on FROM movies WHERE id = $1
+`
+
+type ReadMovieForRefreshRow struct {
+	TmdbID            int32
+	RefreshedAt       pgtype.Timestamptz
+	DigitalReleaseOn  pgtype.Date
+	PhysicalReleaseOn pgtype.Date
+}
+
+func (q *Queries) ReadMovieForRefresh(ctx context.Context, id int32) (ReadMovieForRefreshRow, error) {
+	row := q.db.QueryRow(ctx, readMovieForRefresh, id)
+	var i ReadMovieForRefreshRow
+	err := row.Scan(
+		&i.TmdbID,
+		&i.RefreshedAt,
+		&i.DigitalReleaseOn,
+		&i.PhysicalReleaseOn,
+	)
+	return i, err
+}
+
+const readSeriesForRefresh = `-- name: ReadSeriesForRefresh :one
+SELECT tmdb_id, tvdb_id, refreshed_at, status,
+  (SELECT max(aired_at) FROM episodes WHERE series_id = s.id AND aired_at <= $1::timestamptz)::timestamptz AS last_aired_at
+FROM series s WHERE s.id = $2
+`
+
+type ReadSeriesForRefreshParams struct {
+	AsOf pgtype.Timestamptz
+	ID   int32
+}
+
+type ReadSeriesForRefreshRow struct {
+	TmdbID      int32
+	TvdbID      int32
+	RefreshedAt pgtype.Timestamptz
+	Status      SeriesStatus
+	LastAiredAt pgtype.Timestamptz
+}
+
+func (q *Queries) ReadSeriesForRefresh(ctx context.Context, arg ReadSeriesForRefreshParams) (ReadSeriesForRefreshRow, error) {
+	row := q.db.QueryRow(ctx, readSeriesForRefresh, arg.AsOf, arg.ID)
+	var i ReadSeriesForRefreshRow
+	err := row.Scan(
+		&i.TmdbID,
+		&i.TvdbID,
+		&i.RefreshedAt,
+		&i.Status,
+		&i.LastAiredAt,
+	)
+	return i, err
+}
+
+const replaceMovieAlternateTitles = `-- name: ReplaceMovieAlternateTitles :exec
+WITH incoming AS (
+  SELECT unnest($2::text[]) AS clean_title, unnest($3::text[]) AS title
+), deleted AS (
+  DELETE FROM movie_alternate_titles a
+  WHERE a.movie_id = $1 AND NOT EXISTS (SELECT 1 FROM incoming i WHERE i.clean_title = a.clean_title)
+)
+INSERT INTO movie_alternate_titles (movie_id, clean_title, title)
+SELECT $1, clean_title, title FROM incoming
+ON CONFLICT (movie_id, clean_title) DO UPDATE SET title = EXCLUDED.title
+`
+
+type ReplaceMovieAlternateTitlesParams struct {
+	ID          int32
+	CleanTitles []string
+	Titles      []string
+}
+
+func (q *Queries) ReplaceMovieAlternateTitles(ctx context.Context, arg ReplaceMovieAlternateTitlesParams) error {
+	_, err := q.db.Exec(ctx, replaceMovieAlternateTitles, arg.ID, arg.CleanTitles, arg.Titles)
+	return err
+}
+
+const replaceSeriesAlternateTitles = `-- name: ReplaceSeriesAlternateTitles :exec
+WITH incoming AS (
+  SELECT unnest($2::text[]) AS clean_title, unnest($3::text[]) AS title
+), deleted AS (
+  DELETE FROM series_alternate_titles a
+  WHERE a.series_id = $1 AND NOT EXISTS (SELECT 1 FROM incoming i WHERE i.clean_title = a.clean_title)
+)
+INSERT INTO series_alternate_titles (series_id, clean_title, title)
+SELECT $1, clean_title, title FROM incoming
+ON CONFLICT (series_id, clean_title) DO UPDATE SET title = EXCLUDED.title
+`
+
+type ReplaceSeriesAlternateTitlesParams struct {
+	ID          int32
+	CleanTitles []string
+	Titles      []string
+}
+
+func (q *Queries) ReplaceSeriesAlternateTitles(ctx context.Context, arg ReplaceSeriesAlternateTitlesParams) error {
+	_, err := q.db.Exec(ctx, replaceSeriesAlternateTitles, arg.ID, arg.CleanTitles, arg.Titles)
+	return err
+}
+
+const reserveEpisodeNumber = `-- name: ReserveEpisodeNumber :exec
+UPDATE episodes SET episode_number = $2 WHERE id = $1
+`
+
+type ReserveEpisodeNumberParams struct {
+	ID            int32
+	EpisodeNumber int32
+}
+
+func (q *Queries) ReserveEpisodeNumber(ctx context.Context, arg ReserveEpisodeNumberParams) error {
+	_, err := q.db.Exec(ctx, reserveEpisodeNumber, arg.ID, arg.EpisodeNumber)
+	return err
+}
+
 const resolveDefaultIDs = `-- name: ResolveDefaultIDs :one
 SELECT
   COALESCE((SELECT id FROM root_folders
@@ -118,4 +507,161 @@ func (q *Queries) ResolveDefaultIDs(ctx context.Context, arg ResolveDefaultIDsPa
 	var i ResolveDefaultIDsRow
 	err := row.Scan(&i.RootFolderID, &i.QualityProfileID)
 	return i, err
+}
+
+const supportedLanguage = `-- name: SupportedLanguage :one
+SELECT $1::text = ANY(enum_range(NULL::language)::text[])
+`
+
+func (q *Queries) SupportedLanguage(ctx context.Context, code string) (bool, error) {
+	row := q.db.QueryRow(ctx, supportedLanguage, code)
+	var column_1 bool
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
+const titleIDs = `-- name: TitleIDs :many
+SELECT id, tmdb_id FROM movies WHERE $1::media_kind = 'movie' AND tmdb_id = ANY($2::integer[])
+UNION ALL
+SELECT id, tmdb_id FROM series WHERE $1::media_kind = 'series' AND tmdb_id = ANY($2::integer[])
+`
+
+type TitleIDsParams struct {
+	Kind    MediaKind
+	TmdbIds []int32
+}
+
+type TitleIDsRow struct {
+	ID     int32
+	TmdbID int32
+}
+
+func (q *Queries) TitleIDs(ctx context.Context, arg TitleIDsParams) ([]TitleIDsRow, error) {
+	rows, err := q.db.Query(ctx, titleIDs, arg.Kind, arg.TmdbIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []TitleIDsRow
+	for rows.Next() {
+		var i TitleIDsRow
+		if err := rows.Scan(&i.ID, &i.TmdbID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const updateEpisodeMetadata = `-- name: UpdateEpisodeMetadata :exec
+UPDATE episodes SET season_number = $2, episode_number = $3, absolute_number = $4, title = $5,
+  overview = $6, aired_at = $7, runtime_minutes = $8
+WHERE id = $1
+`
+
+type UpdateEpisodeMetadataParams struct {
+	ID             int32
+	SeasonNumber   int32
+	EpisodeNumber  int32
+	AbsoluteNumber *int32
+	Title          string
+	Overview       string
+	AiredAt        pgtype.Timestamptz
+	RuntimeMinutes *int32
+}
+
+func (q *Queries) UpdateEpisodeMetadata(ctx context.Context, arg UpdateEpisodeMetadataParams) error {
+	_, err := q.db.Exec(ctx, updateEpisodeMetadata,
+		arg.ID,
+		arg.SeasonNumber,
+		arg.EpisodeNumber,
+		arg.AbsoluteNumber,
+		arg.Title,
+		arg.Overview,
+		arg.AiredAt,
+		arg.RuntimeMinutes,
+	)
+	return err
+}
+
+const updateMovieMetadata = `-- name: UpdateMovieMetadata :exec
+UPDATE movies SET imdb_id = $2, title = $3, clean_title = $4, year = $5, overview = $6, poster_path = $7,
+  runtime_minutes = $8, original_language = $9, in_cinemas_on = $10, digital_release_on = $11,
+  physical_release_on = $12, refreshed_at = $13
+WHERE id = $1
+`
+
+type UpdateMovieMetadataParams struct {
+	ID                int32
+	ImdbID            *string
+	Title             string
+	CleanTitle        string
+	Year              *int32
+	Overview          string
+	PosterPath        *string
+	RuntimeMinutes    *int32
+	OriginalLanguage  Language
+	InCinemasOn       pgtype.Date
+	DigitalReleaseOn  pgtype.Date
+	PhysicalReleaseOn pgtype.Date
+	RefreshedAt       pgtype.Timestamptz
+}
+
+func (q *Queries) UpdateMovieMetadata(ctx context.Context, arg UpdateMovieMetadataParams) error {
+	_, err := q.db.Exec(ctx, updateMovieMetadata,
+		arg.ID,
+		arg.ImdbID,
+		arg.Title,
+		arg.CleanTitle,
+		arg.Year,
+		arg.Overview,
+		arg.PosterPath,
+		arg.RuntimeMinutes,
+		arg.OriginalLanguage,
+		arg.InCinemasOn,
+		arg.DigitalReleaseOn,
+		arg.PhysicalReleaseOn,
+		arg.RefreshedAt,
+	)
+	return err
+}
+
+const updateSeriesMetadata = `-- name: UpdateSeriesMetadata :exec
+UPDATE series SET imdb_id = $2, title = $3, clean_title = $4, year = $5, overview = $6, poster_path = $7,
+  runtime_minutes = $8, original_language = $9, status = $10, refreshed_at = $11
+WHERE id = $1
+`
+
+type UpdateSeriesMetadataParams struct {
+	ID               int32
+	ImdbID           *string
+	Title            string
+	CleanTitle       string
+	Year             *int32
+	Overview         string
+	PosterPath       *string
+	RuntimeMinutes   *int32
+	OriginalLanguage Language
+	Status           SeriesStatus
+	RefreshedAt      pgtype.Timestamptz
+}
+
+func (q *Queries) UpdateSeriesMetadata(ctx context.Context, arg UpdateSeriesMetadataParams) error {
+	_, err := q.db.Exec(ctx, updateSeriesMetadata,
+		arg.ID,
+		arg.ImdbID,
+		arg.Title,
+		arg.CleanTitle,
+		arg.Year,
+		arg.Overview,
+		arg.PosterPath,
+		arg.RuntimeMinutes,
+		arg.OriginalLanguage,
+		arg.Status,
+		arg.RefreshedAt,
+	)
+	return err
 }

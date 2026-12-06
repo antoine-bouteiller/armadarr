@@ -9,6 +9,230 @@ import (
 	"fmt"
 )
 
+type Language string
+
+const (
+	LanguageAa Language = "aa"
+	LanguageAb Language = "ab"
+	LanguageAe Language = "ae"
+	LanguageAf Language = "af"
+	LanguageAk Language = "ak"
+	LanguageAm Language = "am"
+	LanguageAn Language = "an"
+	LanguageAr Language = "ar"
+	LanguageAs Language = "as"
+	LanguageAv Language = "av"
+	LanguageAy Language = "ay"
+	LanguageAz Language = "az"
+	LanguageBa Language = "ba"
+	LanguageBe Language = "be"
+	LanguageBg Language = "bg"
+	LanguageBh Language = "bh"
+	LanguageBi Language = "bi"
+	LanguageBm Language = "bm"
+	LanguageBn Language = "bn"
+	LanguageBo Language = "bo"
+	LanguageBr Language = "br"
+	LanguageBs Language = "bs"
+	LanguageCa Language = "ca"
+	LanguageCe Language = "ce"
+	LanguageCh Language = "ch"
+	LanguageCo Language = "co"
+	LanguageCr Language = "cr"
+	LanguageCs Language = "cs"
+	LanguageCu Language = "cu"
+	LanguageCv Language = "cv"
+	LanguageCy Language = "cy"
+	LanguageDa Language = "da"
+	LanguageDe Language = "de"
+	LanguageDv Language = "dv"
+	LanguageDz Language = "dz"
+	LanguageEe Language = "ee"
+	LanguageEl Language = "el"
+	LanguageEn Language = "en"
+	LanguageEo Language = "eo"
+	LanguageEs Language = "es"
+	LanguageEt Language = "et"
+	LanguageEu Language = "eu"
+	LanguageFa Language = "fa"
+	LanguageFf Language = "ff"
+	LanguageFi Language = "fi"
+	LanguageFj Language = "fj"
+	LanguageFo Language = "fo"
+	LanguageFr Language = "fr"
+	LanguageFy Language = "fy"
+	LanguageGa Language = "ga"
+	LanguageGd Language = "gd"
+	LanguageGl Language = "gl"
+	LanguageGn Language = "gn"
+	LanguageGu Language = "gu"
+	LanguageGv Language = "gv"
+	LanguageHa Language = "ha"
+	LanguageHe Language = "he"
+	LanguageHi Language = "hi"
+	LanguageHo Language = "ho"
+	LanguageHr Language = "hr"
+	LanguageHt Language = "ht"
+	LanguageHu Language = "hu"
+	LanguageHy Language = "hy"
+	LanguageHz Language = "hz"
+	LanguageIa Language = "ia"
+	LanguageID Language = "id"
+	LanguageIe Language = "ie"
+	LanguageIg Language = "ig"
+	LanguageIi Language = "ii"
+	LanguageIk Language = "ik"
+	LanguageIo Language = "io"
+	LanguageIs Language = "is"
+	LanguageIt Language = "it"
+	LanguageIu Language = "iu"
+	LanguageJa Language = "ja"
+	LanguageJv Language = "jv"
+	LanguageKa Language = "ka"
+	LanguageKg Language = "kg"
+	LanguageKi Language = "ki"
+	LanguageKj Language = "kj"
+	LanguageKk Language = "kk"
+	LanguageKl Language = "kl"
+	LanguageKm Language = "km"
+	LanguageKn Language = "kn"
+	LanguageKo Language = "ko"
+	LanguageKr Language = "kr"
+	LanguageKs Language = "ks"
+	LanguageKu Language = "ku"
+	LanguageKv Language = "kv"
+	LanguageKw Language = "kw"
+	LanguageKy Language = "ky"
+	LanguageLa Language = "la"
+	LanguageLb Language = "lb"
+	LanguageLg Language = "lg"
+	LanguageLi Language = "li"
+	LanguageLn Language = "ln"
+	LanguageLo Language = "lo"
+	LanguageLt Language = "lt"
+	LanguageLu Language = "lu"
+	LanguageLv Language = "lv"
+	LanguageMg Language = "mg"
+	LanguageMh Language = "mh"
+	LanguageMi Language = "mi"
+	LanguageMk Language = "mk"
+	LanguageMl Language = "ml"
+	LanguageMn Language = "mn"
+	LanguageMr Language = "mr"
+	LanguageMs Language = "ms"
+	LanguageMt Language = "mt"
+	LanguageMy Language = "my"
+	LanguageNa Language = "na"
+	LanguageNb Language = "nb"
+	LanguageNd Language = "nd"
+	LanguageNe Language = "ne"
+	LanguageNg Language = "ng"
+	LanguageNl Language = "nl"
+	LanguageNn Language = "nn"
+	LanguageNo Language = "no"
+	LanguageNr Language = "nr"
+	LanguageNv Language = "nv"
+	LanguageNy Language = "ny"
+	LanguageOc Language = "oc"
+	LanguageOj Language = "oj"
+	LanguageOm Language = "om"
+	LanguageOr Language = "or"
+	LanguageOs Language = "os"
+	LanguagePa Language = "pa"
+	LanguagePi Language = "pi"
+	LanguagePl Language = "pl"
+	LanguagePs Language = "ps"
+	LanguagePt Language = "pt"
+	LanguageQu Language = "qu"
+	LanguageRm Language = "rm"
+	LanguageRn Language = "rn"
+	LanguageRo Language = "ro"
+	LanguageRu Language = "ru"
+	LanguageRw Language = "rw"
+	LanguageSa Language = "sa"
+	LanguageSc Language = "sc"
+	LanguageSd Language = "sd"
+	LanguageSe Language = "se"
+	LanguageSg Language = "sg"
+	LanguageSi Language = "si"
+	LanguageSk Language = "sk"
+	LanguageSl Language = "sl"
+	LanguageSm Language = "sm"
+	LanguageSn Language = "sn"
+	LanguageSo Language = "so"
+	LanguageSq Language = "sq"
+	LanguageSr Language = "sr"
+	LanguageSs Language = "ss"
+	LanguageSt Language = "st"
+	LanguageSu Language = "su"
+	LanguageSv Language = "sv"
+	LanguageSw Language = "sw"
+	LanguageTa Language = "ta"
+	LanguageTe Language = "te"
+	LanguageTg Language = "tg"
+	LanguageTh Language = "th"
+	LanguageTi Language = "ti"
+	LanguageTk Language = "tk"
+	LanguageTl Language = "tl"
+	LanguageTn Language = "tn"
+	LanguageTo Language = "to"
+	LanguageTr Language = "tr"
+	LanguageTs Language = "ts"
+	LanguageTt Language = "tt"
+	LanguageTw Language = "tw"
+	LanguageTy Language = "ty"
+	LanguageUg Language = "ug"
+	LanguageUk Language = "uk"
+	LanguageUr Language = "ur"
+	LanguageUz Language = "uz"
+	LanguageVe Language = "ve"
+	LanguageVi Language = "vi"
+	LanguageVo Language = "vo"
+	LanguageWa Language = "wa"
+	LanguageWo Language = "wo"
+	LanguageXh Language = "xh"
+	LanguageYi Language = "yi"
+	LanguageYo Language = "yo"
+	LanguageZa Language = "za"
+	LanguageZh Language = "zh"
+	LanguageZu Language = "zu"
+)
+
+func (e *Language) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = Language(s)
+	case string:
+		*e = Language(s)
+	default:
+		return fmt.Errorf("unsupported scan type for Language: %T", src)
+	}
+	return nil
+}
+
+type NullLanguage struct {
+	Language Language
+	Valid    bool // Valid is true if Language is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullLanguage) Scan(value interface{}) error {
+	if value == nil {
+		ns.Language, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.Language.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullLanguage) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.Language), nil
+}
+
 type MediaKind string
 
 const (
@@ -49,4 +273,133 @@ func (ns NullMediaKind) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.MediaKind), nil
+}
+
+type MinimumAvailability string
+
+const (
+	MinimumAvailabilityAnnounced MinimumAvailability = "announced"
+	MinimumAvailabilityInCinemas MinimumAvailability = "in_cinemas"
+	MinimumAvailabilityReleased  MinimumAvailability = "released"
+)
+
+func (e *MinimumAvailability) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = MinimumAvailability(s)
+	case string:
+		*e = MinimumAvailability(s)
+	default:
+		return fmt.Errorf("unsupported scan type for MinimumAvailability: %T", src)
+	}
+	return nil
+}
+
+type NullMinimumAvailability struct {
+	MinimumAvailability MinimumAvailability
+	Valid               bool // Valid is true if MinimumAvailability is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullMinimumAvailability) Scan(value interface{}) error {
+	if value == nil {
+		ns.MinimumAvailability, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.MinimumAvailability.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullMinimumAvailability) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.MinimumAvailability), nil
+}
+
+type SeriesStatus string
+
+const (
+	SeriesStatusUpcoming   SeriesStatus = "upcoming"
+	SeriesStatusContinuing SeriesStatus = "continuing"
+	SeriesStatusEnded      SeriesStatus = "ended"
+)
+
+func (e *SeriesStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = SeriesStatus(s)
+	case string:
+		*e = SeriesStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for SeriesStatus: %T", src)
+	}
+	return nil
+}
+
+type NullSeriesStatus struct {
+	SeriesStatus SeriesStatus
+	Valid        bool // Valid is true if SeriesStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullSeriesStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.SeriesStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.SeriesStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullSeriesStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.SeriesStatus), nil
+}
+
+type SeriesType string
+
+const (
+	SeriesTypeStandard SeriesType = "standard"
+	SeriesTypeDaily    SeriesType = "daily"
+	SeriesTypeAnime    SeriesType = "anime"
+)
+
+func (e *SeriesType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = SeriesType(s)
+	case string:
+		*e = SeriesType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for SeriesType: %T", src)
+	}
+	return nil
+}
+
+type NullSeriesType struct {
+	SeriesType SeriesType
+	Valid      bool // Valid is true if SeriesType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullSeriesType) Scan(value interface{}) error {
+	if value == nil {
+		ns.SeriesType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.SeriesType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullSeriesType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.SeriesType), nil
 }

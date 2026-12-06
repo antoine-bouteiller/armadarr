@@ -10,13 +10,16 @@ Media management meant to replace the \*arr stack and Autoscan. A Go server and 
 
 ## Development
 
-Run `nix develop`, or use direnv, to get every tool. `just dev` needs a PostgreSQL database reachable over a Unix socket:
+Run `nix develop`, or use direnv, to get every tool. `just dev` needs a PostgreSQL database over a Unix socket and credentials for TMDB and TVDB:
 
 ```bash
 export POSTGRES_HOST=/run/postgresql   # socket directory
 export POSTGRES_DATABASE=armadarr_dev
 export POSTGRES_USERNAME=armadarr_dev
 export POSTGRES_PASSWORD=...           # optional, or POSTGRES_PASSWORD_FILE
+export TMDB_API_TOKEN=...               # or TMDB_API_TOKEN_FILE
+export TVDB_API_KEY=...                 # or TVDB_API_KEY_FILE
+export TVDB_PIN=...                     # if required, or TVDB_PIN_FILE
 just install
 just dev
 ```

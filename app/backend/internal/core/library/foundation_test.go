@@ -1,4 +1,4 @@
-package library_test
+package library
 
 import (
 	"errors"
@@ -8,8 +8,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 )
 
 func TestCatalogMigrationEnforcesFileOwnershipAndCascades(t *testing.T) {
@@ -43,7 +41,7 @@ func TestCatalogMigrationEnforcesFileOwnershipAndCascades(t *testing.T) {
 }
 
 func TestRegisterRootRejectsInvalidAndOverlappingPaths(t *testing.T) {
-	catalog := library.New(library.NewStore(newPool(t)))
+	catalog := New(NewStore(newPool(t)), Dependencies{})
 	base := t.TempDir()
 	root := filepath.Join(base, "movies")
 	child := filepath.Join(root, "child")
@@ -65,7 +63,7 @@ func TestRegisterRootRejectsInvalidAndOverlappingPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := catalog.AddRootFolder(t.Context(), library.MediaMovie, root); err != nil {
+	if _, err := catalog.AddRootFolder(t.Context(), MediaMovie, root); err != nil {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct {
@@ -73,18 +71,18 @@ func TestRegisterRootRejectsInvalidAndOverlappingPaths(t *testing.T) {
 		path string
 		want error
 	}{
-		{"relative", "movies", library.ErrInvalidArgument},
-		{"missing", filepath.Join(base, "missing"), library.ErrInvalidArgument},
-		{"file", file, library.ErrInvalidArgument},
-		{"unwritable", readOnly, library.ErrInvalidArgument},
-		{"duplicate", root, library.ErrAlreadyExists},
-		{"inside", child, library.ErrInvalidArgument},
-		{"around", base, library.ErrInvalidArgument},
-		{"symlink duplicate", alias, library.ErrAlreadyExists},
-		{"symlink inside", filepath.Join(alias, "child"), library.ErrInvalidArgument},
+		{"relative", "movies", ErrInvalidArgument},
+		{"missing", filepath.Join(base, "missing"), ErrInvalidArgument},
+		{"file", file, ErrInvalidArgument},
+		{"unwritable", readOnly, ErrInvalidArgument},
+		{"duplicate", root, ErrAlreadyExists},
+		{"inside", child, ErrInvalidArgument},
+		{"around", base, ErrInvalidArgument},
+		{"symlink duplicate", alias, ErrAlreadyExists},
+		{"symlink inside", filepath.Join(alias, "child"), ErrInvalidArgument},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			if _, err := catalog.AddRootFolder(t.Context(), library.MediaSeries, tc.path); !errors.Is(err, tc.want) {
+			if _, err := catalog.AddRootFolder(t.Context(), MediaSeries, tc.path); !errors.Is(err, tc.want) {
 				t.Fatalf("add root %q: got %v, want %v", tc.path, err, tc.want)
 			}
 		})
@@ -93,13 +91,13 @@ func TestRegisterRootRejectsInvalidAndOverlappingPaths(t *testing.T) {
 
 func TestListRootsCountsDirectTitlesOfItsKind(t *testing.T) {
 	pool := newPool(t)
-	catalog := library.New(library.NewStore(pool))
+	catalog := New(NewStore(pool), Dependencies{})
 	movieDir := t.TempDir()
 	moviePath, err := filepath.EvalSymlinks(movieDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	movieRoot, err := catalog.AddRootFolder(t.Context(), library.MediaMovie, movieDir)
+	movieRoot, err := catalog.AddRootFolder(t.Context(), MediaMovie, movieDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,7 +106,7 @@ func TestListRootsCountsDirectTitlesOfItsKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	seriesRoot, err := catalog.AddRootFolder(t.Context(), library.MediaSeries, seriesDir)
+	seriesRoot, err := catalog.AddRootFolder(t.Context(), MediaSeries, seriesDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,9 +124,9 @@ func TestListRootsCountsDirectTitlesOfItsKind(t *testing.T) {
 	if err != nil || len(roots) != 2 {
 		t.Fatalf("list roots = %+v, %v", roots, err)
 	}
-	want := map[int32]library.RootFolder{
-		movieRoot.ID:  {ID: movieRoot.ID, Kind: library.MediaMovie, Path: moviePath, TitleCount: 1},
-		seriesRoot.ID: {ID: seriesRoot.ID, Kind: library.MediaSeries, Path: seriesPath, TitleCount: 2},
+	want := map[int32]RootFolder{
+		movieRoot.ID:  {ID: movieRoot.ID, Kind: MediaMovie, Path: moviePath, TitleCount: 1},
+		seriesRoot.ID: {ID: seriesRoot.ID, Kind: MediaSeries, Path: seriesPath, TitleCount: 2},
 	}
 	for _, root := range roots {
 		if root.ID <= 0 || root != want[root.ID] {
@@ -140,7 +138,7 @@ func TestListRootsCountsDirectTitlesOfItsKind(t *testing.T) {
 
 func TestAddDefaultsFallsBackToFirstProfileOfEachKind(t *testing.T) {
 	pool := newPool(t)
-	catalog := library.New(library.NewStore(pool))
+	catalog := New(NewStore(pool), Dependencies{})
 	insertProfile(t, pool, "movie", "Zulu")
 	series := insertProfile(t, pool, "series", "Aardvark")
 	movie := insertProfile(t, pool, "movie", "Alpha")
@@ -150,7 +148,7 @@ func TestAddDefaultsFallsBackToFirstProfileOfEachKind(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Movie != (library.MovieDefaults{QualityProfileID: movie, MinimumAvailability: library.AvailabilityReleased}) ||
+	if got.Movie != (MovieDefaults{QualityProfileID: movie, MinimumAvailability: AvailabilityReleased}) ||
 		got.Series.RootFolderID != 0 || got.Series.QualityProfileID != series || got.Series.SeasonFolder == nil || !*got.Series.SeasonFolder {
 		t.Fatalf("effective unset defaults = %+v", got)
 	}
@@ -158,28 +156,28 @@ func TestAddDefaultsFallsBackToFirstProfileOfEachKind(t *testing.T) {
 
 func TestAddDefaultsPersistsChoicesAndIgnoresDanglingReferences(t *testing.T) {
 	pool := newPool(t)
-	catalog := library.New(library.NewStore(pool))
+	catalog := New(NewStore(pool), Dependencies{})
 	fallback := insertProfile(t, pool, "movie", "Alpha")
 	profile := insertProfile(t, pool, "movie", "Zulu")
 	seriesProfile := insertProfile(t, pool, "series", "Series")
-	movieRoot, err := catalog.AddRootFolder(t.Context(), library.MediaMovie, t.TempDir())
+	movieRoot, err := catalog.AddRootFolder(t.Context(), MediaMovie, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	seriesRoot, err := catalog.AddRootFolder(t.Context(), library.MediaSeries, t.TempDir())
+	seriesRoot, err := catalog.AddRootFolder(t.Context(), MediaSeries, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
 	seasonFolder := false
-	want := library.AddDefaults{
-		Movie:  library.MovieDefaults{RootFolderID: movieRoot.ID, QualityProfileID: profile, MinimumAvailability: library.AvailabilityInCinemas},
-		Series: library.SeriesDefaults{RootFolderID: seriesRoot.ID, QualityProfileID: seriesProfile, SeasonFolder: &seasonFolder},
+	want := AddDefaults{
+		Movie:  MovieDefaults{RootFolderID: movieRoot.ID, QualityProfileID: profile, MinimumAvailability: AvailabilityInCinemas},
+		Series: SeriesDefaults{RootFolderID: seriesRoot.ID, QualityProfileID: seriesProfile, SeasonFolder: &seasonFolder},
 	}
 	if err := catalog.UpdateAddDefaults(t.Context(), want); err != nil {
 		t.Fatal(err)
 	}
-	catalog = library.New(library.NewStore(pool))
-	check := func(want library.AddDefaults) {
+	catalog = New(NewStore(pool), Dependencies{})
+	check := func(want AddDefaults) {
 		t.Helper()
 		got, err := catalog.GetAddDefaults(t.Context())
 		if err != nil {

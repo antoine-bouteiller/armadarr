@@ -14,18 +14,24 @@ func TestMain(m *testing.M) { dbtest.Main(m) }
 
 const testEncryptionKey = "armadarr-test-key-0123456789abcdef"
 
-// databaseEnv returns the settings run needs to reach db.
+// databaseEnv supplies test startup settings for db.
 func databaseEnv(db config.Postgres) map[string]string {
-	return map[string]string{
+	return map[string]string{ //nolint:gosec // Provider credentials are test fixtures.
 		"POSTGRES_HOST":           db.SocketDir,
 		"POSTGRES_PORT":           strconv.Itoa(int(db.Port)),
 		"POSTGRES_DATABASE":       db.Database,
 		"POSTGRES_USERNAME":       db.Username,
 		"ARMADARR_ENCRYPTION_KEY": testEncryptionKey,
-		// Cleared so a developer's own settings cannot override the test database or key.
+		"TMDB_API_TOKEN":          "test-tmdb-token",
+		"TVDB_API_KEY":            "test-tvdb-key",
+		// A developer's environment must not override the test credentials.
 		"POSTGRES_PASSWORD":            "",
 		"POSTGRES_PASSWORD_FILE":       "",
 		"ARMADARR_ENCRYPTION_KEY_FILE": "",
+		"TMDB_API_TOKEN_FILE":          "",
+		"TVDB_API_KEY_FILE":            "",
+		"TVDB_PIN":                     "",
+		"TVDB_PIN_FILE":                "",
 	}
 }
 

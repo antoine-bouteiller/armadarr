@@ -22,3 +22,100 @@ SELECT
     WHERE media_kind = sqlc.arg(kind)::media_kind
     ORDER BY (id = sqlc.arg(quality_profile_id)::integer) DESC, name
     LIMIT 1), 0)::integer AS quality_profile_id;
+
+-- name: SupportedLanguage :one
+SELECT sqlc.arg(code)::text = ANY(enum_range(NULL::language)::text[]);
+
+-- name: TitleIDs :many
+SELECT id, tmdb_id FROM movies WHERE sqlc.arg(kind)::media_kind = 'movie' AND tmdb_id = ANY(sqlc.arg(tmdb_ids)::integer[])
+UNION ALL
+SELECT id, tmdb_id FROM series WHERE sqlc.arg(kind)::media_kind = 'series' AND tmdb_id = ANY(sqlc.arg(tmdb_ids)::integer[]);
+
+-- name: InsertMovie :one
+INSERT INTO movies (tmdb_id, imdb_id, title, clean_title, year, overview, poster_path, runtime_minutes,
+  original_language, in_cinemas_on, digital_release_on, physical_release_on, path, minimum_availability,
+  quality_profile_id, added_at, refreshed_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
+RETURNING id;
+
+-- name: InsertSeries :one
+INSERT INTO series (tmdb_id, tvdb_id, imdb_id, title, clean_title, year, overview, poster_path, runtime_minutes,
+  original_language, status, series_type, path, season_folder, quality_profile_id, added_at, refreshed_at)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
+RETURNING id;
+
+-- name: ReplaceMovieAlternateTitles :exec
+WITH incoming AS (
+  SELECT unnest(sqlc.arg(clean_titles)::text[]) AS clean_title, unnest(sqlc.arg(titles)::text[]) AS title
+), deleted AS (
+  DELETE FROM movie_alternate_titles a
+  WHERE a.movie_id = sqlc.arg(id) AND NOT EXISTS (SELECT 1 FROM incoming i WHERE i.clean_title = a.clean_title)
+)
+INSERT INTO movie_alternate_titles (movie_id, clean_title, title)
+SELECT sqlc.arg(id), clean_title, title FROM incoming
+ON CONFLICT (movie_id, clean_title) DO UPDATE SET title = EXCLUDED.title;
+
+-- name: ReplaceSeriesAlternateTitles :exec
+WITH incoming AS (
+  SELECT unnest(sqlc.arg(clean_titles)::text[]) AS clean_title, unnest(sqlc.arg(titles)::text[]) AS title
+), deleted AS (
+  DELETE FROM series_alternate_titles a
+  WHERE a.series_id = sqlc.arg(id) AND NOT EXISTS (SELECT 1 FROM incoming i WHERE i.clean_title = a.clean_title)
+)
+INSERT INTO series_alternate_titles (series_id, clean_title, title)
+SELECT sqlc.arg(id), clean_title, title FROM incoming
+ON CONFLICT (series_id, clean_title) DO UPDATE SET title = EXCLUDED.title;
+
+-- name: InsertSeason :exec
+INSERT INTO seasons (series_id, season_number, selected) VALUES ($1, $2, $3);
+
+-- name: InsertEpisode :exec
+INSERT INTO episodes (series_id, season_number, episode_number, tvdb_id, absolute_number, title, overview, aired_at, runtime_minutes)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9);
+
+-- name: ListRefreshTitles :many
+SELECT 'movie'::media_kind AS kind, id FROM movies
+UNION ALL
+SELECT 'series'::media_kind AS kind, id FROM series
+ORDER BY kind, id;
+
+-- name: ReadMovieForRefresh :one
+SELECT tmdb_id, refreshed_at, digital_release_on, physical_release_on FROM movies WHERE id = $1;
+
+-- name: ReadSeriesForRefresh :one
+SELECT tmdb_id, tvdb_id, refreshed_at, status,
+  (SELECT max(aired_at) FROM episodes WHERE series_id = s.id AND aired_at <= sqlc.arg(as_of)::timestamptz)::timestamptz AS last_aired_at
+FROM series s WHERE s.id = sqlc.arg(id);
+
+-- name: UpdateMovieMetadata :exec
+UPDATE movies SET imdb_id = $2, title = $3, clean_title = $4, year = $5, overview = $6, poster_path = $7,
+  runtime_minutes = $8, original_language = $9, in_cinemas_on = $10, digital_release_on = $11,
+  physical_release_on = $12, refreshed_at = $13
+WHERE id = $1;
+
+-- name: UpdateSeriesMetadata :exec
+UPDATE series SET imdb_id = $2, title = $3, clean_title = $4, year = $5, overview = $6, poster_path = $7,
+  runtime_minutes = $8, original_language = $9, status = $10, refreshed_at = $11
+WHERE id = $1;
+
+-- name: ListSeriesSeasons :many
+SELECT season_number, selected FROM seasons WHERE series_id = $1 ORDER BY season_number;
+
+-- name: ListEpisodesForRefresh :many
+SELECT id, tvdb_id, season_number, episode_number, media_file_id FROM episodes WHERE series_id = $1
+ORDER BY season_number, episode_number;
+
+-- name: DeleteEpisodes :exec
+DELETE FROM episodes WHERE id = ANY(sqlc.arg(ids)::integer[]);
+
+-- name: ReserveEpisodeNumber :exec
+UPDATE episodes SET episode_number = $2 WHERE id = $1;
+
+-- name: UpdateEpisodeMetadata :exec
+UPDATE episodes SET season_number = $2, episode_number = $3, absolute_number = $4, title = $5,
+  overview = $6, aired_at = $7, runtime_minutes = $8
+WHERE id = $1;
+
+-- name: DeleteUnlistedEmptySeasons :exec
+DELETE FROM seasons s WHERE s.series_id = $1 AND NOT (s.season_number = ANY(sqlc.arg(season_numbers)::integer[]))
+  AND NOT EXISTS (SELECT 1 FROM episodes e WHERE (e.series_id, e.season_number) = (s.series_id, s.season_number));
