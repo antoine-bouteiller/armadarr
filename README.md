@@ -50,6 +50,9 @@ services.armadarr = {
   enable = true;
   admin.host = "armadarr.example.ts.net"; # private Caddy hostname, no scheme or port
   secrets.encryptionKeyFile = "/run/secrets/armadarr-key"; # head -c 32 /dev/urandom | base64
+  secrets.tmdbTokenFile = "/run/secrets/tmdb-token";
+  secrets.tvdbApiKeyFile = "/run/secrets/tvdb-key";
+  # secrets.tvdbPinFile if the TVDB project requires a subscriber PIN
   # postgres.{host,port,database,user} and secrets.postgresPasswordFile if not the defaults
   # public.address, public.access.teamDomain and public.access.audience for cloudflared
 };
@@ -74,6 +77,8 @@ Before enabling the service:
 3. For the public listener, point the cloudflared tunnel at `public.address`, not at Caddy, and limit the Access policy to the intended emails or domain.
 
 The socket is `root:caddy` with mode `0660`. If Caddy runs under another group, set `admin.socketGroup` to a group only Caddy uses.
+
+Give the service user write access to the registered media directories, for example with `users.users.armadarr.extraGroups`. Deployments outside the NixOS module must provide `ffprobe` on `PATH`.
 
 ## Layout
 

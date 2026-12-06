@@ -9,23 +9,34 @@
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import Checkbox from '@/components/ui/forms/checkbox/checkbox.svelte'
   import type { Issue, IssueService } from '@/gen/armadarr/v1/issues_pb'
+  import type { LibraryService, LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
+  import type { ProfileService } from '@/gen/armadarr/v1/profiles_pb'
 
   import { connectMessage } from './connect-message'
   import IssueDisplay from './issue-display.svelte'
+  import { isMatchable } from './match-folder'
+  import MatchFolderDialog from './match-folder-dialog.svelte'
 
   interface Props {
     client: Client<typeof IssueService>
+    /** What Match folder reads and writes. Without it, an unmatched folder offers no Match folder. */
+    matching?: {
+      library: Client<typeof LibraryService>
+      profiles: Client<typeof ProfileService>
+      settings: Client<typeof LibrarySettingsService>
+    }
     /** The id of the issue to mark and scroll to. */
     target?: string
   }
 
-  const { client, target }: Props = $props()
+  const { client, matching, target }: Props = $props()
 
   let listed = $state.raw<readonly Issue[]>()
   let listFailure = $state<string>()
   let showDismissed = $state(false)
   let busy = $state(false)
   let rowFailure = $state.raw<{ id: number; message: string }>()
+  let matched = $state.raw<Issue>()
 
   let latest = 0
   // An older retry must not undo a later dismissal on screen.
@@ -123,6 +134,9 @@
         <li aria-current={marked ? 'location' : undefined} class={['item', { marked }]} {@attach (row) => scrollTo(row, marked)}>
           <IssueDisplay error={rowFailure?.id === issue.id ? rowFailure.message : undefined} here="/issues" {issue} variant="row">
             {#snippet actions()}
+              {#if matching !== undefined && isMatchable(issue)}
+                <Button disabled={busy} onclick={() => (matched = issue)} size="sm">Match folder</Button>
+              {/if}
               {#if issue.dismissedAt === undefined}
                 <Button disabled={busy} onclick={() => dismiss(issue)} size="sm">Dismiss</Button>
               {:else}
@@ -135,6 +149,17 @@
     </ul>
   {/if}
 </div>
+
+{#if matching !== undefined && matched !== undefined}
+  <MatchFolderDialog
+    issue={matched}
+    library={matching.library}
+    onclose={() => (matched = undefined)}
+    onmatched={load}
+    profiles={matching.profiles}
+    settings={matching.settings}
+  />
+{/if}
 
 <style>
   .page {

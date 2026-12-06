@@ -153,6 +153,15 @@ func TestExitsWhenDatabaseSocketIsMissing(t *testing.T) {
 	}
 }
 
+func TestStartupRequiresFFprobeBeforeOpeningDatabase(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	missing := config.Postgres{SocketDir: t.TempDir(), Port: 5432, Database: "armadarr", Username: "armadarr"}
+	s := start(t, missing)
+	if err := s.exitError(t); !strings.Contains(err.Error(), "ffprobe") {
+		t.Fatalf("run error = %v, want it to name ffprobe", err)
+	}
+}
+
 func TestServesOnlyAfterPendingMigrationCommits(t *testing.T) {
 	db := dbtest.NewUnmigrated(t)
 	observer, err := database.Open(t.Context(), db)

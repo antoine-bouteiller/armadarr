@@ -144,7 +144,7 @@ func TestAddDefaultsFallsBackToFirstProfileOfEachKind(t *testing.T) {
 	movie := insertProfile(t, pool, "movie", "Alpha")
 	insertProfile(t, pool, "series", "Beta")
 
-	got, err := catalog.GetAddDefaults(t.Context())
+	_, got, err := catalog.GetAddDefaults(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,7 +179,7 @@ func TestAddDefaultsPersistsChoicesAndIgnoresDanglingReferences(t *testing.T) {
 	catalog = New(NewStore(pool), Dependencies{})
 	check := func(want AddDefaults) {
 		t.Helper()
-		got, err := catalog.GetAddDefaults(t.Context())
+		_, got, err := catalog.GetAddDefaults(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}

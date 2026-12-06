@@ -1,0 +1,319 @@
+syntax = "proto3";
+
+package armadarr.v1;
+
+import "armadarr/v1/issues.proto";
+import "google/protobuf/timestamp.proto";
+
+service LibraryService {
+  rpc ListMovies(ListMoviesRequest) returns (ListMoviesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetMovie(GetMovieRequest) returns (GetMovieResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListSeries(ListSeriesRequest) returns (ListSeriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetSeries(GetSeriesRequest) returns (GetSeriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SearchTitles(SearchTitlesRequest) returns (SearchTitlesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc MatchFolder(MatchFolderRequest) returns (MatchFolderResponse);
+  rpc UpdateMovie(UpdateMovieRequest) returns (UpdateMovieResponse);
+  rpc UpdateSeries(UpdateSeriesRequest) returns (UpdateSeriesResponse);
+  rpc PreviewRemoveSeason(PreviewRemoveSeasonRequest) returns (PreviewRemoveSeasonResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc RemoveSeason(RemoveSeasonRequest) returns (RemoveSeasonResponse);
+  rpc DeleteTitle(DeleteTitleRequest) returns (DeleteTitleResponse);
+  rpc RefreshTitle(RefreshTitleRequest) returns (RefreshTitleResponse);
+}
+
+service LibrarySettingsService {
+  rpc ListRootFolders(ListRootFoldersRequest) returns (ListRootFoldersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc AddRootFolder(AddRootFolderRequest) returns (AddRootFolderResponse);
+  rpc DeleteRootFolder(DeleteRootFolderRequest) returns (DeleteRootFolderResponse);
+  rpc GetAddDefaults(GetAddDefaultsRequest) returns (GetAddDefaultsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateAddDefaults(UpdateAddDefaultsRequest) returns (UpdateAddDefaultsResponse);
+}
+
+enum LibraryMediaKind {
+  LIBRARY_MEDIA_KIND_UNSPECIFIED = 0;
+  LIBRARY_MEDIA_KIND_MOVIE = 1;
+  LIBRARY_MEDIA_KIND_SERIES = 2;
+}
+
+enum MinimumAvailability {
+  MINIMUM_AVAILABILITY_UNSPECIFIED = 0;
+  MINIMUM_AVAILABILITY_ANNOUNCED = 1;
+  MINIMUM_AVAILABILITY_IN_CINEMAS = 2;
+  MINIMUM_AVAILABILITY_RELEASED = 3;
+}
+
+enum SeriesType {
+  SERIES_TYPE_UNSPECIFIED = 0;
+  SERIES_TYPE_STANDARD = 1;
+  SERIES_TYPE_DAILY = 2;
+  SERIES_TYPE_ANIME = 3;
+}
+
+enum SeriesStatus {
+  SERIES_STATUS_UNSPECIFIED = 0;
+  SERIES_STATUS_UPCOMING = 1;
+  SERIES_STATUS_CONTINUING = 2;
+  SERIES_STATUS_ENDED = 3;
+}
+
+enum LibraryAvailability {
+  LIBRARY_AVAILABILITY_UNSPECIFIED = 0;
+  LIBRARY_AVAILABILITY_AVAILABLE = 1;
+  LIBRARY_AVAILABILITY_PARTIAL = 2;
+  LIBRARY_AVAILABILITY_MISSING = 3;
+  LIBRARY_AVAILABILITY_UPCOMING = 4;
+}
+
+message MovieSummary {
+  int32 id = 1;
+  string title = 2;
+  int32 year = 3;
+  string poster_path = 4;
+  bool missing = 5;
+}
+
+message SeriesSummary {
+  int32 id = 1;
+  string title = 2;
+  int32 year = 3;
+  string poster_path = 4;
+  SeriesStatus status = 5;
+  LibraryAvailability availability = 6;
+}
+
+message Movie {
+  MovieSummary summary = 1;
+  int32 tmdb_id = 2;
+  string overview = 3;
+  int32 runtime_minutes = 4;
+  string original_language = 5;
+  string path = 6;
+  int32 quality_profile_id = 7;
+  MinimumAvailability minimum_availability = 8;
+  LibraryMediaFile file = 9;
+  repeated Issue issues = 10;
+}
+
+message Series {
+  SeriesSummary summary = 1;
+  int32 tmdb_id = 2;
+  int32 tvdb_id = 3;
+  string overview = 4;
+  int32 runtime_minutes = 5;
+  string original_language = 6;
+  string path = 7;
+  int32 quality_profile_id = 8;
+  SeriesType series_type = 9;
+  repeated SeriesSeason seasons = 10;
+  repeated LibraryMediaFile files = 11;
+  repeated Issue issues = 12;
+}
+
+message SeriesSeason {
+  int32 number = 1;
+  bool selected = 2;
+  LibraryAvailability availability = 3;
+  repeated SeriesEpisode episodes = 4;
+}
+
+message SeriesEpisode {
+  int32 number = 1;
+  string title = 2;
+  string overview = 3;
+  google.protobuf.Timestamp aired_at = 4;
+  bool missing = 5;
+  int32 file_id = 6;
+}
+
+message LibraryMediaFile {
+  int32 id = 1;
+  string path = 2;
+  int64 size_bytes = 3;
+  string quality = 4;
+  int32 quality_revision = 5;
+  string release_group = 6;
+  string edition = 7;
+  MediaSnapshot media_info = 8;
+  repeated LibrarySubtitleFile subtitle_files = 9;
+}
+
+message MediaSnapshot {
+  string container = 1;
+  repeated MediaTrack tracks = 2;
+}
+
+message MediaTrack {
+  int32 index = 1;
+  string kind = 2;
+  string codec = 3;
+  string profile = 4;
+  string language = 5;
+  string title = 6;
+  int32 width = 7;
+  int32 height = 8;
+  int32 bit_depth = 9;
+  string color_transfer = 10;
+  string color_primaries = 11;
+  int32 dolby_vision_profile = 12;
+  bool hdr10_plus = 13;
+  bool stereo_3d = 14;
+  int32 channels = 15;
+  string channel_layout = 16;
+  bool default = 17;
+  bool forced = 18;
+  bool hearing_impaired = 19;
+}
+
+message LibrarySubtitleFile {
+  string path = 1;
+  string language = 2;
+  bool forced = 3;
+  bool hearing_impaired = 4;
+  string origin = 5;
+}
+
+message ListMoviesRequest {}
+message ListMoviesResponse {
+  repeated MovieSummary movies = 1;
+}
+message GetMovieRequest {
+  int32 id = 1;
+}
+message GetMovieResponse {
+  Movie movie = 1;
+}
+message ListSeriesRequest {}
+message ListSeriesResponse {
+  repeated SeriesSummary series = 1;
+}
+message GetSeriesRequest {
+  int32 id = 1;
+}
+message GetSeriesResponse {
+  Series series = 1;
+}
+
+message SearchTitlesRequest {
+  LibraryMediaKind media_kind = 1;
+  string query = 2;
+  int32 year = 3;
+}
+message TitleSearchResult {
+  int32 tmdb_id = 1;
+  string title = 2;
+  int32 year = 3;
+  string overview = 4;
+  string poster_path = 5;
+  int32 library_id = 6;
+}
+message SearchTitlesResponse {
+  repeated TitleSearchResult titles = 1;
+}
+message MatchFolderRequest {
+  int32 root_folder_id = 1;
+  string folder_name = 2;
+  int32 tmdb_id = 3;
+  int32 quality_profile_id = 4;
+}
+message MatchFolderResponse {
+  int32 id = 1;
+}
+message UpdateMovieRequest {
+  int32 id = 1;
+  int32 quality_profile_id = 2;
+  MinimumAvailability minimum_availability = 3;
+}
+message UpdateMovieResponse {}
+message UpdateSeriesRequest {
+  int32 id = 1;
+  int32 quality_profile_id = 2;
+  SeriesType series_type = 3;
+}
+message UpdateSeriesResponse {}
+message PreviewRemoveSeasonRequest {
+  int32 series_id = 1;
+  int32 season_number = 2;
+}
+message PreviewRemoveSeasonResponse {
+  repeated string paths = 1;
+  string preview_token = 2;
+  bool shared_video = 3;
+}
+message RemoveSeasonRequest {
+  int32 series_id = 1;
+  int32 season_number = 2;
+  string preview_token = 3;
+}
+message RemoveSeasonResponse {}
+message DeleteTitleRequest {
+  LibraryMediaKind media_kind = 1;
+  int32 id = 2;
+  string confirmed_path = 3;
+}
+message DeleteTitleResponse {}
+message RefreshTitleRequest {
+  LibraryMediaKind media_kind = 1;
+  int32 id = 2;
+}
+message RefreshTitleResponse {}
+
+message RootFolder {
+  int32 id = 1;
+  LibraryMediaKind media_kind = 2;
+  string path = 3;
+  int64 title_count = 4;
+}
+message ListRootFoldersRequest {}
+message ListRootFoldersResponse {
+  repeated RootFolder root_folders = 1;
+}
+message AddRootFolderRequest {
+  LibraryMediaKind media_kind = 1;
+  string path = 2;
+}
+message AddRootFolderResponse {
+  RootFolder root_folder = 1;
+}
+message DeleteRootFolderRequest {
+  int32 id = 1;
+}
+message DeleteRootFolderResponse {}
+
+message MovieAddDefaults {
+  int32 root_folder_id = 1;
+  int32 quality_profile_id = 2;
+  MinimumAvailability minimum_availability = 3;
+}
+message SeriesAddDefaults {
+  int32 root_folder_id = 1;
+  int32 quality_profile_id = 2;
+  optional bool season_folder = 3;
+}
+message LibraryAddDefaults {
+  MovieAddDefaults movie = 1;
+  SeriesAddDefaults series = 2;
+}
+message GetAddDefaultsRequest {}
+message GetAddDefaultsResponse {
+  LibraryAddDefaults defaults = 1;
+  LibraryAddDefaults configured = 2;
+}
+message UpdateAddDefaultsRequest {
+  LibraryAddDefaults defaults = 1;
+}
+message UpdateAddDefaultsResponse {}

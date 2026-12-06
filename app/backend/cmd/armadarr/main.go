@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"os/signal"
 	"runtime/debug"
 	"syscall"
@@ -19,14 +20,19 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/config"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients/qbittorrent"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/profiles"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/ffprobe"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/tmdb"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/trash"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/tvdb"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/secrets"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/server"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/downloads"
 	issueservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/issues"
+	libraryservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/library"
 	profileservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/profiles"
 	taskservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/frontend"
@@ -63,6 +69,10 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	if err != nil {
 		return err
 	}
+	probePath, err := exec.LookPath("ffprobe")
+	if err != nil {
+		return fmt.Errorf("ffprobe is required: %w", err)
+	}
 	client, err := frontend.Client()
 	if err != nil {
 		return err
@@ -96,10 +106,18 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	if err != nil {
 		return err
 	}
+	catalog := library.New(library.NewStore(pool), library.Dependencies{
+		Metadata:             library.NewTMDBMetadata(tmdb.New(cfg.TMDB.URL, cfg.TMDB.Token)),
+		Episodes:             library.NewTVDBEpisodeSource(tvdb.New(cfg.TVDB.URL, cfg.TVDB.APIKey, cfg.TVDB.PIN)),
+		Prober:               ffprobe.New(probePath),
+		TaskStore:            taskStore,
+		RemoveSeasonReporter: taskStore.Reporter("library.remove_season"),
+	})
+	catalog.RegisterJobs(manager)
 	services := []server.Service{
 		server.HealthService(), server.SessionService(), downloadsService.Register,
 		taskservice.New(manager).Register, issueservice.New(taskStore).Register,
-		profileservice.New(profileStore, profileSync).Register,
+		profileservice.New(profileStore, profileSync).Register, libraryservice.New(catalog).Register,
 	}
 	private, err := openPrivate(ctx, cfg)
 	if err != nil {

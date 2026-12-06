@@ -372,7 +372,7 @@
     await expect(sidebar.getByRole('link', { name: 'Issues' })).not.toHaveAttribute('aria-current')
 
     const menu = within(canvas.getByRole('navigation', { name: 'Settings' }))
-    await expect(menu.getAllByRole('link').map((link) => link.textContent?.trim())).toEqual(['Download clients', 'Profiles', 'Tasks'])
+    await expect(menu.getAllByRole('link').map((link) => link.textContent?.trim())).toEqual(['Download clients', 'Profiles', 'Library', 'Tasks'])
     await expect(menu.getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page')
     await expect(menu.getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', area)
     await expect(menu.getByRole('link', { name: 'Download clients' })).not.toHaveAttribute('aria-current')

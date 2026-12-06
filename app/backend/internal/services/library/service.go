@@ -1,0 +1,224 @@
+// Package library serves the private catalog and its settings.
+package library
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect/v2"
+
+	core "github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
+	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+)
+
+// Service delegates both library services to one catalog.
+type Service struct{ catalog *core.Library }
+
+// New builds the handlers for catalog.
+func New(catalog *core.Library) *Service { return &Service{catalog: catalog} }
+
+// Register mounts both library services.
+func (s *Service) Register(server *connect.Server) {
+	armadarrv1connect.RegisterLibraryServiceHandler(server, s)
+	armadarrv1connect.RegisterLibrarySettingsServiceHandler(server, s)
+}
+
+// ListMovies lists every movie with its Missing state.
+func (s *Service) ListMovies(ctx context.Context, _ *pb.ListMoviesRequest) (*pb.ListMoviesResponse, error) {
+	movies, err := s.catalog.ListMovies(ctx)
+	if err != nil {
+		return nil, rpcError(err, "could not list movies")
+	}
+	result := &pb.ListMoviesResponse{Movies: make([]*pb.MovieSummary, 0, len(movies))}
+	for _, movie := range movies {
+		result.Movies = append(result.Movies, encodeMovieSummary(movie))
+	}
+	return result, nil
+}
+
+// GetMovie reads the stored movie and file snapshot without probing.
+func (s *Service) GetMovie(ctx context.Context, req *pb.GetMovieRequest) (*pb.GetMovieResponse, error) {
+	movie, err := s.catalog.GetMovie(ctx, req.GetId())
+	if err != nil {
+		return nil, rpcError(err, "could not read movie")
+	}
+	return &pb.GetMovieResponse{Movie: encodeMovie(movie)}, nil
+}
+
+// ListSeries reports file coverage across each series' selected seasons.
+func (s *Service) ListSeries(ctx context.Context, _ *pb.ListSeriesRequest) (*pb.ListSeriesResponse, error) {
+	all, err := s.catalog.ListSeries(ctx)
+	if err != nil {
+		return nil, rpcError(err, "could not list series")
+	}
+	result := &pb.ListSeriesResponse{Series: make([]*pb.SeriesSummary, 0, len(all))}
+	for _, series := range all {
+		result.Series = append(result.Series, encodeSeriesSummary(series))
+	}
+	return result, nil
+}
+
+// GetSeries returns seasons and their links to catalogued media files.
+func (s *Service) GetSeries(ctx context.Context, req *pb.GetSeriesRequest) (*pb.GetSeriesResponse, error) {
+	series, err := s.catalog.GetSeries(ctx, req.GetId())
+	if err != nil {
+		return nil, rpcError(err, "could not read series")
+	}
+	return &pb.GetSeriesResponse{Series: encodeSeries(series)}, nil
+}
+
+// SearchTitles annotates ranked TMDB results with matching catalog IDs.
+func (s *Service) SearchTitles(ctx context.Context, req *pb.SearchTitlesRequest) (*pb.SearchTitlesResponse, error) {
+	list, err := s.catalog.SearchTitles(ctx, decodeKind(req.GetMediaKind()), req.GetQuery(), int(req.GetYear()))
+	if err != nil {
+		return nil, rpcError(err, "could not search title metadata")
+	}
+	results := make([]*pb.TitleSearchResult, 0, len(list))
+	for _, title := range list {
+		results = append(results, encodeSearchResult(title))
+	}
+	return &pb.SearchTitlesResponse{Titles: results}, nil
+}
+
+// MatchFolder catalogues an existing folder without moving it.
+func (s *Service) MatchFolder(ctx context.Context, req *pb.MatchFolderRequest) (*pb.MatchFolderResponse, error) {
+	id, err := s.catalog.MatchFolder(ctx, core.MatchFolderRequest{
+		RootFolderID: req.GetRootFolderId(), FolderName: req.GetFolderName(), TMDBID: int(req.GetTmdbId()), QualityProfileID: req.GetQualityProfileId(),
+	})
+	if err != nil {
+		var provider *core.MetadataError
+		if errors.As(err, &provider) && provider.Provider == "tmdb" && errors.Is(err, core.ErrMetadataNotFound) {
+			return nil, connect.NewError(connect.CodeNotFound, err.Error())
+		}
+		return nil, rpcError(err, "could not match folder")
+	}
+	return &pb.MatchFolderResponse{Id: id}, nil
+}
+
+// UpdateMovie sets the movie's quality profile and release threshold.
+func (s *Service) UpdateMovie(ctx context.Context, req *pb.UpdateMovieRequest) (*pb.UpdateMovieResponse, error) {
+	if err := s.catalog.UpdateMovie(ctx, req.GetId(), req.GetQualityProfileId(), decodeMinimumAvailability(req.GetMinimumAvailability())); err != nil {
+		return nil, rpcError(err, "could not update movie")
+	}
+	return &pb.UpdateMovieResponse{}, nil
+}
+
+// UpdateSeries sets the series' quality profile and episode matching type.
+func (s *Service) UpdateSeries(ctx context.Context, req *pb.UpdateSeriesRequest) (*pb.UpdateSeriesResponse, error) {
+	if err := s.catalog.UpdateSeries(ctx, req.GetId(), req.GetQualityProfileId(), decodeSeriesType(req.GetSeriesType())); err != nil {
+		return nil, rpcError(err, "could not update series")
+	}
+	return &pb.UpdateSeriesResponse{}, nil
+}
+
+// PreviewRemoveSeason returns the file inventory the operator must confirm.
+func (s *Service) PreviewRemoveSeason(ctx context.Context, req *pb.PreviewRemoveSeasonRequest) (*pb.PreviewRemoveSeasonResponse, error) {
+	preview, err := s.catalog.PreviewRemoveSeason(ctx, req.GetSeriesId(), req.GetSeasonNumber())
+	if err != nil {
+		return nil, rpcError(err, "could not preview season removal")
+	}
+	return &pb.PreviewRemoveSeasonResponse{Paths: preview.Paths, PreviewToken: preview.Token, SharedVideo: preview.SharedVideo}, nil
+}
+
+// RemoveSeason deselects the season and removes the confirmed files.
+func (s *Service) RemoveSeason(ctx context.Context, req *pb.RemoveSeasonRequest) (*pb.RemoveSeasonResponse, error) {
+	if err := s.catalog.RemoveSeason(ctx, req.GetSeriesId(), req.GetSeasonNumber(), req.GetPreviewToken()); err != nil {
+		return nil, rpcError(err, "could not remove every file or save the season removal; check the series and Issues")
+	}
+	return &pb.RemoveSeasonResponse{}, nil
+}
+
+// DeleteTitle deletes a title at the path shown to the operator.
+func (s *Service) DeleteTitle(ctx context.Context, req *pb.DeleteTitleRequest) (*pb.DeleteTitleResponse, error) {
+	if err := s.catalog.DeleteTitle(ctx, decodeKind(req.GetMediaKind()), req.GetId(), req.GetConfirmedPath()); err != nil {
+		return nil, rpcError(err, "could not delete title")
+	}
+	return &pb.DeleteTitleResponse{}, nil
+}
+
+// RefreshTitle refreshes one title without applying the job's eligibility policy.
+func (s *Service) RefreshTitle(ctx context.Context, req *pb.RefreshTitleRequest) (*pb.RefreshTitleResponse, error) {
+	if err := s.catalog.RefreshTitle(ctx, decodeKind(req.GetMediaKind()), req.GetId()); err != nil {
+		return nil, rpcError(err, "could not refresh title")
+	}
+	return &pb.RefreshTitleResponse{}, nil
+}
+
+// ListRootFolders lists registered roots with their title counts.
+func (s *Service) ListRootFolders(ctx context.Context, _ *pb.ListRootFoldersRequest) (*pb.ListRootFoldersResponse, error) {
+	roots, err := s.catalog.ListRootFolders(ctx)
+	if err != nil {
+		return nil, rpcError(err, "could not list root folders")
+	}
+	result := &pb.ListRootFoldersResponse{RootFolders: make([]*pb.RootFolder, 0, len(roots))}
+	for _, root := range roots {
+		result.RootFolders = append(result.RootFolders, encodeRoot(root))
+	}
+	return result, nil
+}
+
+// AddRootFolder registers a writable, non-overlapping directory.
+func (s *Service) AddRootFolder(ctx context.Context, req *pb.AddRootFolderRequest) (*pb.AddRootFolderResponse, error) {
+	root, err := s.catalog.AddRootFolder(ctx, decodeKind(req.GetMediaKind()), req.GetPath())
+	if err != nil {
+		return nil, rpcError(err, "could not register root folder")
+	}
+	return &pb.AddRootFolderResponse{RootFolder: encodeRoot(root)}, nil
+}
+
+// DeleteRootFolder unregisters a root without deleting media.
+func (s *Service) DeleteRootFolder(ctx context.Context, req *pb.DeleteRootFolderRequest) (*pb.DeleteRootFolderResponse, error) {
+	if err := s.catalog.DeleteRootFolder(ctx, req.GetId()); err != nil {
+		return nil, rpcError(err, "could not unregister root folder")
+	}
+	return &pb.DeleteRootFolderResponse{}, nil
+}
+
+// GetAddDefaults returns stored choices separately from effective defaults.
+func (s *Service) GetAddDefaults(ctx context.Context, _ *pb.GetAddDefaultsRequest) (*pb.GetAddDefaultsResponse, error) {
+	configured, effective, err := s.catalog.GetAddDefaults(ctx)
+	if err != nil {
+		return nil, rpcError(err, "could not read add defaults")
+	}
+	return &pb.GetAddDefaultsResponse{Defaults: encodeDefaults(effective), Configured: encodeDefaults(configured)}, nil
+}
+
+// UpdateAddDefaults stores the choices used for new titles.
+func (s *Service) UpdateAddDefaults(ctx context.Context, req *pb.UpdateAddDefaultsRequest) (*pb.UpdateAddDefaultsResponse, error) {
+	settings := req.GetDefaults()
+	if movie := settings.GetMovie(); movie.GetMinimumAvailability() != pb.MinimumAvailability_MINIMUM_AVAILABILITY_UNSPECIFIED && decodeMinimumAvailability(movie.GetMinimumAvailability()) == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "unknown minimum availability")
+	}
+	if err := s.catalog.UpdateAddDefaults(ctx, decodeDefaults(settings)); err != nil {
+		return nil, rpcError(err, "could not save add defaults")
+	}
+	return &pb.UpdateAddDefaultsResponse{}, nil
+}
+
+func rpcError(err error, internalMessage string) error {
+	var conflict *core.EpisodeNumberConflict
+	var provider *core.MetadataError
+	var code connect.Code
+	switch {
+	case errors.Is(err, core.ErrInvalidArgument):
+		code = connect.CodeInvalidArgument
+	case errors.Is(err, core.ErrNotFound):
+		code = connect.CodeNotFound
+	case errors.Is(err, core.ErrAlreadyExists):
+		code = connect.CodeAlreadyExists
+	case errors.Is(err, core.ErrFailedPrecondition), errors.Is(err, core.ErrNoTVDBID), errors.Is(err, core.ErrTVDBIDInUse), errors.As(err, &conflict):
+		code = connect.CodeFailedPrecondition
+	case errors.As(err, &provider):
+		code = connect.CodeUnavailable
+	case errors.Is(err, core.ErrRootUnavailable):
+		code = connect.CodeInternal
+	case errors.Is(err, context.Canceled):
+		code = connect.CodeCanceled
+	case errors.Is(err, context.DeadlineExceeded):
+		code = connect.CodeDeadlineExceeded
+	default:
+		return connect.NewError(connect.CodeInternal, internalMessage)
+	}
+	return connect.NewError(code, err.Error())
+}

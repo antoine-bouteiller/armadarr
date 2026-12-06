@@ -2,6 +2,7 @@
 const labels = new Map([
   ['downloads.poller', 'Download clients'],
   ['library.refresh', 'Metadata refresh'],
+  ['library.remove_season', 'Season removal'],
   ['library.scan', 'Library scan'],
   ['profiles.sync', 'TRaSH guide sync'],
 ])

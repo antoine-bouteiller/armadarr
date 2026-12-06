@@ -1,12 +1,12 @@
 ---
 title: Library Catalog
 kind: umbrella
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-02
 module: null
 related:
-  - - docs/database_schema.spec.md
+  - docs/database_schema.spec.md
   - docs/project_foundation.spec.md
   - docs/authentication.spec.md
   - docs/download_clients.spec.md
@@ -92,8 +92,7 @@ scan and metadata refresh follow the catalog's lock contract (`docs/library/cata
 
 ### Backend files
 
-Paths are new unless marked `edit` or `generated`. Migration numbering is assigned when the
-library lands.
+Paths are new unless marked `edit` or `generated`.
 
 ```text
 app/backend/
@@ -110,7 +109,7 @@ app/backend/
     │   ├── scan.go                          root inventory, file reconciliation and MatchFolder
     │   ├── metadata.go                      provider interfaces and catalog mapping
     │   └── refresh.go                       scheduled and single-title metadata refresh
-    ├── database/migrations/<NNNNN>_library.sql   catalog tables and task and issue enum values
+    ├── database/migrations/00007_library.sql    catalog tables and task and issue enum values
     ├── integrations/
     │   ├── tmdb/client.go                   TMDB title details, search and ID lookup
     │   ├── tvdb/client.go                   TVDB login, series details and paginated episodes

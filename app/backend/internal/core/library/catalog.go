@@ -31,6 +31,7 @@ var (
 	ErrNotFound           = errors.New("library entry not found")
 	ErrAlreadyExists      = errors.New("library entry already exists")
 	ErrFailedPrecondition = errors.New("library precondition failed")
+	ErrRootUnavailable    = errors.New("library root is unavailable")
 )
 
 // Dependencies supplies the library's external providers, issue store and clock.
@@ -156,8 +157,8 @@ func (l *Library) ListRootFolders(ctx context.Context) ([]RootFolder, error) {
 	return l.store.listRootFolders(ctx)
 }
 
-// GetAddDefaults returns the effective defaults for new titles.
-func (l *Library) GetAddDefaults(ctx context.Context) (AddDefaults, error) {
+// GetAddDefaults separates stored choices from the defaults applied to new titles.
+func (l *Library) GetAddDefaults(ctx context.Context) (configured, effective AddDefaults, err error) {
 	return l.store.getAddDefaults(ctx)
 }
 

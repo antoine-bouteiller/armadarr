@@ -69,22 +69,23 @@ func NewStore(pool *pgxpool.Pool) *Store {
 	return &Store{pool: pool, queries: sqlc.New(pool), settings: settings.NewStore(pool)}
 }
 
-func (s *Store) getAddDefaults(ctx context.Context) (AddDefaults, error) {
-	defaults, err := addDefaultsKey.Get(ctx, s.settings)
+func (s *Store) getAddDefaults(ctx context.Context) (configured, effective AddDefaults, err error) {
+	configured, err = addDefaultsKey.Get(ctx, s.settings)
 	if err != nil {
-		return AddDefaults{}, err
+		return AddDefaults{}, AddDefaults{}, err
 	}
+	defaults := configured
 	movie, err := s.queries.ResolveDefaultIDs(ctx, sqlc.ResolveDefaultIDsParams{
 		Kind: sqlc.MediaKindMovie, RootFolderID: defaults.Movie.RootFolderID, QualityProfileID: defaults.Movie.QualityProfileID,
 	})
 	if err != nil {
-		return AddDefaults{}, fmt.Errorf("resolve movie default IDs: %w", err)
+		return AddDefaults{}, AddDefaults{}, fmt.Errorf("resolve movie default IDs: %w", err)
 	}
 	series, err := s.queries.ResolveDefaultIDs(ctx, sqlc.ResolveDefaultIDsParams{
 		Kind: sqlc.MediaKindSeries, RootFolderID: defaults.Series.RootFolderID, QualityProfileID: defaults.Series.QualityProfileID,
 	})
 	if err != nil {
-		return AddDefaults{}, fmt.Errorf("resolve series default IDs: %w", err)
+		return AddDefaults{}, AddDefaults{}, fmt.Errorf("resolve series default IDs: %w", err)
 	}
 	defaults.Movie.RootFolderID = movie.RootFolderID
 	defaults.Movie.QualityProfileID = movie.QualityProfileID
@@ -97,7 +98,7 @@ func (s *Store) getAddDefaults(ctx context.Context) (AddDefaults, error) {
 		seasonFolder := true
 		defaults.Series.SeasonFolder = &seasonFolder
 	}
-	return defaults, nil
+	return configured, defaults, nil
 }
 
 func (s *Store) setAddDefaults(ctx context.Context, defaults AddDefaults) error {

@@ -3,12 +3,23 @@
   import { create } from '@bufbuild/protobuf'
   import { timestampFromDate } from '@bufbuild/protobuf/wkt'
   import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
+  import type { ConnectRouter } from '@connectrpc/connect'
   import { desktop, phone, widthOf } from '@storybook-helpers/viewports'
   import { defineMeta } from '@storybook/addon-svelte-csf'
   import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
   import { IssueSchema, IssueService } from '@/gen/armadarr/v1/issues_pb'
   import type { Issue } from '@/gen/armadarr/v1/issues_pb'
+  import {
+    LibraryAddDefaultsSchema,
+    LibraryMediaKind,
+    LibraryService,
+    LibrarySettingsService,
+    RootFolderSchema,
+    TitleSearchResultSchema,
+  } from '@/gen/armadarr/v1/library_pb'
+  import type { MatchFolderRequest, SearchTitlesRequest } from '@/gen/armadarr/v1/library_pb'
+  import { ProfileMediaKind, ProfileService } from '@/gen/armadarr/v1/profiles_pb'
 
   import IssueDisplay from './issue-display.svelte'
   import Issues from './issues.svelte'
@@ -91,7 +102,7 @@
    * The generated issue service over a router transport, with an issue store that lists newest first and
    * hides dismissed issues unless asked, as the server does.
    */
-  const stubIssues = ({ issues }: Seed) => {
+  const stubIssues = ({ issues }: Seed, register?: (router: ConnectRouter) => void) => {
     let stored = [...issues]
 
     const listIssues = fn(async ({ includeDismissed }: { includeDismissed: boolean }) => ({
@@ -115,8 +126,9 @@
       return {}
     })
 
-    const transport = createRouterTransport(({ service }) => {
-      service(IssueService, { dismissIssue, listIssues, restoreIssue })
+    const transport = createRouterTransport((router) => {
+      router.service(IssueService, { dismissIssue, listIssues, restoreIssue })
+      register?.(router)
     })
 
     return {
@@ -134,6 +146,7 @@
         }
       },
       restoreIssue,
+      transport,
     }
   }
 
@@ -160,6 +173,87 @@
     elements.every(
       (element, index) => index === 0 || Boolean(elements[index - 1]?.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)
     )
+
+  const lifeOfPi = issueFixture({
+    id: 20,
+    message: 'Life of Pi (2012) {tmdb-999999} matches no movie',
+    minutes: 30,
+    reason: 'unmatched_folder',
+    scope: '2/titles',
+    source: 'library.scan',
+    subject: '/mnt/media/movies/Life of Pi (2012) {tmdb-999999}',
+  })
+  const fleabag = issueFixture({
+    id: 21,
+    message: 'Fleabag (2016) [tvdbid-318408] matches no series',
+    minutes: 40,
+    reason: 'unmatched_folder',
+    scope: '5/titles',
+    source: 'library.scan',
+    subject: '/mnt/media/series/Fleabag (2016) [tvdbid-318408]',
+  })
+
+  const movieRoot = create(RootFolderSchema, { id: 2, mediaKind: LibraryMediaKind.MOVIE, path: '/mnt/media/movies' })
+  const seriesRoot = create(RootFolderSchema, { id: 5, mediaKind: LibraryMediaKind.SERIES, path: '/mnt/media/series' })
+
+  // Neither default is the first profile by name, so a prefilled select shows the defaults were read.
+  const profilesOf = {
+    [ProfileMediaKind.MOVIE]: [
+      { id: 12, name: 'Remux-2160p' },
+      { id: 11, name: 'HD Bluray + WEB' },
+    ],
+    [ProfileMediaKind.SERIES]: [
+      { id: 21, name: 'WEB-1080p' },
+      { id: 22, name: 'WEB-2160p' },
+    ],
+  }
+
+  const titleOf = (tmdbId: number, title: string, year: number, libraryId = 0) => create(TitleSearchResultSchema, { libraryId, title, tmdbId, year })
+
+  /** What TMDB answers for the searches the stories make, keyed by kind, query and year. Anything else finds nothing. */
+  const tmdb = new Map([
+    [
+      `${LibraryMediaKind.MOVIE}/Life of Pi/2012`,
+      [titleOf(87_827, 'Life of Pi', 2012), titleOf(777, 'Life of Pi: The Making Of', 2012, 4), titleOf(583, 'Life of Brian', 1979)],
+    ],
+    [`${LibraryMediaKind.SERIES}/Fleabag/2016`, [titleOf(67_070, 'Fleabag', 2016)]],
+    [`${LibraryMediaKind.SERIES}/Killing Eve/0`, [titleOf(73_021, 'Killing Eve', 2018)]],
+  ])
+
+  /** The Issues stub with the services Match folder calls, over the same transport. */
+  const stubMatching = (issues: readonly Issue[]) => {
+    const searchTitles = fn(async ({ mediaKind, query, year }: SearchTitlesRequest) => ({ titles: tmdb.get(`${mediaKind}/${query}/${year}`) ?? [] }))
+    const matchFolder = fn(async (_request: MatchFolderRequest) => ({ id: 1 }))
+    const base = stubIssues({ issues }, ({ service }) => {
+      service(LibraryService, { matchFolder, searchTitles })
+      service(LibrarySettingsService, {
+        getAddDefaults: () => ({
+          defaults: create(LibraryAddDefaultsSchema, {
+            movie: { qualityProfileId: 12, rootFolderId: 2 },
+            series: { qualityProfileId: 22, rootFolderId: 5 },
+          }),
+        }),
+        listRootFolders: () => ({ rootFolders: [movieRoot, seriesRoot] }),
+      })
+      service(ProfileService, { listQualityProfiles: ({ mediaKind }) => ({ profiles: profilesOf[mediaKind as keyof typeof profilesOf] ?? [] }) })
+    })
+    return {
+      ...base,
+      matchFolder,
+      matching: {
+        library: createClient(LibraryService, base.transport),
+        profiles: createClient(ProfileService, base.transport),
+        settings: createClient(LibrarySettingsService, base.transport),
+      },
+      reset() {
+        base.reset()
+        searchTitles.mockClear()
+        matchFolder.mockReset()
+        matchFolder.mockResolvedValue({ id: 1 })
+      },
+      searchTitles,
+    }
+  }
 
   const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 100))
 
@@ -197,6 +291,9 @@
     subject: '/far',
   })
   const long = stubIssues({ issues: [...filler, lastOfMany] })
+  const lifeOfPiMatch = stubMatching([lifeOfPi, fleabag, scanFailure])
+  const otherSearchMatch = stubMatching([lifeOfPi, fleabag, scanFailure])
+  const takenMatch = stubMatching([lifeOfPi, fleabag, scanFailure])
 
   const noteIssue = issueFixture({
     id: 9,
@@ -504,6 +601,122 @@
   }}
 >
   <Issues client={narrow.client} />
+</Story>
+
+<Story
+  name="Matching a folder"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  beforeEach={() => lifeOfPiMatch.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText(lifeOfPi.message)
+    // Only a folder the scan could not match offers it.
+    await expect(rowOf(canvas, scanFailure.message).queryByRole('button', { name: 'Match folder' })).toBeNull()
+    await userEvent.click(rowOf(canvas, lifeOfPi.message).getByRole('button', { name: 'Match folder' }))
+
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Match folder' }))
+    await waitFor(() => expect(dialog.getByText(lifeOfPi.subject)).toBeVisible())
+    // The folder's id token and year are not part of the title searched, and the root's kind picks the catalogue.
+    await expect(await dialog.findByRole('textbox', { name: 'Title' })).toHaveValue('Life of Pi')
+    await expect(dialog.getByRole('textbox', { name: 'Year' })).toHaveValue('2012')
+    await expect(lifeOfPiMatch.searchTitles).toHaveBeenCalledTimes(1)
+    await expect(lifeOfPiMatch.searchTitles.mock.calls[0]?.[0]).toMatchObject({ mediaKind: LibraryMediaKind.MOVIE, query: 'Life of Pi', year: 2012 })
+
+    // The first result is preselected, and the profile is the default's, not the first by name.
+    await expect(await dialog.findByRole('radio', { name: /^Life of Pi \(2012\)/ })).toBeChecked()
+    await expect(dialog.getByRole('radio', { name: /^Life of Pi: The Making Of/ })).not.toBeChecked()
+    await expect(dialog.getByText('Already in the library')).toBeVisible()
+    await expect(dialog.getByRole('combobox', { name: 'Quality profile' })).toHaveDisplayValue('Remux-2160p')
+
+    await userEvent.click(dialog.getByRole('button', { name: 'Use this match' }))
+    await waitFor(() => expect(lifeOfPiMatch.matchFolder).toHaveBeenCalledTimes(1))
+    await expect(lifeOfPiMatch.matchFolder.mock.calls[0]?.[0]).toMatchObject({
+      folderName: 'Life of Pi (2012) {tmdb-999999}',
+      qualityProfileId: 12,
+      rootFolderId: 2,
+      tmdbId: 87_827,
+    })
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+    await expect(lifeOfPiMatch.listIssues).toHaveBeenCalledTimes(2)
+  }}
+>
+  <Issues client={lifeOfPiMatch.client} matching={lifeOfPiMatch.matching} />
+</Story>
+
+<Story
+  name="Matching a folder after another search"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  beforeEach={() => otherSearchMatch.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(
+      rowOf(canvas, await canvas.findByText(fleabag.message).then(() => fleabag.message)).getByRole('button', { name: 'Match folder' })
+    )
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Match folder' }))
+    await expect(await dialog.findByRole('radio', { name: /^Fleabag \(2016\)/ })).toBeChecked()
+    await expect(otherSearchMatch.searchTitles.mock.calls[0]?.[0]).toMatchObject({ mediaKind: LibraryMediaKind.SERIES, query: 'Fleabag', year: 2016 })
+    await expect(dialog.getByRole('combobox', { name: 'Quality profile' })).toHaveDisplayValue('WEB-2160p')
+
+    const confirm = dialog.getByRole('button', { name: 'Use this match' })
+    await userEvent.clear(dialog.getByRole('textbox', { name: 'Title' }))
+    await expect(confirm).toBeDisabled()
+    await expect(await dialog.findByText('No TMDB result.', { exact: false })).toBeVisible()
+    await expect(confirm).toBeDisabled()
+    await userEvent.type(dialog.getByRole('textbox', { name: 'Title' }), 'Killing Eve')
+    await userEvent.clear(dialog.getByRole('textbox', { name: 'Year' }))
+    const killingEve = await dialog.findByRole('radio', { name: /^Killing Eve \(2018\)/ })
+    await expect(otherSearchMatch.searchTitles.mock.calls.at(-1)?.[0]).toMatchObject({
+      mediaKind: LibraryMediaKind.SERIES,
+      query: 'Killing Eve',
+      year: 0,
+    })
+    // A new search never picks a title for the operator.
+    await expect(dialog.queryByRole('radio', { name: /^Fleabag/ })).toBeNull()
+    await expect(killingEve).not.toBeChecked()
+    await expect(dialog.getByRole('button', { name: 'Use this match' })).toBeDisabled()
+
+    await userEvent.click(killingEve)
+    await userEvent.click(dialog.getByRole('button', { name: 'Use this match' }))
+    await waitFor(() => expect(otherSearchMatch.matchFolder).toHaveBeenCalledTimes(1))
+    // The name sent is the folder's own, whatever was searched.
+    await expect(otherSearchMatch.matchFolder.mock.calls[0]?.[0]).toMatchObject({
+      folderName: 'Fleabag (2016) [tvdbid-318408]',
+      qualityProfileId: 22,
+      rootFolderId: 5,
+      tmdbId: 73_021,
+    })
+  }}
+>
+  <Issues client={otherSearchMatch.client} matching={otherSearchMatch.matching} />
+</Story>
+
+<Story
+  name="Matching a folder refused"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  beforeEach={() => takenMatch.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    takenMatch.matchFolder.mockRejectedValueOnce(new ConnectError('the title already has a folder', Code.AlreadyExists))
+    await userEvent.click(
+      rowOf(canvas, await canvas.findByText(lifeOfPi.message).then(() => lifeOfPi.message)).getByRole('button', { name: 'Match folder' })
+    )
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Match folder' }))
+    await userEvent.click(await dialog.findByRole('button', { name: 'Use this match' }))
+    const alert = await dialog.findByRole('alert')
+    await expect(alert).toHaveTextContent('the title already has a folder')
+    await expect(alert).not.toHaveTextContent('already_exists')
+    // The dialog stays for another pick, and the issue stays listed.
+    await expect(dialog.getByRole('button', { name: 'Use this match' })).toBeEnabled()
+    await expect(takenMatch.listIssues).toHaveBeenCalledTimes(1)
+  }}
+>
+  <Issues client={takenMatch.client} matching={takenMatch.matching} />
 </Story>
 
 <Story

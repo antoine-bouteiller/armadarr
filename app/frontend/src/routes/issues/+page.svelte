@@ -2,7 +2,11 @@
   import { page } from '$app/state'
 
   import Issues from '@/features/issues/issues.svelte'
-  import { issueClient } from '@/lib/client/api'
+  import { issueClient, libraryClient, librarySettingsClient, profileClient } from '@/lib/client/api'
 </script>
 
-<Issues client={issueClient} target={page.url.hash.slice(1)} />
+<Issues
+  client={issueClient}
+  matching={{ library: libraryClient, profiles: profileClient, settings: librarySettingsClient }}
+  target={page.url.hash.slice(1)}
+/>

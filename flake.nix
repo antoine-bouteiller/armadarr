@@ -102,7 +102,7 @@
         gitHooks = gitHooksFor system;
       in {
         default = pkgs.mkShell {
-          packages = [pkgs.go pkgs.golangci-lint pkgs.buf pkgs.nodejs pkgs.pnpm pkgs.just pkgs.alejandra pkgs.postgresql pkgs.sqlc] ++ gitHooks.enabledPackages;
+          packages = [pkgs.go pkgs.golangci-lint pkgs.buf pkgs.nodejs pkgs.pnpm pkgs.just pkgs.alejandra pkgs.postgresql pkgs.sqlc pkgs.ffmpeg-headless] ++ gitHooks.enabledPackages;
           inherit (gitHooks) shellHook;
           # Storybook tests drive this Chromium; app/frontend/package.json pins playwright to playwright-driver's version.
           PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers-chromium;
@@ -186,8 +186,8 @@
           subPackages = ["app/backend/cmd/armadarr"];
           env.CGO_ENABLED = 0;
           ldflags = ["-s" "-w"];
-          # The startup tests run against a disposable cluster started with initdb and pg_ctl.
-          nativeCheckInputs = [pkgs.postgresql];
+          # Startup tests use a disposable PostgreSQL cluster and require ffprobe on PATH.
+          nativeCheckInputs = [pkgs.postgresql pkgs.ffmpeg-headless];
 
           preBuild = ''
             cp -r ${web} app/frontend/dist/client
@@ -285,6 +285,19 @@
               type = lib.types.str;
               description = "File holding at least 32 bytes that seal stored credentials. Back it up apart from the database.";
             };
+            tmdbTokenFile = lib.mkOption {
+              type = lib.types.str;
+              description = "File holding the TMDB read access token.";
+            };
+            tvdbApiKeyFile = lib.mkOption {
+              type = lib.types.str;
+              description = "File holding the TVDB project API key.";
+            };
+            tvdbPinFile = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "File holding the TVDB subscriber PIN, if required.";
+            };
           };
           user = lib.mkOption {
             type = lib.types.str;
@@ -329,6 +342,7 @@
             after = ["network.target" "armadarr.socket" "postgresql.service" "postgresql-setup.service"];
             requires = ["armadarr.socket"];
             wantedBy = ["multi-user.target"];
+            path = [pkgs.ffmpeg-headless];
 
             serviceConfig = {
               Type = "notify";
@@ -357,9 +371,14 @@
                 POSTGRES_DATABASE = cfg.postgres.database;
                 POSTGRES_USERNAME = cfg.postgres.user;
                 ARMADARR_ENCRYPTION_KEY_FILE = cfg.secrets.encryptionKeyFile;
+                TMDB_API_TOKEN_FILE = cfg.secrets.tmdbTokenFile;
+                TVDB_API_KEY_FILE = cfg.secrets.tvdbApiKeyFile;
               }
               // lib.optionalAttrs (cfg.secrets.postgresPasswordFile != null) {
                 POSTGRES_PASSWORD_FILE = cfg.secrets.postgresPasswordFile;
+              }
+              // lib.optionalAttrs (cfg.secrets.tvdbPinFile != null) {
+                TVDB_PIN_FILE = cfg.secrets.tvdbPinFile;
               }
               // lib.optionalAttrs (cfg.public.address != null) {
                 ARMADARR_PUBLIC_LISTEN = cfg.public.address;

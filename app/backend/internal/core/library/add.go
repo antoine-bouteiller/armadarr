@@ -67,7 +67,7 @@ func (l *Library) addNewTitle(ctx context.Context, req AddRequest) (int32, error
 	if !exists {
 		return 0, fmt.Errorf("%w: %s quality profile %d", ErrNotFound, req.Kind, req.QualityProfileID)
 	}
-	defaults, err := l.store.getAddDefaults(ctx)
+	_, defaults, err := l.store.getAddDefaults(ctx)
 	if err != nil {
 		return 0, err
 	}
@@ -125,7 +125,7 @@ func (l *Library) addTitleFolder(ctx context.Context, root RootFolder, name stri
 	}
 	dir := listRootOnDisk(root).open()
 	if dir == nil {
-		return 0, fmt.Errorf("library root %q is unavailable", root.Path)
+		return 0, fmt.Errorf("%w: %q", ErrRootUnavailable, root.Path)
 	}
 	defer dir.Close()
 	err = dir.Mkdir(name, 0o755)

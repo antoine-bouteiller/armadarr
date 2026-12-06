@@ -98,9 +98,12 @@ func TestMemoryChild(t *testing.T) {
 		t.Skip("started by TestMemoryBudget")
 	}
 	address := net.JoinHostPort("127.0.0.1", strconv.Itoa(freePort(t)))
-	vars := databaseEnv(dbtest.New(t))
+	db := dbtest.New(t)
+	root, tmdbURL := memoryLibrary(t)
+	vars := databaseEnv(db)
 	vars["ARMADARR_DEV_LISTEN"] = address
 	vars["ARMADARR_PUBLIC_LISTEN"] = ""
+	vars["TMDB_API_URL"] = tmdbURL
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
 	go func() {
@@ -119,6 +122,7 @@ func TestMemoryChild(t *testing.T) {
 	health := armadarrv1connect.NewHealthServiceClient(client)
 	waitHealthy(t, health, done)
 	syncMemoryGuide(t, client, done)
+	scanMemoryLibrary(t, done, client, db, root)
 	rpc := downloadClients{
 		clients: armadarrv1connect.NewDownloadClientServiceClient(client),
 		queue:   armadarrv1connect.NewDownloadQueueServiceClient(client),

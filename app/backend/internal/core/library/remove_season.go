@@ -111,7 +111,7 @@ func (l *Library) planSeasonRemoval(ctx context.Context, seriesID, seasonNumber 
 	listing := listRootOnDisk(registered)
 	root := listing.open()
 	if root == nil {
-		return seasonRemovalPlan{}, nil, fmt.Errorf("library root %q is unavailable", registered.Path)
+		return seasonRemovalPlan{}, nil, fmt.Errorf("%w: %q", ErrRootUnavailable, registered.Path)
 	}
 	inventory, err := seasonRemovalInventory(root, listing, name)
 	if err == nil {

@@ -1,16 +1,11 @@
 ---
 title: Library Catalog and Administration
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-02
 module:
   - app/backend/cmd/armadarr
-  - app/backend/internal/core/library/add.go
-  - app/backend/internal/core/library/catalog.go
-  - app/backend/internal/core/library/remove.go
-  - app/backend/internal/core/library/store.go
-  - app/backend/internal/core/library/queries.sql
-  - app/backend/internal/core/library/internal/sqlc
+  - app/backend/internal/core/library
   - app/backend/internal/services/library
   - app/backend/internal/database/migrations
   - proto/armadarr/v1/library.proto
@@ -71,9 +66,9 @@ the same lock so their observations do not undo an administrative change.
 
 ### [CT-1] Tables
 
-Kind: schema · Anchor: null
+Kind: schema · Anchor: `app/backend/internal/database/migrations/00007_library.sql`
 
-`app/backend/internal/database/migrations/<NNNNN>_library.sql` is one append-only Goose migration
+`app/backend/internal/database/migrations/00007_library.sql` is one append-only Goose migration
 with an `Up` section. It follows `00006_profiles.sql` so title foreign keys can reference the
 profile tables. Start with these task and issue registrations:
 
@@ -104,7 +99,7 @@ written by the scan, see `docs/library/scan.spec.md` `[CT-4]`.
 
 ### [CT-2] Add defaults
 
-Kind: config · Anchor: null
+Kind: config · Anchor: `app/backend/internal/core/library/store.go#addDefaultsKey`
 
 ```json
 {
@@ -118,10 +113,12 @@ title uses its own root folder and the other defaults. A missing or dangling qua
 falls back to the first profile of the media kind by name. An unset value elsewhere falls back to
 the values shown. Season selection is not an add default: a request names its seasons
 (`[CT-5]`). The requests flow prefills a request's root folder and profile from it.
+`GetAddDefaults` returns both effective defaults and stored choices. Settings edits the stored
+choices so a change to one field does not turn other fallbacks into explicit choices.
 
 ### [CT-3] API
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `proto/armadarr/v1/library.proto`, `app/backend/internal/core/library/add.go#Add`
 
 ```proto
 // proto/armadarr/v1/library.proto
@@ -199,7 +196,7 @@ func (l *Library) Add(ctx context.Context, req AddRequest) (id int32, err error)
 
 ### [CT-4.1] Library screens
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/frontend/src/features/library`, `app/frontend/src/features/library-settings`, `app/frontend/src/features/issues/match-folder-dialog.svelte`
 
 | Route                     | Shows                                                                                                                                                                                                                                                                                            |
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -255,7 +252,7 @@ settings.
 
 ### [CT-5] Season selection
 
-Kind: invariant · Anchor: null
+Kind: invariant · Anchor: `app/backend/internal/core/library/catalog_read.go`, `app/backend/internal/core/library/store.go#discoverSeasons`
 
 - `Add` selects the requested seasons. When a scan or `MatchFolder` adds a series from an
   existing folder, select each regular season with at least one file matched while adding it.
@@ -277,7 +274,7 @@ Kind: invariant · Anchor: null
 
 ### [CT-6] Season removal
 
-Kind: invariant · Anchor: null
+Kind: invariant · Anchor: `app/backend/internal/core/library/remove_season.go`
 
 - `PreviewRemoveSeason` takes the library lock and reads the current file inventory for a
   selected season. It lists the present videos linked to its episodes and their present
@@ -308,7 +305,7 @@ Kind: invariant · Anchor: null
 
 ### [CT-7] Deployment
 
-Kind: config · Anchor: null
+Kind: config · Anchor: `flake.nix`
 
 `services.armadarr` in `flake.nix` gains `secrets.tmdbTokenFile`, `secrets.tvdbApiKeyFile` and the
 optional `secrets.tvdbPinFile`. They map to the provider `_FILE` variables in
@@ -321,7 +318,7 @@ Other deployments provide it on `PATH` themselves. The server fails to start wit
 
 ### [CT-8] Library store
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/library/store.go#Store`
 
 Only `app/backend/internal/core/library` imports the generated queries. Its `store.go` owns
 `Store` over the existing `pgxpool.Pool` and uses `queries.WithTx(tx)` when a catalog change
@@ -350,7 +347,7 @@ var addDefaultsKey = settings.JSON[AddDefaults]("library.add_defaults")
 
 ### [CT-9] Startup and job registration
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/cmd/armadarr/main.go#runWithGuide`, `app/backend/internal/core/library/catalog.go#RegisterJobs`
 
 `app/backend/cmd/armadarr/main.go` wires the library into the existing `runWithGuide` startup:
 

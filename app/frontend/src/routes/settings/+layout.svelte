@@ -4,6 +4,7 @@
 
   import { isCurrentPath } from '@/components/navigation/current-path'
   import Clock from '@/components/ui/data-display/icons/clock.svelte'
+  import Film from '@/components/ui/data-display/icons/film.svelte'
   import type { IconProps } from '@/components/ui/data-display/icons/icon-types'
   import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
   import Sliders from '@/components/ui/data-display/icons/sliders.svelte'
@@ -14,6 +15,7 @@
   const icons = new Map<string, Component<IconProps>>([
     ['/settings/download-clients', Monitor],
     ['/settings/profiles', Sliders],
+    ['/settings/library', Film],
     ['/settings/tasks', Clock],
   ])
 

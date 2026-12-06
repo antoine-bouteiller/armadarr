@@ -36,7 +36,7 @@ func (l *Library) DeleteTitle(ctx context.Context, kind MediaKind, id int32, con
 	listing := listRootOnDisk(root)
 	dir := listing.open()
 	if dir == nil {
-		return fmt.Errorf("library root %q is unavailable", root.Path)
+		return fmt.Errorf("%w: %q", ErrRootUnavailable, root.Path)
 	}
 	defer dir.Close()
 	if err := ctx.Err(); err != nil {

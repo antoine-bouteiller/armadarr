@@ -1,0 +1,153 @@
+<script lang="ts">
+  import { timestampDate } from '@bufbuild/protobuf/wkt'
+
+  import Button from '@/components/ui/actions/button/button.svelte'
+  import ChevronRight from '@/components/ui/data-display/icons/chevron-right.svelte'
+  import Status from '@/components/ui/data-display/status/status.svelte'
+  import type { LibraryMediaFile, SeriesSeason } from '@/gen/armadarr/v1/library_pb'
+
+  import { availability } from './availability'
+  import EpisodeRow from './episode-row.svelte'
+  import { formatDate, plural, seasonName } from './format'
+
+  interface Props {
+    files: ReadonlyMap<number, LibraryMediaFile>
+    /** The episodes whose file card is expanded, as `<season>/<episode>`. */
+    openEpisodes: ReadonlySet<string>
+    onToggleEpisode: (key: string) => void
+    onToggleSeason: () => void
+    onRemove: () => void
+    open: boolean
+    /** The preview of this season's removal is being read. */
+    previewing: boolean
+    season: SeriesSeason
+  }
+
+  const { files, onRemove, onToggleEpisode, onToggleSeason, open, openEpisodes, previewing, season }: Props = $props()
+
+  const name = $derived(seasonName(season.number))
+  const withFile = $derived(season.episodes.filter((episode) => files.has(episode.fileId)).length)
+  const missing = $derived(season.episodes.filter((episode) => episode.missing).length)
+  const next = $derived(
+    season.episodes.find((episode) => episode.airedAt !== undefined && timestampDate(episode.airedAt).getTime() > Date.now())?.airedAt
+  )
+  const summary = $derived(
+    season.episodes.length === 0
+      ? 'No episodes announced yet'
+      : [
+          `${withFile} of ${plural(season.episodes.length, 'episode')}`,
+          missing > 0 ? `${missing} missing` : '',
+          next === undefined ? '' : `next ${formatDate(next)}`,
+        ]
+          .filter((part) => part !== '')
+          .join(' · ')
+  )
+  const presentation = $derived(availability(season.availability))
+</script>
+
+<div class="season">
+  <div class="head">
+    <button aria-expanded={open} class="toggle" disabled={season.episodes.length === 0} onclick={onToggleSeason} type="button">
+      <span class="chev"><ChevronRight size="sm" /></span>
+      <span>
+        <b>{name}</b>
+        <small>{summary}</small>
+      </span>
+    </button>
+    <div class="actions">
+      {#if season.selected}
+        <Status label={presentation.label} tone={presentation.tone} />
+        <Button aria-label="Remove {name}" disabled={previewing} onclick={onRemove} size="sm" variant="ghost">Remove</Button>
+      {:else}
+        <span class="faint">Not wanted</span>
+      {/if}
+    </div>
+  </div>
+  {#if open}
+    <ul class="episodes">
+      {#each season.episodes as episode (episode.number)}
+        {@const key = `${season.number}/${episode.number}`}
+        <EpisodeRow
+          {episode}
+          file={files.get(episode.fileId)}
+          onToggle={() => onToggleEpisode(key)}
+          open={openEpisodes.has(key)}
+          season={season.number}
+        />
+      {/each}
+    </ul>
+  {/if}
+</div>
+
+<style>
+  .season {
+    border-top: 1px solid var(--line);
+  }
+
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--s-3);
+    padding-right: var(--s-5);
+  }
+
+  .toggle {
+    display: flex;
+    align-items: center;
+    gap: var(--s-3);
+    width: 100%;
+    min-height: 60px;
+    padding: var(--s-2) 0 var(--s-2) var(--s-5);
+    border-radius: 0;
+    text-align: left;
+  }
+
+  .toggle:disabled {
+    cursor: default;
+    opacity: 1;
+  }
+
+  .toggle:not(:disabled):hover b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  b {
+    display: block;
+    font: var(--t-subhead);
+    font-weight: 600;
+  }
+
+  small {
+    display: block;
+    margin-top: 2px;
+    color: var(--text-muted);
+    font: var(--t-footnote);
+  }
+
+  .chev {
+    display: inline-flex;
+    color: var(--text-faint);
+    transition: transform var(--dur-fast) var(--ease-out);
+  }
+
+  .toggle:disabled .chev {
+    visibility: hidden;
+  }
+
+  [aria-expanded='true'] .chev {
+    transform: rotate(90deg);
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+  }
+
+  .faint {
+    color: var(--text-faint);
+    font: var(--t-footnote);
+  }
+</style>

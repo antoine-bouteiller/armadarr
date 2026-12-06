@@ -1,0 +1,97 @@
+<script lang="ts" generics="Filter extends string">
+  import type { Snippet } from 'svelte'
+
+  import Button from '@/components/ui/actions/button/button.svelte'
+  import FilterPills from '@/components/ui/actions/filter-pills/filter-pills.svelte'
+  import Check from '@/components/ui/data-display/icons/check.svelte'
+  import Banner from '@/components/ui/feedback/banner/banner.svelte'
+  import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
+  import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
+
+  interface Props {
+    /** The grid of posters. */
+    children: Snippet
+    /** What an empty grid says. */
+    empty: { text: string; title: string }
+    /** Why the titles could not be listed. */
+    failure?: string
+    filter: Filter
+    /** Each filter with the number of titles it holds. `undefined` counts mean the list is not loaded. */
+    filters: readonly { count?: number; label: string; value: Filter }[]
+    loading: boolean
+    onretry: () => void
+    /** How many titles the filter shows. */
+    shown: number
+    title: string
+  }
+
+  let { children, empty, failure, filter = $bindable(), filters, loading, onretry, shown, title }: Props = $props()
+</script>
+
+<div class="page">
+  <header class="head">
+    <h1>{title}</h1>
+    {#if !loading && failure === undefined}<FilterPills aria-label="Show" options={filters} bind:value={filter} />{/if}
+  </header>
+
+  {#if failure !== undefined}
+    <div class="failure">
+      <Banner>
+        <p><b>{title} could not be listed.</b></p>
+        <p>{failure}</p>
+      </Banner>
+      <span class="retry"><Button onclick={onretry}>Try again</Button></span>
+    </div>
+  {:else if loading}
+    <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
+  {:else if shown === 0}
+    <EmptyState title={empty.title}>
+      {#snippet icon()}<Check />{/snippet}
+      {empty.text}
+    </EmptyState>
+  {:else}
+    <div class="grid">{@render children()}</div>
+  {/if}
+</div>
+
+<style>
+  .page {
+    display: grid;
+    gap: var(--s-5);
+  }
+
+  .head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-4);
+  }
+
+  h1 {
+    font: var(--t-title1);
+    letter-spacing: var(--t-title1-track);
+  }
+
+  .grid {
+    display: grid;
+    gap: var(--s-6) var(--s-4);
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  }
+
+  .failure,
+  .loading {
+    display: grid;
+    gap: var(--s-3);
+  }
+
+  .retry {
+    justify-self: start;
+  }
+
+  @media (max-width: 860px) {
+    h1 {
+      font: var(--t-title2);
+      letter-spacing: var(--t-title2-track);
+    }
+  }
+</style>

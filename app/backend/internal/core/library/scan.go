@@ -571,7 +571,7 @@ type scanAddition struct {
 }
 
 func (l *Library) prepareScanAddition(ctx context.Context, root RootFolder, tmdbID, tvdbID int32, match *MatchFolderRequest) (scanAddition, error) {
-	defaults, err := l.store.getAddDefaults(ctx)
+	_, defaults, err := l.store.getAddDefaults(ctx)
 	if err != nil {
 		return scanAddition{}, err
 	}

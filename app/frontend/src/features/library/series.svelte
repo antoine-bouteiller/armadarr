@@ -1,0 +1,295 @@
+<script lang="ts">
+  import { Code, ConnectError } from '@connectrpc/connect'
+  import type { Client } from '@connectrpc/connect'
+  import { SvelteSet } from 'svelte/reactivity'
+
+  import Button from '@/components/ui/actions/button/button.svelte'
+  import Trash from '@/components/ui/data-display/icons/trash.svelte'
+  import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
+  import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
+  import Panel from '@/components/ui/layout/panel/panel.svelte'
+  import { LibraryAvailability, LibraryMediaKind, SeriesStatus, SeriesType } from '@/gen/armadarr/v1/library_pb'
+  import type { LibraryMediaFile, LibraryService, PreviewRemoveSeasonResponse, Series } from '@/gen/armadarr/v1/library_pb'
+  import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
+  import type { ProfileService, QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
+
+  import { availability, seriesStatusLabel, seriesTypeOptions } from './availability'
+  import { connectMessage } from './connect-message'
+  import DeleteTitleDialog from './delete-title-dialog.svelte'
+  import { seasonName } from './format'
+  import { languageName } from './media-format'
+  import RemoveSeasonDialog from './remove-season-dialog.svelte'
+  import SeasonRow from './season-row.svelte'
+  import TitleFrame from './title-frame.svelte'
+  import TitleHeader from './title-header.svelte'
+  import TitleIssues from './title-issues.svelte'
+  import TitleSettings from './title-settings.svelte'
+
+  interface Props {
+    client: Client<typeof LibraryService>
+    id: number
+    /** Called once the series was deleted, to leave its page. */
+    ondeleted: () => void
+    profiles: Client<typeof ProfileService>
+  }
+
+  interface Removal {
+    /** Said when the list changed since the operator last saw it. */
+    notice?: string
+    preview: PreviewRemoveSeasonResponse
+    season: number
+  }
+
+  const { client, id, ondeleted, profiles }: Props = $props()
+
+  let series = $state.raw<Series>()
+  let gone = $state(false)
+  let failure = $state<string>()
+  let qualityProfiles = $state.raw<readonly QualityProfileSummary[]>([])
+  let profilesFailure = $state<string>()
+  let profile = $state('')
+  let seriesType = $state('')
+  let refreshing = $state(false)
+  let deleting = $state(false)
+  let previewing = $state<number>()
+  let removal = $state.raw<Removal>()
+  const openSeasons = new SvelteSet<number>()
+  const openEpisodes = new SvelteSet<string>()
+
+  let latest = 0
+  // An older read must not undo a newer one on screen.
+  const load = async () => {
+    latest += 1
+    const mine = latest
+    try {
+      const response = await client.getSeries({ id })
+      if (mine === latest) {
+        const { series: loaded } = response
+        series = loaded
+        gone = loaded === undefined
+        failure = undefined
+        profile = String(loaded?.qualityProfileId ?? '')
+        seriesType = String(loaded?.seriesType ?? SeriesType.UNSPECIFIED)
+      }
+    } catch (error) {
+      if (mine === latest) {
+        gone = ConnectError.from(error).code === Code.NotFound
+        failure = gone ? undefined : connectMessage(error)
+      }
+    }
+  }
+
+  const loadProfiles = async () => {
+    try {
+      const response = await profiles.listQualityProfiles({ mediaKind: ProfileMediaKind.SERIES })
+      qualityProfiles = response.profiles
+      profilesFailure = undefined
+    } catch (error) {
+      profilesFailure = connectMessage(error)
+    }
+  }
+
+  $effect(() => {
+    void load()
+    void loadProfiles()
+  })
+
+  const summary = $derived(series?.summary)
+  const title = $derived(summary?.title ?? '')
+  const path = $derived(`/series/${id}`)
+  // Specials sort after the numbered seasons.
+  const seasons = $derived(series?.seasons.toSorted((first, second) => (first.number || Infinity) - (second.number || Infinity)) ?? [])
+  const files = $derived(new Map<number, LibraryMediaFile>(series?.files.map((file) => [file.id, file])))
+
+  const toggle = <Key>(set: SvelteSet<Key>, key: Key) => {
+    if (!set.delete(key)) {
+      set.add(key)
+    }
+  }
+
+  const save = async () => {
+    if (series === undefined) {
+      return
+    }
+    try {
+      await client.updateSeries({ id, qualityProfileId: Number(profile), seriesType: Number(seriesType) })
+      showToast('Saved')
+    } catch (error) {
+      showToast(`Not saved: ${connectMessage(error)}`, 'error')
+    }
+    await load()
+  }
+
+  const refresh = async () => {
+    refreshing = true
+    try {
+      await client.refreshTitle({ id, mediaKind: LibraryMediaKind.SERIES })
+      showToast(`Refreshed ${title}`)
+    } catch (error) {
+      showToast(`Not refreshed: ${connectMessage(error)}`, 'error')
+    }
+    await load()
+    refreshing = false
+  }
+
+  const confirmDelete = async () => {
+    const confirmedPath = series?.path ?? ''
+    try {
+      await client.deleteTitle({ confirmedPath, id, mediaKind: LibraryMediaKind.SERIES })
+    } catch (error) {
+      const { code } = ConnectError.from(error)
+      if (code === Code.NotFound) {
+        deleting = false
+        await load()
+        return undefined
+      }
+      if (code === Code.FailedPrecondition) {
+        // The folder moved since the dialog opened. The dialog now names the new path.
+        await load()
+        return series?.path === confirmedPath ? connectMessage(error) : 'The folder changed. Check its path and confirm again.'
+      }
+      return connectMessage(error)
+    }
+    showToast(`Deleted ${title}`)
+    ondeleted()
+    return undefined
+  }
+
+  // The dialog opens only on a preview, so a season that cannot be previewed is not offered for removal.
+  const startRemoval = async (season: number) => {
+    previewing = season
+    try {
+      removal = { preview: await client.previewRemoveSeason({ seasonNumber: season, seriesId: id }), season }
+    } catch (error) {
+      showToast(`Cannot remove ${seasonName(season)}: ${connectMessage(error)}`, 'error')
+      const { code } = ConnectError.from(error)
+      if (code === Code.NotFound || code === Code.FailedPrecondition) {
+        await load()
+      }
+    }
+    previewing = undefined
+  }
+
+  const confirmRemoval = async () => {
+    if (removal === undefined) {
+      return
+    }
+    const { preview, season } = removal
+    try {
+      await client.removeSeason({ previewToken: preview.previewToken, seasonNumber: season, seriesId: id })
+      showToast(`Removed ${seasonName(season)} from ${title}`)
+      removal = undefined
+    } catch (error) {
+      if (ConnectError.from(error).code === Code.FailedPrecondition) {
+        // The files changed since the preview, or the season is no longer selected. A new preview tells which.
+        try {
+          removal = {
+            notice: 'The files changed since this list was made. Review the new list before you confirm.',
+            preview: await client.previewRemoveSeason({ seasonNumber: season, seriesId: id }),
+            season,
+          }
+          return
+        } catch (previewError) {
+          showToast(`Cannot remove ${seasonName(season)}: ${connectMessage(previewError)}`, 'error')
+        }
+      } else {
+        showToast(`${seasonName(season)} was not fully removed: ${connectMessage(error)}`, 'error')
+      }
+      removal = undefined
+    }
+    await load()
+  }
+
+  const status = $derived(availability(summary?.availability ?? LibraryAvailability.UNSPECIFIED))
+  const facts = $derived(
+    series === undefined
+      ? []
+      : [
+          summary?.year ? String(summary.year) : '',
+          seriesStatusLabel(summary?.status ?? SeriesStatus.UNSPECIFIED),
+          series.runtimeMinutes > 0 ? `${series.runtimeMinutes} min` : '',
+          series.originalLanguage === '' ? '' : `Original language: ${languageName(series.originalLanguage)}`,
+        ].filter((fact) => fact !== '')
+  )
+</script>
+
+<svelte:head><title>{title === '' ? 'Series' : title} · Armadarr</title></svelte:head>
+
+<TitleFrame back={{ href: '/series', label: 'Series' }} {failure} {gone} loading={series === undefined} onretry={load}>
+  {#if series !== undefined && summary !== undefined}
+    <TitleHeader {facts} overview={series.overview} posterPath={summary.posterPath} {status} {title}>
+      {#snippet actions()}
+        <Button disabled={refreshing} onclick={refresh} size="sm">Refresh metadata</Button>
+        <Button onclick={() => (deleting = true)} size="sm"><Trash size="sm" />Delete</Button>
+      {/snippet}
+    </TitleHeader>
+    <TitleIssues here={path} issues={series.issues} />
+    <div class="body">
+      <Panel title="Seasons">
+        <p class="hint">A wanted season keeps getting the episodes that air later.</p>
+        {#each seasons as season (season.number)}
+          <SeasonRow
+            {files}
+            onRemove={() => startRemoval(season.number)}
+            onToggleEpisode={(key) => toggle(openEpisodes, key)}
+            onToggleSeason={() => toggle(openSeasons, season.number)}
+            open={openSeasons.has(season.number)}
+            {openEpisodes}
+            previewing={previewing === season.number}
+            {season}
+          />
+        {/each}
+      </Panel>
+      <TitleSettings
+        folder={series.path}
+        onchange={save}
+        {profilesFailure}
+        providers={[
+          { href: `https://www.themoviedb.org/tv/${series.tmdbId}`, label: 'TMDB', value: series.tmdbId },
+          { label: 'TVDB', value: series.tvdbId },
+        ]}
+        bind:profile
+        profiles={qualityProfiles}
+      >
+        {#snippet extra()}
+          <SelectField label="Series type" options={seriesTypeOptions} bind:value={seriesType} />
+        {/snippet}
+      </TitleSettings>
+    </div>
+    {#if removal !== undefined}
+      <RemoveSeasonDialog
+        notice={removal.notice}
+        onclose={() => (removal = undefined)}
+        onconfirm={confirmRemoval}
+        paths={removal.preview.paths}
+        season={seasonName(removal.season)}
+        sharedVideo={removal.preview.sharedVideo}
+        {title}
+      />
+    {/if}
+    {#if deleting}
+      <DeleteTitleDialog onclose={() => (deleting = false)} onconfirm={confirmDelete} path={series.path} {title} />
+    {/if}
+  {/if}
+</TitleFrame>
+
+<style>
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+    gap: var(--s-5);
+    align-items: start;
+  }
+
+  .hint {
+    padding: var(--s-3) var(--s-5);
+    color: var(--text-muted);
+    font: var(--t-footnote);
+  }
+
+  @media (max-width: 1100px) {
+    .body {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+</style>

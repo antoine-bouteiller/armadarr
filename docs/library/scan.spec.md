@@ -1,10 +1,10 @@
 ---
 title: Library Scan and Reconciliation
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-02
 module:
-  - app/backend/internal/core/library/scan.go
+  - app/backend/internal/core/library
   - app/backend/internal/integrations/ffprobe
 related:
   - docs/library/library.spec.md
@@ -49,7 +49,7 @@ lock and follows the disk-safety intent of `docs/library/library.spec.md` `[PI-1
 
 ### [CT-1] Scan
 
-Kind: invariant · Anchor: null
+Kind: invariant · Anchor: `app/backend/internal/core/library/scan.go#scan`
 
 `app/backend/internal/core/library/scan.go` implements the registered job and the one-folder
 reconciliation used by `MatchFolder` (`[CT-5]`). Both use the catalog store. The job uses the
@@ -109,7 +109,7 @@ existing catalogued folder takes precedence over a new candidate.
 
 ### [CT-2] Media probe snapshot
 
-Kind: invariant · Anchor: null
+Kind: invariant · Anchor: `app/backend/internal/integrations/ffprobe/probe.go`, `app/backend/internal/core/library/scan_probe.go`
 
 `app/backend/internal/integrations/ffprobe/probe.go` runs the executable resolved at startup
 and parses its output. The library owns when to probe, whether the file still matches, and
@@ -161,7 +161,8 @@ not the full `ffprobe` response. For example:
 - Probe new or replaced files and retry present files still missing a snapshot on the next
   scan. Skip unchanged files with a snapshot. Run one probe at a time, with a 30 s timeout per
   file, at most 1 MiB of output and only the `file` protocol. Do not hold the library lock while probing. Store
-  the result only if the row and the file identity from `[KD-3]` still match.
+  the result only if the row and the file identity from `[KD-3]` still match. Open the file inside
+  the registered root and pass that open file to the probe rather than reopening its path.
 - A failed probe leaves `media_info` null and reports `probe_failed` for that path. A succeeding
   probe clears the issue. A readable video without a snapshot still counts as present.
 - `GetMovie` and `GetSeries` return the optional snapshot as typed fields on each file. The UI
@@ -173,7 +174,7 @@ not the full `ffprobe` response. For example:
 
 ### [CT-3] Subtitle files and unexpected files
 
-Kind: invariant · Anchor: null
+Kind: invariant · Anchor: `app/backend/internal/core/library/scan_fs.go#parseSidecar`, `app/backend/internal/core/library/scan_store.go#reconcileScanSidecars`
 
 ```text
 Movie (2020) {tmdb-1}.mkv
@@ -188,7 +189,8 @@ poster.jpg                            → unexpected_file
   followed by a dot, starts its name. The tokens between that prefix and the extension hold
   exactly one language and any of the flags `forced`, `sdh`, `hi`, `cc` and `default`, in any
   order. The language is an ISO 639-1 code, an ISO 639-2 code, or either with a region such as
-  `pt-BR`, mapped to `language`. `sdh`, `hi` and `cc` mean hearing impaired.
+  `pt-BR`, mapped to `language`. `sdh`, `hi` and `cc` mean hearing impaired. With no other
+  language token, `hi` means Hindi. `default` is accepted in names but is not stored.
 - The scan inserts a row of origin `external` for a new subtitle file, updates `size_bytes` and
   `modified_at` of a row whose stat changed, and deletes the row of a file confirmed absent,
   whatever its origin. Replacing a video's row (`[KD-3]`) drops its subtitle rows, and the same
@@ -204,7 +206,7 @@ poster.jpg                            → unexpected_file
 
 ### [CT-4] Scanned file columns
 
-Kind: schema · Anchor: null
+Kind: schema · Anchor: `app/backend/internal/core/library/scan_store.go#reconcileScanFiles`
 
 | Column                                                                | Value on scan                                                                                                                                      |
 | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -214,11 +216,12 @@ Kind: schema · Anchor: null
 
 ### [CT-5] Match an existing folder
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/library/scan.go#MatchFolder`
 
 `MatchFolder` takes a folder directly inside a registered root. Under the library lock, it
 rechecks the folder, then adds the title at that path or updates the path of a catalogued title
-whose old folder is confirmed absent (`[KD-5]`). It does not move or rename anything on disk.
+whose old folder is confirmed absent (`[KD-5]`). A manual match uses the selected TMDB title's
+TVDB link, not an unverified folder token. It does not move or rename anything on disk.
 It reconciles the folder's files as a scan does, then requests a `library.scan` run.
 
 ## Acceptance
@@ -298,3 +301,5 @@ Scan criteria use a successful probe stub unless they exercise a probe failure.
 - `[C-6]` A library where Radarr or Sonarr wrote metadata files, such as `.nfo` and images,
   reports each of them as `unexpected_file` on the first scan. Deleting or dismissing them clears
   the list.
+- `[C-7]` The scan compares saved modification times at PostgreSQL's microsecond resolution.
+  It uses full filesystem precision when rechecking a probe's file or a season removal preview.
