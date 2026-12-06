@@ -85,6 +85,7 @@ message MovieSummary {
   int32 year = 3;
   string poster_path = 4;
   bool missing = 5;
+  bool has_file = 6;
 }
 
 message SeriesSummary {

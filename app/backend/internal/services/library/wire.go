@@ -37,6 +37,7 @@ func decodeKind(kind pb.LibraryMediaKind) core.MediaKind {
 func encodeMovieSummary(movie core.Movie) *pb.MovieSummary {
 	return &pb.MovieSummary{
 		Id: movie.ID, Title: movie.Title.Title, Year: valueOrZero(movie.Year), PosterPath: valueOrZero(movie.PosterPath), Missing: movie.Missing,
+		HasFile: movie.HasFile,
 	}
 }
 

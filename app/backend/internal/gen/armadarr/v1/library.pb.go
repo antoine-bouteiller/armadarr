@@ -289,6 +289,7 @@ type MovieSummary struct {
 	Year          int32                  `protobuf:"varint,3,opt,name=year,proto3" json:"year,omitempty"`
 	PosterPath    string                 `protobuf:"bytes,4,opt,name=poster_path,json=posterPath,proto3" json:"poster_path,omitempty"`
 	Missing       bool                   `protobuf:"varint,5,opt,name=missing,proto3" json:"missing,omitempty"`
+	HasFile       bool                   `protobuf:"varint,6,opt,name=has_file,json=hasFile,proto3" json:"has_file,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -354,6 +355,13 @@ func (x *MovieSummary) GetPosterPath() string {
 func (x *MovieSummary) GetMissing() bool {
 	if x != nil {
 		return x.Missing
+	}
+	return false
+}
+
+func (x *MovieSummary) GetHasFile() bool {
+	if x != nil {
+		return x.HasFile
 	}
 	return false
 }
@@ -3154,14 +3162,15 @@ var File_armadarr_v1_library_proto protoreflect.FileDescriptor
 
 const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\n" +
-	"\x19armadarr/v1/library.proto\x12\varmadarr.v1\x1a\x18armadarr/v1/issues.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x83\x01\n" +
+	"\x19armadarr/v1/library.proto\x12\varmadarr.v1\x1a\x18armadarr/v1/issues.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9e\x01\n" +
 	"\fMovieSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
 	"\x04year\x18\x03 \x01(\x05R\x04year\x12\x1f\n" +
 	"\vposter_path\x18\x04 \x01(\tR\n" +
 	"posterPath\x12\x18\n" +
-	"\amissing\x18\x05 \x01(\bR\amissing\"\xe3\x01\n" +
+	"\amissing\x18\x05 \x01(\bR\amissing\x12\x19\n" +
+	"\bhas_file\x18\x06 \x01(\bR\ahasFile\"\xe3\x01\n" +
 	"\rSeriesSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +

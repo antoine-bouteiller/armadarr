@@ -12,7 +12,9 @@
 
   const { Story } = defineMeta({ component: MovieGrid, parameters: { layout: 'fullscreen' }, title: 'Features/Library/Browse' })
 
-  const movie = (id: number, title: string, year: number, missing: boolean) => ({ summary: { id, missing, posterPath: '', title, year } })
+  const movie = (id: number, title: string, year: number, missing: boolean) => ({
+    summary: { hasFile: !missing, id, missing, posterPath: '', title, year },
+  })
   const series = (id: number, title: string, year: number, status: SeriesStatus, availability: LibraryAvailability) => ({
     summary: { availability, id, posterPath: '', status, title, year },
   })
