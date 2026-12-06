@@ -52,7 +52,7 @@
           oxfmt = {
             enable = true;
             name = "oxfmt";
-            entry = "app/frontend/node_modules/.bin/oxfmt -c app/frontend/node_modules/@antoine-bouteiller/devkit/dist/fmt.json";
+            entry = "app/frontend/node_modules/vite-plus/node_modules/.bin/oxfmt -c app/frontend/node_modules/@antoine-bouteiller/devkit/dist/fmt.json";
             files = "\\.(md|ya?ml|json5?)$";
             excludes = ["^app/frontend/" "^vendor/"];
             # The built-in oxfmt hook limits itself to JavaScript and TypeScript.

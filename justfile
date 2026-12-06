@@ -1,7 +1,7 @@
 # Run `just` with no recipe to list them. Every recipe runs from the repository root.
 
 frontend := "pnpm --dir app/frontend"
-oxfmt := "app/frontend/node_modules/.bin/oxfmt -c app/frontend/node_modules/@antoine-bouteiller/devkit/dist/fmt.json"
+oxfmt := "app/frontend/node_modules/vite-plus/node_modules/.bin/oxfmt -c app/frontend/node_modules/@antoine-bouteiller/devkit/dist/fmt.json"
 # Files outside app/frontend, which `vp` does not format.
 root_fmt := "'**/*.{md,yml,yaml,json5}' '!app/frontend/**' '!vendor/**'"
 

@@ -3,4 +3,12 @@
   extends: ['github>antoine-bouteiller/renovate'],
   automergeStrategy: 'squash',
   postUpdateOptions: ['gomodTidy'],
+  packageRules: [
+    {
+      // The Nix build uses nixpkgs' pnpm, and other pnpm versions write a lockfile it rejects.
+      matchDepTypes: ['packageManager'],
+      matchPackageNames: ['pnpm'],
+      enabled: false,
+    },
+  ],
 }
