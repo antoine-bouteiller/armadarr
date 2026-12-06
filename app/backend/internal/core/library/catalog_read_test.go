@@ -151,3 +151,21 @@ func TestSeriesReadsFollowSelectionAndNewlyAiredEpisodes(t *testing.T) {
 		t.Fatalf("series summaries = %+v, %v", rows, err)
 	}
 }
+
+func TestEndedSeriesWithoutAiredSelectedEpisodesIsAvailable(t *testing.T) {
+	pool := newPool(t)
+	profile := insertProfile(t, pool, "series", "Series")
+	continuing := insertSeries(t, pool, profile, 1, "/series/continuing")
+	ended := insertSeries(t, pool, profile, 2, "/series/ended")
+	exec(t, pool, `UPDATE series SET status = 'ended' WHERE id = $1`, ended)
+	catalog := New(NewStore(pool), Dependencies{Now: func() time.Time { return refreshClock }})
+	rows, err := catalog.ListSeries(t.Context())
+	if err != nil || len(rows) != 2 {
+		t.Fatalf("series summaries = %+v, %v", rows, err)
+	}
+	for _, row := range rows {
+		if want := map[int32]Availability{continuing: Upcoming, ended: Available}[row.ID]; row.Availability != want {
+			t.Fatalf("series %d availability = %q, want %q", row.ID, row.Availability, want)
+		}
+	}
+}

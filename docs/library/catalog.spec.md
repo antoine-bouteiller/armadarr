@@ -268,8 +268,8 @@ Kind: invariant · Anchor: `app/backend/internal/core/library/catalog_read.go`, 
   `aired_at <= now` and it has no file. An undated episode is never Missing.
 - A season's availability, and a series' over its selected seasons, counts their aired episodes:
   Available when every one has a file, Partial when some do, Missing when none does, and Upcoming
-  when none has aired. An Available season stays selected, so episodes that air later are wanted
-  too.
+  when none has aired. A series whose status is ended is Available instead of Upcoming. An
+  Available season stays selected, so episodes that air later are wanted too.
 
 ### [CT-6] Season removal
 

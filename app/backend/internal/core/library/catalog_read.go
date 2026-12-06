@@ -131,6 +131,10 @@ func readSeries(ctx context.Context, queries *sqlc.Queries, now time.Time, id *i
 	series := make([]Series, 0, len(rows))
 	for _, row := range rows {
 		stored := row.Series
+		availability := episodeCoverage(row.Aired, row.WithFile)
+		if availability == Upcoming && SeriesStatus(stored.Status) == SeriesEnded {
+			availability = Available
+		}
 		series = append(series, Series{
 			Title: Title{
 				ID: stored.ID, TMDBID: stored.TmdbID, IMDbID: stored.ImdbID, Title: stored.Title, Year: stored.Year, Overview: stored.Overview,
@@ -138,7 +142,7 @@ func readSeries(ctx context.Context, queries *sqlc.Queries, now time.Time, id *i
 				QualityProfileID: stored.QualityProfileID, AddedAt: stored.AddedAt.Time, RefreshedAt: nullableTime(stored.RefreshedAt.Time, stored.RefreshedAt.Valid),
 			},
 			TVDBID: stored.TvdbID, Status: SeriesStatus(stored.Status), SeriesType: SeriesType(stored.SeriesType), SeasonFolder: stored.SeasonFolder,
-			Availability: episodeCoverage(row.Aired, row.WithFile),
+			Availability: availability,
 		})
 	}
 	return series, nil
