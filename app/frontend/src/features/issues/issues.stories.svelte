@@ -18,7 +18,7 @@
     RootFolderSchema,
     TitleSearchResultSchema,
   } from '@/gen/armadarr/v1/library_pb'
-  import type { MatchFolderRequest, SearchTitlesRequest } from '@/gen/armadarr/v1/library_pb'
+  import type { DeleteIssueFileRequest, MatchFolderRequest, SearchTitlesRequest } from '@/gen/armadarr/v1/library_pb'
   import { ProfileMediaKind, ProfileService } from '@/gen/armadarr/v1/profiles_pb'
 
   import IssueDisplay from './issue-display.svelte'
@@ -254,6 +254,54 @@
       searchTitles,
     }
   }
+
+  const poster = issueFixture({
+    id: 30,
+    message: 'File is not accounted for by the library',
+    minutes: 20,
+    reason: 'unexpected_file',
+    scope: '2/titles',
+    source: 'library.scan',
+    subject: '/mnt/media/movies/Past Lives (2023) {tmdb-666277}/poster.jpg',
+  })
+  const secondCopy = issueFixture({
+    id: 31,
+    message: 'A named episode already has a video',
+    minutes: 25,
+    reason: 'ambiguous',
+    scope: '5/titles',
+    source: 'library.scan',
+    subject: '/mnt/media/series/Severance (2022) {tmdb-95396}/Season 02/Severance (2022) - S02E09 - Episode 9.mkv',
+  })
+  const twoVideos = issueFixture({
+    id: 32,
+    message: 'More than one video in the movie folder',
+    minutes: 35,
+    reason: 'ambiguous',
+    scope: '2/titles',
+    source: 'library.scan',
+    subject: '/mnt/media/movies/Two Files (2001) {tmdb-11}',
+  })
+
+  /** The Issues stub with the library service Delete file calls, which clears the issue as the server does. */
+  const stubDeleting = (issues: readonly Issue[]) => {
+    const deleteIssueFile = fn(async ({ issueId }: DeleteIssueFileRequest) => {
+      base.remove(issueId)
+      return {}
+    })
+    const base = stubIssues({ issues }, ({ service }) => service(LibraryService, { deleteIssueFile }))
+    return {
+      ...base,
+      deleteIssueFile,
+      files: createClient(LibraryService, base.transport),
+      reset() {
+        base.reset()
+        deleteIssueFile.mockClear()
+      },
+    }
+  }
+  const strayDelete = stubDeleting([poster, secondCopy, twoVideos])
+  const refusedDelete = stubDeleting([poster])
 
   const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 100))
 
@@ -717,6 +765,58 @@
   }}
 >
   <Issues client={takenMatch.client} matching={takenMatch.matching} />
+</Story>
+
+<Story
+  name="Deleting a file"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  beforeEach={() => strayDelete.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText(poster.message)
+    await expect(rowOf(canvas, secondCopy.message).getByRole('button', { name: 'Delete file' })).toBeVisible()
+    // The folder holding several videos is not one file.
+    await expect(rowOf(canvas, twoVideos.message).queryByRole('button', { name: 'Delete file' })).toBeNull()
+    await userEvent.click(rowOf(canvas, poster.message).getByRole('button', { name: 'Delete file' }))
+
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Delete file?' }))
+    await waitFor(() => expect(dialog.getByText(poster.subject)).toBeVisible())
+    await expect(strayDelete.deleteIssueFile).not.toHaveBeenCalled()
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete file' }))
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+    await expect(strayDelete.deleteIssueFile).toHaveBeenCalledTimes(1)
+    await expect(strayDelete.deleteIssueFile.mock.calls[0]?.[0]?.issueId).toBe(poster.id)
+    await expect(canvas.queryByText(poster.message)).toBeNull()
+    await expect(strayDelete.listIssues).toHaveBeenCalledTimes(2)
+  }}
+>
+  <Issues client={strayDelete.client} files={strayDelete.files} />
+</Story>
+
+<Story
+  name="Deleting a file refused"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  beforeEach={() => refusedDelete.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    refusedDelete.deleteIssueFile.mockRejectedValueOnce(new ConnectError('the file is catalogued', Code.FailedPrecondition))
+    await userEvent.click(
+      rowOf(canvas, await canvas.findByText(poster.message).then(() => poster.message)).getByRole('button', { name: 'Delete file' })
+    )
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Delete file?' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete file' }))
+    const alert = await dialog.findByRole('alert')
+    await expect(alert).toHaveTextContent('the file is catalogued')
+    await expect(alert).not.toHaveTextContent('failed_precondition')
+    await expect(dialog.getByRole('button', { name: 'Delete file' })).toBeEnabled()
+    await expect(refusedDelete.listIssues).toHaveBeenCalledTimes(1)
+  }}
+>
+  <Issues client={refusedDelete.client} files={refusedDelete.files} />
 </Story>
 
 <Story

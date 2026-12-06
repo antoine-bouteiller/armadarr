@@ -7,6 +7,7 @@
 
 <Issues
   client={issueClient}
+  files={libraryClient}
   matching={{ library: libraryClient, profiles: profileClient, settings: librarySettingsClient }}
   target={page.url.hash.slice(1)}
 />

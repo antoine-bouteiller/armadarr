@@ -13,12 +13,16 @@
   import type { ProfileService } from '@/gen/armadarr/v1/profiles_pb'
 
   import { connectMessage } from './connect-message'
+  import { isDeletableFile } from './delete-file'
+  import DeleteFileDialog from './delete-file-dialog.svelte'
   import IssueDisplay from './issue-display.svelte'
   import { isMatchable } from './match-folder'
   import MatchFolderDialog from './match-folder-dialog.svelte'
 
   interface Props {
     client: Client<typeof IssueService>
+    /** What Delete file calls. Without it, no issue offers Delete file. */
+    files?: Client<typeof LibraryService>
     /** What Match folder reads and writes. Without it, an unmatched folder offers no Match folder. */
     matching?: {
       library: Client<typeof LibraryService>
@@ -29,7 +33,7 @@
     target?: string
   }
 
-  const { client, matching, target }: Props = $props()
+  const { client, files, matching, target }: Props = $props()
 
   let listed = $state.raw<readonly Issue[]>()
   let listFailure = $state<string>()
@@ -37,6 +41,7 @@
   let busy = $state(false)
   let rowFailure = $state.raw<{ id: number; message: string }>()
   let matched = $state.raw<Issue>()
+  let deleting = $state.raw<Issue>()
 
   let latest = 0
   // An older retry must not undo a later dismissal on screen.
@@ -94,6 +99,19 @@
   const dismiss = (issue: Issue) => change(issue, () => client.dismissIssue({ id: issue.id }))
   const restore = (issue: Issue) => change(issue, () => client.restoreIssue({ id: issue.id }))
 
+  const deleteFile = async (library: Client<typeof LibraryService>, issue: Issue) => {
+    try {
+      await library.deleteIssueFile({ issueId: issue.id })
+    } catch (error) {
+      if (ConnectError.from(error).code !== Code.NotFound) {
+        return connectMessage(error)
+      }
+    }
+    deleting = undefined
+    await load()
+    return undefined
+  }
+
   const scrollTo = (row: HTMLElement, marked: boolean) => {
     if (marked) {
       row.scrollIntoView({ block: 'center' })
@@ -137,6 +155,9 @@
               {#if matching !== undefined && isMatchable(issue)}
                 <Button disabled={busy} onclick={() => (matched = issue)} size="sm">Match folder</Button>
               {/if}
+              {#if files !== undefined && isDeletableFile(issue)}
+                <Button disabled={busy} onclick={() => (deleting = issue)} size="sm">Delete file</Button>
+              {/if}
               {#if issue.dismissedAt === undefined}
                 <Button disabled={busy} onclick={() => dismiss(issue)} size="sm">Dismiss</Button>
               {:else}
@@ -159,6 +180,11 @@
     profiles={matching.profiles}
     settings={matching.settings}
   />
+{/if}
+
+{#if files !== undefined && deleting !== undefined}
+  {@const issue = deleting}
+  <DeleteFileDialog onclose={() => (deleting = undefined)} onconfirm={() => deleteFile(files, issue)} path={issue.subject} />
 {/if}
 
 <style>

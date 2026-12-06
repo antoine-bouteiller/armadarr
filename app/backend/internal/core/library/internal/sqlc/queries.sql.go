@@ -392,6 +392,18 @@ func (q *Queries) InsertSeries(ctx context.Context, arg InsertSeriesParams) (int
 	return id, err
 }
 
+const libraryFileCatalogued = `-- name: LibraryFileCatalogued :one
+SELECT (EXISTS (SELECT 1 FROM media_files f WHERE f.path = $1::text)
+    OR EXISTS (SELECT 1 FROM subtitle_files s WHERE s.path = $1::text))::boolean AS catalogued
+`
+
+func (q *Queries) LibraryFileCatalogued(ctx context.Context, path string) (bool, error) {
+	row := q.db.QueryRow(ctx, libraryFileCatalogued, path)
+	var catalogued bool
+	err := row.Scan(&catalogued)
+	return catalogued, err
+}
+
 const listCatalogEpisodes = `-- name: ListCatalogEpisodes :many
 SELECT id, series_id, season_number, episode_number, absolute_number, scene_season_number, scene_episode_number, scene_absolute_number, tvdb_id, title, overview, aired_at, runtime_minutes, media_file_id FROM episodes WHERE series_id = $1 ORDER BY season_number, episode_number
 `

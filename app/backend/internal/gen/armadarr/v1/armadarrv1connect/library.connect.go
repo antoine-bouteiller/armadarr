@@ -55,6 +55,9 @@ const (
 	// LibraryServiceRefreshTitleProcedure is the procedure name of the LibraryService's RefreshTitle
 	// RPC.
 	LibraryServiceRefreshTitleProcedure = "/armadarr.v1.LibraryService/RefreshTitle"
+	// LibraryServiceDeleteIssueFileProcedure is the procedure name of the LibraryService's
+	// DeleteIssueFile RPC.
+	LibraryServiceDeleteIssueFileProcedure = "/armadarr.v1.LibraryService/DeleteIssueFile"
 	// LibrarySettingsServiceListRootFoldersProcedure is the procedure name of the
 	// LibrarySettingsService's ListRootFolders RPC.
 	LibrarySettingsServiceListRootFoldersProcedure = "/armadarr.v1.LibrarySettingsService/ListRootFolders"
@@ -163,6 +166,13 @@ var (
 			Procedure:  LibraryServiceRefreshTitleProcedure,
 		}
 	})
+	libraryServiceDeleteIssueFileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_armadarr_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("DeleteIssueFile"),
+			Procedure:  LibraryServiceDeleteIssueFileProcedure,
+		}
+	})
 )
 
 // LibraryServiceClient is a client for the armadarr.v1.LibraryService service.
@@ -179,6 +189,7 @@ type LibraryServiceClient interface {
 	RemoveSeason(context.Context, *v1.RemoveSeasonRequest) (*v1.RemoveSeasonResponse, error)
 	DeleteTitle(context.Context, *v1.DeleteTitleRequest) (*v1.DeleteTitleResponse, error)
 	RefreshTitle(context.Context, *v1.RefreshTitleRequest) (*v1.RefreshTitleResponse, error)
+	DeleteIssueFile(context.Context, *v1.DeleteIssueFileRequest) (*v1.DeleteIssueFileResponse, error)
 }
 
 // NewLibraryServiceClient constructs a client for the armadarr.v1.LibraryService service. Multiple
@@ -201,6 +212,7 @@ type LibraryServiceHandler interface {
 	RemoveSeason(context.Context, *v1.RemoveSeasonRequest) (*v1.RemoveSeasonResponse, error)
 	DeleteTitle(context.Context, *v1.DeleteTitleRequest) (*v1.DeleteTitleResponse, error)
 	RefreshTitle(context.Context, *v1.RefreshTitleRequest) (*v1.RefreshTitleResponse, error)
+	DeleteIssueFile(context.Context, *v1.DeleteIssueFileRequest) (*v1.DeleteIssueFileResponse, error)
 }
 
 // RegisterLibraryServiceHandler registers svc as the armadarr.v1.LibraryService implementation on
@@ -220,6 +232,7 @@ func RegisterLibraryServiceHandler(server *connect.Server, svc LibraryServiceHan
 		connect.Method{Spec: libraryServiceRemoveSeasonSpec(), Handler: adapter.removeSeason},
 		connect.Method{Spec: libraryServiceDeleteTitleSpec(), Handler: adapter.deleteTitle},
 		connect.Method{Spec: libraryServiceRefreshTitleSpec(), Handler: adapter.refreshTitle},
+		connect.Method{Spec: libraryServiceDeleteIssueFileSpec(), Handler: adapter.deleteIssueFile},
 	)
 }
 
@@ -272,6 +285,10 @@ func (UnimplementedLibraryServiceHandler) DeleteTitle(context.Context, *v1.Delet
 
 func (UnimplementedLibraryServiceHandler) RefreshTitle(context.Context, *v1.RefreshTitleRequest) (*v1.RefreshTitleResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.LibraryService.RefreshTitle is not implemented")
+}
+
+func (UnimplementedLibraryServiceHandler) DeleteIssueFile(context.Context, *v1.DeleteIssueFileRequest) (*v1.DeleteIssueFileResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.LibraryService.DeleteIssueFile is not implemented")
 }
 
 type libraryServiceClient struct {
@@ -369,6 +386,14 @@ func (c *libraryServiceClient) DeleteTitle(ctx context.Context, req *v1.DeleteTi
 func (c *libraryServiceClient) RefreshTitle(ctx context.Context, req *v1.RefreshTitleRequest) (*v1.RefreshTitleResponse, error) {
 	var res v1.RefreshTitleResponse
 	if err := c.client.CallUnary(ctx, libraryServiceRefreshTitleSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) DeleteIssueFile(ctx context.Context, req *v1.DeleteIssueFileRequest) (*v1.DeleteIssueFileResponse, error) {
+	var res v1.DeleteIssueFileResponse
+	if err := c.client.CallUnary(ctx, libraryServiceDeleteIssueFileSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -514,6 +539,18 @@ func (h libraryServiceHandler) refreshTitle(ctx context.Context, _ connect.Spec,
 		return err
 	}
 	res, err := h.svc.RefreshTitle(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) deleteIssueFile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.DeleteIssueFileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.DeleteIssueFile(ctx, &req)
 	if err != nil {
 		return err
 	}

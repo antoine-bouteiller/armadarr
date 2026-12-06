@@ -15,6 +15,7 @@ module:
   - app/frontend/src/features/issues
   - app/frontend/src/routes/movies
   - app/frontend/src/routes/series
+  - app/frontend/src/routes/issues
   - app/frontend/src/routes/settings
   - flake.nix
   - docs/mockups/index.html
@@ -46,6 +47,7 @@ the same lock so their observations do not undo an administrative change.
 | `[KD-5]` Root folder removal | Deleting a root folder removes its titles from the catalog and leaves the disk untouched.                                                                                                                                                                                                                                                                                                                                                                                                                                                                | The folder is no longer scanned, so its titles do not return. Unregistering a mount must not delete media.                                                                                                            |
 | `[KD-6]` Posters             | The browser loads posters from `image.tmdb.org` with the stored `poster_path`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Proxying images would cost server memory (`docs/project_foundation.spec.md` `[CT-10]`) for no gain on the tailnet.                                                                                                    |
 | `[KD-7]` Season selection    | A movie is wanted as a whole until deleted. A series is wanted by season (`[CT-5]`). The admin can remove a selected season without deleting the series. Removal deselects the season and deletes its files, including files shared with retained episodes (`[CT-6]`). A later request can select it again (`docs/requests.spec.md` `[KD-4]`).                                                                                                                                                                                                           | One add flow records who asked for every season. Following a show does not require requesting each new season or taking on its whole back catalogue.                                                                  |
+| `[KD-8]` Stray file removal  | From Issues, the operator deletes the file of a `library.scan` issue with reason `unexpected_file`, or `ambiguous` on an episode video. `DeleteIssueFile` takes the issue id and, under the library lock, deletes only its subject: a regular file in the scan inventory of the scope's root that no `media_files` or `subtitle_files` row holds. It then drops the issue and requests a scan.                                                                                                                                                           | The issue id binds the request to a path the scan reported, so the client cannot name another path. A file catalogued since the scan reported it stays.                                                               |
 
 ## Outcome
 
@@ -61,6 +63,9 @@ the same lock so their observations do not undo an administrative change.
 - `[SO-3.1]` Title pages show availability and let the operator remove individual seasons.
   Removal acts on the confirmed file list and reports partial deletion. — demonstrated by
   `[VC-3.1]`, `[VC-4]`, `[VC-5]`, `[VC-6]`
+- `[SO-4]` The operator deletes, from Issues, a file the scan reports as unexpected or as a
+  second video for an episode. Catalogued files and paths outside the root stay. — demonstrated
+  by `[VC-8]`
 
 ## Contracts
 
@@ -134,6 +139,7 @@ service LibraryService {
   rpc RemoveSeason(RemoveSeasonRequest) returns (RemoveSeasonResponse); // series id, season number and preview token ([CT-6])
   rpc DeleteTitle(DeleteTitleRequest) returns (DeleteTitleResponse);    // id and the confirmed path (`[KD-4]`)
   rpc RefreshTitle(RefreshTitleRequest) returns (RefreshTitleResponse); // one title, bypasses the scheduled policy
+  rpc DeleteIssueFile(DeleteIssueFileRequest) returns (DeleteIssueFileResponse); // issue id ([KD-8])
 }
 
 service LibrarySettingsService {
@@ -150,6 +156,7 @@ service LibrarySettingsService {
 | `MatchFolder`                 | `NotFound` for an unknown root folder, folder, TMDB id or profile. `AlreadyExists` when the folder is a title's path, or the TMDB id belongs to a title whose folder exists. `FailedPrecondition` for a series TMDB links to no TVDB id, or whose TVDB id another series holds. `Unavailable` when TMDB or TVDB fails. |
 | `DeleteTitle`                 | `NotFound` for an unknown id. `FailedPrecondition` when the path differs. `Internal` when the folder cannot be removed; the row then stays.                                                                                                                                                                            |
 | `RefreshTitle`                | `NotFound` for an unknown id. `Unavailable` if a provider fails or no longer knows the title. `FailedPrecondition` with the affected episode number and TVDB ids for an episode number conflict. Neither failure changes the title.                                                                                    |
+| `DeleteIssueFile`             | `NotFound` for an unknown issue or root. `FailedPrecondition` for another source or reason, or a subject that is not a regular, uncatalogued file in the root's scan inventory. `Internal` when the root looks unavailable or the file cannot be removed; the issue then stays. An absent file counts as removed.      |
 | `AddRootFolder`               | `InvalidArgument` for a path that is not absolute, not a writable directory, or inside or around another root folder. `AlreadyExists` for a duplicate.                                                                                                                                                                 |
 | `UpdateMovie`, `UpdateSeries` | `InvalidArgument` for a quality profile of the other media kind (`docs/database_schema.spec.md` `[PI-3]`).                                                                                                                                                                                                             |
 
@@ -197,15 +204,16 @@ func (l *Library) Add(ctx context.Context, req AddRequest) (id int32, err error)
 
 Kind: boundary · Anchor: `app/frontend/src/features/library`, `app/frontend/src/features/library-settings`, `app/frontend/src/features/issues/match-folder-dialog.svelte`
 
-| Route                     | Shows                                                                                                                                                                                                                                                                                            |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `/movies`                 | Poster grid with All and Missing counts. Missing: available under `minimum_availability` and has no file. A poster's badge shows Available with a file, Missing, or Upcoming otherwise.                                                                                                          |
-| `/series`                 | Same grid with All, Available, Partial and Missing counts (`[CT-5]`). A poster's caption shows the year and whether the series ended. Its badge shows availability.                                                                                                                              |
-| `/movies/[id]`            | Metadata, file path, size and quality, container and tracks, subtitle files, quality profile, minimum availability, Refresh metadata, Delete.                                                                                                                                                    |
-| `/series/[id]`            | Metadata, seasons with their episodes and files, container and tracks, subtitle files, each selected season with its availability, quality profile, series type, Remove on each selected season (`[CT-6]`), Refresh metadata, Delete.                                                            |
-| `/issues`                 | A `library.scan` issue with reason `unmatched_folder` offers Match folder. The dialog shows the folder path, preselects the first TMDB result, and lets the operator search for another. It prefills the quality profile from `[CT-2]` and sends `MatchFolder` on confirmation.                  |
-| Delete title confirmation | Names the folder path and states that the folder and every file in it are deleted.                                                                                                                                                                                                               |
-| `/settings/library`       | A new settings area: root folders with their kind and title count, Add root folder, Delete with the title count, the add defaults, Scan now and the scan status through `TaskService` (`docs/tasks.spec.md` `[CT-4.1]`), and the unmatched folder and library issue counts linking to `/issues`. |
+| Route                     | Shows                                                                                                                                                                                                                                                                                                                                           |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/movies`                 | Poster grid with All and Missing counts. Missing: available under `minimum_availability` and has no file. A poster's badge shows Available with a file, Missing, or Upcoming otherwise.                                                                                                                                                         |
+| `/series`                 | Same grid with All, Available, Partial and Missing counts (`[CT-5]`). A poster's caption shows the year and whether the series ended. Its badge shows availability.                                                                                                                                                                             |
+| `/movies/[id]`            | Metadata, file path, size and quality, container and tracks, subtitle files, quality profile, minimum availability, Refresh metadata, Delete.                                                                                                                                                                                                   |
+| `/series/[id]`            | Metadata, seasons with their episodes and files, container and tracks, subtitle files, each selected season with its availability, quality profile, series type, Remove on each selected season (`[CT-6]`), Refresh metadata, Delete.                                                                                                           |
+| `/issues`                 | A `library.scan` issue with reason `unmatched_folder` offers Match folder. The dialog shows the folder path, preselects the first TMDB result, and lets the operator search for another. It prefills the quality profile from `[CT-2]` and sends `MatchFolder` on confirmation. A `library.scan` issue that `[KD-8]` covers offers Delete file. |
+| Delete title confirmation | Names the folder path and states that the folder and every file in it are deleted.                                                                                                                                                                                                                                                              |
+| Delete file confirmation  | Names the file path and states that the file is deleted from disk.                                                                                                                                                                                                                                                                              |
+| `/settings/library`       | A new settings area: root folders with their kind and title count, Add root folder, Delete with the title count, the add defaults, Scan now and the scan status through `TaskService` (`docs/tasks.spec.md` `[CT-4.1]`), and the unmatched folder and library issue counts linking to `/issues`.                                                |
 
 The Match folder dialog reads the root id from the issue's `<id>/titles` scope and the path from
 its subject. Its initial search strips id tokens from the folder name, then separates a trailing
@@ -428,6 +436,14 @@ bindings from `library.proto` with `just generate` and the repository queries wi
 - `[VC-7]` A registered root with a catalogued title becomes empty. `DeleteTitle` with the stored
   path fails and leaves the title and its file row. `Add` for another title leaves the root empty
   and adds no row. — demonstrates `[SO-1.1]`
+- `[VC-8]` Given a scanned movie root with `poster.jpg` in a title folder, `notes.txt` at the root
+  and a title folder holding two videos, `DeleteIssueFile` on the first two issues removes both
+  files and their issues and keeps an unrelated dismissal. On the folder's `ambiguous` issue, on
+  an `unexpected_file` issue naming the catalogued video or a file outside the root, and on an
+  issue of another source, it returns `FailedPrecondition` and nothing is deleted. Given a series
+  file reported `ambiguous`, it removes that file and the other keeps its episode. On Issues,
+  Delete file is offered on both file issues but not on the folder, and sends the issue id only
+  after a confirmation naming the path. — demonstrates `[SO-4]`
 
 ## Caveats
 

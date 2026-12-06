@@ -145,6 +145,14 @@ func (s *Service) RefreshTitle(ctx context.Context, req *pb.RefreshTitleRequest)
 	return &pb.RefreshTitleResponse{}, nil
 }
 
+// DeleteIssueFile deletes the file a library scan issue reports.
+func (s *Service) DeleteIssueFile(ctx context.Context, req *pb.DeleteIssueFileRequest) (*pb.DeleteIssueFileResponse, error) {
+	if err := s.catalog.DeleteIssueFile(ctx, req.GetIssueId()); err != nil {
+		return nil, rpcError(err, "could not delete file")
+	}
+	return &pb.DeleteIssueFileResponse{}, nil
+}
+
 // ListRootFolders lists registered roots with their title counts.
 func (s *Service) ListRootFolders(ctx context.Context, _ *pb.ListRootFoldersRequest) (*pb.ListRootFoldersResponse, error) {
 	roots, err := s.catalog.ListRootFolders(ctx)

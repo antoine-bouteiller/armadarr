@@ -24,6 +24,10 @@ SELECT
     ORDER BY (id = sqlc.arg(quality_profile_id)::integer) DESC, name
     LIMIT 1), 0)::integer AS quality_profile_id;
 
+-- name: LibraryFileCatalogued :one
+SELECT (EXISTS (SELECT 1 FROM media_files f WHERE f.path = sqlc.arg(path)::text)
+    OR EXISTS (SELECT 1 FROM subtitle_files s WHERE s.path = sqlc.arg(path)::text))::boolean AS catalogued;
+
 -- name: SupportedLanguage :one
 SELECT sqlc.arg(code)::text = ANY(enum_range(NULL::language)::text[]);
 

@@ -30,6 +30,7 @@ service LibraryService {
   rpc RemoveSeason(RemoveSeasonRequest) returns (RemoveSeasonResponse);
   rpc DeleteTitle(DeleteTitleRequest) returns (DeleteTitleResponse);
   rpc RefreshTitle(RefreshTitleRequest) returns (RefreshTitleResponse);
+  rpc DeleteIssueFile(DeleteIssueFileRequest) returns (DeleteIssueFileResponse);
 }
 
 service LibrarySettingsService {
@@ -282,6 +283,10 @@ message RefreshTitleRequest {
   int32 id = 2;
 }
 message RefreshTitleResponse {}
+message DeleteIssueFileRequest {
+  int32 issue_id = 1;
+}
+message DeleteIssueFileResponse {}
 
 message RootFolder {
   int32 id = 1;
