@@ -9,6 +9,7 @@ export const observePollerIssues = (service: () => Client<typeof IssueService>, 
 
   $effect(() => {
     const client = service()
+    // eslint-disable-next-line no-meaningless-void-operator -- reading connections re-runs the effect when a queue reconnects
     void connections
     const controller = new AbortController()
     const { signal } = controller
