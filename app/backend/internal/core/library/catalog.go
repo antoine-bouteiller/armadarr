@@ -32,22 +32,30 @@ var (
 	ErrAlreadyExists   = errors.New("library entry already exists")
 )
 
-// Dependencies supplies the library's external metadata providers and clock.
-// A nil Now uses the system clock.
+// Dependencies supplies the library's external providers, issue store and clock.
+// A nil TaskStore uses the catalog's pool. A nil Now uses the system clock.
 type Dependencies struct {
-	Metadata Metadata
-	Episodes EpisodeSource
-	Now      func() time.Time
+	Metadata             Metadata
+	Episodes             EpisodeSource
+	Prober               Prober
+	TaskStore            *tasks.Store
+	RemoveSeasonReporter *tasks.Reporter
+	Now                  func() time.Time
 }
 
 // Library coordinates access to the catalog.
 type Library struct {
-	store      *Store
-	metadata   Metadata
-	episodes   EpisodeSource
-	now        func() time.Time
-	refreshJob *tasks.Handle
-	mu         sync.Mutex // Shared by catalog mutations, scan reconciliation and metadata refresh.
+	store                *Store
+	metadata             Metadata
+	episodes             EpisodeSource
+	prober               Prober
+	taskStore            *tasks.Store
+	removeSeasonReporter *tasks.Reporter
+	now                  func() time.Time
+	scanJob              *tasks.Handle
+	refreshJob           *tasks.Handle
+	mu                   sync.Mutex // Shared by catalog mutations, scan reconciliation and metadata refresh.
+	probeMu              sync.Mutex // Probes run one at a time, outside mu.
 }
 
 // New returns the library on store with the given dependencies.
@@ -55,7 +63,22 @@ func New(store *Store, deps Dependencies) *Library {
 	if deps.Now == nil {
 		deps.Now = time.Now
 	}
-	return &Library{store: store, metadata: deps.Metadata, episodes: deps.Episodes, now: deps.Now}
+	if deps.TaskStore == nil {
+		deps.TaskStore = tasks.NewStore(store.pool)
+	}
+	if deps.RemoveSeasonReporter == nil {
+		deps.RemoveSeasonReporter = deps.TaskStore.Reporter(removeSeasonIssueSource)
+	}
+	return &Library{
+		store: store, metadata: deps.Metadata, episodes: deps.Episodes, prober: deps.Prober,
+		taskStore: deps.TaskStore, removeSeasonReporter: deps.RemoveSeasonReporter, now: deps.Now,
+	}
+}
+
+// RegisterJobs registers the scan and metadata refresh before the task manager starts.
+func (l *Library) RegisterJobs(manager *tasks.Manager) {
+	l.scanJob = manager.Register(tasks.Job{Name: scanTaskName, Every: 12 * time.Hour, Run: l.scan})
+	l.refreshJob = manager.Register(tasks.Job{Name: refreshTaskName, Every: 24 * time.Hour, Run: l.refresh})
 }
 
 // AddRootFolder registers the resolved path of a writable, non-overlapping directory.
@@ -101,7 +124,11 @@ func (l *Library) AddRootFolder(ctx context.Context, kind MediaKind, path string
 	if err := syscall.Access(resolved, writeAndSearch); err != nil {
 		return RootFolder{}, fmt.Errorf("%w: root %q is not writable: %w", ErrInvalidArgument, resolved, err)
 	}
-	return l.store.insertRootFolder(ctx, kind, resolved)
+	root, err := l.store.insertRootFolder(ctx, kind, resolved)
+	if err == nil && l.scanJob != nil {
+		l.scanJob.Request()
+	}
+	return root, err
 }
 
 func pathBelow(parent, child string) bool {

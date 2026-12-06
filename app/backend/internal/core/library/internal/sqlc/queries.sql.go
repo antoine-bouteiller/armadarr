@@ -11,12 +11,58 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const attachScanFile = `-- name: AttachScanFile :exec
+UPDATE episodes SET media_file_id = $1 WHERE id = ANY($2::integer[])
+`
+
+type AttachScanFileParams struct {
+	MediaFileID *int32
+	EpisodeIds  []int32
+}
+
+func (q *Queries) AttachScanFile(ctx context.Context, arg AttachScanFileParams) error {
+	_, err := q.db.Exec(ctx, attachScanFile, arg.MediaFileID, arg.EpisodeIds)
+	return err
+}
+
 const deleteEpisodes = `-- name: DeleteEpisodes :exec
 DELETE FROM episodes WHERE id = ANY($1::integer[])
 `
 
 func (q *Queries) DeleteEpisodes(ctx context.Context, ids []int32) error {
 	_, err := q.db.Exec(ctx, deleteEpisodes, ids)
+	return err
+}
+
+const deleteScanFiles = `-- name: DeleteScanFiles :exec
+DELETE FROM media_files WHERE id = ANY($1::integer[])
+`
+
+func (q *Queries) DeleteScanFiles(ctx context.Context, ids []int32) error {
+	_, err := q.db.Exec(ctx, deleteScanFiles, ids)
+	return err
+}
+
+const deleteScanSidecar = `-- name: DeleteScanSidecar :exec
+DELETE FROM subtitle_files WHERE id = $1
+`
+
+func (q *Queries) DeleteScanSidecar(ctx context.Context, id int32) error {
+	_, err := q.db.Exec(ctx, deleteScanSidecar, id)
+	return err
+}
+
+const deleteTitleFiles = `-- name: DeleteTitleFiles :exec
+DELETE FROM media_files WHERE movie_id = $1 OR series_id = $2
+`
+
+type DeleteTitleFilesParams struct {
+	MovieID  *int32
+	SeriesID *int32
+}
+
+func (q *Queries) DeleteTitleFiles(ctx context.Context, arg DeleteTitleFilesParams) error {
+	_, err := q.db.Exec(ctx, deleteTitleFiles, arg.MovieID, arg.SeriesID)
 	return err
 }
 
@@ -33,6 +79,51 @@ type DeleteUnlistedEmptySeasonsParams struct {
 func (q *Queries) DeleteUnlistedEmptySeasons(ctx context.Context, arg DeleteUnlistedEmptySeasonsParams) error {
 	_, err := q.db.Exec(ctx, deleteUnlistedEmptySeasons, arg.SeriesID, arg.SeasonNumbers)
 	return err
+}
+
+const findScanMovie = `-- name: FindScanMovie :one
+SELECT id, path FROM movies WHERE path = $1 OR tmdb_id = $2
+ORDER BY (path = $1) DESC LIMIT 1
+`
+
+type FindScanMovieParams struct {
+	Path   string
+	TmdbID int32
+}
+
+type FindScanMovieRow struct {
+	ID   int32
+	Path string
+}
+
+func (q *Queries) FindScanMovie(ctx context.Context, arg FindScanMovieParams) (FindScanMovieRow, error) {
+	row := q.db.QueryRow(ctx, findScanMovie, arg.Path, arg.TmdbID)
+	var i FindScanMovieRow
+	err := row.Scan(&i.ID, &i.Path)
+	return i, err
+}
+
+const findScanSeries = `-- name: FindScanSeries :one
+SELECT id, path, series_type FROM series WHERE path = $1 OR tmdb_id = $2
+ORDER BY (path = $1) DESC LIMIT 1
+`
+
+type FindScanSeriesParams struct {
+	Path   string
+	TmdbID int32
+}
+
+type FindScanSeriesRow struct {
+	ID         int32
+	Path       string
+	SeriesType SeriesType
+}
+
+func (q *Queries) FindScanSeries(ctx context.Context, arg FindScanSeriesParams) (FindScanSeriesRow, error) {
+	row := q.db.QueryRow(ctx, findScanSeries, arg.Path, arg.TmdbID)
+	var i FindScanSeriesRow
+	err := row.Scan(&i.ID, &i.Path, &i.SeriesType)
+	return i, err
 }
 
 const insertEpisode = `-- name: InsertEpisode :exec
@@ -133,6 +224,72 @@ func (q *Queries) InsertRootFolder(ctx context.Context, arg InsertRootFolderPara
 	var id int32
 	err := row.Scan(&id)
 	return id, err
+}
+
+const insertScanFile = `-- name: InsertScanFile :one
+INSERT INTO media_files (movie_id, series_id, path, size_bytes, modified_at, quality, quality_revision,
+  release_group, edition, added_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id
+`
+
+type InsertScanFileParams struct {
+	MovieID         *int32
+	SeriesID        *int32
+	Path            string
+	SizeBytes       int64
+	ModifiedAt      pgtype.Timestamptz
+	Quality         Quality
+	QualityRevision int32
+	ReleaseGroup    *string
+	Edition         *string
+	AddedAt         pgtype.Timestamptz
+}
+
+func (q *Queries) InsertScanFile(ctx context.Context, arg InsertScanFileParams) (int32, error) {
+	row := q.db.QueryRow(ctx, insertScanFile,
+		arg.MovieID,
+		arg.SeriesID,
+		arg.Path,
+		arg.SizeBytes,
+		arg.ModifiedAt,
+		arg.Quality,
+		arg.QualityRevision,
+		arg.ReleaseGroup,
+		arg.Edition,
+		arg.AddedAt,
+	)
+	var id int32
+	err := row.Scan(&id)
+	return id, err
+}
+
+const insertScanSidecar = `-- name: InsertScanSidecar :exec
+INSERT INTO subtitle_files (media_file_id, path, language, forced, hearing_impaired, origin, size_bytes, modified_at, added_at)
+VALUES ($1,$2,$3,$4,$5,'external',$6,$7,$8)
+`
+
+type InsertScanSidecarParams struct {
+	MediaFileID     int32
+	Path            string
+	Language        Language
+	Forced          bool
+	HearingImpaired bool
+	SizeBytes       int64
+	ModifiedAt      pgtype.Timestamptz
+	AddedAt         pgtype.Timestamptz
+}
+
+func (q *Queries) InsertScanSidecar(ctx context.Context, arg InsertScanSidecarParams) error {
+	_, err := q.db.Exec(ctx, insertScanSidecar,
+		arg.MediaFileID,
+		arg.Path,
+		arg.Language,
+		arg.Forced,
+		arg.HearingImpaired,
+		arg.SizeBytes,
+		arg.ModifiedAt,
+		arg.AddedAt,
+	)
+	return err
 }
 
 const insertSeason = `-- name: InsertSeason :exec
@@ -337,6 +494,173 @@ func (q *Queries) ListRootPaths(ctx context.Context) ([]string, error) {
 	return items, nil
 }
 
+const listScanEpisodes = `-- name: ListScanEpisodes :many
+SELECT id, season_number, episode_number, absolute_number, aired_at, media_file_id FROM episodes WHERE series_id = $1
+ORDER BY season_number, episode_number
+`
+
+type ListScanEpisodesRow struct {
+	ID             int32
+	SeasonNumber   int32
+	EpisodeNumber  int32
+	AbsoluteNumber *int32
+	AiredAt        pgtype.Timestamptz
+	MediaFileID    *int32
+}
+
+func (q *Queries) ListScanEpisodes(ctx context.Context, seriesID int32) ([]ListScanEpisodesRow, error) {
+	rows, err := q.db.Query(ctx, listScanEpisodes, seriesID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListScanEpisodesRow
+	for rows.Next() {
+		var i ListScanEpisodesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SeasonNumber,
+			&i.EpisodeNumber,
+			&i.AbsoluteNumber,
+			&i.AiredAt,
+			&i.MediaFileID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listScanFiles = `-- name: ListScanFiles :many
+SELECT id, path, size_bytes, modified_at, (media_info IS NOT NULL)::boolean AS probed FROM media_files
+WHERE movie_id = $1 OR series_id = $2 ORDER BY path
+`
+
+type ListScanFilesParams struct {
+	MovieID  *int32
+	SeriesID *int32
+}
+
+type ListScanFilesRow struct {
+	ID         int32
+	Path       string
+	SizeBytes  int64
+	ModifiedAt pgtype.Timestamptz
+	Probed     bool
+}
+
+func (q *Queries) ListScanFiles(ctx context.Context, arg ListScanFilesParams) ([]ListScanFilesRow, error) {
+	rows, err := q.db.Query(ctx, listScanFiles, arg.MovieID, arg.SeriesID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListScanFilesRow
+	for rows.Next() {
+		var i ListScanFilesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Path,
+			&i.SizeBytes,
+			&i.ModifiedAt,
+			&i.Probed,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listScanSidecars = `-- name: ListScanSidecars :many
+SELECT s.id, s.media_file_id, s.path, s.size_bytes, s.modified_at FROM subtitle_files s
+JOIN media_files f ON f.id = s.media_file_id WHERE f.movie_id = $1 OR f.series_id = $2
+ORDER BY s.path
+`
+
+type ListScanSidecarsParams struct {
+	MovieID  *int32
+	SeriesID *int32
+}
+
+type ListScanSidecarsRow struct {
+	ID          int32
+	MediaFileID int32
+	Path        string
+	SizeBytes   int64
+	ModifiedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) ListScanSidecars(ctx context.Context, arg ListScanSidecarsParams) ([]ListScanSidecarsRow, error) {
+	rows, err := q.db.Query(ctx, listScanSidecars, arg.MovieID, arg.SeriesID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListScanSidecarsRow
+	for rows.Next() {
+		var i ListScanSidecarsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.MediaFileID,
+			&i.Path,
+			&i.SizeBytes,
+			&i.ModifiedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listScanTitles = `-- name: ListScanTitles :many
+SELECT id, path FROM movies WHERE $1::media_kind = 'movie' AND regexp_replace(path, '/[^/]+$', '') = rtrim($2::text, '/')
+UNION ALL
+SELECT id, path FROM series WHERE $1::media_kind = 'series' AND regexp_replace(path, '/[^/]+$', '') = rtrim($2::text, '/')
+ORDER BY path
+`
+
+type ListScanTitlesParams struct {
+	Kind     MediaKind
+	RootPath string
+}
+
+type ListScanTitlesRow struct {
+	ID   int32
+	Path string
+}
+
+func (q *Queries) ListScanTitles(ctx context.Context, arg ListScanTitlesParams) ([]ListScanTitlesRow, error) {
+	rows, err := q.db.Query(ctx, listScanTitles, arg.Kind, arg.RootPath)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListScanTitlesRow
+	for rows.Next() {
+		var i ListScanTitlesRow
+		if err := rows.Scan(&i.ID, &i.Path); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSeriesSeasons = `-- name: ListSeriesSeasons :many
 SELECT season_number, selected FROM seasons WHERE series_id = $1 ORDER BY season_number
 `
@@ -366,6 +690,34 @@ func (q *Queries) ListSeriesSeasons(ctx context.Context, seriesID int32) ([]List
 	return items, nil
 }
 
+const moveScannedMovie = `-- name: MoveScannedMovie :exec
+UPDATE movies SET path = $2 WHERE id = $1
+`
+
+type MoveScannedMovieParams struct {
+	ID   int32
+	Path string
+}
+
+func (q *Queries) MoveScannedMovie(ctx context.Context, arg MoveScannedMovieParams) error {
+	_, err := q.db.Exec(ctx, moveScannedMovie, arg.ID, arg.Path)
+	return err
+}
+
+const moveScannedSeries = `-- name: MoveScannedSeries :exec
+UPDATE series SET path = $2 WHERE id = $1
+`
+
+type MoveScannedSeriesParams struct {
+	ID   int32
+	Path string
+}
+
+func (q *Queries) MoveScannedSeries(ctx context.Context, arg MoveScannedSeriesParams) error {
+	_, err := q.db.Exec(ctx, moveScannedSeries, arg.ID, arg.Path)
+	return err
+}
+
 const readMovieForRefresh = `-- name: ReadMovieForRefresh :one
 SELECT tmdb_id, refreshed_at, digital_release_on, physical_release_on FROM movies WHERE id = $1
 `
@@ -386,6 +738,17 @@ func (q *Queries) ReadMovieForRefresh(ctx context.Context, id int32) (ReadMovieF
 		&i.DigitalReleaseOn,
 		&i.PhysicalReleaseOn,
 	)
+	return i, err
+}
+
+const readRootFolder = `-- name: ReadRootFolder :one
+SELECT id, media_kind, path FROM root_folders WHERE id = $1
+`
+
+func (q *Queries) ReadRootFolder(ctx context.Context, id int32) (RootFolder, error) {
+	row := q.db.QueryRow(ctx, readRootFolder, id)
+	var i RootFolder
+	err := row.Scan(&i.ID, &i.MediaKind, &i.Path)
 	return i, err
 }
 
@@ -509,6 +872,78 @@ func (q *Queries) ResolveDefaultIDs(ctx context.Context, arg ResolveDefaultIDsPa
 	return i, err
 }
 
+const saveScanProbe = `-- name: SaveScanProbe :exec
+UPDATE media_files SET media_info = $1 WHERE id = $2 AND path = $3 AND size_bytes = $4 AND modified_at = $5 AND media_info IS NULL
+`
+
+type SaveScanProbeParams struct {
+	MediaInfo  *string
+	ID         int32
+	Path       string
+	SizeBytes  int64
+	ModifiedAt pgtype.Timestamptz
+}
+
+func (q *Queries) SaveScanProbe(ctx context.Context, arg SaveScanProbeParams) error {
+	_, err := q.db.Exec(ctx, saveScanProbe,
+		arg.MediaInfo,
+		arg.ID,
+		arg.Path,
+		arg.SizeBytes,
+		arg.ModifiedAt,
+	)
+	return err
+}
+
+const scanProbePending = `-- name: ScanProbePending :one
+SELECT EXISTS (SELECT 1 FROM media_files WHERE id = $1 AND path = $2 AND size_bytes = $3 AND modified_at = $4 AND media_info IS NULL)
+`
+
+type ScanProbePendingParams struct {
+	ID         int32
+	Path       string
+	SizeBytes  int64
+	ModifiedAt pgtype.Timestamptz
+}
+
+func (q *Queries) ScanProbePending(ctx context.Context, arg ScanProbePendingParams) (bool, error) {
+	row := q.db.QueryRow(ctx, scanProbePending,
+		arg.ID,
+		arg.Path,
+		arg.SizeBytes,
+		arg.ModifiedAt,
+	)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const scanQualityProfileExists = `-- name: ScanQualityProfileExists :one
+SELECT EXISTS (SELECT 1 FROM quality_profiles WHERE id = $1 AND media_kind = $2)
+`
+
+type ScanQualityProfileExistsParams struct {
+	ID        int32
+	MediaKind MediaKind
+}
+
+func (q *Queries) ScanQualityProfileExists(ctx context.Context, arg ScanQualityProfileExistsParams) (bool, error) {
+	row := q.db.QueryRow(ctx, scanQualityProfileExists, arg.ID, arg.MediaKind)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const selectScannedSeasons = `-- name: SelectScannedSeasons :exec
+UPDATE seasons s SET selected = true WHERE s.series_id = $1 AND season_number > 0 AND NOT selected
+AND EXISTS (SELECT 1 FROM episodes e WHERE e.series_id = s.series_id AND e.season_number = s.season_number AND e.media_file_id IS NOT NULL)
+`
+
+func (q *Queries) SelectScannedSeasons(ctx context.Context, seriesID int32) error {
+	_, err := q.db.Exec(ctx, selectScannedSeasons, seriesID)
+	return err
+}
+
 const supportedLanguage = `-- name: SupportedLanguage :one
 SELECT $1::text = ANY(enum_range(NULL::language)::text[])
 `
@@ -626,6 +1061,21 @@ func (q *Queries) UpdateMovieMetadata(ctx context.Context, arg UpdateMovieMetada
 		arg.PhysicalReleaseOn,
 		arg.RefreshedAt,
 	)
+	return err
+}
+
+const updateScanSidecarStat = `-- name: UpdateScanSidecarStat :exec
+UPDATE subtitle_files SET size_bytes = $2, modified_at = $3 WHERE id = $1
+`
+
+type UpdateScanSidecarStatParams struct {
+	ID         int32
+	SizeBytes  int64
+	ModifiedAt pgtype.Timestamptz
+}
+
+func (q *Queries) UpdateScanSidecarStat(ctx context.Context, arg UpdateScanSidecarStatParams) error {
+	_, err := q.db.Exec(ctx, updateScanSidecarStat, arg.ID, arg.SizeBytes, arg.ModifiedAt)
 	return err
 }
 

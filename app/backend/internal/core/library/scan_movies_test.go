@@ -1,0 +1,393 @@
+package library
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/ffprobe"
+)
+
+func TestScanReplacesMovieFilesAndRetriesFailedSnapshots(t *testing.T) {
+	pool := newPool(t)
+	insertProfile(t, pool, "movie", "Movies")
+	metadata := &scanMetadata{movies: map[int]MovieMetadata{1: scanMovie("Film")}}
+	store := tasks.NewStore(pool)
+	calls := 0
+	prober := probeFunc(func(_ context.Context, _ string) (ffprobe.Snapshot, error) {
+		calls++
+		switch calls {
+		case 1:
+			return ffprobe.Snapshot{Container: "matroska", Tracks: []ffprobe.Track{
+				{Kind: "video", Codec: "hevc"}, {Index: 1, Kind: "audio", Language: "jpn"}, {Index: 2, Kind: "subtitle", Forced: true},
+			}}, nil
+		case 2:
+			return ffprobe.Snapshot{}, errors.New("probe could not read replacement")
+		default:
+			return ffprobe.Snapshot{Container: "matroska", Tracks: []ffprobe.Track{{Kind: "video", Codec: "av1"}}}, nil
+		}
+	})
+	catalog := New(NewStore(pool), Dependencies{Metadata: metadata, Prober: prober, TaskStore: store})
+	root := scanRootForTest(t, catalog, MediaMovie)
+	const folder = "Movie (2020) {tmdb-1}"
+	const stem = folder + "/Movie (2020) {tmdb-1}"
+	video := writeScanFile(t, root.Path, stem+".mkv")
+	french := writeScanFile(t, root.Path, stem+".fr.forced.srt")
+	english := writeScanFile(t, root.Path, stem+".en.sdh.srt")
+	for _, name := range []string{stem + ".srt", folder + "/poster.jpg", folder + "/.DS_Store", folder + "/Extras/behind.mkv", "notes.txt"} {
+		writeScanFile(t, root.Path, name)
+	}
+	manager := startScanManager(t, pool, catalog)
+	requestScan(t, manager, catalog.scanJob)
+	movie := scanTitleID(t, pool, MediaMovie, 1)
+	first, snapshot := readMovieScan(t, pool, movie)
+	if snapshot == nil || snapshot.Container != "matroska" || len(snapshot.Tracks) != 3 || snapshot.Tracks[0].Codec != "hevc" || snapshot.Tracks[1].Language != "jpn" || !snapshot.Tracks[2].Forced {
+		t.Fatalf("first file probe: %+v", snapshot)
+	}
+	var sidecarCount int
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM subtitle_files WHERE media_file_id=$1 AND origin='external' AND
+		((path=$2 AND language='fr' AND forced AND NOT hearing_impaired) OR (path=$3 AND language='en' AND NOT forced AND hearing_impaired))`, first, french, english).Scan(&sidecarCount); err != nil || sidecarCount != 2 {
+		t.Fatalf("movie sidecars = %d, %v", sidecarCount, err)
+	}
+	unexpected := map[string]string{stem + ".srt": "unexpected_file", folder + "/poster.jpg": "unexpected_file", "notes.txt": "unexpected_file"}
+	checkScanIssues(t, store, root, unexpected)
+	requestScan(t, manager, catalog.scanJob)
+	if current, _ := readMovieScan(t, pool, movie); current != first || calls != 1 {
+		t.Fatalf("unchanged file id = %d, %d probe calls; want %d, 1", current, calls, first)
+	}
+
+	exec(t, pool, `INSERT INTO transcode_scans VALUES ($1,1,'hi',now())`, first)
+	exec(t, pool, `UPDATE subtitle_files SET origin='provider' WHERE media_file_id=$1`, first)
+	const changedSubtitle = "longer subtitle bytes"
+	if err := os.WriteFile(english, []byte(changedSubtitle), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	requestScan(t, manager, catalog.scanJob)
+	var updated bool
+	if err := pool.QueryRow(t.Context(), `SELECT origin='provider' AND size_bytes=$2 FROM subtitle_files WHERE path=$1`, english, int64(len(changedSubtitle))).Scan(&updated); err != nil || !updated || calls != 1 {
+		t.Fatalf("sidecar update lost its origin or triggered a new probe: updated %t, probes %d, err %v", updated, calls, err)
+	}
+	if err := os.WriteFile(video, []byte("replacement video bytes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	requestScan(t, manager, catalog.scanJob)
+	replaced, snapshot := readMovieScan(t, pool, movie)
+	if replaced == first || snapshot != nil || calls != 2 {
+		t.Fatalf("replaced file id = %d, snapshot %+v, probes %d; old id %d", replaced, snapshot, calls, first)
+	}
+	var scans int
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM transcode_scans`).Scan(&scans); err != nil || scans != 0 {
+		t.Fatalf("transcode scans after replacement = %d, %v", scans, err)
+	}
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM subtitle_files WHERE origin='external' AND media_file_id=$1`, replaced).Scan(&sidecarCount); err != nil || sidecarCount != 2 {
+		t.Fatalf("sidecar origins after replacement = %d, %v", sidecarCount, err)
+	}
+	unexpected[stem+".mkv"] = "probe_failed"
+	checkScanIssues(t, store, root, unexpected)
+
+	if err := os.Remove(french); err != nil {
+		t.Fatal(err)
+	}
+	requestScan(t, manager, catalog.scanJob)
+	delete(unexpected, stem+".mkv")
+	checkScanIssues(t, store, root, unexpected)
+	if current, snapshot := readMovieScan(t, pool, movie); current != replaced || snapshot == nil || len(snapshot.Tracks) != 1 || snapshot.Tracks[0].Codec != "av1" || calls != 3 {
+		t.Fatalf("retry probe: file id %d, snapshot %+v, calls %d", current, snapshot, calls)
+	}
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM subtitle_files WHERE path=$1`, french).Scan(&sidecarCount); err != nil || sidecarCount != 0 {
+		t.Fatalf("removed sidecar rows = %d, %v", sidecarCount, err)
+	}
+	if err := os.Remove(video); err != nil {
+		t.Fatal(err)
+	}
+	requestScan(t, manager, catalog.scanJob)
+	if movieFileID(t, pool, movie) != 0 {
+		t.Fatal("removed movie file is still catalogued")
+	}
+	const renamed = "Renamed {tmdb-1}"
+	newPath := filepath.Join(root.Path, renamed)
+	if err := os.Rename(filepath.Join(root.Path, folder), newPath); err != nil {
+		t.Fatal(err)
+	}
+	requestScan(t, manager, catalog.scanJob)
+	assertScanTitlePath(t, pool, movie, newPath)
+	if len(metadata.calls) != 1 || calls != 3 {
+		t.Fatalf("unnecessary lookup on move: metadata %v, probes %d", metadata.calls, calls)
+	}
+}
+
+func TestUnavailableRootKeepsDismissedIssuesAndPreventsMovesFromAnotherRoot(t *testing.T) {
+	pool := newPool(t)
+	insertProfile(t, pool, "movie", "Movies")
+	metadata := &scanMetadata{movies: map[int]MovieMetadata{1: scanMovie("One"), 2: scanMovie("Two"), 3: scanMovie("Three")}}
+	store := tasks.NewStore(pool)
+	catalog := New(NewStore(pool), Dependencies{Metadata: metadata, Prober: probeFunc(goodScanProbe), TaskStore: store})
+	old := scanRootForTest(t, catalog, MediaMovie)
+	other := scanRootForTest(t, catalog, MediaMovie)
+	for _, folder := range []string{"One {tmdb-1}", "Two {tmdb-2}", "Three {tmdb-3}"} {
+		writeScanFile(t, old.Path, folder+"/Film.mkv")
+	}
+	if err := os.Mkdir(filepath.Join(old.Path, "Notes"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	manager := startScanManager(t, pool, catalog)
+	requestScan(t, manager, catalog.scanJob)
+	movie := scanTitleID(t, pool, MediaMovie, 1)
+	file := movieFileID(t, pool, movie)
+	if file == 0 {
+		t.Fatal("fixture movie did not get a file")
+	}
+	notes := scanIssueForSubject(t, store, "library.scan", filepath.Join(old.Path, "Notes"))
+	if err := store.DismissIssue(t.Context(), notes.ID); err != nil {
+		t.Fatal(err)
+	}
+	saved := filepath.Join(t.TempDir(), "offline")
+	if err := os.Rename(old.Path, saved); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(old.Path, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, remove := range []bool{false, true} {
+		if remove {
+			if err := os.Remove(old.Path); err != nil {
+				t.Fatal(err)
+			}
+			writeScanFile(t, other.Path, "Duplicate {tmdb-1}/Film.mkv")
+		}
+		requestScan(t, manager, catalog.scanJob)
+		checkScanIssues(t, store, old, map[string]string{"": "root_folder_unavailable", "Notes": "unmatched_folder"})
+		if current := scanIssueForSubject(t, store, "library.scan", notes.Subject); current.ID != notes.ID || current.DismissedAt == nil {
+			t.Fatalf("dismissed issue changed: %+v", current)
+		}
+		if current := movieFileID(t, pool, movie); current != file {
+			t.Fatalf("unavailable root changed file row from %d to %d", file, current)
+		}
+		var titles, files int
+		if err := pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM movies),(SELECT count(*) FROM media_files)`).Scan(&titles, &files); err != nil || titles != 3 || files != 3 {
+			t.Fatalf("unavailable root: titles %d, files %d, err %v", titles, files, err)
+		}
+	}
+	checkScanIssues(t, store, other, map[string]string{"Duplicate {tmdb-1}": "duplicate"})
+	assertScanTitlePath(t, pool, movie, filepath.Join(old.Path, "One {tmdb-1}"))
+	if err := os.Rename(saved, old.Path); err != nil {
+		t.Fatal(err)
+	}
+	requestScan(t, manager, catalog.scanJob)
+	checkScanIssues(t, store, old, map[string]string{"Notes": "unmatched_folder"})
+}
+
+func TestMatchFolderKeepsDiskPathsAndRequestsScan(t *testing.T) {
+	pool := newPool(t)
+	insertProfile(t, pool, "movie", "Default")
+	profile := insertProfile(t, pool, "movie", "Selected")
+	metadata := &scanMetadata{movies: map[int]MovieMetadata{87827: scanMovie("Life of Pi")}}
+	store := tasks.NewStore(pool)
+	catalog := New(NewStore(pool), Dependencies{Metadata: metadata, TaskStore: store, Prober: probeFunc(goodScanProbe)})
+	root := scanRootForTest(t, catalog, MediaMovie)
+	const folder = "Life of Pi (2012)"
+	video := writeScanFile(t, root.Path, folder+"/Life of Pi (2012).mkv")
+	manager := startScanManager(t, pool, catalog)
+	requestScan(t, manager, catalog.scanJob)
+	checkScanIssues(t, store, root, map[string]string{folder: "unmatched_folder"})
+	if len(metadata.calls) != 0 {
+		t.Fatalf("scan looked up folder without token: %v", metadata.calls)
+	}
+	match := func(name string) int32 {
+		t.Helper()
+		before, err := catalog.scanJob.Status(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		movie, err := catalog.MatchFolder(t.Context(), MatchFolderRequest{RootFolderID: root.ID, FolderName: name, TMDBID: 87827, QualityProfileID: profile})
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitScan(t, catalog.scanJob, before.FinishedAt)
+		checkScanIssues(t, store, root, map[string]string{})
+		return movie
+	}
+	movie := match(folder)
+	assertScanTitlePath(t, pool, movie, filepath.Join(root.Path, folder))
+	var storedProfile int32
+	var filePath string
+	if err := pool.QueryRow(t.Context(), `SELECT m.quality_profile_id,f.path FROM movies m JOIN media_files f ON f.movie_id=m.id WHERE m.id=$1`, movie).Scan(&storedProfile, &filePath); err != nil || storedProfile != profile || filePath != video {
+		t.Fatalf("matched movie profile %d, file path %q, err %v", storedProfile, filePath, err)
+	}
+	if _, err := os.Stat(video); err != nil {
+		t.Fatal(err)
+	}
+	const renamed = "Life of Pi"
+	newPath := filepath.Join(root.Path, renamed)
+	if err := os.Rename(filepath.Join(root.Path, folder), newPath); err != nil {
+		t.Fatal(err)
+	}
+	requestScan(t, manager, catalog.scanJob)
+	checkScanIssues(t, store, root, map[string]string{folder: "title_folder_missing", renamed: "unmatched_folder"})
+	if moved := match(renamed); moved != movie {
+		t.Fatalf("match after rename changed ID %d to %d", movie, moved)
+	}
+	assertScanTitlePath(t, pool, movie, newPath)
+	if len(metadata.calls) != 1 {
+		t.Fatalf("metadata requests after folder match and move: %v", metadata.calls)
+	}
+}
+
+func TestProbeDoesNotHoldCatalogLockOrSaveAStaleSnapshot(t *testing.T) {
+	pool := newPool(t)
+	insertProfile(t, pool, "movie", "Movies")
+	metadata := &scanMetadata{movies: map[int]MovieMetadata{1: scanMovie("Film")}}
+	entered, resume := make(chan struct{}), make(chan struct{})
+	prober := probeFunc(func(ctx context.Context, _ string) (ffprobe.Snapshot, error) {
+		close(entered)
+		select {
+		case <-resume:
+			return ffprobe.Snapshot{Container: "original"}, nil
+		case <-ctx.Done():
+			return ffprobe.Snapshot{}, ctx.Err()
+		}
+	})
+	catalog := New(NewStore(pool), Dependencies{Metadata: metadata, Prober: prober})
+	root := scanRootForTest(t, catalog, MediaMovie)
+	video := writeScanFile(t, root.Path, "Film {tmdb-1}/Film.mkv")
+	manager := startScanManager(t, pool, catalog)
+	before, err := catalog.scanJob.Status(t.Context())
+	if err != nil || !manager.Request("library.scan") {
+		t.Fatalf("request scan: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	select {
+	case <-entered:
+	case <-ctx.Done():
+		t.Fatal("scan did not reach probe")
+	}
+	// Update a setting that acquires the shared lock; a probe must not block it.
+	available := make(chan error, 1)
+	go func() {
+		available <- catalog.UpdateAddDefaults(ctx, AddDefaults{Movie: MovieDefaults{MinimumAvailability: AvailabilityAnnounced}})
+	}()
+	select {
+	case err := <-available:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-ctx.Done():
+		t.Fatal("probe held the catalog lock")
+	}
+	if err := os.WriteFile(video, []byte("the media changed during the probe"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	close(resume)
+	waitScan(t, catalog.scanJob, before.FinishedAt)
+	movie := scanTitleID(t, pool, MediaMovie, 1)
+	if _, snapshot := readMovieScan(t, pool, movie); snapshot != nil {
+		t.Fatalf("saved snapshot after disk file changed: %+v", snapshot)
+	}
+}
+
+func readMovieScan(t *testing.T, pool *pgxpool.Pool, movie int32) (int32, *ffprobe.Snapshot) {
+	t.Helper()
+	var id int32
+	var data *string
+	if err := pool.QueryRow(t.Context(), `SELECT id,media_info FROM media_files WHERE movie_id=$1`, movie).Scan(&id, &data); err != nil {
+		t.Fatal(err)
+	}
+	if data == nil {
+		return id, nil
+	}
+	var snapshot ffprobe.Snapshot
+	if err := json.Unmarshal([]byte(*data), &snapshot); err != nil {
+		t.Fatal(err)
+	}
+	return id, &snapshot
+}
+
+func scanTitleID(t *testing.T, pool *pgxpool.Pool, kind MediaKind, tmdbID int32) int32 {
+	t.Helper()
+	query := `SELECT id FROM movies WHERE tmdb_id=$1`
+	if kind == MediaSeries {
+		query = `SELECT id FROM series WHERE tmdb_id=$1`
+	}
+	var id int32
+	if err := pool.QueryRow(t.Context(), query, tmdbID).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func assertScanTitlePath(t *testing.T, pool *pgxpool.Pool, movie int32, path string) {
+	t.Helper()
+	var actual string
+	if err := pool.QueryRow(t.Context(), `SELECT path FROM movies WHERE id=$1`, movie).Scan(&actual); err != nil || actual != path {
+		t.Fatalf("movie %d: path %q, want %q, err %v", movie, actual, path, err)
+	}
+}
+
+func scanIssueForSubject(t *testing.T, store *tasks.Store, source tasks.IssueSource, subject string) tasks.StoredIssue {
+	t.Helper()
+	issues, err := store.ListIssues(t.Context(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, issue := range issues {
+		if issue.Source == source && issue.Subject == subject {
+			return issue
+		}
+	}
+	t.Fatalf("issue %s %q not found", source, subject)
+	return tasks.StoredIssue{}
+}
+
+func TestAddingRootRequestsScanAndOnlyAbsentTitleFolderRaisesMissingIssue(t *testing.T) {
+	pool := newPool(t)
+	insertProfile(t, pool, "movie", "Movies")
+	metadata := &scanMetadata{movies: map[int]MovieMetadata{1: scanMovie("Previously Present"), 2: scanMovie("Always Empty")}}
+	store := tasks.NewStore(pool)
+	catalog := New(NewStore(pool), Dependencies{Metadata: metadata, TaskStore: store, Prober: probeFunc(goodScanProbe)})
+	manager := startScanManager(t, pool, catalog)
+	path := t.TempDir()
+	writeScanFile(t, path, "Previously Present {tmdb-1}/Film.mkv")
+	if err := os.Mkdir(filepath.Join(path, "Always Empty {tmdb-2}"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	before, err := catalog.scanJob.Status(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := catalog.AddRootFolder(t.Context(), MediaMovie, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	waitScan(t, catalog.scanJob, before.FinishedAt)
+	present := scanTitleID(t, pool, MediaMovie, 1)
+	empty := scanTitleID(t, pool, MediaMovie, 2)
+	if movieFileID(t, pool, present) == 0 || movieFileID(t, pool, empty) != 0 {
+		t.Fatal("new root did not scan present and empty titles")
+	}
+	folder := filepath.Join(root.Path, "Previously Present {tmdb-1}")
+	if err := os.RemoveAll(folder); err != nil {
+		t.Fatal(err)
+	}
+	requestScan(t, manager, catalog.scanJob)
+	checkScanIssues(t, store, root, map[string]string{"Previously Present {tmdb-1}": "title_folder_missing"})
+	assertScanTitlePath(t, pool, present, folder)
+	if movieFileID(t, pool, present) != 0 || movieFileID(t, pool, empty) != 0 {
+		t.Fatal("absent and empty titles should both lack video rows")
+	}
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	requestScan(t, manager, catalog.scanJob)
+	checkScanIssues(t, store, root, map[string]string{})
+	if movieFileID(t, pool, present) != 0 {
+		t.Fatal("restoring only a folder made the title present")
+	}
+}

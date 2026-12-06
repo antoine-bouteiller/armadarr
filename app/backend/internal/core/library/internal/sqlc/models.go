@@ -318,6 +318,78 @@ func (ns NullMinimumAvailability) Value() (driver.Value, error) {
 	return string(ns.MinimumAvailability), nil
 }
 
+type Quality string
+
+const (
+	QualityUnknown          Quality = "Unknown"
+	QualityWORKPRINT        Quality = "WORKPRINT"
+	QualityCAM              Quality = "CAM"
+	QualityTELESYNC         Quality = "TELESYNC"
+	QualityTELECINE         Quality = "TELECINE"
+	QualityDVDSCR           Quality = "DVDSCR"
+	QualityREGIONAL         Quality = "REGIONAL"
+	QualitySDTV             Quality = "SDTV"
+	QualityDVD              Quality = "DVD"
+	QualityDVDR             Quality = "DVD-R"
+	QualityHDTV720p         Quality = "HDTV-720p"
+	QualityHDTV1080p        Quality = "HDTV-1080p"
+	QualityHDTV2160p        Quality = "HDTV-2160p"
+	QualityRawHD            Quality = "Raw-HD"
+	QualityWEBDL480p        Quality = "WEBDL-480p"
+	QualityWEBDL720p        Quality = "WEBDL-720p"
+	QualityWEBDL1080p       Quality = "WEBDL-1080p"
+	QualityWEBDL2160p       Quality = "WEBDL-2160p"
+	QualityWEBRip480p       Quality = "WEBRip-480p"
+	QualityWEBRip720p       Quality = "WEBRip-720p"
+	QualityWEBRip1080p      Quality = "WEBRip-1080p"
+	QualityWEBRip2160p      Quality = "WEBRip-2160p"
+	QualityBluray480p       Quality = "Bluray-480p"
+	QualityBluray576p       Quality = "Bluray-576p"
+	QualityBluray720p       Quality = "Bluray-720p"
+	QualityBluray1080p      Quality = "Bluray-1080p"
+	QualityBluray2160p      Quality = "Bluray-2160p"
+	QualityBRDISK           Quality = "BR-DISK"
+	QualityRemux1080p       Quality = "Remux-1080p"
+	QualityRemux2160p       Quality = "Remux-2160p"
+	QualityBluray1080pRemux Quality = "Bluray-1080p Remux"
+	QualityBluray2160pRemux Quality = "Bluray-2160p Remux"
+)
+
+func (e *Quality) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = Quality(s)
+	case string:
+		*e = Quality(s)
+	default:
+		return fmt.Errorf("unsupported scan type for Quality: %T", src)
+	}
+	return nil
+}
+
+type NullQuality struct {
+	Quality Quality
+	Valid   bool // Valid is true if Quality is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullQuality) Scan(value interface{}) error {
+	if value == nil {
+		ns.Quality, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.Quality.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullQuality) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.Quality), nil
+}
+
 type SeriesStatus string
 
 const (
@@ -402,4 +474,10 @@ func (ns NullSeriesType) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.SeriesType), nil
+}
+
+type RootFolder struct {
+	ID        int32
+	MediaKind MediaKind
+	Path      string
 }

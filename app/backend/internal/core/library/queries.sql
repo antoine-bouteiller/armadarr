@@ -119,3 +119,75 @@ WHERE id = $1;
 -- name: DeleteUnlistedEmptySeasons :exec
 DELETE FROM seasons s WHERE s.series_id = $1 AND NOT (s.season_number = ANY(sqlc.arg(season_numbers)::integer[]))
   AND NOT EXISTS (SELECT 1 FROM episodes e WHERE (e.series_id, e.season_number) = (s.series_id, s.season_number));
+
+-- name: ReadRootFolder :one
+SELECT id, media_kind, path FROM root_folders WHERE id = $1;
+
+-- name: ScanQualityProfileExists :one
+SELECT EXISTS (SELECT 1 FROM quality_profiles WHERE id = $1 AND media_kind = $2);
+
+-- name: FindScanMovie :one
+SELECT id, path FROM movies WHERE path = $1 OR tmdb_id = $2
+ORDER BY (path = $1) DESC LIMIT 1;
+
+-- name: FindScanSeries :one
+SELECT id, path, series_type FROM series WHERE path = $1 OR tmdb_id = $2
+ORDER BY (path = $1) DESC LIMIT 1;
+
+-- name: ListScanTitles :many
+SELECT id, path FROM movies WHERE sqlc.arg(kind)::media_kind = 'movie' AND regexp_replace(path, '/[^/]+$', '') = rtrim(sqlc.arg(root_path)::text, '/')
+UNION ALL
+SELECT id, path FROM series WHERE sqlc.arg(kind)::media_kind = 'series' AND regexp_replace(path, '/[^/]+$', '') = rtrim(sqlc.arg(root_path)::text, '/')
+ORDER BY path;
+
+-- name: MoveScannedMovie :exec
+UPDATE movies SET path = $2 WHERE id = $1;
+
+-- name: MoveScannedSeries :exec
+UPDATE series SET path = $2 WHERE id = $1;
+
+-- name: DeleteTitleFiles :exec
+DELETE FROM media_files WHERE movie_id = sqlc.narg(movie_id) OR series_id = sqlc.narg(series_id);
+
+-- name: ListScanFiles :many
+SELECT id, path, size_bytes, modified_at, (media_info IS NOT NULL)::boolean AS probed FROM media_files
+WHERE movie_id = sqlc.narg(movie_id) OR series_id = sqlc.narg(series_id) ORDER BY path;
+
+-- name: ListScanEpisodes :many
+SELECT id, season_number, episode_number, absolute_number, aired_at, media_file_id FROM episodes WHERE series_id = $1
+ORDER BY season_number, episode_number;
+
+-- name: DeleteScanFiles :exec
+DELETE FROM media_files WHERE id = ANY(sqlc.arg(ids)::integer[]);
+
+-- name: InsertScanFile :one
+INSERT INTO media_files (movie_id, series_id, path, size_bytes, modified_at, quality, quality_revision,
+  release_group, edition, added_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id;
+
+-- name: AttachScanFile :exec
+UPDATE episodes SET media_file_id = $1 WHERE id = ANY(sqlc.arg(episode_ids)::integer[]);
+
+-- name: SelectScannedSeasons :exec
+UPDATE seasons s SET selected = true WHERE s.series_id = $1 AND season_number > 0 AND NOT selected
+AND EXISTS (SELECT 1 FROM episodes e WHERE e.series_id = s.series_id AND e.season_number = s.season_number AND e.media_file_id IS NOT NULL);
+
+-- name: ListScanSidecars :many
+SELECT s.id, s.media_file_id, s.path, s.size_bytes, s.modified_at FROM subtitle_files s
+JOIN media_files f ON f.id = s.media_file_id WHERE f.movie_id = sqlc.narg(movie_id) OR f.series_id = sqlc.narg(series_id)
+ORDER BY s.path;
+
+-- name: DeleteScanSidecar :exec
+DELETE FROM subtitle_files WHERE id = $1;
+
+-- name: UpdateScanSidecarStat :exec
+UPDATE subtitle_files SET size_bytes = $2, modified_at = $3 WHERE id = $1;
+
+-- name: InsertScanSidecar :exec
+INSERT INTO subtitle_files (media_file_id, path, language, forced, hearing_impaired, origin, size_bytes, modified_at, added_at)
+VALUES ($1,$2,$3,$4,$5,'external',$6,$7,$8);
+
+-- name: ScanProbePending :one
+SELECT EXISTS (SELECT 1 FROM media_files WHERE id = $1 AND path = $2 AND size_bytes = $3 AND modified_at = $4 AND media_info IS NULL);
+
+-- name: SaveScanProbe :exec
+UPDATE media_files SET media_info = $1 WHERE id = $2 AND path = $3 AND size_bytes = $4 AND modified_at = $5 AND media_info IS NULL;
