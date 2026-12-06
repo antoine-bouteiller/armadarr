@@ -73,7 +73,6 @@ func TestScanReplacesMovieFilesAndRetriesFailedSnapshots(t *testing.T) {
 		t.Fatalf("unchanged file id = %d, %d probe calls; want %d, 1", current, calls, first)
 	}
 
-	exec(t, pool, `INSERT INTO transcode_scans VALUES ($1,1,'hi',now())`, first)
 	exec(t, pool, `UPDATE subtitle_files SET origin='provider' WHERE media_file_id=$1`, first)
 	const changedSubtitle = "longer subtitle bytes"
 	if err := os.WriteFile(english, []byte(changedSubtitle), 0o600); err != nil {
@@ -92,10 +91,6 @@ func TestScanReplacesMovieFilesAndRetriesFailedSnapshots(t *testing.T) {
 	replaced, snapshot := detail.File.ID, detail.File.Snapshot
 	if replaced == first || snapshot != nil || calls != 2 {
 		t.Fatalf("replaced file id = %d, snapshot %+v, probes %d; old id %d", replaced, snapshot, calls, first)
-	}
-	var scans int
-	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM transcode_scans`).Scan(&scans); err != nil || scans != 0 {
-		t.Fatalf("transcode scans after replacement = %d, %v", scans, err)
 	}
 	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM subtitle_files WHERE origin='external' AND media_file_id=$1`, replaced).Scan(&sidecarCount); err != nil || sidecarCount != 2 {
 		t.Fatalf("sidecar origins after replacement = %d, %v", sidecarCount, err)

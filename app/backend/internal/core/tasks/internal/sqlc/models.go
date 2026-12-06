@@ -918,13 +918,6 @@ type TaskRun struct {
 	Failures   int32
 }
 
-type TranscodeScan struct {
-	MediaFileID      int32
-	ScanVersion      int32
-	OriginalLanguage Language
-	ScannedAt        time.Time
-}
-
 type TrashGuideIndex struct {
 	MediaKind    MediaKind
 	GuideCommit  string

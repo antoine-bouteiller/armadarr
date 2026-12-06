@@ -155,13 +155,6 @@ CREATE TABLE subtitle_files (
   added_at             timestamptz NOT NULL
 );
 
-CREATE TABLE transcode_scans (
-  media_file_id     integer     PRIMARY KEY REFERENCES media_files ON DELETE CASCADE,
-  scan_version      integer     NOT NULL,
-  original_language language    NOT NULL,
-  scanned_at        timestamptz NOT NULL
-);
-
 CREATE INDEX ON movies (quality_profile_id);
 CREATE INDEX ON movies (language_profile_id);
 CREATE INDEX ON series (quality_profile_id);

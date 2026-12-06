@@ -244,8 +244,8 @@ Scan criteria use a successful probe stub unless they exercise a probe failure.
   | `Unlabelled {tmdb-12}` with file `0e895c37245186812cb08aab1529cf8ee389dd05.mkv` | movie with one file of quality `Unknown`, revision `1`, and no release group or edition |
   | `Gone {tmdb-999999}`, stub answers 404                                          | issue `unmatched_folder`, no movie                                                      |
 
-- `[VC-2]` Given a scanned movie whose file has a `transcode_scans` row: a rescan after changing
-  the file's size gives the file a new row id and no transcode scan. Rescanning without a change
+- `[VC-2]` Given a scanned movie whose file has a sidecar of origin `provider`: a rescan after
+  changing the file's size gives the file a new row id and the sidecar origin `external`. Rescanning without a change
   keeps the row id. Deleting the file and rescanning removes its row. Renaming the folder keeps
   the movie's id with the new path. — demonstrates `[SO-2]`
 - `[VC-3]` Given three catalogued movies in a root folder, scan after emptying the root and

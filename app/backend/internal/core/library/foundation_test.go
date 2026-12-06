@@ -30,9 +30,8 @@ func TestCatalogMigrationEnforcesFileOwnershipAndCascades(t *testing.T) {
 
 	exec(t, pool, `INSERT INTO subtitle_files (media_file_id, path, language, forced, hearing_impaired, origin, size_bytes, modified_at, added_at)
 		VALUES ($1, '/first.en.srt', 'en', false, false, 'external', 5, now(), now())`, file)
-	exec(t, pool, `INSERT INTO transcode_scans VALUES ($1, 1, 'en', now())`, file)
 	exec(t, pool, `DELETE FROM movies WHERE id = $1`, movie)
-	for _, table := range []string{"media_files", "subtitle_files", "transcode_scans"} {
+	for _, table := range []string{"media_files", "subtitle_files"} {
 		var count int
 		if err := pool.QueryRow(t.Context(), "SELECT count(*) FROM "+table).Scan(&count); err != nil || count != 0 {
 			t.Fatalf("%s rows after deleting movie = %d, err = %v", table, count, err)

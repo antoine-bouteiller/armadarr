@@ -86,8 +86,7 @@ The same migration adds the reasons from `docs/library/scan.spec.md` `[CT-1]`,
 `docs/database_schema.spec.md` `[CT-5]` for the library types and tables. Define `root_folders`
 before `movies` and `series`. Define the title tables before alternate titles, `seasons` and
 `media_files`. Define `seasons` and `media_files` before `episodes`, and `media_files` before
-`subtitle_files` and `transcode_scans`. The library creates `transcode_scans` but does not
-write it.
+`subtitle_files`.
 
 | Column             | Catalog value                                                         |
 | ------------------ | --------------------------------------------------------------------- |
