@@ -1,6 +1,7 @@
 overrides:
   # Vite+ bundles its own Vite build; plugins peer-depend on `vite`.
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vite@*: 'catalog:'
+  vitest@*: 'catalog:'
 
 minimumReleaseAgeExclude:
   - '@antoine-bouteiller/devkit'
@@ -8,3 +9,13 @@ minimumReleaseAgeExclude:
 # Its platform binary comes from optionalDependencies; the postinstall only re-checks it.
 allowBuilds:
   esbuild: false
+catalog:
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vitest: 5.1.2
+  vite-plus: 1.9.0
+  '@vitest/browser-playwright': 5.1.2
+peerDependencyRules:
+  allowAny:
+    - vitest
+  allowedVersions:
+    vitest: '*'

@@ -13,6 +13,8 @@ app/frontend/dist/*
 # SvelteKit output, including svelte-check's
 .svelte-kit
 
+.vitest
+
 # Storybook build and the log it writes when a run fails
 storybook-static
 debug-storybook.log
