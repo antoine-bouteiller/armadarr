@@ -37,7 +37,7 @@
   const dismissed = $derived(issue.dismissedAt !== undefined)
 </script>
 
-<div class={['issue', variant]}>
+<div class="issue">
   {#if variant === 'row'}
     <div class={['row', { dismissed }]}>
       <span class="dot"><Alert size="sm" /></span>
