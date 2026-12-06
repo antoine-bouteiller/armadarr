@@ -57,7 +57,7 @@ the same lock so their observations do not undo an administrative change.
 - ~~`[SO-1]` An approved request adds a title and its requested seasons. Deleting a title removes
   its folder without touching files outside its root.~~
 - `[SO-1.1]` `Add` creates a title and selects the specified seasons. Deleting a title removes
-  its folder without touching files outside its root. — demonstrated by `[VC-1]`, `[VC-2]`
+  its folder without touching files outside its root. — demonstrated by `[VC-1]`, `[VC-2]`, `[VC-7]`
 - `[SO-2]` The operator manages root folders and add defaults and matches unresolved folders
   from Issues. Removing a root leaves its files in place. — demonstrated by `[VC-3.1]`,
   `docs/library/library.spec.md` `[VC-1]`
@@ -180,6 +180,7 @@ func (l *Library) Add(ctx context.Context, req AddRequest) (id int32, err error)
 - `Add` is the library's only entry point for a new title outside scan and import. The requests
   service will call it on approval when Requests lands. It creates the folder named by `[KD-3]`
   under the root folder, adopting an existing folder of that name, then inserts the title.
+  The folder name cannot start with a dot because the scan ignores those names.
 - For a title already in the catalog, `Add` ignores the root folder and profile. It selects the
   listed seasons of a series and leaves the others as they were.
 - `Add` fails, changing nothing, for an unknown TMDB id, root folder, profile or season, for a
@@ -189,8 +190,10 @@ func (l *Library) Add(ctx context.Context, req AddRequest) (id int32, err error)
 - Folder matching follows `docs/library/scan.spec.md` `[CT-5]`.
 - Metadata refresh follows `docs/library/metadata.spec.md` `[CT-3]`.
 - `DeleteTitle` removes the folder, then the row. It removes only a direct child of a registered
-  root folder of the title's kind, and never follows a symbolic link out of it. A folder that is
-  already absent counts as removed.
+  root folder of the title's kind, and never follows a symbolic link out of it. ~~A folder that is
+  already absent counts as removed.~~ A folder confirmed absent from an available root counts as
+  removed. `Add` and `DeleteTitle` leave state unchanged when the root looks unavailable under
+  `docs/library/scan.spec.md` `[KD-4]`.
 
 ### ~~[CT-4] Screens with request actions~~
 
@@ -390,8 +393,8 @@ bindings from `library.proto` with `just generate` and the repository queries wi
 - `[VC-2]` `DeleteTitle` with the shown path removes the folder and the movie, and the next scan
   does not add it again. With another path, it returns `FailedPrecondition` and the folder stays.
   For a title folder that is a symbolic link to a directory outside the root folder, it removes
-  the link and leaves the directory's files. For a title whose folder is already gone, it
-  removes the title. — demonstrates `[SO-1.1]`
+  the link and leaves the directory's files. For a title confirmed absent from an available root,
+  it removes the title. — demonstrates `[SO-1.1]`
 - ~~`[VC-3]` Client stories render over a router transport built from the generated services. The
   Movies grid shows the All and Missing counts from the stub. Missing lists only the missing
   movie. The delete confirmation shows the path and sends it in `DeleteTitle`. A series page
@@ -426,6 +429,9 @@ bindings from `library.proto` with `just generate` and the repository queries wi
   fail for the sidecar. The season stays deselected, all links to the removed video are cleared,
   and `season_delete_failed` names the sidecar path. The next scan reports it as `unexpected_file`.
   Removing the sidecar and rescanning clears both issues. — demonstrates `[SO-3.1]`
+- `[VC-7]` A registered root with a catalogued title becomes empty. `DeleteTitle` with the stored
+  path fails and leaves the title and its file row. `Add` for another title leaves the root empty
+  and adds no row. — demonstrates `[SO-1.1]`
 
 ## Caveats
 

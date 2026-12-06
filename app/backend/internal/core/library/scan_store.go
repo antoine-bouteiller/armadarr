@@ -69,8 +69,8 @@ func (s *Store) listScanTitles(ctx context.Context, root RootFolder) ([]scanTitl
 	return titles, nil
 }
 
-func (s *Store) scanQualityProfileExists(ctx context.Context, kind MediaKind, id int32) (bool, error) {
-	return s.queries.ScanQualityProfileExists(ctx, sqlc.ScanQualityProfileExistsParams{MediaKind: sqlc.MediaKind(kind), ID: id})
+func (s *Store) qualityProfileExists(ctx context.Context, kind MediaKind, id int32) (bool, error) {
+	return s.queries.QualityProfileExists(ctx, sqlc.QualityProfileExistsParams{MediaKind: sqlc.MediaKind(kind), ID: id})
 }
 
 func (s *Store) deleteTitleFiles(ctx context.Context, title scanTitle) error {

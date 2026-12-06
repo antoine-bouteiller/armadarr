@@ -360,7 +360,7 @@ func (l *Library) reconcileScanFolder(ctx context.Context, dir *os.Root, candida
 		}
 	}
 	if match != nil {
-		exists, err := l.store.scanQualityProfileExists(ctx, kind, match.QualityProfileID)
+		exists, err := l.store.qualityProfileExists(ctx, kind, match.QualityProfileID)
 		if err != nil {
 			return 0, nil, err
 		}

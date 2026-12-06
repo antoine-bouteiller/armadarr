@@ -25,11 +25,12 @@ const (
 	MediaSeries MediaKind = "series"
 )
 
-// Errors returned for invalid arguments, missing entries and duplicates.
+// Errors returned for invalid arguments, missing entries, duplicates and failed preconditions.
 var (
-	ErrInvalidArgument = errors.New("invalid library argument")
-	ErrNotFound        = errors.New("library entry not found")
-	ErrAlreadyExists   = errors.New("library entry already exists")
+	ErrInvalidArgument    = errors.New("invalid library argument")
+	ErrNotFound           = errors.New("library entry not found")
+	ErrAlreadyExists      = errors.New("library entry already exists")
+	ErrFailedPrecondition = errors.New("library precondition failed")
 )
 
 // Dependencies supplies the library's external providers, issue store and clock.

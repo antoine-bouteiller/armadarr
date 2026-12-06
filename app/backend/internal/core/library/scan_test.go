@@ -220,7 +220,7 @@ func TestRootEmptyingAfterListingDoesNotDiscardFilesOrIssues(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	catalog.scanJob = runScanAcrossListing(t, pool, catalog, func() {
+	runScanAcrossListing(t, pool, catalog, func() {
 		if err := os.Remove(present); err != nil {
 			t.Fatal(err)
 		}
@@ -244,29 +244,58 @@ func TestScanDoesNotRecreateCatalogOrIssuesAfterRootUnregistered(t *testing.T) {
 	store := tasks.NewStore(pool)
 	catalog := New(NewStore(pool), Dependencies{Metadata: metadata, Prober: probeFunc(goodScanProbe), TaskStore: store})
 	root := scanRootForTest(t, catalog, MediaMovie)
-	for _, id := range []int32{1, 2} {
-		folder := fmt.Sprintf("Movie {tmdb-%d}", id)
-		writeScanFile(t, root.Path, filepath.Join(folder, "Film.mkv"))
-		insertMovie(t, pool, profile, id, filepath.Join(root.Path, folder))
+	var files []string
+	for _, tmdbID := range []int32{1, 2} {
+		folder := fmt.Sprintf("Movie {tmdb-%d}", tmdbID)
+		files = append(files, writeScanFile(t, root.Path, filepath.Join(folder, "Film.mkv")))
+		id := insertMovie(t, pool, profile, tmdbID, filepath.Join(root.Path, folder))
+		if err := store.Reporter("library.refresh").Reconcile(t.Context(), fmt.Sprintf("movie/%d", id), []tasks.Issue{
+			{Subject: "metadata", Reason: "tmdb_not_found", Message: "Existing refresh issue"},
+		}); err != nil {
+			t.Fatal(err)
+		}
 	}
-	writeScanFile(t, root.Path, "notes.txt")
-	catalog.scanJob = runScanAcrossListing(t, pool, catalog, func() {
-		// Simulate root unregistration under the same lock used by the catalog. The public
-		// removal operation and its own issue cleanup are exercised when they land.
-		catalog.mu.Lock()
-		defer catalog.mu.Unlock()
-		exec(t, pool, `DELETE FROM movies`)
-		exec(t, pool, `DELETE FROM root_folders WHERE id=$1`, root.ID)
+	notes := writeScanFile(t, root.Path, "notes.txt")
+	reporter := store.Reporter("library.scan")
+	for scope, issue := range map[string]tasks.Issue{
+		fmt.Sprint(root.ID):               {Subject: root.Path, Reason: "root_folder_unavailable", Message: "Previous root issue"},
+		fmt.Sprintf("%d/titles", root.ID): {Subject: notes, Reason: "unexpected_file", Message: "Previous title scope issue"},
+	} {
+		if err := reporter.Reconcile(t.Context(), scope, []tasks.Issue{issue}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	checkDeleted := func() {
+		t.Helper()
+		if roots, err := catalog.ListRootFolders(t.Context()); err != nil || len(roots) != 0 {
+			t.Fatalf("root still registered: %v, %v", roots, err)
+		}
+		if movies, err := catalog.ListMovies(t.Context()); err != nil || len(movies) != 0 {
+			t.Fatalf("removed root still has titles: %v, %v", movies, err)
+		}
+		if issues, err := store.ListIssues(t.Context(), true); err != nil || len(issues) != 0 {
+			t.Fatalf("removed root still has issues: %v, %v", issues, err)
+		}
+		for _, path := range append(files, notes) {
+			if data, err := os.ReadFile(path); err != nil || string(data) != "fixture" { //nolint:gosec // only paths written by this test
+				t.Fatalf("unregistration changed %q: %q, %v", path, data, err)
+			}
+		}
+	}
+	runScanAcrossListing(t, pool, catalog, func() {
+		if err := catalog.DeleteRootFolder(t.Context(), root.ID); err != nil {
+			t.Fatal(err)
+		}
+		checkDeleted()
 	})
 	waitScan(t, catalog.scanJob, time.Time{})
-	var movies int
-	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM movies`).Scan(&movies); err != nil || movies != 0 || len(metadata.calls) != 0 {
-		t.Fatalf("after unregister: %d movies, calls %v, err %v", movies, metadata.calls, err)
+	if len(metadata.calls) != 0 {
+		t.Fatalf("scan looked up titles after unregister: %v", metadata.calls)
 	}
-	checkScanIssues(t, store, root, map[string]string{})
+	checkDeleted()
 }
 
-func runScanAcrossListing(t *testing.T, pool *pgxpool.Pool, catalog *Library, mutate func()) *tasks.Handle {
+func runScanAcrossListing(t *testing.T, pool *pgxpool.Pool, catalog *Library, mutate func()) {
 	t.Helper()
 	ready, resume := make(chan struct{}), make(chan struct{})
 	manager := tasks.NewManager(tasks.NewStore(pool))
@@ -283,6 +312,7 @@ func runScanAcrossListing(t *testing.T, pool *pgxpool.Pool, catalog *Library, mu
 			return ctx.Err()
 		}
 	}})
+	catalog.scanJob = handle
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	done := make(chan error, 1)
 	go func() { done <- manager.Run(ctx) }()
@@ -299,7 +329,6 @@ func runScanAcrossListing(t *testing.T, pool *pgxpool.Pool, catalog *Library, mu
 	}
 	mutate()
 	close(resume)
-	return handle
 }
 
 func movieFileID(t *testing.T, pool *pgxpool.Pool, movieID int32) int32 {

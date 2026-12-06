@@ -7,7 +7,125 @@ package sqlc
 import (
 	"database/sql/driver"
 	"fmt"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
+
+type IssueReason string
+
+const (
+	IssueReasonUnexpectedError           IssueReason = "unexpected_error"
+	IssueReasonClientUnreachable         IssueReason = "client_unreachable"
+	IssueReasonClientMisconfigured       IssueReason = "client_misconfigured"
+	IssueReasonGuideUnavailable          IssueReason = "guide_unavailable"
+	IssueReasonUnknownTrashID            IssueReason = "unknown_trash_id"
+	IssueReasonInvalidGuideProfile       IssueReason = "invalid_guide_profile"
+	IssueReasonProfileInUse              IssueReason = "profile_in_use"
+	IssueReasonWriteFailed               IssueReason = "write_failed"
+	IssueReasonInvalidPattern            IssueReason = "invalid_pattern"
+	IssueReasonDuplicateCustomFormatName IssueReason = "duplicate_custom_format_name"
+	IssueReasonRequiredFormatExcluded    IssueReason = "required_format_excluded"
+	IssueReasonGroupNotApplicable        IssueReason = "group_not_applicable"
+	IssueReasonQualitySizeOutOfOrder     IssueReason = "quality_size_out_of_order"
+	IssueReasonUnmatchedFolder           IssueReason = "unmatched_folder"
+	IssueReasonDuplicate                 IssueReason = "duplicate"
+	IssueReasonRootFolderUnavailable     IssueReason = "root_folder_unavailable"
+	IssueReasonTitleFolderMissing        IssueReason = "title_folder_missing"
+	IssueReasonFolderUnreadable          IssueReason = "folder_unreadable"
+	IssueReasonProbeFailed               IssueReason = "probe_failed"
+	IssueReasonTvdbNotFound              IssueReason = "tvdb_not_found"
+	IssueReasonUnsupportedLanguage       IssueReason = "unsupported_language"
+	IssueReasonMetadataUnavailable       IssueReason = "metadata_unavailable"
+	IssueReasonNoTvdbID                  IssueReason = "no_tvdb_id"
+	IssueReasonNoQualityProfile          IssueReason = "no_quality_profile"
+	IssueReasonAmbiguous                 IssueReason = "ambiguous"
+	IssueReasonUnmatchedFile             IssueReason = "unmatched_file"
+	IssueReasonParseTimeout              IssueReason = "parse_timeout"
+	IssueReasonUnexpectedFile            IssueReason = "unexpected_file"
+	IssueReasonEpisodeNumberConflict     IssueReason = "episode_number_conflict"
+	IssueReasonTmdbNotFound              IssueReason = "tmdb_not_found"
+	IssueReasonSeasonDeleteFailed        IssueReason = "season_delete_failed"
+)
+
+func (e *IssueReason) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = IssueReason(s)
+	case string:
+		*e = IssueReason(s)
+	default:
+		return fmt.Errorf("unsupported scan type for IssueReason: %T", src)
+	}
+	return nil
+}
+
+type NullIssueReason struct {
+	IssueReason IssueReason
+	Valid       bool // Valid is true if IssueReason is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullIssueReason) Scan(value interface{}) error {
+	if value == nil {
+		ns.IssueReason, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.IssueReason.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullIssueReason) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.IssueReason), nil
+}
+
+type IssueSource string
+
+const (
+	IssueSourceDownloadspoller     IssueSource = "downloads.poller"
+	IssueSourceProfilessync        IssueSource = "profiles.sync"
+	IssueSourceLibraryscan         IssueSource = "library.scan"
+	IssueSourceLibraryrefresh      IssueSource = "library.refresh"
+	IssueSourceLibraryremoveSeason IssueSource = "library.remove_season"
+)
+
+func (e *IssueSource) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = IssueSource(s)
+	case string:
+		*e = IssueSource(s)
+	default:
+		return fmt.Errorf("unsupported scan type for IssueSource: %T", src)
+	}
+	return nil
+}
+
+type NullIssueSource struct {
+	IssueSource IssueSource
+	Valid       bool // Valid is true if IssueSource is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullIssueSource) Scan(value interface{}) error {
+	if value == nil {
+		ns.IssueSource, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.IssueSource.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullIssueSource) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.IssueSource), nil
+}
 
 type Language string
 
@@ -476,8 +594,154 @@ func (ns NullSeriesType) Value() (driver.Value, error) {
 	return string(ns.SeriesType), nil
 }
 
+type SubtitleOrigin string
+
+const (
+	SubtitleOriginProvider   SubtitleOrigin = "provider"
+	SubtitleOriginTranslated SubtitleOrigin = "translated"
+	SubtitleOriginExtracted  SubtitleOrigin = "extracted"
+	SubtitleOriginExternal   SubtitleOrigin = "external"
+)
+
+func (e *SubtitleOrigin) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = SubtitleOrigin(s)
+	case string:
+		*e = SubtitleOrigin(s)
+	default:
+		return fmt.Errorf("unsupported scan type for SubtitleOrigin: %T", src)
+	}
+	return nil
+}
+
+type NullSubtitleOrigin struct {
+	SubtitleOrigin SubtitleOrigin
+	Valid          bool // Valid is true if SubtitleOrigin is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullSubtitleOrigin) Scan(value interface{}) error {
+	if value == nil {
+		ns.SubtitleOrigin, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.SubtitleOrigin.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullSubtitleOrigin) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.SubtitleOrigin), nil
+}
+
+type Episode struct {
+	ID                  int32
+	SeriesID            int32
+	SeasonNumber        int32
+	EpisodeNumber       int32
+	AbsoluteNumber      *int32
+	SceneSeasonNumber   *int32
+	SceneEpisodeNumber  *int32
+	SceneAbsoluteNumber *int32
+	TvdbID              int32
+	Title               string
+	Overview            string
+	AiredAt             pgtype.Timestamptz
+	RuntimeMinutes      *int32
+	MediaFileID         *int32
+}
+
+type Issue struct {
+	ID          int32
+	Source      IssueSource
+	Scope       string
+	Subject     string
+	Reason      IssueReason
+	Message     string
+	FirstSeenAt pgtype.Timestamptz
+	DismissedAt pgtype.Timestamptz
+	NotifiedAt  pgtype.Timestamptz
+}
+
+type MediaFile struct {
+	ID              int32
+	MovieID         *int32
+	SeriesID        *int32
+	Path            string
+	SizeBytes       int64
+	ModifiedAt      pgtype.Timestamptz
+	Quality         Quality
+	QualityRevision int32
+	ReleaseGroup    *string
+	Edition         *string
+	SceneName       *string
+	MediaInfo       *string
+	AddedAt         pgtype.Timestamptz
+}
+
+type Movie struct {
+	ID                  int32
+	TmdbID              int32
+	ImdbID              *string
+	Title               string
+	CleanTitle          string
+	Year                *int32
+	Overview            string
+	PosterPath          *string
+	RuntimeMinutes      *int32
+	OriginalLanguage    Language
+	InCinemasOn         pgtype.Date
+	DigitalReleaseOn    pgtype.Date
+	PhysicalReleaseOn   pgtype.Date
+	Path                string
+	MinimumAvailability MinimumAvailability
+	QualityProfileID    int32
+	LanguageProfileID   *int32
+	AddedAt             pgtype.Timestamptz
+	RefreshedAt         pgtype.Timestamptz
+}
+
 type RootFolder struct {
 	ID        int32
 	MediaKind MediaKind
 	Path      string
+}
+
+type Series struct {
+	ID                int32
+	TmdbID            int32
+	TvdbID            int32
+	ImdbID            *string
+	Title             string
+	CleanTitle        string
+	Year              *int32
+	Overview          string
+	PosterPath        *string
+	RuntimeMinutes    *int32
+	OriginalLanguage  Language
+	Status            SeriesStatus
+	SeriesType        SeriesType
+	Path              string
+	SeasonFolder      bool
+	QualityProfileID  int32
+	LanguageProfileID *int32
+	AddedAt           pgtype.Timestamptz
+	RefreshedAt       pgtype.Timestamptz
+}
+
+type SubtitleFile struct {
+	ID              int32
+	MediaFileID     int32
+	Path            string
+	Language        Language
+	Forced          bool
+	HearingImpaired bool
+	Origin          SubtitleOrigin
+	SizeBytes       int64
+	ModifiedAt      pgtype.Timestamptz
+	AddedAt         pgtype.Timestamptz
 }

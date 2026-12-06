@@ -12,6 +12,7 @@ SELECT r.id, r.media_kind, r.path,
      WHEN 'series' THEN (SELECT count(*) FROM series s WHERE regexp_replace(s.path, '/[^/]+$', '') = rtrim(r.path, '/'))
    END)::bigint AS title_count
 FROM root_folders r
+WHERE sqlc.narg(root_id)::integer IS NULL OR r.id = sqlc.narg(root_id)::integer
 ORDER BY r.path;
 
 -- name: ResolveDefaultIDs :one
@@ -123,7 +124,7 @@ DELETE FROM seasons s WHERE s.series_id = $1 AND NOT (s.season_number = ANY(sqlc
 -- name: ReadRootFolder :one
 SELECT id, media_kind, path FROM root_folders WHERE id = $1;
 
--- name: ScanQualityProfileExists :one
+-- name: QualityProfileExists :one
 SELECT EXISTS (SELECT 1 FROM quality_profiles WHERE id = $1 AND media_kind = $2);
 
 -- name: FindScanMovie :one
@@ -191,3 +192,70 @@ SELECT EXISTS (SELECT 1 FROM media_files WHERE id = $1 AND path = $2 AND size_by
 
 -- name: SaveScanProbe :exec
 UPDATE media_files SET media_info = $1 WHERE id = $2 AND path = $3 AND size_bytes = $4 AND modified_at = $5 AND media_info IS NULL;
+
+-- name: SetSelectedSeasons :exec
+UPDATE seasons SET selected = sqlc.arg(selected)::boolean
+WHERE series_id = sqlc.arg(series_id) AND season_number = ANY(sqlc.arg(season_numbers)::integer[])
+  AND selected IS DISTINCT FROM sqlc.arg(selected);
+
+-- name: TVDBSeriesExists :one
+SELECT EXISTS (SELECT 1 FROM series WHERE tvdb_id = $1);
+
+-- name: ReadTitlePath :one
+SELECT m.path FROM movies m WHERE sqlc.arg(kind)::media_kind = 'movie' AND m.id = sqlc.arg(title_id)::integer
+UNION ALL
+SELECT s.path FROM series s WHERE sqlc.arg(kind)::media_kind = 'series' AND s.id = sqlc.arg(title_id)::integer;
+
+-- name: DeleteLibraryMovies :exec
+DELETE FROM movies WHERE id = ANY(sqlc.arg(ids)::integer[]);
+
+-- name: DeleteLibrarySeries :exec
+DELETE FROM series WHERE id = ANY(sqlc.arg(ids)::integer[]);
+
+-- name: DeleteLibraryRoot :exec
+DELETE FROM root_folders WHERE id = $1;
+
+-- name: ListCatalogMovies :many
+SELECT sqlc.embed(m), (f.id IS NOT NULL)::boolean AS has_file
+FROM movies m LEFT JOIN media_files f ON m.id = f.movie_id
+WHERE sqlc.narg(title_id)::integer IS NULL OR m.id = sqlc.narg(title_id)::integer
+ORDER BY m.title, m.id;
+
+-- name: ListCatalogSeries :many
+WITH coverage AS (
+  SELECT e.series_id, count(*) AS aired, count(e.media_file_id) AS with_file
+  FROM episodes e JOIN seasons wanted ON (e.series_id, e.season_number) = (wanted.series_id, wanted.season_number)
+  WHERE wanted.selected AND e.aired_at <= sqlc.arg(as_of)::timestamptz
+    AND (sqlc.narg(title_id)::integer IS NULL OR e.series_id = sqlc.narg(title_id)::integer)
+  GROUP BY e.series_id
+)
+SELECT sqlc.embed(sh), COALESCE(c.aired, 0)::bigint AS aired, COALESCE(c.with_file, 0)::bigint AS with_file
+FROM series sh LEFT JOIN coverage c ON sh.id = c.series_id
+WHERE sqlc.narg(title_id)::integer IS NULL OR sh.id = sqlc.narg(title_id)::integer
+ORDER BY sh.title, sh.id;
+
+-- name: ListCatalogEpisodes :many
+SELECT * FROM episodes WHERE series_id = $1 ORDER BY season_number, episode_number;
+
+-- name: ListCatalogFiles :many
+SELECT * FROM media_files WHERE movie_id = sqlc.narg(movie_id) OR series_id = sqlc.narg(series_id) ORDER BY path;
+
+-- name: ListCatalogSubtitles :many
+SELECT s.* FROM subtitle_files s JOIN media_files f ON f.id = s.media_file_id
+WHERE f.movie_id = sqlc.narg(movie_id) OR f.series_id = sqlc.narg(series_id) ORDER BY s.path;
+
+-- name: ListTitleIssues :many
+SELECT * FROM issues
+WHERE (source = 'library.scan' AND scope <> 'run'
+       AND (subject = sqlc.arg(path)::text OR starts_with(subject, sqlc.arg(path)::text || '/')))
+   OR (source IN ('library.refresh', 'library.remove_season') AND scope = sqlc.arg(title_scope)::text)
+ORDER BY first_seen_at DESC, id DESC;
+
+-- name: ReadQualityProfileKind :one
+SELECT media_kind FROM quality_profiles WHERE id = $1;
+
+-- name: UpdateCatalogMovie :execrows
+UPDATE movies SET quality_profile_id = $2, minimum_availability = $3 WHERE id = $1;
+
+-- name: UpdateCatalogSeries :execrows
+UPDATE series SET quality_profile_id = $2, series_type = $3 WHERE id = $1;

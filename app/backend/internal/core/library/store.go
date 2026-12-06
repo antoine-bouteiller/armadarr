@@ -125,7 +125,22 @@ func (s *Store) listRootPaths(ctx context.Context) ([]string, error) {
 }
 
 func (s *Store) listRootFolders(ctx context.Context) ([]RootFolder, error) {
-	rows, err := s.queries.ListRootFolders(ctx)
+	return s.rootFoldersWithCounts(ctx, nil)
+}
+
+func (s *Store) readRootFolderWithCount(ctx context.Context, id int32) (RootFolder, error) {
+	roots, err := s.rootFoldersWithCounts(ctx, &id)
+	if err != nil {
+		return RootFolder{}, err
+	}
+	if len(roots) == 0 {
+		return RootFolder{}, fmt.Errorf("%w: root %d", ErrNotFound, id)
+	}
+	return roots[0], nil
+}
+
+func (s *Store) rootFoldersWithCounts(ctx context.Context, id *int32) ([]RootFolder, error) {
+	rows, err := s.queries.ListRootFolders(ctx, id)
 	if err != nil {
 		return nil, fmt.Errorf("list root folders: %w", err)
 	}
