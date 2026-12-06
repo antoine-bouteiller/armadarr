@@ -28,6 +28,24 @@ const (
 	IssueReasonRequiredFormatExcluded    IssueReason = "required_format_excluded"
 	IssueReasonGroupNotApplicable        IssueReason = "group_not_applicable"
 	IssueReasonQualitySizeOutOfOrder     IssueReason = "quality_size_out_of_order"
+	IssueReasonUnmatchedFolder           IssueReason = "unmatched_folder"
+	IssueReasonDuplicate                 IssueReason = "duplicate"
+	IssueReasonRootFolderUnavailable     IssueReason = "root_folder_unavailable"
+	IssueReasonTitleFolderMissing        IssueReason = "title_folder_missing"
+	IssueReasonFolderUnreadable          IssueReason = "folder_unreadable"
+	IssueReasonProbeFailed               IssueReason = "probe_failed"
+	IssueReasonTvdbNotFound              IssueReason = "tvdb_not_found"
+	IssueReasonUnsupportedLanguage       IssueReason = "unsupported_language"
+	IssueReasonMetadataUnavailable       IssueReason = "metadata_unavailable"
+	IssueReasonNoTvdbID                  IssueReason = "no_tvdb_id"
+	IssueReasonNoQualityProfile          IssueReason = "no_quality_profile"
+	IssueReasonAmbiguous                 IssueReason = "ambiguous"
+	IssueReasonUnmatchedFile             IssueReason = "unmatched_file"
+	IssueReasonParseTimeout              IssueReason = "parse_timeout"
+	IssueReasonUnexpectedFile            IssueReason = "unexpected_file"
+	IssueReasonEpisodeNumberConflict     IssueReason = "episode_number_conflict"
+	IssueReasonTmdbNotFound              IssueReason = "tmdb_not_found"
+	IssueReasonSeasonDeleteFailed        IssueReason = "season_delete_failed"
 )
 
 func (e *IssueReason) Scan(src interface{}) error {
@@ -68,8 +86,11 @@ func (ns NullIssueReason) Value() (driver.Value, error) {
 type IssueSource string
 
 const (
-	IssueSourceDownloadspoller IssueSource = "downloads.poller"
-	IssueSourceProfilessync    IssueSource = "profiles.sync"
+	IssueSourceDownloadspoller     IssueSource = "downloads.poller"
+	IssueSourceProfilessync        IssueSource = "profiles.sync"
+	IssueSourceLibraryscan         IssueSource = "library.scan"
+	IssueSourceLibraryrefresh      IssueSource = "library.refresh"
+	IssueSourceLibraryremoveSeason IssueSource = "library.remove_season"
 )
 
 func (e *IssueSource) Scan(src interface{}) error {
@@ -373,6 +394,49 @@ func (ns NullMediaKind) Value() (driver.Value, error) {
 	return string(ns.MediaKind), nil
 }
 
+type MinimumAvailability string
+
+const (
+	MinimumAvailabilityAnnounced MinimumAvailability = "announced"
+	MinimumAvailabilityInCinemas MinimumAvailability = "in_cinemas"
+	MinimumAvailabilityReleased  MinimumAvailability = "released"
+)
+
+func (e *MinimumAvailability) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = MinimumAvailability(s)
+	case string:
+		*e = MinimumAvailability(s)
+	default:
+		return fmt.Errorf("unsupported scan type for MinimumAvailability: %T", src)
+	}
+	return nil
+}
+
+type NullMinimumAvailability struct {
+	MinimumAvailability MinimumAvailability
+	Valid               bool // Valid is true if MinimumAvailability is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullMinimumAvailability) Scan(value interface{}) error {
+	if value == nil {
+		ns.MinimumAvailability, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.MinimumAvailability.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullMinimumAvailability) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.MinimumAvailability), nil
+}
+
 type Quality string
 
 const (
@@ -445,6 +509,92 @@ func (ns NullQuality) Value() (driver.Value, error) {
 	return string(ns.Quality), nil
 }
 
+type SeriesStatus string
+
+const (
+	SeriesStatusUpcoming   SeriesStatus = "upcoming"
+	SeriesStatusContinuing SeriesStatus = "continuing"
+	SeriesStatusEnded      SeriesStatus = "ended"
+)
+
+func (e *SeriesStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = SeriesStatus(s)
+	case string:
+		*e = SeriesStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for SeriesStatus: %T", src)
+	}
+	return nil
+}
+
+type NullSeriesStatus struct {
+	SeriesStatus SeriesStatus
+	Valid        bool // Valid is true if SeriesStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullSeriesStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.SeriesStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.SeriesStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullSeriesStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.SeriesStatus), nil
+}
+
+type SeriesType string
+
+const (
+	SeriesTypeStandard SeriesType = "standard"
+	SeriesTypeDaily    SeriesType = "daily"
+	SeriesTypeAnime    SeriesType = "anime"
+)
+
+func (e *SeriesType) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = SeriesType(s)
+	case string:
+		*e = SeriesType(s)
+	default:
+		return fmt.Errorf("unsupported scan type for SeriesType: %T", src)
+	}
+	return nil
+}
+
+type NullSeriesType struct {
+	SeriesType SeriesType
+	Valid      bool // Valid is true if SeriesType is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullSeriesType) Scan(value interface{}) error {
+	if value == nil {
+		ns.SeriesType, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.SeriesType.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullSeriesType) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.SeriesType), nil
+}
+
 type SettingKey string
 
 const (
@@ -491,10 +641,56 @@ func (ns NullSettingKey) Value() (driver.Value, error) {
 	return string(ns.SettingKey), nil
 }
 
+type SubtitleOrigin string
+
+const (
+	SubtitleOriginProvider   SubtitleOrigin = "provider"
+	SubtitleOriginTranslated SubtitleOrigin = "translated"
+	SubtitleOriginExtracted  SubtitleOrigin = "extracted"
+	SubtitleOriginExternal   SubtitleOrigin = "external"
+)
+
+func (e *SubtitleOrigin) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = SubtitleOrigin(s)
+	case string:
+		*e = SubtitleOrigin(s)
+	default:
+		return fmt.Errorf("unsupported scan type for SubtitleOrigin: %T", src)
+	}
+	return nil
+}
+
+type NullSubtitleOrigin struct {
+	SubtitleOrigin SubtitleOrigin
+	Valid          bool // Valid is true if SubtitleOrigin is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullSubtitleOrigin) Scan(value interface{}) error {
+	if value == nil {
+		ns.SubtitleOrigin, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.SubtitleOrigin.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullSubtitleOrigin) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.SubtitleOrigin), nil
+}
+
 type TaskName string
 
 const (
-	TaskNameProfilessync TaskName = "profiles.sync"
+	TaskNameProfilessync   TaskName = "profiles.sync"
+	TaskNameLibraryscan    TaskName = "library.scan"
+	TaskNameLibraryrefresh TaskName = "library.refresh"
 )
 
 func (e *TaskName) Scan(src interface{}) error {
@@ -550,6 +746,23 @@ type DownloadClient struct {
 	Secrets  pgtype.Text
 }
 
+type Episode struct {
+	ID                  int32
+	SeriesID            int32
+	SeasonNumber        int32
+	EpisodeNumber       int32
+	AbsoluteNumber      pgtype.Int4
+	SceneSeasonNumber   pgtype.Int4
+	SceneEpisodeNumber  pgtype.Int4
+	SceneAbsoluteNumber pgtype.Int4
+	TvdbID              int32
+	Title               string
+	Overview            string
+	AiredAt             *time.Time
+	RuntimeMinutes      pgtype.Int4
+	MediaFileID         pgtype.Int4
+}
+
 type Issue struct {
 	ID          int32
 	Source      IssueSource
@@ -566,6 +779,50 @@ type LanguageProfile struct {
 	ID        int32
 	Name      string
 	Languages string
+}
+
+type MediaFile struct {
+	ID              int32
+	MovieID         pgtype.Int4
+	SeriesID        pgtype.Int4
+	Path            string
+	SizeBytes       int64
+	ModifiedAt      time.Time
+	Quality         Quality
+	QualityRevision int32
+	ReleaseGroup    pgtype.Text
+	Edition         pgtype.Text
+	SceneName       pgtype.Text
+	MediaInfo       pgtype.Text
+	AddedAt         time.Time
+}
+
+type Movie struct {
+	ID                  int32
+	TmdbID              int32
+	ImdbID              pgtype.Text
+	Title               string
+	CleanTitle          string
+	Year                pgtype.Int4
+	Overview            string
+	PosterPath          pgtype.Text
+	RuntimeMinutes      pgtype.Int4
+	OriginalLanguage    Language
+	InCinemasOn         pgtype.Date
+	DigitalReleaseOn    pgtype.Date
+	PhysicalReleaseOn   pgtype.Date
+	Path                string
+	MinimumAvailability MinimumAvailability
+	QualityProfileID    int32
+	LanguageProfileID   pgtype.Int4
+	AddedAt             time.Time
+	RefreshedAt         *time.Time
+}
+
+type MovieAlternateTitle struct {
+	MovieID    int32
+	CleanTitle string
+	Title      string
 }
 
 type QualityDefinition struct {
@@ -595,9 +852,63 @@ type QualityProfileScore struct {
 	Score            int32
 }
 
+type RootFolder struct {
+	ID        int32
+	MediaKind MediaKind
+	Path      string
+}
+
+type Season struct {
+	SeriesID     int32
+	SeasonNumber int32
+	Selected     bool
+}
+
+type Series struct {
+	ID                int32
+	TmdbID            int32
+	TvdbID            int32
+	ImdbID            pgtype.Text
+	Title             string
+	CleanTitle        string
+	Year              pgtype.Int4
+	Overview          string
+	PosterPath        pgtype.Text
+	RuntimeMinutes    pgtype.Int4
+	OriginalLanguage  Language
+	Status            SeriesStatus
+	SeriesType        SeriesType
+	Path              string
+	SeasonFolder      bool
+	QualityProfileID  int32
+	LanguageProfileID pgtype.Int4
+	AddedAt           time.Time
+	RefreshedAt       *time.Time
+}
+
+type SeriesAlternateTitle struct {
+	SeriesID     int32
+	CleanTitle   string
+	Title        string
+	SeasonNumber pgtype.Int4
+}
+
 type Setting struct {
 	Key   SettingKey
 	Value string
+}
+
+type SubtitleFile struct {
+	ID              int32
+	MediaFileID     int32
+	Path            string
+	Language        Language
+	Forced          bool
+	HearingImpaired bool
+	Origin          SubtitleOrigin
+	SizeBytes       int64
+	ModifiedAt      time.Time
+	AddedAt         time.Time
 }
 
 type TaskRun struct {
@@ -605,6 +916,13 @@ type TaskRun struct {
 	StartedAt  time.Time
 	FinishedAt time.Time
 	Failures   int32
+}
+
+type TranscodeScan struct {
+	MediaFileID      int32
+	ScanVersion      int32
+	OriginalLanguage Language
+	ScannedAt        time.Time
 }
 
 type TrashGuideIndex struct {

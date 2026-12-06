@@ -52,12 +52,11 @@ func TestProfileRemovalRejectsUsedProfilesAndSyncRollsBackALateReference(t *test
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	if _, err := pool.Exec(t.Context(), `CREATE TABLE movies (quality_profile_id integer NOT NULL REFERENCES quality_profiles)`); err != nil {
-		t.Fatal(err)
-	}
-	useProfile := func() {
+	useProfile := func(tmdbID int, path string) {
 		t.Helper()
-		if _, err := pool.Exec(t.Context(), `INSERT INTO movies VALUES ($1)`, mainID); err != nil {
+		if _, err := pool.Exec(t.Context(), `INSERT INTO movies
+			(tmdb_id, title, clean_title, overview, original_language, path, minimum_availability, quality_profile_id, added_at)
+			VALUES ($1, 'Film', 'film', '', 'en', $2, 'released', $3, now())`, tmdbID, path, mainID); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -67,7 +66,7 @@ func TestProfileRemovalRejectsUsedProfilesAndSyncRollsBackALateReference(t *test
 			t.Fatal(err)
 		}
 	}
-	useProfile()
+	useProfile(1, "/movies/first")
 	if got := readProfiles(t, profiles, movieKind)["Main"].GetSummary().GetTitleCount(); got != 1 {
 		t.Fatalf("Main title count = %d, want 1", got)
 	}
@@ -91,7 +90,7 @@ func TestProfileRemovalRejectsUsedProfilesAndSyncRollsBackALateReference(t *test
 	case <-time.After(5 * time.Second):
 		t.Fatal("saving a selection did not request a sync")
 	}
-	useProfile()
+	useProfile(2, "/movies/late")
 	close(release)
 	after := waitProfileRun(t, api, before.GetTask().GetFinishedAt().AsTime())
 	assertProfileIssues(t, client, map[string]string{"movie/one": "profile_in_use"})

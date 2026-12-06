@@ -2,10 +2,14 @@ package database_test
 
 import (
 	"errors"
+	"io/fs"
+	"os"
 	"testing"
+	"testing/fstest"
 
 	"github.com/jackc/pgx/v5/pgconn"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 )
 
@@ -151,8 +155,25 @@ func TestProfilesMigrationExtendsTaskAndIssueEnums(t *testing.T) {
 }
 
 func TestQualityProfileTitleCount(t *testing.T) {
-	pool := open(t, dbtest.New(t))
-	const id, other int32 = 1, 2
+	pool := open(t, dbtest.NewUnmigrated(t))
+	// Run the same database through the pre-library and post-library schemas.
+	source := os.DirFS("migrations")
+	paths, err := fs.Glob(source, "0000[1-6]_*.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	beforeLibrary := fstest.MapFS{}
+	for _, path := range paths {
+		data, err := fs.ReadFile(source, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		beforeLibrary[path] = &fstest.MapFile{Data: data}
+	}
+	if err := database.MigrateFS(t.Context(), pool, beforeLibrary); err != nil {
+		t.Fatal(err)
+	}
+	const id, other, seriesID int32 = 1, 2, 3
 	count := func(kind string, profile int32) int64 {
 		t.Helper()
 		var n int64
@@ -169,32 +190,33 @@ func TestQualityProfileTitleCount(t *testing.T) {
 		t.Fatalf("series count without series table = %d", n)
 	}
 
-	// Minimal stand-ins for the library's tables: only the column the helper reads.
-	for _, q := range []string{
-		"CREATE TABLE movies (quality_profile_id integer NOT NULL)",
-		"CREATE TABLE series (quality_profile_id integer NOT NULL)",
-	} {
-		if _, err := pool.Exec(t.Context(), q); err != nil {
-			t.Fatal(err)
-		}
+	if err := database.Migrate(t.Context(), pool); err != nil {
+		t.Fatal(err)
 	}
-	for _, fixture := range []struct {
-		table string
-		id    int32
-		n     int
-	}{{"movies", id, 2}, {"movies", other, 1}, {"series", id, 3}} {
-		for range fixture.n {
-			if _, err := pool.Exec(t.Context(), "INSERT INTO "+fixture.table+" VALUES ($1)", fixture.id); err != nil {
-				t.Fatal(err)
-			}
+	for _, query := range []string{
+		`INSERT INTO quality_profiles (media_kind, name, upgrade_allowed, items, cutoff, min_format_score, cutoff_format_score, min_upgrade_format_score, trash_id)
+		 VALUES ('movie', 'HD', true, '[]', '', 0, 0, 0, 'hd'), ('movie', 'SD', true, '[]', '', 0, 0, 0, 'sd'), ('series', 'HD', true, '[]', '', 0, 0, 0, 'hd')`,
+		`INSERT INTO movies (tmdb_id, title, clean_title, overview, original_language, path, minimum_availability, quality_profile_id, added_at)
+		 SELECT n, 'Movie', 'movie', '', 'en', '/movies/' || n, 'released', CASE WHEN n < 3 THEN 1 ELSE 2 END, now() FROM generate_series(1, 3) n`,
+		`INSERT INTO series (tmdb_id, tvdb_id, title, clean_title, overview, original_language, status, series_type, path, season_folder, quality_profile_id, added_at)
+		 SELECT n, n, 'Show', 'show', '', 'en', 'continuing', 'standard', '/series/' || n, true, 3, now() FROM generate_series(1, 3) n`,
+	} {
+		if _, err := pool.Exec(t.Context(), query); err != nil {
+			t.Fatal(err)
 		}
 	}
 
 	if n := count("movie", id); n != 2 {
 		t.Fatalf("movie count = %d, want 2", n)
 	}
-	if n := count("series", id); n != 3 {
+	if n := count("series", seriesID); n != 3 {
 		t.Fatalf("series count = %d, want 3", n)
+	}
+	if n := count("series", id); n != 0 {
+		t.Fatalf("series count for movie profile = %d", n)
+	}
+	if n := count("movie", other); n != 1 {
+		t.Fatalf("other movie count = %d, want 1", n)
 	}
 	if n := count("movie", 999); n != 0 {
 		t.Fatalf("unused profile count = %d", n)

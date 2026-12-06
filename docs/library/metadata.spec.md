@@ -1,6 +1,6 @@
 ---
 title: Library Metadata and Refresh
-status: accepted
+status: implementing
 author: Antoine Bouteiller
 date: 2026-12-02
 module:

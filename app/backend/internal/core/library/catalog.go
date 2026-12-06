@@ -1,0 +1,125 @@
+// Package library owns the catalog of movies and series on disk.
+package library
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"syscall"
+)
+
+// MediaKind describes the media held by a root folder or title.
+type MediaKind string
+
+// The kinds that can be registered as library roots.
+const (
+	MediaMovie  MediaKind = "movie"
+	MediaSeries MediaKind = "series"
+)
+
+// Errors returned for invalid settings or a duplicate root.
+var (
+	ErrInvalidArgument = errors.New("invalid library argument")
+	ErrAlreadyExists   = errors.New("library entry already exists")
+)
+
+// Library coordinates access to the catalog.
+type Library struct {
+	store *Store
+	mu    sync.Mutex // Shared by catalog mutations, scan reconciliation and metadata refresh.
+}
+
+// New returns the library on store.
+func New(store *Store) *Library { return &Library{store: store} }
+
+// AddRootFolder registers the resolved path of a writable, non-overlapping directory.
+func (l *Library) AddRootFolder(ctx context.Context, kind MediaKind, path string) (RootFolder, error) {
+	if kind != MediaMovie && kind != MediaSeries {
+		return RootFolder{}, fmt.Errorf("%w: unknown media kind %q", ErrInvalidArgument, kind)
+	}
+	if !filepath.IsAbs(path) {
+		return RootFolder{}, fmt.Errorf("%w: root path must be absolute", ErrInvalidArgument)
+	}
+
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return RootFolder{}, fmt.Errorf("%w: resolve root %q: %w", ErrInvalidArgument, path, err)
+	}
+	info, err := os.Stat(resolved)
+	if err != nil {
+		return RootFolder{}, fmt.Errorf("%w: inspect root %q: %w", ErrInvalidArgument, resolved, err)
+	}
+	if !info.IsDir() {
+		return RootFolder{}, fmt.Errorf("%w: root %q is not a directory", ErrInvalidArgument, resolved)
+	}
+
+	paths, err := l.store.listRootPaths(ctx)
+	if err != nil {
+		return RootFolder{}, err
+	}
+	for _, existing := range paths {
+		oldInfo, statErr := os.Stat(existing)
+		if resolved == existing || (statErr == nil && os.SameFile(info, oldInfo)) {
+			return RootFolder{}, fmt.Errorf("%w: root %q", ErrAlreadyExists, existing)
+		}
+		// Keep the registered boundary even if that root is offline. Also check directory
+		// identities so aliases (including case variations) cannot hide an overlap.
+		if pathBelow(existing, resolved) || pathBelow(resolved, existing) ||
+			(statErr == nil && (hasAncestor(resolved, oldInfo) || hasAncestor(existing, info))) {
+			return RootFolder{}, fmt.Errorf("%w: root %q overlaps %q", ErrInvalidArgument, resolved, existing)
+		}
+	}
+	const writeAndSearch = 2 | 1 // POSIX W_OK | X_OK
+	if err := syscall.Access(resolved, writeAndSearch); err != nil {
+		return RootFolder{}, fmt.Errorf("%w: root %q is not writable: %w", ErrInvalidArgument, resolved, err)
+	}
+	return l.store.insertRootFolder(ctx, kind, resolved)
+}
+
+func pathBelow(parent, child string) bool {
+	sep := string(filepath.Separator)
+	return strings.HasPrefix(child, strings.TrimSuffix(parent, sep)+sep)
+}
+
+func hasAncestor(child string, ancestor fs.FileInfo) bool {
+	resolved, err := filepath.EvalSymlinks(child)
+	if err != nil {
+		return false
+	}
+	for child = resolved; filepath.Dir(child) != child; {
+		child = filepath.Dir(child)
+		if info, err := os.Stat(child); err == nil && os.SameFile(info, ancestor) {
+			return true
+		}
+	}
+	return false
+}
+
+// ListRootFolders returns the registered roots and their catalogued title counts.
+func (l *Library) ListRootFolders(ctx context.Context) ([]RootFolder, error) {
+	return l.store.listRootFolders(ctx)
+}
+
+// GetAddDefaults returns the effective defaults for new titles.
+func (l *Library) GetAddDefaults(ctx context.Context) (AddDefaults, error) {
+	return l.store.getAddDefaults(ctx)
+}
+
+// UpdateAddDefaults replaces the stored add settings.
+func (l *Library) UpdateAddDefaults(ctx context.Context, defaults AddDefaults) error {
+	switch availability := defaults.Movie.MinimumAvailability; availability {
+	case "", AvailabilityAnnounced, AvailabilityInCinemas, AvailabilityReleased:
+	default:
+		return fmt.Errorf("%w: unknown minimum availability %q", ErrInvalidArgument, availability)
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.store.setAddDefaults(ctx, defaults)
+}

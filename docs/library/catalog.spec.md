@@ -1,6 +1,6 @@
 ---
 title: Library Catalog and Administration
-status: amended
+status: implementing
 author: Antoine Bouteiller
 date: 2026-12-02
 module:
