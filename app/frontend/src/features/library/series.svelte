@@ -16,7 +16,7 @@
   import { availability, seriesStatusLabel, seriesTypeOptions } from './availability'
   import { connectMessage } from './connect-message'
   import DeleteTitleDialog from './delete-title-dialog.svelte'
-  import { seasonName, tmdbRating } from './format'
+  import { seasonName } from './format'
   import { languageName } from './media-format'
   import RemoveSeasonDialog from './remove-season-dialog.svelte'
   import SeasonRow from './season-row.svelte'
@@ -209,7 +209,6 @@
           seriesStatusLabel(summary?.status ?? SeriesStatus.UNSPECIFIED),
           series.runtimeMinutes > 0 ? `${series.runtimeMinutes} min` : '',
           series.originalLanguage === '' ? '' : `Original language: ${languageName(series.originalLanguage)}`,
-          tmdbRating(series.tmdbRating),
         ].filter((fact) => fact !== '')
   )
 </script>
@@ -218,7 +217,7 @@
 
 <TitleFrame back={{ href: '/series', label: 'Series' }} {failure} {gone} loading={series === undefined} onretry={load}>
   {#if series !== undefined && summary !== undefined}
-    <TitleHeader {facts} folder={series.path} overview={series.overview} posterPath={summary.posterPath} {status} {title}>
+    <TitleHeader {facts} folder={series.path} overview={series.overview} posterPath={summary.posterPath} rating={series.tmdbRating} {status} {title}>
       {#snippet actions()}
         <Button disabled={refreshing} onclick={refresh} size="sm">Refresh metadata</Button>
         <Button onclick={() => (deleting = true)} size="sm"><Trash size="sm" />Delete</Button>

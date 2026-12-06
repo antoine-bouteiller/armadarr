@@ -16,7 +16,6 @@
   import { minimumAvailabilityOptions } from './availability'
   import { connectMessage } from './connect-message'
   import DeleteTitleDialog from './delete-title-dialog.svelte'
-  import { tmdbRating } from './format'
   import MediaFileCard from './media-file-card.svelte'
   import { languageName } from './media-format'
   import TitleFrame from './title-frame.svelte'
@@ -149,7 +148,6 @@
           summary?.year ? String(summary.year) : '',
           movie.runtimeMinutes > 0 ? `${movie.runtimeMinutes} min` : '',
           movie.originalLanguage === '' ? '' : `Original language: ${languageName(movie.originalLanguage)}`,
-          tmdbRating(movie.tmdbRating),
         ].filter((fact) => fact !== '')
   )
 </script>
@@ -158,7 +156,7 @@
 
 <TitleFrame back={{ href: '/movies', label: 'Movies' }} {failure} {gone} loading={movie === undefined} onretry={load}>
   {#if movie !== undefined && summary !== undefined}
-    <TitleHeader {facts} folder={movie.path} overview={movie.overview} posterPath={summary.posterPath} {status} {title}>
+    <TitleHeader {facts} folder={movie.path} overview={movie.overview} posterPath={summary.posterPath} rating={movie.tmdbRating} {status} {title}>
       {#snippet actions()}
         <Button disabled={refreshing} onclick={refresh} size="sm">Refresh metadata</Button>
         <Button onclick={() => (deleting = true)} size="sm"><Trash size="sm" />Delete</Button>

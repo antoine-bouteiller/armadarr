@@ -2,8 +2,10 @@
   import type { ComponentProps, Snippet } from 'svelte'
 
   import Status from '@/components/ui/data-display/status/status.svelte'
+  import type { TitleRating } from '@/gen/armadarr/v1/library_pb'
 
   import { posterUrl } from './poster'
+  import TmdbRating from './tmdb-rating.svelte'
 
   interface Props {
     actions: Snippet
@@ -12,12 +14,14 @@
     folder: string
     overview: string
     posterPath: string
+    /** Unset when TMDB has no votes for the title. */
+    rating: TitleRating | undefined
     /** What the library holds of the title. */
     status: { label: string; tone: ComponentProps<typeof Status>['tone'] }
     title: string
   }
 
-  const { actions, facts, folder, overview, posterPath, status, title }: Props = $props()
+  const { actions, facts, folder, overview, posterPath, rating, status, title }: Props = $props()
 
   const src = $derived(posterUrl(posterPath))
   let failed = $state(false)
@@ -35,6 +39,7 @@
     <h1>{title}</h1>
     <p class="facts">
       {#each facts as fact, index (index)}<span>{fact}</span><span aria-hidden="true" class="dot">·</span>{/each}
+      {#if rating !== undefined}<TmdbRating {rating} /><span aria-hidden="true" class="dot">·</span>{/if}
       <Status label={status.label} tone={status.tone} />
     </p>
     <p class="folder">{folder}</p>
