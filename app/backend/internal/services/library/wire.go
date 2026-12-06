@@ -53,8 +53,15 @@ func encodeMovie(movie core.Movie) *pb.Movie {
 		Summary: encodeMovieSummary(movie), TmdbId: movie.TMDBID, Overview: movie.Overview,
 		RuntimeMinutes: valueOrZero(movie.RuntimeMinutes), OriginalLanguage: movie.OriginalLanguage, Path: movie.Path,
 		QualityProfileId: movie.QualityProfileID, MinimumAvailability: encodeMinimumAvailability(movie.MinimumAvailability),
-		File: encodeFile(movie.File), Issues: encodeIssues(movie.Issues),
+		File: encodeFile(movie.File), Issues: encodeIssues(movie.Issues), TmdbRating: encodeRating(movie.TMDBRating, movie.TMDBVotes),
 	}
+}
+
+func encodeRating(score *float32, votes *int32) *pb.TitleRating {
+	if score == nil || votes == nil {
+		return nil
+	}
+	return &pb.TitleRating{Score: *score, Votes: *votes}
 }
 
 func encodeSeries(series core.Series) *pb.Series {
@@ -62,6 +69,7 @@ func encodeSeries(series core.Series) *pb.Series {
 		Summary: encodeSeriesSummary(series), TmdbId: series.TMDBID, TvdbId: series.TVDBID, Overview: series.Overview,
 		RuntimeMinutes: valueOrZero(series.RuntimeMinutes), OriginalLanguage: series.OriginalLanguage, Path: series.Path,
 		QualityProfileId: series.QualityProfileID, SeriesType: encodeSeriesType(series.SeriesType), Issues: encodeIssues(series.Issues),
+		TmdbRating: encodeRating(series.TMDBRating, series.TMDBVotes),
 	}
 	files := make(map[int32]bool)
 	for _, source := range series.Seasons {

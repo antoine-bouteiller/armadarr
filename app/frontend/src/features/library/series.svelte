@@ -16,7 +16,7 @@
   import { availability, seriesStatusLabel, seriesTypeOptions } from './availability'
   import { connectMessage } from './connect-message'
   import DeleteTitleDialog from './delete-title-dialog.svelte'
-  import { seasonName } from './format'
+  import { seasonName, tmdbRating } from './format'
   import { languageName } from './media-format'
   import RemoveSeasonDialog from './remove-season-dialog.svelte'
   import SeasonRow from './season-row.svelte'
@@ -209,6 +209,7 @@
           seriesStatusLabel(summary?.status ?? SeriesStatus.UNSPECIFIED),
           series.runtimeMinutes > 0 ? `${series.runtimeMinutes} min` : '',
           series.originalLanguage === '' ? '' : `Original language: ${languageName(series.originalLanguage)}`,
+          tmdbRating(series.tmdbRating),
         ].filter((fact) => fact !== '')
   )
 </script>

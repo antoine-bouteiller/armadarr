@@ -64,6 +64,8 @@ type SeriesResult struct {
 type Movie struct {
 	MovieResult
 	Runtime           int         `json:"runtime"`
+	VoteAverage       float32     `json:"vote_average"`
+	VoteCount         int         `json:"vote_count"`
 	OriginalLanguage  string      `json:"original_language"`
 	ExternalIDs       ExternalIDs `json:"external_ids"`
 	AlternativeTitles struct {
@@ -80,6 +82,8 @@ type Movie struct {
 type Series struct {
 	SeriesResult
 	EpisodeRunTime    []int       `json:"episode_run_time"`
+	VoteAverage       float32     `json:"vote_average"`
+	VoteCount         int         `json:"vote_count"`
 	OriginalLanguage  string      `json:"original_language"`
 	Status            string      `json:"status"`
 	ExternalIDs       ExternalIDs `json:"external_ids"`

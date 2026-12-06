@@ -16,6 +16,7 @@
   import { minimumAvailabilityOptions } from './availability'
   import { connectMessage } from './connect-message'
   import DeleteTitleDialog from './delete-title-dialog.svelte'
+  import { tmdbRating } from './format'
   import MediaFileCard from './media-file-card.svelte'
   import { languageName } from './media-format'
   import TitleFrame from './title-frame.svelte'
@@ -148,6 +149,7 @@
           summary?.year ? String(summary.year) : '',
           movie.runtimeMinutes > 0 ? `${movie.runtimeMinutes} min` : '',
           movie.originalLanguage === '' ? '' : `Original language: ${languageName(movie.originalLanguage)}`,
+          tmdbRating(movie.tmdbRating),
         ].filter((fact) => fact !== '')
   )
 </script>

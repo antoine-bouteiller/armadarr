@@ -83,6 +83,8 @@ type TitleMetadata struct {
 	RuntimeMinutes   int
 	OriginalLanguage string
 	AlternateTitles  []string
+	TMDBRating       float32 // Out of 10, meaningful only when TMDBVotes is not 0.
+	TMDBVotes        int
 }
 
 // MovieMetadata contains the TMDB title and its earliest known release dates.
@@ -161,7 +163,7 @@ func (a tmdbMetadata) Movie(ctx context.Context, tmdbID int) (MovieMetadata, err
 	result := MovieMetadata{TitleMetadata: TitleMetadata{
 		IMDbID: item.ExternalIDs.IMDbID, Title: item.Title, Year: yearOf(item.ReleaseDate), Overview: item.Overview,
 		PosterPath: item.PosterPath, RuntimeMinutes: item.Runtime, OriginalLanguage: item.OriginalLanguage,
-		AlternateTitles: alternateTitles(item.AlternativeTitles.Titles),
+		AlternateTitles: alternateTitles(item.AlternativeTitles.Titles), TMDBRating: item.VoteAverage, TMDBVotes: item.VoteCount,
 	}}
 	for _, country := range item.ReleaseDates.Results {
 		for _, release := range country.Dates {
@@ -198,7 +200,7 @@ func (a tmdbMetadata) Series(ctx context.Context, tmdbID int) (SeriesMetadata, e
 	return SeriesMetadata{TVDBID: item.ExternalIDs.TVDBID, Status: status, TitleMetadata: TitleMetadata{
 		IMDbID: item.ExternalIDs.IMDbID, Title: item.Name, Year: yearOf(item.FirstAirDate), Overview: item.Overview,
 		PosterPath: item.PosterPath, RuntimeMinutes: runtime, OriginalLanguage: item.OriginalLanguage,
-		AlternateTitles: alternateTitles(item.AlternativeTitles.Results),
+		AlternateTitles: alternateTitles(item.AlternativeTitles.Results), TMDBRating: item.VoteAverage, TMDBVotes: item.VoteCount,
 	}}, nil
 }
 
@@ -549,6 +551,15 @@ func optionalNumber(value int) *int32 {
 		return &number
 	}
 	return nil
+}
+
+// tmdbRating returns NULLs for a title without votes, whose average TMDB reports as 0.
+func tmdbRating(title TitleMetadata) (*float32, *int32) {
+	votes := optionalNumber(title.TMDBVotes)
+	if votes == nil {
+		return nil, nil
+	}
+	return &title.TMDBRating, votes
 }
 
 func optionalString(value string) *string {

@@ -64,7 +64,8 @@ func readMovies(ctx context.Context, queries *sqlc.Queries, now time.Time, id *i
 		movie := Movie{
 			Title: Title{
 				ID: stored.ID, TMDBID: stored.TmdbID, IMDbID: stored.ImdbID, Title: stored.Title, Year: stored.Year, Overview: stored.Overview,
-				PosterPath: stored.PosterPath, RuntimeMinutes: stored.RuntimeMinutes, OriginalLanguage: string(stored.OriginalLanguage), Path: stored.Path,
+				PosterPath: stored.PosterPath, RuntimeMinutes: stored.RuntimeMinutes, TMDBRating: stored.TmdbRating, TMDBVotes: stored.TmdbVotes,
+				OriginalLanguage: string(stored.OriginalLanguage), Path: stored.Path,
 				QualityProfileID: stored.QualityProfileID, AddedAt: stored.AddedAt.Time, RefreshedAt: nullableTime(stored.RefreshedAt.Time, stored.RefreshedAt.Valid),
 			},
 			MinimumAvailability: MinimumAvailability(stored.MinimumAvailability), HasFile: row.HasFile,
@@ -138,7 +139,8 @@ func readSeries(ctx context.Context, queries *sqlc.Queries, now time.Time, id *i
 		series = append(series, Series{
 			Title: Title{
 				ID: stored.ID, TMDBID: stored.TmdbID, IMDbID: stored.ImdbID, Title: stored.Title, Year: stored.Year, Overview: stored.Overview,
-				PosterPath: stored.PosterPath, RuntimeMinutes: stored.RuntimeMinutes, OriginalLanguage: string(stored.OriginalLanguage), Path: stored.Path,
+				PosterPath: stored.PosterPath, RuntimeMinutes: stored.RuntimeMinutes, TMDBRating: stored.TmdbRating, TMDBVotes: stored.TmdbVotes,
+				OriginalLanguage: string(stored.OriginalLanguage), Path: stored.Path,
 				QualityProfileID: stored.QualityProfileID, AddedAt: stored.AddedAt.Time, RefreshedAt: nullableTime(stored.RefreshedAt.Time, stored.RefreshedAt.Valid),
 			},
 			TVDBID: stored.TvdbID, Status: SeriesStatus(stored.Status), SeriesType: SeriesType(stored.SeriesType), SeasonFolder: stored.SeasonFolder,

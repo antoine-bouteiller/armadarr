@@ -693,6 +693,8 @@ type Movie struct {
 	Overview            string
 	PosterPath          *string
 	RuntimeMinutes      *int32
+	TmdbRating          *float32
+	TmdbVotes           *int32
 	OriginalLanguage    Language
 	InCinemasOn         pgtype.Date
 	DigitalReleaseOn    pgtype.Date
@@ -722,6 +724,8 @@ type Series struct {
 	Overview          string
 	PosterPath        *string
 	RuntimeMinutes    *int32
+	TmdbRating        *float32
+	TmdbVotes         *int32
 	OriginalLanguage  Language
 	Status            SeriesStatus
 	SeriesType        SeriesType

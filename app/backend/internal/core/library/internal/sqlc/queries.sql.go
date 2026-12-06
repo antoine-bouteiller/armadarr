@@ -188,8 +188,8 @@ func (q *Queries) InsertEpisode(ctx context.Context, arg InsertEpisodeParams) er
 const insertMovie = `-- name: InsertMovie :one
 INSERT INTO movies (tmdb_id, imdb_id, title, clean_title, year, overview, poster_path, runtime_minutes,
   original_language, in_cinemas_on, digital_release_on, physical_release_on, path, minimum_availability,
-  quality_profile_id, added_at, refreshed_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
+  quality_profile_id, added_at, refreshed_at, tmdb_rating, tmdb_votes)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16, $17, $18)
 RETURNING id
 `
 
@@ -210,6 +210,8 @@ type InsertMovieParams struct {
 	MinimumAvailability MinimumAvailability
 	QualityProfileID    int32
 	AddedAt             pgtype.Timestamptz
+	TmdbRating          *float32
+	TmdbVotes           *int32
 }
 
 func (q *Queries) InsertMovie(ctx context.Context, arg InsertMovieParams) (int32, error) {
@@ -230,6 +232,8 @@ func (q *Queries) InsertMovie(ctx context.Context, arg InsertMovieParams) (int32
 		arg.MinimumAvailability,
 		arg.QualityProfileID,
 		arg.AddedAt,
+		arg.TmdbRating,
+		arg.TmdbVotes,
 	)
 	var id int32
 	err := row.Scan(&id)
@@ -336,8 +340,8 @@ func (q *Queries) InsertSeason(ctx context.Context, arg InsertSeasonParams) erro
 
 const insertSeries = `-- name: InsertSeries :one
 INSERT INTO series (tmdb_id, tvdb_id, imdb_id, title, clean_title, year, overview, poster_path, runtime_minutes,
-  original_language, status, series_type, path, season_folder, quality_profile_id, added_at, refreshed_at)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16)
+  original_language, status, series_type, path, season_folder, quality_profile_id, added_at, refreshed_at, tmdb_rating, tmdb_votes)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16, $17, $18)
 RETURNING id
 `
 
@@ -358,6 +362,8 @@ type InsertSeriesParams struct {
 	SeasonFolder     bool
 	QualityProfileID int32
 	AddedAt          pgtype.Timestamptz
+	TmdbRating       *float32
+	TmdbVotes        *int32
 }
 
 func (q *Queries) InsertSeries(ctx context.Context, arg InsertSeriesParams) (int32, error) {
@@ -378,6 +384,8 @@ func (q *Queries) InsertSeries(ctx context.Context, arg InsertSeriesParams) (int
 		arg.SeasonFolder,
 		arg.QualityProfileID,
 		arg.AddedAt,
+		arg.TmdbRating,
+		arg.TmdbVotes,
 	)
 	var id int32
 	err := row.Scan(&id)
@@ -467,7 +475,7 @@ func (q *Queries) ListCatalogFiles(ctx context.Context, arg ListCatalogFilesPara
 }
 
 const listCatalogMovies = `-- name: ListCatalogMovies :many
-SELECT m.id, m.tmdb_id, m.imdb_id, m.title, m.clean_title, m.year, m.overview, m.poster_path, m.runtime_minutes, m.original_language, m.in_cinemas_on, m.digital_release_on, m.physical_release_on, m.path, m.minimum_availability, m.quality_profile_id, m.language_profile_id, m.added_at, m.refreshed_at, (f.id IS NOT NULL)::boolean AS has_file
+SELECT m.id, m.tmdb_id, m.imdb_id, m.title, m.clean_title, m.year, m.overview, m.poster_path, m.runtime_minutes, m.tmdb_rating, m.tmdb_votes, m.original_language, m.in_cinemas_on, m.digital_release_on, m.physical_release_on, m.path, m.minimum_availability, m.quality_profile_id, m.language_profile_id, m.added_at, m.refreshed_at, (f.id IS NOT NULL)::boolean AS has_file
 FROM movies m LEFT JOIN media_files f ON m.id = f.movie_id
 WHERE $1::integer IS NULL OR m.id = $1::integer
 ORDER BY m.title, m.id
@@ -497,6 +505,8 @@ func (q *Queries) ListCatalogMovies(ctx context.Context, titleID *int32) ([]List
 			&i.Movie.Overview,
 			&i.Movie.PosterPath,
 			&i.Movie.RuntimeMinutes,
+			&i.Movie.TmdbRating,
+			&i.Movie.TmdbVotes,
 			&i.Movie.OriginalLanguage,
 			&i.Movie.InCinemasOn,
 			&i.Movie.DigitalReleaseOn,
@@ -527,7 +537,7 @@ WITH coverage AS (
     AND ($1::integer IS NULL OR e.series_id = $1::integer)
   GROUP BY e.series_id
 )
-SELECT sh.id, sh.tmdb_id, sh.tvdb_id, sh.imdb_id, sh.title, sh.clean_title, sh.year, sh.overview, sh.poster_path, sh.runtime_minutes, sh.original_language, sh.status, sh.series_type, sh.path, sh.season_folder, sh.quality_profile_id, sh.language_profile_id, sh.added_at, sh.refreshed_at, COALESCE(c.aired, 0)::bigint AS aired, COALESCE(c.with_file, 0)::bigint AS with_file
+SELECT sh.id, sh.tmdb_id, sh.tvdb_id, sh.imdb_id, sh.title, sh.clean_title, sh.year, sh.overview, sh.poster_path, sh.runtime_minutes, sh.tmdb_rating, sh.tmdb_votes, sh.original_language, sh.status, sh.series_type, sh.path, sh.season_folder, sh.quality_profile_id, sh.language_profile_id, sh.added_at, sh.refreshed_at, COALESCE(c.aired, 0)::bigint AS aired, COALESCE(c.with_file, 0)::bigint AS with_file
 FROM series sh LEFT JOIN coverage c ON sh.id = c.series_id
 WHERE $1::integer IS NULL OR sh.id = $1::integer
 ORDER BY sh.title, sh.id
@@ -564,6 +574,8 @@ func (q *Queries) ListCatalogSeries(ctx context.Context, arg ListCatalogSeriesPa
 			&i.Series.Overview,
 			&i.Series.PosterPath,
 			&i.Series.RuntimeMinutes,
+			&i.Series.TmdbRating,
+			&i.Series.TmdbVotes,
 			&i.Series.OriginalLanguage,
 			&i.Series.Status,
 			&i.Series.SeriesType,
@@ -1432,7 +1444,7 @@ func (q *Queries) UpdateEpisodeMetadata(ctx context.Context, arg UpdateEpisodeMe
 const updateMovieMetadata = `-- name: UpdateMovieMetadata :exec
 UPDATE movies SET imdb_id = $2, title = $3, clean_title = $4, year = $5, overview = $6, poster_path = $7,
   runtime_minutes = $8, original_language = $9, in_cinemas_on = $10, digital_release_on = $11,
-  physical_release_on = $12, refreshed_at = $13
+  physical_release_on = $12, refreshed_at = $13, tmdb_rating = $14, tmdb_votes = $15
 WHERE id = $1
 `
 
@@ -1450,6 +1462,8 @@ type UpdateMovieMetadataParams struct {
 	DigitalReleaseOn  pgtype.Date
 	PhysicalReleaseOn pgtype.Date
 	RefreshedAt       pgtype.Timestamptz
+	TmdbRating        *float32
+	TmdbVotes         *int32
 }
 
 func (q *Queries) UpdateMovieMetadata(ctx context.Context, arg UpdateMovieMetadataParams) error {
@@ -1467,6 +1481,8 @@ func (q *Queries) UpdateMovieMetadata(ctx context.Context, arg UpdateMovieMetada
 		arg.DigitalReleaseOn,
 		arg.PhysicalReleaseOn,
 		arg.RefreshedAt,
+		arg.TmdbRating,
+		arg.TmdbVotes,
 	)
 	return err
 }
@@ -1488,7 +1504,7 @@ func (q *Queries) UpdateScanSidecarStat(ctx context.Context, arg UpdateScanSidec
 
 const updateSeriesMetadata = `-- name: UpdateSeriesMetadata :exec
 UPDATE series SET imdb_id = $2, title = $3, clean_title = $4, year = $5, overview = $6, poster_path = $7,
-  runtime_minutes = $8, original_language = $9, status = $10, refreshed_at = $11
+  runtime_minutes = $8, original_language = $9, status = $10, refreshed_at = $11, tmdb_rating = $12, tmdb_votes = $13
 WHERE id = $1
 `
 
@@ -1504,6 +1520,8 @@ type UpdateSeriesMetadataParams struct {
 	OriginalLanguage Language
 	Status           SeriesStatus
 	RefreshedAt      pgtype.Timestamptz
+	TmdbRating       *float32
+	TmdbVotes        *int32
 }
 
 func (q *Queries) UpdateSeriesMetadata(ctx context.Context, arg UpdateSeriesMetadataParams) error {
@@ -1519,6 +1537,8 @@ func (q *Queries) UpdateSeriesMetadata(ctx context.Context, arg UpdateSeriesMeta
 		arg.OriginalLanguage,
 		arg.Status,
 		arg.RefreshedAt,
+		arg.TmdbRating,
+		arg.TmdbVotes,
 	)
 	return err
 }

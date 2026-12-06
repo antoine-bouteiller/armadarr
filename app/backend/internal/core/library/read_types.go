@@ -17,6 +17,8 @@ type Title struct {
 	Overview         string
 	PosterPath       *string
 	RuntimeMinutes   *int32
+	TMDBRating       *float32 // Out of 10. Both TMDB fields are nil when TMDB has no votes.
+	TMDBVotes        *int32
 	OriginalLanguage string
 	Path             string
 	QualityProfileID int32

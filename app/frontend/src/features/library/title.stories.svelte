@@ -84,6 +84,7 @@
     runtimeMinutes: 167,
     summary: duneSummary,
     tmdbId: 693_134,
+    tmdbRating: { score: 8.152, votes: 7311 },
   }
   const mickey: MovieInit = {
     minimumAvailability: MinimumAvailability.RELEASED,
@@ -165,6 +166,7 @@
       year: 2022,
     },
     tmdbId: 95_396,
+    tmdbRating: { score: 8.4, votes: 2174 },
     tvdbId: 371_980,
   }
 

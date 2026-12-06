@@ -31,7 +31,7 @@ func TestMovieMetadataPersistsEarliestReleasesAndSupportsCatalogSearch(t *testin
 	tmdbURL := metadataServer(t, func(r *http.Request) string {
 		switch r.URL.Path {
 		case "/movie/17":
-			return `{"id":17,"title":"A Great Film","original_language":"cn","release_date":"2026-04-01","runtime":115,"overview":"Film overview","poster_path":"/film.jpg","external_ids":{"imdb_id":"tt17"},"alternative_titles":{"titles":[{"title":"Un Film"},{"title":"UN FILM"}]},"release_dates":{"results":[{"release_dates":[{"type":1,"release_date":"2025-12-15T00:00:00Z"},{"type":3,"release_date":"2026-04-12T00:00:00Z"},{"type":4,"release_date":"2026-05-12T00:00:00Z"}]},{"release_dates":[{"type":3,"release_date":"2026-04-01T00:00:00Z"},{"type":5,"release_date":"2026-06-01T00:00:00Z"},{"type":4,"release_date":"2026-05-04T00:00:00Z"}]}]}}`
+			return `{"id":17,"title":"A Great Film","original_language":"cn","release_date":"2026-04-01","runtime":115,"vote_average":7.84,"vote_count":1234,"overview":"Film overview","poster_path":"/film.jpg","external_ids":{"imdb_id":"tt17"},"alternative_titles":{"titles":[{"title":"Un Film"},{"title":"UN FILM"}]},"release_dates":{"results":[{"release_dates":[{"type":1,"release_date":"2025-12-15T00:00:00Z"},{"type":3,"release_date":"2026-04-12T00:00:00Z"},{"type":4,"release_date":"2026-05-12T00:00:00Z"}]},{"release_dates":[{"type":3,"release_date":"2026-04-01T00:00:00Z"},{"type":5,"release_date":"2026-06-01T00:00:00Z"},{"type":4,"release_date":"2026-05-04T00:00:00Z"}]}]}}`
 		case "/movie/18":
 			return `{"id":18,"original_language":"xx"}`
 		case "/search/movie":
@@ -57,17 +57,18 @@ func TestMovieMetadataPersistsEarliestReleasesAndSupportsCatalogSearch(t *testin
 	}
 	var got struct {
 		title, clean, language, imdb, overview, poster, cinemas, digital, physical string
-		year, runtime                                                              int32
+		year, runtime, votes                                                       int32
+		rating                                                                     float32
 		added, refreshed                                                           time.Time
 	}
 	if err := pool.QueryRow(ctx, `SELECT title, clean_title, original_language::text, imdb_id, overview, poster_path,
-  in_cinemas_on::text, digital_release_on::text, physical_release_on::text, year, runtime_minutes, added_at, refreshed_at
+  in_cinemas_on::text, digital_release_on::text, physical_release_on::text, year, runtime_minutes, tmdb_rating, tmdb_votes, added_at, refreshed_at
   FROM movies WHERE id = $1`, id).Scan(&got.title, &got.clean, &got.language, &got.imdb, &got.overview, &got.poster,
-		&got.cinemas, &got.digital, &got.physical, &got.year, &got.runtime, &got.added, &got.refreshed); err != nil {
+		&got.cinemas, &got.digital, &got.physical, &got.year, &got.runtime, &got.rating, &got.votes, &got.added, &got.refreshed); err != nil {
 		t.Fatal(err)
 	}
 	if got.title != "A Great Film" || got.clean != "agreatfilm" || got.language != "zh" || got.imdb != "tt17" || got.overview != "Film overview" || got.poster != "/film.jpg" ||
-		got.cinemas != "2026-04-01" || got.digital != "2026-05-04" || got.physical != "2026-06-01" || got.year != 2026 || got.runtime != 115 || !got.added.Equal(now) || !got.refreshed.Equal(now) {
+		got.cinemas != "2026-04-01" || got.digital != "2026-05-04" || got.physical != "2026-06-01" || got.year != 2026 || got.runtime != 115 || got.rating != 7.84 || got.votes != 1234 || !got.added.Equal(now) || !got.refreshed.Equal(now) {
 		t.Fatalf("stored movie: %+v", got)
 	}
 	var clean, alt string
@@ -83,7 +84,7 @@ func TestMovieMetadataPersistsEarliestReleasesAndSupportsCatalogSearch(t *testin
 func TestSeriesMetadataUsesOfficialSeasonsAndDetectsTypeOnInsert(t *testing.T) {
 	tmdbURL := metadataServer(t, func(r *http.Request) string {
 		if r.URL.Path == "/tv/25" {
-			return `{"id":25,"name":"The Series","status":"Canceled","original_language":"hi","first_air_date":"2020-01-02","episode_run_time":[58],"external_ids":{"tvdb_id":18},"alternative_titles":{"results":[{"title":"Alternate Series"}]}}`
+			return `{"id":25,"name":"The Series","status":"Canceled","original_language":"hi","first_air_date":"2020-01-02","episode_run_time":[58],"vote_average":0,"vote_count":0,"external_ids":{"tvdb_id":18},"alternative_titles":{"results":[{"title":"Alternate Series"}]}}`
 		}
 		return ""
 	})
@@ -129,8 +130,10 @@ func TestSeriesMetadataUsesOfficialSeasonsAndDetectsTypeOnInsert(t *testing.T) {
 			var tvdbID int32
 			var status, kind string
 			var seasons []int32
-			if err := pool.QueryRow(ctx, `SELECT tvdb_id, status::text, series_type::text, ARRAY(SELECT season_number FROM seasons WHERE series_id=$1 ORDER BY season_number) FROM series WHERE id=$1`, id).Scan(&tvdbID, &status, &kind, &seasons); err != nil || tvdbID != 53 || status != "ended" || kind != string(tc.kind) || !slices.Equal(seasons, tc.want) {
-				t.Fatalf("series: TVDB %d status %s kind %s seasons %v, err %v", tvdbID, status, kind, seasons, err)
+			var rating *float32
+			var votes *int32
+			if err := pool.QueryRow(ctx, `SELECT tvdb_id, status::text, series_type::text, ARRAY(SELECT season_number FROM seasons WHERE series_id=$1 ORDER BY season_number), tmdb_rating, tmdb_votes FROM series WHERE id=$1`, id).Scan(&tvdbID, &status, &kind, &seasons, &rating, &votes); err != nil || tvdbID != 53 || status != "ended" || kind != string(tc.kind) || !slices.Equal(seasons, tc.want) || rating != nil || votes != nil {
+				t.Fatalf("series: TVDB %d status %s kind %s seasons %v rating %v votes %v, err %v", tvdbID, status, kind, seasons, rating, votes, err)
 			}
 			if tc.kind == SeriesAnime {
 				var aired time.Time

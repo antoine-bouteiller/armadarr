@@ -153,16 +153,17 @@ A manual `RefreshTitle` returns the failure to the caller instead of writing a b
 
 Kind: invariant · Anchor: `app/backend/internal/core/library/metadata.go`, `app/backend/internal/core/library/store.go`
 
-| Column                                                       | Catalog value                                                                                                                                                          |
-| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `original_language`                                          | TMDB's `original_language`, with `cn` stored as `zh`. A title whose code is outside `language` is not added or refreshed (`unsupported_language`)                      |
-| `in_cinemas_on`, `digital_release_on`, `physical_release_on` | the earliest TMDB release date of type 3, 4 and 5, across countries                                                                                                    |
-| `series.status`                                              | `Returning Series` → `continuing`. `Ended`, `Canceled` → `ended`. Anything else → `upcoming`.                                                                          |
-| `series.series_type`                                         | detected on add (`[KD-5]`), then edited by the operator                                                                                                                |
-| `series.tvdb_id`                                             | the TVDB token resolved by an automatic scan (`docs/library/scan.spec.md` `[KD-1]`), else TMDB's `external_ids.tvdb_id`                                                |
-| `seasons`                                                    | TVDB's official season numbers, including seasons without episodes, plus season numbers from the official episode list                                                 |
-| `episodes`                                                   | TVDB's official episode list: `seasonNumber`, `number`, `absoluteNumber` (store `NULL` when it is 0), `name`, `overview`, `runtime`, and the episode `id` as `tvdb_id` |
-| `episodes.aired_at`                                          | the end of TVDB's `aired` date in UTC−12, the earliest time it is over everywhere: `2026-01-05` becomes `2026-01-06T12:00:00Z`                                         |
+| Column                                                       | Catalog value                                                                                                                                                            |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `original_language`                                          | TMDB's `original_language`, with `cn` stored as `zh`. A title whose code is outside `language` is not added or refreshed (`unsupported_language`)                        |
+| `tmdb_rating`, `tmdb_votes`                                  | TMDB's `vote_average` and `vote_count`, both `NULL` when `vote_count` is 0. Add and refresh update them, so a settled title's rating can be up to 30 days old (`[CT-3]`) |
+| `in_cinemas_on`, `digital_release_on`, `physical_release_on` | the earliest TMDB release date of type 3, 4 and 5, across countries                                                                                                      |
+| `series.status`                                              | `Returning Series` → `continuing`. `Ended`, `Canceled` → `ended`. Anything else → `upcoming`.                                                                            |
+| `series.series_type`                                         | detected on add (`[KD-5]`), then edited by the operator                                                                                                                  |
+| `series.tvdb_id`                                             | the TVDB token resolved by an automatic scan (`docs/library/scan.spec.md` `[KD-1]`), else TMDB's `external_ids.tvdb_id`                                                  |
+| `seasons`                                                    | TVDB's official season numbers, including seasons without episodes, plus season numbers from the official episode list                                                   |
+| `episodes`                                                   | TVDB's official episode list: `seasonNumber`, `number`, `absoluteNumber` (store `NULL` when it is 0), `name`, `overview`, `runtime`, and the episode `id` as `tvdb_id`   |
+| `episodes.aired_at`                                          | the end of TVDB's `aired` date in UTC−12, the earliest time it is over everywhere: `2026-01-05` becomes `2026-01-06T12:00:00Z`                                           |
 
 ## Acceptance
 

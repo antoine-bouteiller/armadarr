@@ -121,7 +121,7 @@ func TestScheduledRefreshUsesEligibilityAndManualRefreshBypassesIt(t *testing.T)
 		calls = append(calls, r.URL.Path)
 		mu.Unlock()
 		if strings.HasPrefix(r.URL.Path, "/movie/") {
-			return `{"title":"Film","original_language":"ja"}`
+			return `{"title":"Film","original_language":"ja","vote_average":6.5,"vote_count":40}`
 		}
 		return `{"name":"Show","original_language":"en","status":"Returning Series"}`
 	})
@@ -146,8 +146,10 @@ func TestScheduledRefreshUsesEligibilityAndManualRefreshBypassesIt(t *testing.T)
 		t.Fatalf("scheduled calls = %v, want %v", got, want)
 	}
 	var original string
-	if err := pool.QueryRow(t.Context(), `SELECT original_language::text FROM movies WHERE tmdb_id=102`).Scan(&original); err != nil || original != "ja" {
-		t.Fatalf("refreshed original_language = %s, %v", original, err)
+	var rating float32
+	var votes int32
+	if err := pool.QueryRow(t.Context(), `SELECT original_language::text, tmdb_rating, tmdb_votes FROM movies WHERE tmdb_id=102`).Scan(&original, &rating, &votes); err != nil || original != "ja" || rating != 6.5 || votes != 40 {
+		t.Fatalf("refreshed original_language = %s, rating %v, votes %d, %v", original, rating, votes, err)
 	}
 	if err := catalog.RefreshTitle(t.Context(), MediaMovie, settled); err != nil {
 		t.Fatal(err)

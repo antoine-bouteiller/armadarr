@@ -178,6 +178,7 @@ func (s *Store) titleIDs(ctx context.Context, kind MediaKind, ids []int32) (map[
 
 // insertMovie stores a prepared title and its alternate titles together.
 func (s *Store) insertMovie(ctx context.Context, movie preparedMovie, path string, defaults MovieDefaults, now time.Time) (int32, error) {
+	rating, votes := tmdbRating(movie.TitleMetadata)
 	var id int32
 	err := s.withTx(ctx, func(queries *sqlc.Queries) error {
 		var err error
@@ -186,7 +187,7 @@ func (s *Store) insertMovie(ctx context.Context, movie preparedMovie, path strin
 			Year: optionalNumber(movie.Year), Overview: movie.Overview, PosterPath: optionalString(movie.PosterPath), RuntimeMinutes: optionalNumber(movie.RuntimeMinutes),
 			OriginalLanguage: sqlc.Language(movie.OriginalLanguage), InCinemasOn: dbDate(movie.InCinemasOn), DigitalReleaseOn: dbDate(movie.DigitalReleaseOn),
 			PhysicalReleaseOn: dbDate(movie.PhysicalReleaseOn), Path: path, MinimumAvailability: sqlc.MinimumAvailability(defaults.MinimumAvailability), QualityProfileID: defaults.QualityProfileID,
-			AddedAt: pgtype.Timestamptz{Time: now, Valid: true},
+			AddedAt: pgtype.Timestamptz{Time: now, Valid: true}, TmdbRating: rating, TmdbVotes: votes,
 		})
 		if err != nil {
 			return err
@@ -208,6 +209,7 @@ func (s *Store) insertSeries(ctx context.Context, series preparedSeries, path st
 	if err != nil {
 		return 0, err
 	}
+	rating, votes := tmdbRating(series.TitleMetadata)
 	var id int32
 	err = s.withTx(ctx, func(queries *sqlc.Queries) error {
 		var err error
@@ -216,7 +218,7 @@ func (s *Store) insertSeries(ctx context.Context, series preparedSeries, path st
 			Year: optionalNumber(series.Year), Overview: series.Overview, PosterPath: optionalString(series.PosterPath), RuntimeMinutes: optionalNumber(series.RuntimeMinutes),
 			OriginalLanguage: sqlc.Language(series.OriginalLanguage), Status: sqlc.SeriesStatus(series.Status), SeriesType: sqlc.SeriesType(series.SeriesType),
 			Path: path, SeasonFolder: defaults.SeasonFolder == nil || *defaults.SeasonFolder, QualityProfileID: defaults.QualityProfileID,
-			AddedAt: pgtype.Timestamptz{Time: now, Valid: true},
+			AddedAt: pgtype.Timestamptz{Time: now, Valid: true}, TmdbRating: rating, TmdbVotes: votes,
 		})
 		if err != nil {
 			var pgErr *pgconn.PgError
@@ -348,12 +350,14 @@ func nullableTime(value time.Time, present bool) *time.Time {
 }
 
 func (s *Store) refreshMovie(ctx context.Context, id int32, movie preparedMovie, now time.Time) error {
+	rating, votes := tmdbRating(movie.TitleMetadata)
 	err := s.withTx(ctx, func(queries *sqlc.Queries) error {
 		if err := queries.UpdateMovieMetadata(ctx, sqlc.UpdateMovieMetadataParams{
 			ID: id, ImdbID: optionalString(movie.IMDbID), Title: movie.Title, CleanTitle: cleanTitle(MediaMovie, movie.Title),
 			Year: optionalNumber(movie.Year), Overview: movie.Overview, PosterPath: optionalString(movie.PosterPath), RuntimeMinutes: optionalNumber(movie.RuntimeMinutes),
 			OriginalLanguage: sqlc.Language(movie.OriginalLanguage), InCinemasOn: dbDate(movie.InCinemasOn), DigitalReleaseOn: dbDate(movie.DigitalReleaseOn),
 			PhysicalReleaseOn: dbDate(movie.PhysicalReleaseOn), RefreshedAt: pgtype.Timestamptz{Time: now, Valid: true},
+			TmdbRating: rating, TmdbVotes: votes,
 		}); err != nil {
 			return err
 		}
@@ -366,6 +370,7 @@ func (s *Store) refreshMovie(ctx context.Context, id int32, movie preparedMovie,
 }
 
 func (s *Store) refreshSeries(ctx context.Context, id int32, series preparedSeries, now time.Time) error {
+	rating, votes := tmdbRating(series.TitleMetadata)
 	err := s.withTx(ctx, func(queries *sqlc.Queries) error {
 		if err := discoverSeasons(ctx, queries, id, series.Seasons); err != nil {
 			return err
@@ -380,6 +385,7 @@ func (s *Store) refreshSeries(ctx context.Context, id int32, series preparedSeri
 			ID: id, ImdbID: optionalString(series.IMDbID), Title: series.Title, CleanTitle: cleanTitle(MediaSeries, series.Title),
 			Year: optionalNumber(series.Year), Overview: series.Overview, PosterPath: optionalString(series.PosterPath), RuntimeMinutes: optionalNumber(series.RuntimeMinutes),
 			OriginalLanguage: sqlc.Language(series.OriginalLanguage), Status: sqlc.SeriesStatus(series.Status), RefreshedAt: pgtype.Timestamptz{Time: now, Valid: true},
+			TmdbRating: rating, TmdbVotes: votes,
 		}); err != nil {
 			return err
 		}

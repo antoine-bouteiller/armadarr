@@ -108,6 +108,8 @@ message Movie {
   MinimumAvailability minimum_availability = 8;
   LibraryMediaFile file = 9;
   repeated Issue issues = 10;
+  // Unset when TMDB has no votes for the title.
+  TitleRating tmdb_rating = 11;
 }
 
 message Series {
@@ -123,6 +125,14 @@ message Series {
   repeated SeriesSeason seasons = 10;
   repeated LibraryMediaFile files = 11;
   repeated Issue issues = 12;
+  // Unset when TMDB has no votes for the title.
+  TitleRating tmdb_rating = 13;
+}
+
+message TitleRating {
+  // Out of 10.
+  float score = 1;
+  int32 votes = 2;
 }
 
 message SeriesSeason {

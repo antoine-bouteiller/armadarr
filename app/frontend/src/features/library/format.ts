@@ -1,6 +1,8 @@
 import { timestampDate } from '@bufbuild/protobuf/wkt'
 import type { Timestamp } from '@bufbuild/protobuf/wkt'
 
+import type { TitleRating } from '@/gen/armadarr/v1/library_pb'
+
 // An air date is a calendar day stored at UTC midnight, so it is read in UTC to keep its day in every time zone.
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' })
 
@@ -12,6 +14,12 @@ export const episodeCode = (season: number, episode: number) => `S${String(seaso
 export const seasonName = (season: number) => (season === 0 ? 'Specials' : `Season ${season}`)
 
 export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+
+const voteFormat = new Intl.NumberFormat(undefined, { notation: 'compact' })
+
+/** `TMDB 7.8 (12K votes)`, or nothing when TMDB has no votes for the title. */
+export const tmdbRating = (rating: TitleRating | undefined) =>
+  rating === undefined ? '' : `TMDB ${rating.score.toFixed(1)} (${voteFormat.format(rating.votes)} ${rating.votes === 1 ? 'vote' : 'votes'})`
 
 const byteUnits = ['B', 'KB', 'MB', 'GB', 'TB']
 

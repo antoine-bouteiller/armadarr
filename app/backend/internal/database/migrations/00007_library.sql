@@ -43,6 +43,8 @@ CREATE TABLE movies (
   overview             text        NOT NULL,
   poster_path          text,                  -- TMDB image path
   runtime_minutes      integer,
+  tmdb_rating          real,                  -- TMDB vote average out of 10; NULL without votes
+  tmdb_votes           integer,
   original_language    language    NOT NULL,
   in_cinemas_on        date,
   digital_release_on   date,
@@ -75,6 +77,8 @@ CREATE TABLE series (
   overview            text        NOT NULL,
   poster_path         text,
   runtime_minutes     integer,
+  tmdb_rating         real,
+  tmdb_votes          integer,
   original_language   language    NOT NULL,
   status              series_status NOT NULL,
   series_type         series_type NOT NULL,
