@@ -4,7 +4,7 @@
   import { dayFromNow, stubLibrary } from '@storybook-helpers/library-stub'
   import type { MovieInit, SeriesInit } from '@storybook-helpers/library-stub'
   import { desktop, phone } from '@storybook-helpers/viewports'
-  import { defineMeta } from '@storybook/addon-svelte-csf'
+  import { defineMeta } from '@storybook/sveltekit'
   import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'

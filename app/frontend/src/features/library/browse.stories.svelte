@@ -2,7 +2,7 @@
   import { Code, ConnectError } from '@connectrpc/connect'
   import { stubLibrary } from '@storybook-helpers/library-stub'
   import { desktop } from '@storybook-helpers/viewports'
-  import { defineMeta } from '@storybook/addon-svelte-csf'
+  import { defineMeta } from '@storybook/sveltekit'
   import { expect, userEvent, waitFor, within } from 'storybook/test'
 
   import { LibraryAvailability, SeriesStatus } from '@/gen/armadarr/v1/library_pb'
