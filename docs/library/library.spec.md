@@ -13,6 +13,7 @@ related:
   - docs/tasks.spec.md
   - docs/profiles.spec.md
   - docs/release_parsing.spec.md
+  - docs/grabbing.spec.md
   - docs/requests.spec.md
 ---
 
@@ -41,7 +42,7 @@ the release names on indexers use it, and the two databases number some series d
 - `[G-6]` Inspect the container, embedded tracks and subtitle files of catalogued video files, and
   see files within the scan's depth limit that the catalog does not account for (`docs/library/scan.spec.md` `[CT-1]`).
 - `[NG-1]` Searching, grabbing and importing releases, renaming files, and the naming settings.
-  The decisions spec owns searching and grabbing.
+  `docs/grabbing.spec.md` owns searching and grabbing.
 - `[NG-2]` Editing quality profiles. The profiles spec owns them.
 - `[NG-3]` Parsing file names and mapping them to episodes. `docs/release_parsing.spec.md` owns both.
 - `[NG-4]` Language profiles, language sync and Plex. The subtitles and language sync specs own

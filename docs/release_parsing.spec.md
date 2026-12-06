@@ -23,7 +23,7 @@ that turns parsed episode numbers into catalog episodes.
 - `[G-1]` Parse a movie name and an episode name as Radarr and Sonarr do.
 - `[G-2]` Report quality in the values TRaSH custom formats compare against.
 - `[G-3]` Map a parsed episode name to the episodes of a catalogued series.
-- `[NG-1]` Evaluating custom formats, scoring and choosing releases. The decisions spec owns them.
+- `[NG-1]` Evaluating custom formats, scoring and choosing releases. `docs/grabbing.spec.md` owns them.
 - `[NG-2]` Finding which title a release name belongs to. Grabbing owns it, using `CleanTitle`.
 - `[NG-3]` Scene and XEM numbering (`docs/library/library.spec.md` `[NG-8]`).
 - `[NG-4]` Probing files. Quality comes from the name only.
@@ -216,3 +216,5 @@ to the parser only. A custom format evaluation is bounded by `MatchTimeout` per 
   match; a match that reports a timeout before 10 ms have passed runs again, up to three times.
 - `[C-7]` Radarr formats a reversed name's `char[]` into the title, so Radarr fails to parse a
   name written backwards. The port reverses it as Sonarr does, and parses it.
+- `[C-8]` `Episode.Season` holds only the first season of a multi-season pack, although the port
+  parses them all (`docs/grabbing.spec.md` `[C-1]`).
