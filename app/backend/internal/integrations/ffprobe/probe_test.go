@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"strings"
@@ -85,6 +86,36 @@ esac
 	}}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("Probe returned %+v, want %+v", got, want)
+	}
+}
+
+// Decoding every frame of a full-length movie outlasts the probe deadline or output limit.
+func TestProbeReadsAFileWithManyFramesWithoutDecodingThemAll(t *testing.T) {
+	ffmpeg, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	executable, err := exec.LookPath("ffprobe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "movie.mkv")
+	encode := exec.CommandContext(t.Context(), ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=size=16x16:rate=250:duration=400", "-pix_fmt", "yuv420p", "-c:v", "mpeg4", path) //nolint:gosec // The test runs ffmpeg from PATH.
+	if output, err := encode.CombinedOutput(); err != nil {
+		t.Fatalf("ffmpeg: %v: %s", err, output)
+	}
+	file, err := os.Open(path) //nolint:gosec // The test created this path.
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = file.Close() }()
+	got, err := ffprobe.New(executable).Probe(t.Context(), file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []ffprobe.Track{{Index: 0, Kind: "video", Codec: "mpeg4", Profile: "Simple Profile", Width: 16, Height: 16, BitDepth: 8}}
+	if !reflect.DeepEqual(got.Tracks, want) {
+		t.Fatalf("Probe tracks = %+v, want %+v", got.Tracks, want)
 	}
 }
 

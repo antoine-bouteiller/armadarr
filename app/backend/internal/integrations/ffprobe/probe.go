@@ -55,8 +55,9 @@ func New(executable string) *Prober { return &Prober{executable: executable} }
 const (
 	probeTimeout = 30 * time.Second
 	outputLimit  = 1 << 20
+	// Never name "component": frame side data shares the section name, and ffprobe then decodes every frame.
 	streamFields = "format=format_name:stream=index,codec_type,codec_name,profile,width,height,pix_fmt,bits_per_raw_sample,color_transfer,color_primaries,channels,channel_layout" +
-		":stream_tags=language,title:stream_disposition=default,forced,hearing_impaired:stream_side_data=side_data_type,dv_profile:pixel_format=name:component=bit_depth"
+		":stream_tags=language,title:stream_disposition=default,forced,hearing_impaired:stream_side_data=side_data_type,dv_profile:pixel_format=name"
 )
 
 // Probe reads one open regular file within a single output and time budget.
