@@ -1,3 +1,6 @@
+packages:
+  - app/frontend
+
 overrides:
   # Vite+ bundles its own Vite build; plugins peer-depend on `vite`.
   vite@*: 'catalog:'

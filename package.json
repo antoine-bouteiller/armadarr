@@ -1,0 +1,14 @@
+{
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "knip": "devkit knip",
+    "knip:production": "devkit knip --production"
+  },
+  "devDependencies": {
+    "@antoine-bouteiller/devkit": "0.5.2",
+    "svelte2tsx": "0.7.64",
+    "vite-plus": "catalog:"
+  },
+  "packageManager": "pnpm@12.9.0"
+}

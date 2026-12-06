@@ -18,8 +18,8 @@
     forAllSystems = nixpkgs.lib.genAttrs supportedSystems;
     pkgsFor = system: import nixpkgs {inherit system;};
 
-    # JS tooling runs from app/frontend/node_modules so hooks use the versions
-    # pinned in its package.json.
+    # JS tooling runs from the pnpm workspace's node_modules so hooks use the
+    # versions pinned in its package.json files.
     gitHooksFor = system:
       git-hooks.lib.${system}.run {
         src = ./.;
@@ -27,7 +27,7 @@
           commit-msg = {
             enable = true;
             name = "commit-msg";
-            entry = "app/frontend/node_modules/.bin/devkit commit-msg";
+            entry = "pnpm exec devkit commit-msg";
             stages = ["commit-msg"];
           };
           alejandra = {
@@ -37,26 +37,16 @@
           lockfile = {
             enable = true;
             name = "Check lockfile";
-            entry = "pnpm --dir app/frontend install --frozen-lockfile --silent";
+            entry = "pnpm install --frozen-lockfile --silent";
             pass_filenames = false;
             always_run = true;
           };
           vp-staged = {
             enable = true;
             name = "vp staged";
-            entry = "pnpm --dir app/frontend exec vp staged";
+            entry = "pnpm exec vp staged";
             pass_filenames = false;
             always_run = true;
-          };
-          # vp staged formats app/frontend only; this formats the rest of the repository.
-          oxfmt = {
-            enable = true;
-            name = "oxfmt";
-            entry = "app/frontend/node_modules/vite-plus/node_modules/.bin/oxfmt -c app/frontend/node_modules/@antoine-bouteiller/devkit/dist/fmt.json";
-            files = "\\.(md|ya?ml|json5?)$";
-            excludes = ["^app/frontend/" "^vendor/"];
-            # The built-in oxfmt hook limits itself to JavaScript and TypeScript.
-            types_or = [];
           };
           svelte-check = {
             enable = true;
@@ -82,14 +72,14 @@
           knip = {
             enable = true;
             name = "knip";
-            entry = "pnpm --dir app/frontend knip";
+            entry = "pnpm knip";
             pass_filenames = false;
             always_run = true;
           };
           knip-production = {
             enable = true;
             name = "knip (production)";
-            entry = "pnpm --dir app/frontend knip:production";
+            entry = "pnpm knip:production";
             pass_filenames = false;
             always_run = true;
           };
@@ -114,18 +104,19 @@
         pkgs = pkgsFor system;
         inherit (pkgs) lib;
 
-        pnpmLock = pkgs.callPackage ./nix/pnpm-lock.nix {} ./app/frontend/pnpm-lock.yaml;
+        pnpmLock = pkgs.callPackage ./nix/pnpm-lock.nix {} ./pnpm-lock.yaml;
 
         web = pkgs.stdenvNoCC.mkDerivation {
           pname = "armadarr-web";
           version = "unstable";
 
           src = lib.fileset.toSource {
-            root = ./app/frontend;
+            root = ./.;
             fileset = lib.fileset.unions [
+              ./package.json
+              ./pnpm-lock.yaml
+              ./pnpm-workspace.yaml
               ./app/frontend/package.json
-              ./app/frontend/pnpm-lock.yaml
-              ./app/frontend/pnpm-workspace.yaml
               ./app/frontend/tsconfig.json
               ./app/frontend/vite.config.ts
               ./app/frontend/static
@@ -145,19 +136,19 @@
             export pnpm_config_reporter=append-only
             cp --no-preserve=mode ${pnpmLock} pnpm-lock.yaml
             pnpm install --offline --frozen-lockfile --ignore-scripts
-            patchShebangs node_modules/{*,.*}
+            patchShebangs node_modules/{*,.*} app/frontend/node_modules/{*,.*}
             runHook postConfigure
           '';
 
           buildPhase = ''
             runHook preBuild
-            pnpm exec vp build
+            pnpm --dir app/frontend exec vp build
             runHook postBuild
           '';
 
           installPhase = ''
             runHook preInstall
-            cp -r dist/client "$out"
+            cp -r app/frontend/dist/client "$out"
             runHook postInstall
           '';
         };

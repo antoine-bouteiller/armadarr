@@ -14,5 +14,5 @@
       "@storybook-helpers/*": ["./.storybook/*"]
     }
   },
-  "include": ["src", ".storybook", "vite.config.ts", "knip.ts"]
+  "include": ["src", ".storybook", "vite.config.ts"]
 }

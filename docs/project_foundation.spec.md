@@ -14,6 +14,10 @@ module:
   - .golangci.yml
   - buf.yaml
   - buf.gen.yaml
+  - package.json
+  - pnpm-workspace.yaml
+  - vite.config.ts
+  - knip.ts
 related:
   - docs/download_clients.spec.md
   - docs/database_schema.spec.md
@@ -142,7 +146,7 @@ app/
 │       ├── services/<feature>/  Connect handlers, logic and tasks of one client feature
 │       ├── task/                background task runner
 │       └── gen/                 written by buf generate
-└── frontend/                    self-contained pnpm project: package.json, vite.config.ts, tsconfig.json
+└── frontend/                    pnpm workspace package: package.json, vite.config.ts (build and tests), tsconfig.json
     ├── .storybook/              Storybook configuration and story helpers
     ├── static/                  files served as they are, such as the favicon
     ├── src/
@@ -157,6 +161,8 @@ app/
 proto/armadarr/v1/               API contract
 vendor/                          Go modules written by go mod vendor
 go.mod                           one Go module for app/backend and app/frontend/embed.go
+package.json                     pnpm workspace root, with pnpm-workspace.yaml, pnpm-lock.yaml and knip.ts
+vite.config.ts                   format, lint and staged-file rules for the whole repository
 ```
 
 | Code                                                                              | May not import                                                                              |
@@ -354,7 +360,7 @@ func Private(client fs.FS, v auth.Verifier, services []Service) http.Handler
 
 ### [CT-9] Source rules
 
-Kind: invariant · Anchor: `.golangci.yml`, `app/frontend/vite.config.ts`
+Kind: invariant · Anchor: `.golangci.yml`, `vite.config.ts`
 
 | Rule                                                                                               | Go                           | Client                  |
 | -------------------------------------------------------------------------------------------------- | ---------------------------- | ----------------------- |
@@ -522,10 +528,14 @@ Kind: boundary · Anchor: `app/backend/internal/database/dbtest/dbtest.go#Main`
   SQL.
 - ~~`[C-3]` The dev shell does not provide `postgresql` yet. `[KD-8]` needs it for `initdb` and
   `pg_ctl`.~~
-- `[C-4]` `flake.nix` pins no dependency hash. Go modules are committed in `vendor/`, which
+- ~~`[C-4]` `flake.nix` pins no dependency hash. Go modules are committed in `vendor/`, which
   `go mod vendor` writes and Renovate updates. `nix/pnpm-lock.nix` fetches each client tarball with
   the integrity hash from `app/frontend/pnpm-lock.yaml`. Its YAML parser only reads the subset pnpm
-  writes, so a lockfile format change can break evaluation.
+  writes, so a lockfile format change can break evaluation.~~
+- `[C-4.1]` `flake.nix` pins no dependency hash. Go modules are committed in `vendor/`, which
+  `go mod vendor` writes and Renovate updates. `nix/pnpm-lock.nix` fetches each client tarball with
+  the integrity hash from the workspace's `pnpm-lock.yaml`. Its YAML parser only reads the subset
+  pnpm writes, so a lockfile format change can break evaluation.
 - `[C-5]` Autoscan's speech detection uses onnxruntime, which needs cgo in Go. Porting it would end
   the `CGO_ENABLED=0` static build. Its spec decides.
 - ~~`[C-6]` The tests in `app/backend/internal/server/server_test.go`, `app/backend/internal/config/config_test.go` and

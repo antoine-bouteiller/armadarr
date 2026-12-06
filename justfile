@@ -1,9 +1,6 @@
 # Run `just` with no recipe to list them. Every recipe runs from the repository root.
 
 frontend := "pnpm --dir app/frontend"
-oxfmt := "app/frontend/node_modules/vite-plus/node_modules/.bin/oxfmt -c app/frontend/node_modules/@antoine-bouteiller/devkit/dist/fmt.json"
-# Files outside app/frontend, which `vp` does not format.
-root_fmt := "'**/*.{md,yml,yaml,json5}' '!app/frontend/**' '!vendor/**'"
 
 [private]
 default:
@@ -11,7 +8,7 @@ default:
 
 # Install the client dependencies
 install:
-    {{ frontend }} install --frozen-lockfile
+    pnpm install --frozen-lockfile
 
 # Run the Go server on port 3000 against the development database, and the Vite dev server, which proxies /api to it
 dev:
@@ -55,9 +52,8 @@ check:
     golangci-lint fmt --diff ./...
     golangci-lint run ./...
     go mod tidy -diff
-    {{ frontend }} exec vp check
+    pnpm exec vp check
     {{ frontend }} run check:svelte
-    {{ oxfmt }} --check {{ root_fmt }}
 
 # Fail when the generated code is out of date with proto/
 check-generated: generate
@@ -65,8 +61,8 @@ check-generated: generate
 
 # Report unused files, exports and dependencies in the client
 knip:
-    {{ frontend }} knip
-    {{ frontend }} knip:production
+    pnpm knip
+    pnpm knip:production
 
 # Apply formatting and the lint fixes that are safe
 fix:
@@ -74,5 +70,4 @@ fix:
     golangci-lint run --fix ./...
     go mod tidy
     go mod vendor
-    {{ frontend }} exec vp check --fix
-    {{ oxfmt }} {{ root_fmt }}
+    pnpm exec vp check --fix

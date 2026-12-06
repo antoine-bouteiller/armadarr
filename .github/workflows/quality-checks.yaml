@@ -64,7 +64,7 @@ jobs:
 
       # The test binary embeds the client, so the page requests load real files instead of 404s.
       - name: Build the client
-        run: pnpm --dir app/frontend build
+        run: pnpm --dir app/frontend run build
 
       - name: Measure memory
         run: just memory
