@@ -317,7 +317,7 @@ type scanSeriesMetadata struct {
 	calls int
 }
 
-func (m *scanSeriesMetadata) Series(context.Context, int) (SeriesMetadata, error) {
+func (m *scanSeriesMetadata) Series(context.Context, int, string) (SeriesMetadata, error) {
 	m.calls++
 	return SeriesMetadata{TitleMetadata: TitleMetadata{Title: "Show", OriginalLanguage: "en"}, TVDBID: 500, Status: SeriesContinuing}, nil
 }
@@ -328,7 +328,7 @@ func (*scanEpisodeSource) Series(context.Context, int) (TVDBSeries, error) {
 	return TVDBSeries{Seasons: []int{1, 2}}, nil
 }
 
-func (s *scanEpisodeSource) Episodes(context.Context, int) ([]EpisodeMetadata, error) {
+func (s *scanEpisodeSource) Episodes(context.Context, int, string) ([]EpisodeMetadata, error) {
 	return s.data, nil
 }
 

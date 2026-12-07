@@ -26,6 +26,7 @@ related:
   - docs/database_schema.spec.md
   - docs/tasks.spec.md
   - docs/requests.spec.md
+  - docs/grabbing.spec.md
 ---
 
 ## Why
@@ -47,6 +48,7 @@ the same lock so their observations do not undo an administrative change.
 | `[KD-5]` Root folder removal | Deleting a root folder removes its titles from the catalog and leaves the disk untouched.                                                                                                                                                                                                                                                                                                                                                                                                                                                                | The folder is no longer scanned, so its titles do not return. Unregistering a mount must not delete media.                                                                                                            |
 | `[KD-6]` Posters             | The browser loads posters from `image.tmdb.org` with the stored `poster_path`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Proxying images would cost server memory (`docs/project_foundation.spec.md` `[CT-10]`) for no gain on the tailnet.                                                                                                    |
 | `[KD-7]` Season selection    | A movie is wanted as a whole until deleted. A series is wanted by season (`[CT-5]`). The admin can remove a selected season without deleting the series. Removal deselects the season and deletes its files, including files shared with retained episodes (`[CT-6]`). A later request can select it again (`docs/requests.spec.md` `[KD-4]`).                                                                                                                                                                                                           | One add flow records who asked for every season. Following a show does not require requesting each new season or taking on its whole back catalogue.                                                                  |
+| `[KD-9]` Title languages     | One rule decides a title's languages from its `original_language` and the `library.languages` setting (`[CT-10]`). A title whose original language is the native language is a native title. Any other title is a foreign title. No title carries its own language setting.                                                                                                                                                                                                                                                                              | Audio, subtitles and metadata follow the original language, which refresh keeps current. A per-title override can come later as a nullable column.                                                                    |
 | `[KD-8]` Stray file removal  | From Issues, the operator deletes the file of a `library.scan` issue with reason `unexpected_file`, or `ambiguous` on an episode video. `DeleteIssueFile` takes the issue id and, under the library lock, deletes only its subject: a regular file in the scan inventory of the scope's root that no `media_files` or `subtitle_files` row holds. It then drops the issue and requests a scan.                                                                                                                                                           | The issue id binds the request to a path the scan reported, so the client cannot name another path. A file catalogued since the scan reported it stays.                                                               |
 
 ## Outcome
@@ -66,6 +68,9 @@ the same lock so their observations do not undo an administrative change.
 - `[SO-4]` The operator deletes, from Issues, a file the scan reports as unexpected or as a
   second video for an episode. Catalogued files and paths outside the root stay. — demonstrated
   by `[VC-8]`
+- `[SO-5]` The operator sets the native and foreign languages on the library settings
+  screen. Every title's metadata, wanted subtitles and wanted audio follow from them and its
+  original language. — demonstrated by `[VC-9]`, `docs/library/metadata.spec.md` `[VC-5]`
 
 ## Contracts
 
@@ -148,6 +153,8 @@ service LibrarySettingsService {
   rpc DeleteRootFolder(DeleteRootFolderRequest) returns (DeleteRootFolderResponse);
   rpc GetAddDefaults(GetAddDefaultsRequest) returns (GetAddDefaultsResponse);    // NO_SIDE_EFFECTS
   rpc UpdateAddDefaults(UpdateAddDefaultsRequest) returns (UpdateAddDefaultsResponse);
+  rpc GetLanguages(GetLanguagesRequest) returns (GetLanguagesResponse);          // NO_SIDE_EFFECTS, the effective setting and the offered codes ([CT-10])
+  rpc UpdateLanguages(UpdateLanguagesRequest) returns (UpdateLanguagesResponse); // native and foreign codes
 }
 ```
 
@@ -159,6 +166,7 @@ service LibrarySettingsService {
 | `DeleteIssueFile`             | `NotFound` for an unknown issue or root. `FailedPrecondition` for another source or reason, or a subject that is not a regular, uncatalogued file in the root's scan inventory. `Internal` when the root looks unavailable or the file cannot be removed; the issue then stays. An absent file counts as removed.      |
 | `AddRootFolder`               | `InvalidArgument` for a path that is not absolute, not a writable directory, or inside or around another root folder. `AlreadyExists` for a duplicate.                                                                                                                                                                 |
 | `UpdateMovie`, `UpdateSeries` | `InvalidArgument` for a quality profile of the other media kind (`docs/database_schema.spec.md` `[PI-3]`).                                                                                                                                                                                                             |
+| `UpdateLanguages`             | `InvalidArgument` for a code outside the metadata languages of `[CT-10]`. Nothing is stored.                                                                                                                                                                                                                           |
 
 Both services are private (`docs/authentication.spec.md` `[CT-1]`). In
 `app/backend/internal/services/library`, `service.go` delegates to one `*library.Library` and
@@ -214,6 +222,9 @@ Kind: boundary · Anchor: `app/frontend/src/features/library`, `app/frontend/src
 | Delete title confirmation | Names the folder path and states that the folder and every file in it are deleted.                                                                                                                                                                                                                                                              |
 | Delete file confirmation  | Names the file path and states that the file is deleted from disk.                                                                                                                                                                                                                                                                              |
 | `/settings/library`       | A new settings area: root folders with their kind and title count, Add root folder, Delete with the title count, the add defaults, Scan now and the scan status through `TaskService` (`docs/tasks.spec.md` `[CT-4.1]`), and the unmatched folder and library issue counts linking to `/issues`.                                                |
+
+`/settings/library` also edits the native and foreign languages (`[CT-10]`), each from the
+offered codes shown by name, with one line stating what each language controls.
 
 The Match folder dialog reads the root id from the issue's `<id>/titles` scope and the path from
 its subject. Its initial search strips id tokens from the folder name, then separates a trailing
@@ -387,6 +398,61 @@ The library does not start its own worker or force a scan during startup. Genera
 bindings from `library.proto` with `just generate` and the repository queries with
 `sqlc generate` from the repository root.
 
+### [CT-10] Title languages
+
+Kind: config · Anchor: `app/backend/internal/core/library/languages.go`, `app/backend/internal/database/migrations/00008_languages.sql`
+
+```json
+{ "native": "fr", "foreign": "en" }
+```
+
+This is the `library.languages` setting (`docs/database_schema.spec.md` `[CT-3]`). An absent
+setting reads as `{"native": "en", "foreign": "en"}`, which keeps the metadata Armadarr stored
+before the setting existed. `native` and `foreign` may be equal.
+
+| Concern   | Native title (`original_language` = `native`)                                      | Foreign title                | Owner                                      |
+| --------- | ---------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------ |
+| Audio     | the original language                                                              | the original language        | `docs/grabbing.spec.md` `[KD-4]`           |
+| Subtitles | a forced subtitle in `native`, wanted until the file is 7 days old, never an issue | a full subtitle in `foreign` | `docs/database_schema.spec.md` `[KD-17]`   |
+| Metadata  | in `native`                                                                        | in `foreign`                 | `docs/library/metadata.spec.md` `[KD-3.1]` |
+
+Both values are metadata languages, the codes the providers are asked in:
+
+| Code | TMDB `language` | TVDB language |
+| ---- | --------------- | ------------- |
+| `en` | `en-US`         | `eng`         |
+| `fr` | `fr-FR`         | `fra`         |
+| `de` | `de-DE`         | `deu`         |
+| `es` | `es-ES`         | `spa`         |
+| `it` | `it-IT`         | `ita`         |
+| `nl` | `nl-NL`         | `nld`         |
+| `pt` | `pt-PT`         | `por`         |
+| `ja` | `ja-JP`         | `jpn`         |
+| `ko` | `ko-KR`         | `kor`         |
+| `zh` | `zh-CN`         | `zho`         |
+
+```go
+// app/backend/internal/core/library/languages.go
+type Languages struct {
+	Native  string `json:"native"`
+	Foreign string `json:"foreign"`
+}
+
+// MetadataLanguage returns the language a title of originalLanguage is described in.
+func (l Languages) MetadataLanguage(originalLanguage string) string
+
+// MetadataLanguages returns the codes Languages accepts, in display order.
+func MetadataLanguages() []string
+
+func (l *Library) Languages(ctx context.Context) (Languages, error)
+func (l *Library) UpdateLanguages(ctx context.Context, languages Languages) error
+```
+
+Other domains, such as subtitles and grabbing, read the setting through `Library.Languages`.
+`UpdateLanguages` stores the setting under the library lock. When the value changed, it requests
+a `library.refresh` run, which refreshes every title whose metadata language no longer follows
+the rule (`docs/library/metadata.spec.md` `[CT-3]`).
+
 ## Acceptance
 
 - `[VC-1]` `Add` for the stub's `Mission: Impossible` (1996, `tmdb-954`) creates
@@ -444,6 +510,12 @@ bindings from `library.proto` with `just generate` and the repository queries wi
   file reported `ambiguous`, it removes that file and the other keeps its episode. On Issues,
   Delete file is offered on both file issues but not on the folder, and sends the issue id only
   after a confirmation naming the path. — demonstrates `[SO-4]`
+- `[VC-9]` Through the generated client, `GetLanguages` on an empty database returns `en` and `en`
+  and offers `fr`. `UpdateLanguages` with `sv` returns `InvalidArgument`. With `fr` and `en`, it
+  stores the setting, and `GetLanguages` returns it. In the library, a changed value runs
+  `library.refresh`, and saving the same value again leaves the job idle. In a client story,
+  Library settings shows French and English, and choosing German as the native language sends
+  `UpdateLanguages` with `de` and `en`. — demonstrates `[SO-5]`
 
 ## Caveats
 
@@ -459,3 +531,6 @@ bindings from `library.proto` with `just generate` and the repository queries wi
 - `[C-4]` Season selection is inferred from files, not migrated from Sonarr's monitoring. A
   continuing series whose latest season has no file starts with that season unselected, so
   `[CT-5]` does not select later seasons until the operator requests it.
+- `[C-5]` `Add` names a native title's folder from its native title (`[KD-3]`), as Radarr does
+  with its `Original` movie info language. Existing folders keep their names, because the scan
+  resolves folders by their id token.

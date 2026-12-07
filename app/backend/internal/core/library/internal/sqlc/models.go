@@ -702,9 +702,9 @@ type Movie struct {
 	Path                string
 	MinimumAvailability MinimumAvailability
 	QualityProfileID    int32
-	LanguageProfileID   *int32
 	AddedAt             pgtype.Timestamptz
 	RefreshedAt         pgtype.Timestamptz
+	MetadataLanguage    Language
 }
 
 type RootFolder struct {
@@ -714,27 +714,27 @@ type RootFolder struct {
 }
 
 type Series struct {
-	ID                int32
-	TmdbID            int32
-	TvdbID            int32
-	ImdbID            *string
-	Title             string
-	CleanTitle        string
-	Year              *int32
-	Overview          string
-	PosterPath        *string
-	RuntimeMinutes    *int32
-	TmdbRating        *float32
-	TmdbVotes         *int32
-	OriginalLanguage  Language
-	Status            SeriesStatus
-	SeriesType        SeriesType
-	Path              string
-	SeasonFolder      bool
-	QualityProfileID  int32
-	LanguageProfileID *int32
-	AddedAt           pgtype.Timestamptz
-	RefreshedAt       pgtype.Timestamptz
+	ID               int32
+	TmdbID           int32
+	TvdbID           int32
+	ImdbID           *string
+	Title            string
+	CleanTitle       string
+	Year             *int32
+	Overview         string
+	PosterPath       *string
+	RuntimeMinutes   *int32
+	TmdbRating       *float32
+	TmdbVotes        *int32
+	OriginalLanguage Language
+	Status           SeriesStatus
+	SeriesType       SeriesType
+	Path             string
+	SeasonFolder     bool
+	QualityProfileID int32
+	AddedAt          pgtype.Timestamptz
+	RefreshedAt      pgtype.Timestamptz
+	MetadataLanguage Language
 }
 
 type SubtitleFile struct {

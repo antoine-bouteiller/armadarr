@@ -40,7 +40,9 @@ made on a settings screen.
 - `[NG-1]` Editing profiles, custom formats or quality sizes by hand.
 - `[NG-2]` Evaluating custom formats against a release, and choosing a release. `docs/grabbing.spec.md`
   owns it.
-- `[NG-3]` Language profiles. The table lands in this spec's migration; the subtitles spec writes it.
+- ~~`[NG-3]` Language profiles. The table lands in this spec's migration; the subtitles spec writes it.~~
+  The library's `languages` migration drops the table: one rule replaces language profiles
+  (`docs/library/catalog.spec.md` `[KD-9]`).
 - `[NG-4]` Naming templates. Recyclarr's `media_naming` sync belongs to the import spec.
 - `[NG-5]` Custom formats outside the guide, such as Recyclarr's local `custom_formats` entries.
 - `[NG-6]` Score overrides, such as Recyclarr's `assign_scores_to` and `reset_unmatched_scores`.
@@ -270,8 +272,10 @@ instead of the selection controls.
 
 - `[C-1]` `[PI-2]` is checked against Recyclarr's documented rules and source, not by comparing
   with a Recyclarr run.
-- `[C-2]` Radarr guide profiles carry a `language`, such as `Original`. `quality_profiles` has no
-  column for it. `docs/grabbing.spec.md` decides whether it needs one.
+- ~~`[C-2]` Radarr guide profiles carry a `language`, such as `Original`. `quality_profiles` has no
+  column for it. `docs/grabbing.spec.md` decides whether it needs one.~~
+- `[C-2.1]` Radarr guide profiles carry a `language`, such as `Original`. The sync ignores it,
+  because grabbing requires the original audio for every title (`docs/grabbing.spec.md` `[KD-4]`).
 - `[C-3]` The sync follows `master`, so a guide change reaches the profiles within a day without
   review, as with Recyclarr.
 - `[C-4]` Moving off Recyclarr means re-entering the selection of `recyclarr.nix` on the screen.

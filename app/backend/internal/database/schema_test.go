@@ -8,6 +8,7 @@ import (
 	"testing/fstest"
 
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
@@ -157,22 +158,7 @@ func TestProfilesMigrationExtendsTaskAndIssueEnums(t *testing.T) {
 func TestQualityProfileTitleCount(t *testing.T) {
 	pool := open(t, dbtest.NewUnmigrated(t))
 	// Run the same database through the pre-library and post-library schemas.
-	source := os.DirFS("migrations")
-	paths, err := fs.Glob(source, "0000[1-6]_*.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	beforeLibrary := fstest.MapFS{}
-	for _, path := range paths {
-		data, err := fs.ReadFile(source, path)
-		if err != nil {
-			t.Fatal(err)
-		}
-		beforeLibrary[path] = &fstest.MapFile{Data: data}
-	}
-	if err := database.MigrateFS(t.Context(), pool, beforeLibrary); err != nil {
-		t.Fatal(err)
-	}
+	migrateThrough(t, pool, "0000[1-6]_*.sql")
 	const id, other, seriesID int32 = 1, 2, 3
 	count := func(kind string, profile int32) int64 {
 		t.Helper()
@@ -196,10 +182,10 @@ func TestQualityProfileTitleCount(t *testing.T) {
 	for _, query := range []string{
 		`INSERT INTO quality_profiles (media_kind, name, upgrade_allowed, items, cutoff, min_format_score, cutoff_format_score, min_upgrade_format_score, trash_id)
 		 VALUES ('movie', 'HD', true, '[]', '', 0, 0, 0, 'hd'), ('movie', 'SD', true, '[]', '', 0, 0, 0, 'sd'), ('series', 'HD', true, '[]', '', 0, 0, 0, 'hd')`,
-		`INSERT INTO movies (tmdb_id, title, clean_title, overview, original_language, path, minimum_availability, quality_profile_id, added_at)
-		 SELECT n, 'Movie', 'movie', '', 'en', '/movies/' || n, 'released', CASE WHEN n < 3 THEN 1 ELSE 2 END, now() FROM generate_series(1, 3) n`,
-		`INSERT INTO series (tmdb_id, tvdb_id, title, clean_title, overview, original_language, status, series_type, path, season_folder, quality_profile_id, added_at)
-		 SELECT n, n, 'Show', 'show', '', 'en', 'continuing', 'standard', '/series/' || n, true, 3, now() FROM generate_series(1, 3) n`,
+		`INSERT INTO movies (tmdb_id, title, clean_title, overview, original_language, metadata_language, path, minimum_availability, quality_profile_id, added_at)
+		 SELECT n, 'Movie', 'movie', '', 'en', 'en', '/movies/' || n, 'released', CASE WHEN n < 3 THEN 1 ELSE 2 END, now() FROM generate_series(1, 3) n`,
+		`INSERT INTO series (tmdb_id, tvdb_id, title, clean_title, overview, original_language, metadata_language, status, series_type, path, season_folder, quality_profile_id, added_at)
+		 SELECT n, n, 'Show', 'show', '', 'en', 'en', 'continuing', 'standard', '/series/' || n, true, 3, now() FROM generate_series(1, 3) n`,
 	} {
 		if _, err := pool.Exec(t.Context(), query); err != nil {
 			t.Fatal(err)
@@ -220,5 +206,65 @@ func TestQualityProfileTitleCount(t *testing.T) {
 	}
 	if n := count("movie", 999); n != 0 {
 		t.Fatalf("unused profile count = %d", n)
+	}
+}
+
+func TestLanguagesMigrationBackfillsTitlesAndReplacesFrenchProfileKey(t *testing.T) {
+	pool := open(t, dbtest.NewUnmigrated(t))
+	migrateThrough(t, pool, "0000[1-7]_*.sql")
+	for _, query := range []string{
+		`INSERT INTO quality_profiles (media_kind, name, upgrade_allowed, items, cutoff, min_format_score, cutoff_format_score, min_upgrade_format_score, trash_id)
+		 VALUES ('movie', 'HD', true, '[]', '', 0, 0, 0, 'hd'), ('series', 'HD', true, '[]', '', 0, 0, 0, 'hd')`,
+		`INSERT INTO movies (tmdb_id, title, clean_title, overview, original_language, path, minimum_availability, quality_profile_id, added_at)
+		 VALUES (1, 'Intouchables', 'intouchables', '', 'fr', '/movies/1', 'released', 1, now())`,
+		`INSERT INTO series (tmdb_id, tvdb_id, title, clean_title, overview, original_language, status, series_type, path, season_folder, quality_profile_id, added_at)
+		 VALUES (2, 2, 'Show', 'show', '', 'en', 'continuing', 'standard', '/series/2', true, 2, now())`,
+		`INSERT INTO settings VALUES ('subtitles.french_profile', '{}'), ('plex.link', 'v1:abc')`,
+	} {
+		if _, err := pool.Exec(t.Context(), query); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if err := database.Migrate(t.Context(), pool); err != nil {
+		t.Fatal(err)
+	}
+	if got := scalar[string](t, pool, "SELECT (SELECT metadata_language::text FROM movies) || (SELECT metadata_language::text FROM series)"); got != "enen" {
+		t.Fatalf("backfilled metadata languages = %s, want en for both", got)
+	}
+	if got := scalar[string](t, pool, "SELECT string_agg(key::text, ',' ORDER BY key) FROM settings"); got != "plex.link" {
+		t.Fatalf("settings keys = %s, want only plex.link", got)
+	}
+	if scalar[bool](t, pool, "SELECT to_regclass('language_profiles') IS NOT NULL") {
+		t.Fatal("language_profiles still exists")
+	}
+	if _, err := pool.Exec(t.Context(), "INSERT INTO settings VALUES ('library.languages', '{}')"); err != nil {
+		t.Fatal(err)
+	}
+	_, err := pool.Exec(t.Context(), "UPDATE settings SET value = '{}' WHERE key = 'plex.link'")
+	var pgErr *pgconn.PgError
+	if !errors.As(err, &pgErr) || pgErr.Code != "23514" {
+		t.Fatalf("unsealed plex.link: got %v, want SQLSTATE 23514", err)
+	}
+}
+
+// migrateThrough applies only the migrations matching pattern, so a test can seed an older schema.
+func migrateThrough(t *testing.T, pool *pgxpool.Pool, pattern string) {
+	t.Helper()
+	source := os.DirFS("migrations")
+	paths, err := fs.Glob(source, pattern)
+	if err != nil {
+		t.Fatal(err)
+	}
+	migrations := fstest.MapFS{}
+	for _, path := range paths {
+		data, err := fs.ReadFile(source, path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		migrations[path] = &fstest.MapFile{Data: data}
+	}
+	if err := database.MigrateFS(t.Context(), pool, migrations); err != nil {
+		t.Fatal(err)
 	}
 }

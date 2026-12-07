@@ -39,14 +39,15 @@ SELECT id, tmdb_id FROM series WHERE sqlc.arg(kind)::media_kind = 'series' AND t
 -- name: InsertMovie :one
 INSERT INTO movies (tmdb_id, imdb_id, title, clean_title, year, overview, poster_path, runtime_minutes,
   original_language, in_cinemas_on, digital_release_on, physical_release_on, path, minimum_availability,
-  quality_profile_id, added_at, refreshed_at, tmdb_rating, tmdb_votes)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16, $17, $18)
+  quality_profile_id, added_at, refreshed_at, tmdb_rating, tmdb_votes, metadata_language)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16, $17, $18, $19)
 RETURNING id;
 
 -- name: InsertSeries :one
 INSERT INTO series (tmdb_id, tvdb_id, imdb_id, title, clean_title, year, overview, poster_path, runtime_minutes,
-  original_language, status, series_type, path, season_folder, quality_profile_id, added_at, refreshed_at, tmdb_rating, tmdb_votes)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16, $17, $18)
+  original_language, status, series_type, path, season_folder, quality_profile_id, added_at, refreshed_at, tmdb_rating, tmdb_votes,
+  metadata_language)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16, $17, $18, $19)
 RETURNING id;
 
 -- name: ReplaceMovieAlternateTitles :exec
@@ -85,22 +86,24 @@ SELECT 'series'::media_kind AS kind, id FROM series
 ORDER BY kind, id;
 
 -- name: ReadMovieForRefresh :one
-SELECT tmdb_id, refreshed_at, digital_release_on, physical_release_on FROM movies WHERE id = $1;
+SELECT tmdb_id, refreshed_at, digital_release_on, physical_release_on, original_language, metadata_language
+FROM movies WHERE id = $1;
 
 -- name: ReadSeriesForRefresh :one
-SELECT tmdb_id, tvdb_id, refreshed_at, status,
+SELECT tmdb_id, tvdb_id, refreshed_at, status, original_language, metadata_language,
   (SELECT max(aired_at) FROM episodes WHERE series_id = s.id AND aired_at <= sqlc.arg(as_of)::timestamptz)::timestamptz AS last_aired_at
 FROM series s WHERE s.id = sqlc.arg(id);
 
 -- name: UpdateMovieMetadata :exec
 UPDATE movies SET imdb_id = $2, title = $3, clean_title = $4, year = $5, overview = $6, poster_path = $7,
   runtime_minutes = $8, original_language = $9, in_cinemas_on = $10, digital_release_on = $11,
-  physical_release_on = $12, refreshed_at = $13, tmdb_rating = $14, tmdb_votes = $15
+  physical_release_on = $12, refreshed_at = $13, tmdb_rating = $14, tmdb_votes = $15, metadata_language = $16
 WHERE id = $1;
 
 -- name: UpdateSeriesMetadata :exec
 UPDATE series SET imdb_id = $2, title = $3, clean_title = $4, year = $5, overview = $6, poster_path = $7,
-  runtime_minutes = $8, original_language = $9, status = $10, refreshed_at = $11, tmdb_rating = $12, tmdb_votes = $13
+  runtime_minutes = $8, original_language = $9, status = $10, refreshed_at = $11, tmdb_rating = $12, tmdb_votes = $13,
+  metadata_language = $14
 WHERE id = $1;
 
 -- name: ListSeriesSeasons :many

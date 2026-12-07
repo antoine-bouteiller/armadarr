@@ -204,6 +204,27 @@ func (s *Service) UpdateAddDefaults(ctx context.Context, req *pb.UpdateAddDefaul
 	return &pb.UpdateAddDefaultsResponse{}, nil
 }
 
+// GetLanguages returns the title languages setting and the codes it accepts.
+func (s *Service) GetLanguages(ctx context.Context, _ *pb.GetLanguagesRequest) (*pb.GetLanguagesResponse, error) {
+	languages, err := s.catalog.Languages(ctx)
+	if err != nil {
+		return nil, rpcError(err, "could not read languages")
+	}
+	return &pb.GetLanguagesResponse{
+		Languages: &pb.TitleLanguages{Native: languages.Native, Foreign: languages.Foreign},
+		Offered:   core.MetadataLanguages(),
+	}, nil
+}
+
+// UpdateLanguages stores the title languages setting.
+func (s *Service) UpdateLanguages(ctx context.Context, req *pb.UpdateLanguagesRequest) (*pb.UpdateLanguagesResponse, error) {
+	languages := core.Languages{Native: req.GetLanguages().GetNative(), Foreign: req.GetLanguages().GetForeign()}
+	if err := s.catalog.UpdateLanguages(ctx, languages); err != nil {
+		return nil, rpcError(err, "could not save languages")
+	}
+	return &pb.UpdateLanguagesResponse{}, nil
+}
+
 func rpcError(err error, internalMessage string) error {
 	var conflict *core.EpisodeNumberConflict
 	var provider *core.MetadataError

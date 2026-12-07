@@ -17,7 +17,13 @@
     MinimumAvailability,
     RootFolderSchema,
   } from '@/gen/armadarr/v1/library_pb'
-  import type { AddRootFolderRequest, LibraryAddDefaults, RootFolder, UpdateAddDefaultsRequest } from '@/gen/armadarr/v1/library_pb'
+  import type {
+    AddRootFolderRequest,
+    LibraryAddDefaults,
+    RootFolder,
+    UpdateAddDefaultsRequest,
+    UpdateLanguagesRequest,
+  } from '@/gen/armadarr/v1/library_pb'
   import { ProfileMediaKind, ProfileService } from '@/gen/armadarr/v1/profiles_pb'
   import { Surface } from '@/gen/armadarr/v1/session_pb'
   import { TaskSchema, TaskService, TaskState } from '@/gen/armadarr/v1/tasks_pb'
@@ -89,6 +95,7 @@
       create(LibraryAddDefaultsSchema, { movie: { qualityProfileId: 12, rootFolderId: 1 }, series: { qualityProfileId: 21, rootFolderId: 2 } })
     let storedRoots = [...roots]
     let storedDefaults = initial
+    let storedLanguages = { foreign: 'en', native: 'fr' }
     let state = TaskState.IDLE
 
     const listRootFolders = fn(async () => ({ rootFolders: storedRoots }))
@@ -120,6 +127,11 @@
       storedDefaults = next ?? storedDefaults
       return {}
     })
+    const getLanguages = fn(async () => ({ languages: storedLanguages, offered: ['en', 'fr', 'de', 'ja'] }))
+    const updateLanguages = fn(async ({ languages }: UpdateLanguagesRequest) => {
+      storedLanguages = { foreign: languages?.foreign ?? '', native: languages?.native ?? '' }
+      return {}
+    })
     const listQualityProfiles = fn(async ({ mediaKind }: { mediaKind: ProfileMediaKind }) => ({
       profiles: profiles[mediaKind as keyof typeof profiles] ?? [],
     }))
@@ -136,7 +148,15 @@
     }))
 
     const transport = createRouterTransport(({ service }) => {
-      service(LibrarySettingsService, { addRootFolder, deleteRootFolder, getAddDefaults, listRootFolders, updateAddDefaults })
+      service(LibrarySettingsService, {
+        addRootFolder,
+        deleteRootFolder,
+        getAddDefaults,
+        getLanguages,
+        listRootFolders,
+        updateAddDefaults,
+        updateLanguages,
+      })
       service(ProfileService, { listQualityProfiles })
       service(TaskService, { listTasks, runTask })
       service(IssueService, { listIssues })
@@ -151,6 +171,7 @@
       reset() {
         storedRoots = [...roots]
         storedDefaults = initial
+        storedLanguages = { foreign: 'en', native: 'fr' }
         state = TaskState.IDLE
         for (const mock of [
           listRootFolders,
@@ -158,6 +179,8 @@
           deleteRootFolder,
           getAddDefaults,
           updateAddDefaults,
+          getLanguages,
+          updateLanguages,
           listQualityProfiles,
           listTasks,
           runTask,
@@ -170,6 +193,7 @@
       settings: createClient(LibrarySettingsService, transport),
       tasks: createClient(TaskService, transport),
       updateAddDefaults,
+      updateLanguages,
     }
   }
 
@@ -180,6 +204,7 @@
     defaults: create(LibraryAddDefaultsSchema, { movie: { rootFolderId: 1 }, series: { rootFolderId: 2 } }),
   })
   const refused = stubSettings()
+  const languages = stubSettings()
   const scanning = stubSettings()
   const narrow = stubSettings()
 
@@ -331,6 +356,24 @@
   }}
 >
   <LibrarySettings issues={refused.issues} profiles={refused.profiles} settings={refused.settings} tasks={refused.tasks} />
+</Story>
+
+<Story
+  name="Languages"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  beforeEach={() => languages.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByLabelText('Native language')).toHaveDisplayValue('French')
+    await expect(canvas.getByLabelText('Foreign language')).toHaveDisplayValue('English')
+    await choose(canvas, 'Native language', 'German')
+    await waitFor(() => expect(languages.updateLanguages).toHaveBeenCalledTimes(1))
+    await expect(languages.updateLanguages.mock.calls[0]?.[0]?.languages).toMatchObject({ foreign: 'en', native: 'de' })
+  }}
+>
+  <LibrarySettings issues={languages.issues} profiles={languages.profiles} settings={languages.settings} tasks={languages.tasks} />
 </Story>
 
 <Story

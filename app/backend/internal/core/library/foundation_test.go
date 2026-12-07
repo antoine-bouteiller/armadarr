@@ -230,8 +230,8 @@ func insertMovie(t *testing.T, pool *pgxpool.Pool, profile, tmdb int32, path str
 	t.Helper()
 	var id int32
 	if err := pool.QueryRow(t.Context(), `INSERT INTO movies
-		(tmdb_id, title, clean_title, overview, original_language, path, minimum_availability, quality_profile_id, added_at)
-		VALUES ($1, 'Film', 'film', '', 'en', $2, 'released', $3, now()) RETURNING id`, tmdb, path, profile).Scan(&id); err != nil {
+		(tmdb_id, title, clean_title, overview, original_language, metadata_language, path, minimum_availability, quality_profile_id, added_at)
+		VALUES ($1, 'Film', 'film', '', 'en', 'en', $2, 'released', $3, now()) RETURNING id`, tmdb, path, profile).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id
@@ -241,8 +241,8 @@ func insertSeries(t *testing.T, pool *pgxpool.Pool, profile, tmdb int32, path st
 	t.Helper()
 	var id int32
 	if err := pool.QueryRow(t.Context(), `INSERT INTO series
-		(tmdb_id, tvdb_id, title, clean_title, overview, original_language, status, series_type, path, season_folder, quality_profile_id, added_at)
-		VALUES ($1, $1, 'Show', 'show', '', 'en', 'continuing', 'standard', $2, true, $3, now()) RETURNING id`, tmdb, path, profile).Scan(&id); err != nil {
+		(tmdb_id, tvdb_id, title, clean_title, overview, original_language, metadata_language, status, series_type, path, season_folder, quality_profile_id, added_at)
+		VALUES ($1, $1, 'Show', 'show', '', 'en', 'en', 'continuing', 'standard', $2, true, $3, now()) RETURNING id`, tmdb, path, profile).Scan(&id); err != nil {
 		t.Fatal(err)
 	}
 	return id

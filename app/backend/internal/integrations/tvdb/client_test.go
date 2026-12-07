@@ -50,7 +50,7 @@ func TestEpisodesPaginateWithSharedLoginAndRetryUnauthorizedOnce(t *testing.T) {
 	t.Cleanup(provider.Close)
 	client := tvdb.New(provider.URL+"/v4", "k-test", "p-test")
 	checkEpisodes := func() {
-		episodes, err := client.Episodes(t.Context(), 17)
+		episodes, err := client.Episodes(t.Context(), 17, "eng")
 		var ids []int
 		for _, episode := range episodes {
 			ids = append(ids, episode.ID)
@@ -72,7 +72,7 @@ func TestEpisodesPaginateWithSharedLoginAndRetryUnauthorizedOnce(t *testing.T) {
 		t.Fatalf("revocation led to %d total logins", got)
 	}
 	deny.Store(true)
-	if _, err := client.Episodes(t.Context(), 17); err == nil {
+	if _, err := client.Episodes(t.Context(), 17, "eng"); err == nil {
 		t.Fatal("expected persistent 401 to fail")
 	}
 	if got := logins.Load(); got != 3 || rejected.Load() != 3 {

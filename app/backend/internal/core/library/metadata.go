@@ -1,6 +1,7 @@
 package library
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -14,13 +15,13 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/tvdb"
 )
 
-// Metadata supplies TMDB title metadata and lookup.
+// Metadata supplies TMDB title metadata and lookup. A language is a code of MetadataLanguages.
 type Metadata interface {
-	Movie(ctx context.Context, tmdbID int) (MovieMetadata, error)
+	Movie(ctx context.Context, tmdbID int, language string) (MovieMetadata, error)
 	// Series returns the series without episodes. TVDBID is 0 when TMDB links none.
-	Series(ctx context.Context, tmdbID int) (SeriesMetadata, error)
+	Series(ctx context.Context, tmdbID int, language string) (SeriesMetadata, error)
 	// Search filters by release or first-air year unless year is 0.
-	Search(ctx context.Context, kind MediaKind, query string, year int) ([]SearchResult, error)
+	Search(ctx context.Context, kind MediaKind, query string, year int, language string) ([]SearchResult, error)
 	// Find returns the TMDB ids of the titles of kind that TMDB links to an IMDb or TVDB id.
 	Find(ctx context.Context, kind MediaKind, source ExternalSource, id string) ([]int, error)
 }
@@ -30,8 +31,9 @@ type EpisodeSource interface {
 	// Series returns the season numbers in TVDB aired order, including seasons with no episodes,
 	// and the series' genre slugs.
 	Series(ctx context.Context, tvdbID int) (TVDBSeries, error)
-	// Episodes returns every episode of the series in TVDB aired order, specials included.
-	Episodes(ctx context.Context, tvdbID int) ([]EpisodeMetadata, error)
+	// Episodes returns every episode of the series in TVDB aired order, specials included, with
+	// names in language, a code of MetadataLanguages.
+	Episodes(ctx context.Context, tvdbID int, language string) ([]EpisodeMetadata, error)
 }
 
 // ExternalSource identifies the external ID namespace used for a TMDB lookup.
@@ -83,7 +85,8 @@ type TitleMetadata struct {
 	RuntimeMinutes   int
 	OriginalLanguage string
 	AlternateTitles  []string
-	TMDBRating       float32 // Out of 10, meaningful only when TMDBVotes is not 0.
+	TranslatedTitles map[string]string // By ISO 639-1 code, only for translations that rename the title.
+	TMDBRating       float32           // Out of 10, meaningful only when TMDBVotes is not 0.
 	TMDBVotes        int
 }
 
@@ -155,15 +158,20 @@ type tmdbMetadata struct{ client *tmdb.Client }
 // NewTMDBMetadata adapts a TMDB client to the library's title metadata interface.
 func NewTMDBMetadata(client *tmdb.Client) Metadata { return tmdbMetadata{client: client} }
 
-func (a tmdbMetadata) Movie(ctx context.Context, tmdbID int) (MovieMetadata, error) {
-	item, err := a.client.Movie(ctx, tmdbID)
+func (a tmdbMetadata) Movie(ctx context.Context, tmdbID int, language string) (MovieMetadata, error) {
+	provider, err := lookupMetadataLanguage(language)
+	if err != nil {
+		return MovieMetadata{}, err
+	}
+	item, err := a.client.Movie(ctx, tmdbID, provider.tmdb)
 	if err != nil {
 		return MovieMetadata{}, tmdbError(err)
 	}
 	result := MovieMetadata{TitleMetadata: TitleMetadata{
 		IMDbID: item.ExternalIDs.IMDbID, Title: item.Title, Year: yearOf(item.ReleaseDate), Overview: item.Overview,
 		PosterPath: item.PosterPath, RuntimeMinutes: item.Runtime, OriginalLanguage: item.OriginalLanguage,
-		AlternateTitles: alternateTitles(item.AlternativeTitles.Titles), TMDBRating: item.VoteAverage, TMDBVotes: item.VoteCount,
+		AlternateTitles: alternateTitles(item.AlternativeTitles.Titles), TranslatedTitles: translatedTitles(item.Translations),
+		TMDBRating: item.VoteAverage, TMDBVotes: item.VoteCount,
 	}}
 	for _, country := range item.ReleaseDates.Results {
 		for _, release := range country.Dates {
@@ -181,8 +189,12 @@ func (a tmdbMetadata) Movie(ctx context.Context, tmdbID int) (MovieMetadata, err
 	return result, nil
 }
 
-func (a tmdbMetadata) Series(ctx context.Context, tmdbID int) (SeriesMetadata, error) {
-	item, err := a.client.Series(ctx, tmdbID)
+func (a tmdbMetadata) Series(ctx context.Context, tmdbID int, language string) (SeriesMetadata, error) {
+	provider, err := lookupMetadataLanguage(language)
+	if err != nil {
+		return SeriesMetadata{}, err
+	}
+	item, err := a.client.Series(ctx, tmdbID, provider.tmdb)
 	if err != nil {
 		return SeriesMetadata{}, tmdbError(err)
 	}
@@ -200,7 +212,8 @@ func (a tmdbMetadata) Series(ctx context.Context, tmdbID int) (SeriesMetadata, e
 	return SeriesMetadata{TVDBID: item.ExternalIDs.TVDBID, Status: status, TitleMetadata: TitleMetadata{
 		IMDbID: item.ExternalIDs.IMDbID, Title: item.Name, Year: yearOf(item.FirstAirDate), Overview: item.Overview,
 		PosterPath: item.PosterPath, RuntimeMinutes: runtime, OriginalLanguage: item.OriginalLanguage,
-		AlternateTitles: alternateTitles(item.AlternativeTitles.Results), TMDBRating: item.VoteAverage, TMDBVotes: item.VoteCount,
+		AlternateTitles: alternateTitles(item.AlternativeTitles.Results), TranslatedTitles: translatedTitles(item.Translations),
+		TMDBRating: item.VoteAverage, TMDBVotes: item.VoteCount,
 	}}, nil
 }
 
@@ -212,10 +225,27 @@ func alternateTitles(titles []tmdb.AlternativeTitle) []string {
 	return result
 }
 
-func (a tmdbMetadata) Search(ctx context.Context, kind MediaKind, query string, year int) ([]SearchResult, error) {
+// translatedTitles keeps the first renaming translation of each language: TMDB lists one per
+// region, such as fr-FR and fr-CA.
+func translatedTitles(translations tmdb.Translations) map[string]string {
+	result := make(map[string]string, len(translations.Translations))
+	for _, translation := range translations.Translations {
+		title := cmp.Or(translation.Data.Title, translation.Data.Name)
+		if _, seen := result[translation.Language]; title != "" && !seen {
+			result[translation.Language] = title
+		}
+	}
+	return result
+}
+
+func (a tmdbMetadata) Search(ctx context.Context, kind MediaKind, query string, year int, language string) ([]SearchResult, error) {
+	provider, err := lookupMetadataLanguage(language)
+	if err != nil {
+		return nil, err
+	}
 	switch kind {
 	case MediaMovie:
-		items, err := a.client.SearchMovies(ctx, query, year)
+		items, err := a.client.SearchMovies(ctx, query, year, provider.tmdb)
 		if err != nil {
 			return nil, tmdbError(err)
 		}
@@ -225,7 +255,7 @@ func (a tmdbMetadata) Search(ctx context.Context, kind MediaKind, query string, 
 		}
 		return results, nil
 	case MediaSeries:
-		items, err := a.client.SearchSeries(ctx, query, year)
+		items, err := a.client.SearchSeries(ctx, query, year, provider.tmdb)
 		if err != nil {
 			return nil, tmdbError(err)
 		}
@@ -295,8 +325,12 @@ func (a tvdbEpisodeSource) Series(ctx context.Context, tvdbID int) (TVDBSeries, 
 	return result, nil
 }
 
-func (a tvdbEpisodeSource) Episodes(ctx context.Context, tvdbID int) ([]EpisodeMetadata, error) {
-	items, err := a.client.Episodes(ctx, tvdbID)
+func (a tvdbEpisodeSource) Episodes(ctx context.Context, tvdbID int, language string) ([]EpisodeMetadata, error) {
+	provider, err := lookupMetadataLanguage(language)
+	if err != nil {
+		return nil, err
+	}
+	items, err := a.client.Episodes(ctx, tvdbID, provider.tvdb)
 	if err != nil {
 		return nil, tvdbError(err)
 	}
@@ -346,7 +380,11 @@ func (l *Library) SearchTitles(ctx context.Context, kind MediaKind, query string
 	if kind != MediaMovie && kind != MediaSeries {
 		return nil, fmt.Errorf("%w: unknown media kind %q", ErrInvalidArgument, kind)
 	}
-	results, err := l.metadata.Search(ctx, kind, query, year)
+	languages, err := l.Languages(ctx)
+	if err != nil {
+		return nil, err
+	}
+	results, err := l.metadata.Search(ctx, kind, query, year, languages.Foreign)
 	if err != nil {
 		return nil, providerError("tmdb", err)
 	}
@@ -382,13 +420,15 @@ func providerError(provider string, err error) error {
 }
 
 type preparedMovie struct {
-	TMDBID int32
+	TMDBID           int32
+	MetadataLanguage string
 	MovieMetadata
 }
 
 type preparedSeries struct {
-	TMDBID int32
-	TVDBID int32
+	TMDBID           int32
+	TVDBID           int32
+	MetadataLanguage string
 	TitleMetadata
 	Status     SeriesStatus
 	SeriesType SeriesType
@@ -408,34 +448,90 @@ type preparedEpisode struct {
 	AiredAt        *time.Time
 }
 
-func (l *Library) prepareMovie(ctx context.Context, tmdbID int) (preparedMovie, error) {
+// prepareMovie fetches a movie in its metadata language. knownOriginal is the catalogued original
+// language on refresh, and empty when the title is new.
+func (l *Library) prepareMovie(ctx context.Context, tmdbID int, knownOriginal string) (preparedMovie, error) {
 	id, err := tmdbCatalogID(tmdbID)
 	if err != nil {
 		return preparedMovie{}, err
 	}
-	data, err := l.metadata.Movie(ctx, tmdbID)
+	data, language, err := fetchInMetadataLanguage(ctx, l, knownOriginal, func(language string) (MovieMetadata, error) {
+		data, err := l.metadata.Movie(ctx, tmdbID, language)
+		if err != nil {
+			return data, providerError("tmdb", err)
+		}
+		err = l.validateLanguage(ctx, &data.TitleMetadata)
+		return data, err
+	}, func(data MovieMetadata) string { return data.OriginalLanguage })
 	if err != nil {
-		return preparedMovie{}, providerError("tmdb", err)
-	}
-	if err := l.validateLanguage(ctx, &data.TitleMetadata); err != nil {
 		return preparedMovie{}, err
 	}
-	return preparedMovie{TMDBID: id, MovieMetadata: data}, nil
+	data.AlternateTitles = withTranslatedTitles(MediaMovie, data.TitleMetadata, language)
+	return preparedMovie{TMDBID: id, MetadataLanguage: language.metadata, MovieMetadata: data}, nil
 }
 
-// tvdbOverride is the folder's TVDB token on insert, or the catalogued ID on refresh.
-func (l *Library) prepareSeries(ctx context.Context, tmdbID, tvdbOverride int) (preparedSeries, error) {
+type titleLanguages struct {
+	Languages
+	metadata string
+}
+
+// fetchInMetadataLanguage asks in the language the known original language gives, or in the
+// foreign language for a new title, and asks again when the answer's original language gives
+// another metadata language.
+func fetchInMetadataLanguage[T any](ctx context.Context, l *Library, knownOriginal string, fetch func(string) (T, error), original func(T) string) (T, titleLanguages, error) {
+	languages, err := l.Languages(ctx)
+	if err != nil {
+		var zero T
+		return zero, titleLanguages{}, err
+	}
+	asked := languages.Foreign
+	if knownOriginal != "" {
+		asked = languages.MetadataLanguage(knownOriginal)
+	}
+	data, err := fetch(asked)
+	if err != nil {
+		return data, titleLanguages{}, err
+	}
+	if wanted := languages.MetadataLanguage(original(data)); wanted != asked {
+		asked = wanted
+		if data, err = fetch(asked); err != nil {
+			return data, titleLanguages{}, err
+		}
+	}
+	return data, titleLanguages{Languages: languages, metadata: asked}, nil
+}
+
+// withTranslatedTitles adds the native and foreign titles, so a release named in either matches.
+func withTranslatedTitles(kind MediaKind, title TitleMetadata, languages titleLanguages) []string {
+	titles := slices.Clone(title.AlternateTitles)
+	stored := cleanTitle(kind, title.Title)
+	for _, code := range []string{languages.Native, languages.Foreign} {
+		if translated := title.TranslatedTitles[code]; translated != "" && cleanTitle(kind, translated) != stored {
+			titles = append(titles, translated)
+		}
+	}
+	return titles
+}
+
+// prepareSeries fetches a series in its metadata language. tvdbOverride is the folder's TVDB
+// token on insert, or the catalogued ID on refresh. knownOriginal is as for prepareMovie.
+func (l *Library) prepareSeries(ctx context.Context, tmdbID, tvdbOverride int, knownOriginal string) (preparedSeries, error) {
 	id, err := tmdbCatalogID(tmdbID)
 	if err != nil {
 		return preparedSeries{}, err
 	}
-	data, err := l.metadata.Series(ctx, tmdbID)
+	data, language, err := fetchInMetadataLanguage(ctx, l, knownOriginal, func(language string) (SeriesMetadata, error) {
+		data, err := l.metadata.Series(ctx, tmdbID, language)
+		if err != nil {
+			return data, providerError("tmdb", err)
+		}
+		err = l.validateLanguage(ctx, &data.TitleMetadata)
+		return data, err
+	}, func(data SeriesMetadata) string { return data.OriginalLanguage })
 	if err != nil {
-		return preparedSeries{}, providerError("tmdb", err)
-	}
-	if err := l.validateLanguage(ctx, &data.TitleMetadata); err != nil {
 		return preparedSeries{}, err
 	}
+	data.AlternateTitles = withTranslatedTitles(MediaSeries, data.TitleMetadata, language)
 	if tvdbOverride != 0 {
 		data.TVDBID = tvdbOverride
 	}
@@ -450,11 +546,14 @@ func (l *Library) prepareSeries(ctx context.Context, tmdbID, tvdbOverride int) (
 	if err != nil {
 		return preparedSeries{}, providerError("tvdb", err)
 	}
-	episodes, err := l.episodes.Episodes(ctx, data.TVDBID)
+	episodes, err := l.episodes.Episodes(ctx, data.TVDBID, language.metadata)
 	if err != nil {
 		return preparedSeries{}, providerError("tvdb", err)
 	}
-	prepared := preparedSeries{TMDBID: id, TVDBID: tvdbID, TitleMetadata: data.TitleMetadata, Status: data.Status, SeriesType: detectSeriesType(details)}
+	prepared := preparedSeries{
+		TMDBID: id, TVDBID: tvdbID, MetadataLanguage: language.metadata, TitleMetadata: data.TitleMetadata,
+		Status: data.Status, SeriesType: detectSeriesType(details),
+	}
 	seasons := make(map[int32]bool, len(details.Seasons))
 	for _, number := range details.Seasons {
 		season, ok := catalogNumber(number)

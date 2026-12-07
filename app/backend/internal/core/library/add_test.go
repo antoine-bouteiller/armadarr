@@ -16,7 +16,7 @@ type lifecycleMetadata struct {
 	series map[int]SeriesMetadata
 }
 
-func (m *lifecycleMetadata) Series(_ context.Context, id int) (SeriesMetadata, error) {
+func (m *lifecycleMetadata) Series(_ context.Context, id int, _ string) (SeriesMetadata, error) {
 	series, ok := m.series[id]
 	if !ok {
 		return SeriesMetadata{}, ErrMetadataNotFound
@@ -33,7 +33,7 @@ func (s *lifecycleEpisodeSource) Series(_ context.Context, id int) (TVDBSeries, 
 	return s.details[id], nil
 }
 
-func (s *lifecycleEpisodeSource) Episodes(_ context.Context, id int) ([]EpisodeMetadata, error) {
+func (s *lifecycleEpisodeSource) Episodes(_ context.Context, id int, _ string) ([]EpisodeMetadata, error) {
 	return s.episodes[id], nil
 }
 

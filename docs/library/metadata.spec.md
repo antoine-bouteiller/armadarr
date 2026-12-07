@@ -26,13 +26,14 @@ losing the episode-file associations or settings the operator already has.
 The providers follow `docs/library/library.spec.md` `[PI-3]`. Catalog deployment wires their
 credentials into the service (`docs/library/catalog.spec.md` `[CT-7]`).
 
-| Decision                   | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Rationale                                                                                                                                                                                                                                                         |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[KD-1]` Metadata refresh  | `library.refresh` runs every 24 h. Its scheduled runs and `RunTask` requests use `[CT-3]`. `RefreshTitle` bypasses it for one title. Refresh updates one title atomically, updates `original_language`, and retains episode rows and file links by `tvdb_id`. Drop only episodes with no file and no match in TVDB. Keep seasons with retained episodes. On a reused episode number that conflicts with a retained file, keep the previous mapping and report the conflict (`[CT-3]`). Only add and successful refresh set `refreshed_at`. Apply the season selection rules in `docs/library/catalog.spec.md` `[CT-5]`. | `RunTask` starts the same job (`docs/tasks.spec.md` `[CT-4.1]`). The backstop revisits settled titles without refreshing them on every run.                                                                                                                       |
-| `[KD-2]` Credentials       | `TMDB_API_TOKEN`, `TVDB_API_KEY` and the optional `TVDB_PIN`, from the environment or their `_FILE` variables (`[CT-2]`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | One account per provider, set at deploy time, like the encryption key.                                                                                                                                                                                            |
-| `[KD-3]` Metadata language | TMDB requests use `language=en-US`, and TVDB episode lists are requested in `eng`. Alternate titles come from TMDB's alternative titles.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | The existing folder names are English titles, and release names mostly are.                                                                                                                                                                                       |
-| `[KD-4]` Episode source    | A series' seasons and episodes come from TVDB's `official` (aired) order. Its `tvdb_id` comes from a resolved TVDB token during automatic scan, else from TMDB's external ids (`docs/library/scan.spec.md` `[KD-1]`, `[CT-5]`). A series without one is not added.                                                                                                                                                                                                                                                                                                                                                      | Sonarr named the existing files in this order, and scene numbering is TVDB's with corrections. TMDB's own order differs for anime, split seasons and double-length episodes. Sonarr also requires a TVDB id.                                                      |
-| `[KD-5]` Series type       | Detected when a scan, `MatchFolder` or `Add` adds the series: `anime` when TVDB lists the genre with slug `anime`, `daily` when every regular season of TVDB's official order is numbered as a year (1900 or later), `standard` otherwise. A refresh never changes it. The operator overrides it on the series page.                                                                                                                                                                                                                                                                                                    | The type decides how files and releases match episodes: absolute numbers for anime, air dates for daily shows (`docs/release_parsing.spec.md` `[KD-6]`). Sonarr detects only daily shows, from a list its own servers publish. TVDB's record needs no extra call. |
+| Decision                       | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Rationale                                                                                                                                                                                                                                                         |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[KD-1]` Metadata refresh      | `library.refresh` runs every 24 h. Its scheduled runs and `RunTask` requests use `[CT-3]`. `RefreshTitle` bypasses it for one title. Refresh updates one title atomically, updates `original_language`, and retains episode rows and file links by `tvdb_id`. Drop only episodes with no file and no match in TVDB. Keep seasons with retained episodes. On a reused episode number that conflicts with a retained file, keep the previous mapping and report the conflict (`[CT-3]`). Only add and successful refresh set `refreshed_at`. Apply the season selection rules in `docs/library/catalog.spec.md` `[CT-5]`. | `RunTask` starts the same job (`docs/tasks.spec.md` `[CT-4.1]`). The backstop revisits settled titles without refreshing them on every run.                                                                                                                       |
+| `[KD-2]` Credentials           | `TMDB_API_TOKEN`, `TVDB_API_KEY` and the optional `TVDB_PIN`, from the environment or their `_FILE` variables (`[CT-2]`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | One account per provider, set at deploy time, like the encryption key.                                                                                                                                                                                            |
+| ~~`[KD-3]` Metadata language~~ | ~~TMDB requests use `language=en-US`, and TVDB episode lists are requested in `eng`. Alternate titles come from TMDB's alternative titles.~~                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | The existing folder names are English titles, and release names mostly are.                                                                                                                                                                                       |
+| `[KD-3.1]` Metadata language   | A title's metadata language is `native` for a native title and `foreign` for any other (`docs/library/catalog.spec.md` `[KD-9]`, `[CT-10]`). TMDB details and the TVDB episode list are requested in it, and `metadata_language` records it. When the answer's `original_language` gives another metadata language, the TMDB request is repeated in that language before TVDB is called. A refresh first asks in the language its stored `original_language` gives, and every other call first asks in `foreign`. Search asks in `foreign`.                                                                             | A refresh knows the original language, so it makes one call. Add, scan and folder matching learn it from the first answer, so a native title costs them a second call.                                                                                            |
+| `[KD-4]` Episode source        | A series' seasons and episodes come from TVDB's `official` (aired) order. Its `tvdb_id` comes from a resolved TVDB token during automatic scan, else from TMDB's external ids (`docs/library/scan.spec.md` `[KD-1]`, `[CT-5]`). A series without one is not added.                                                                                                                                                                                                                                                                                                                                                      | Sonarr named the existing files in this order, and scene numbering is TVDB's with corrections. TMDB's own order differs for anime, split seasons and double-length episodes. Sonarr also requires a TVDB id.                                                      |
+| `[KD-5]` Series type           | Detected when a scan, `MatchFolder` or `Add` adds the series: `anime` when TVDB lists the genre with slug `anime`, `daily` when every regular season of TVDB's official order is numbered as a year (1900 or later), `standard` otherwise. A refresh never changes it. The operator overrides it on the series page.                                                                                                                                                                                                                                                                                                    | The type decides how files and releases match episodes: absolute numbers for anime, air dates for daily shows (`docs/release_parsing.spec.md` `[KD-6]`). Sonarr detects only daily shows, from a list its own servers publish. TVDB's record needs no extra call. |
 
 ## Outcome
 
@@ -41,6 +42,10 @@ credentials into the service (`docs/library/catalog.spec.md` `[CT-7]`).
 - `[SO-2]` Scheduled refresh applies the refresh policy. An on-demand refresh can bypass it.
   Refresh preserves episode-file associations and reports numbering conflicts. — demonstrated
   by `[VC-1]`, `[VC-3]`
+- `[SO-3]` A title's stored title, overview and episode names are in its metadata language, and a
+  release carrying the title in the other configured language still matches it. A changed
+  setting or original language reaches the stored metadata with the next refresh run. —
+  demonstrated by `[VC-5]`
 
 ## Contracts
 
@@ -50,12 +55,13 @@ Kind: api · Anchor: `app/backend/internal/core/library/metadata.go`, `app/backe
 
 ```go
 // app/backend/internal/core/library/metadata.go
+// language is a metadata language code of docs/library/catalog.spec.md [CT-10].
 type Metadata interface {
-	Movie(ctx context.Context, tmdbID int) (MovieMetadata, error)
+	Movie(ctx context.Context, tmdbID int, language string) (MovieMetadata, error)
 	// Series returns the series without episodes. TVDBID is 0 when TMDB links none.
-	Series(ctx context.Context, tmdbID int) (SeriesMetadata, error)
+	Series(ctx context.Context, tmdbID int, language string) (SeriesMetadata, error)
 	// Search filters by release or first-air year unless year is 0.
-	Search(ctx context.Context, kind MediaKind, query string, year int) ([]SearchResult, error)
+	Search(ctx context.Context, kind MediaKind, query string, year int, language string) ([]SearchResult, error)
 	// Find returns the TMDB ids of the titles of kind that TMDB links to an IMDb or TVDB id.
 	Find(ctx context.Context, kind MediaKind, source ExternalSource, id string) ([]int, error)
 }
@@ -65,7 +71,13 @@ type EpisodeSource interface {
 	// and the series' genre slugs.
 	Series(ctx context.Context, tvdbID int) (TVDBSeries, error)
 	// Episodes returns every episode of the series in TVDB aired order, specials included.
-	Episodes(ctx context.Context, tvdbID int) ([]EpisodeMetadata, error)
+	Episodes(ctx context.Context, tvdbID int, language string) ([]EpisodeMetadata, error)
+}
+
+// TitleMetadata gains the titles of TMDB's translations, keyed by ISO 639-1 code.
+type TitleMetadata struct {
+	// …existing fields
+	TranslatedTitles map[string]string
 }
 
 type ExternalSource int // IMDb or TVDB
@@ -74,10 +86,12 @@ var ErrMetadataNotFound = errors.New("metadata not found")
 ```
 
 `app/backend/internal/integrations/tmdb` calls `/movie/{id}` with
-`append_to_response=alternative_titles,release_dates,external_ids`, `/tv/{id}` with
-`alternative_titles,external_ids`, `/search/movie` with `year`, `/search/tv` with
+`append_to_response=alternative_titles,release_dates,external_ids,translations`, `/tv/{id}` with
+`alternative_titles,external_ids,translations`, `/search/movie` with `year`, `/search/tv` with
 `first_air_date_year`, and `/find/{id}` with `external_source` `imdb_id` or `tvdb_id`, and returns
-TMDB's own types.
+TMDB's own types. Details and search calls pass the caller's TMDB `language`
+(`docs/library/catalog.spec.md` `[CT-10]`). A translation carries `iso_639_1` and `data.title`
+for a movie or `data.name` for a series, empty when it keeps the original title.
 
 `app/backend/internal/integrations/tvdb` calls the v4 API and returns TVDB's own types:
 
@@ -86,8 +100,9 @@ TMDB's own types.
   retries the request once.
 - `GET /series/{id}/extended?short=true` for `seasons`, keeping `type.type == "official"`, and
   `genres[].slug`.
-- `GET /series/{id}/episodes/official/eng?page=N` from page 0, following `links.next` until it is
-  `null`. A page holds at most 500 episodes.
+- `GET /series/{id}/episodes/official/{lang}?page=N` from page 0, with the caller's TVDB language
+  (`docs/library/catalog.spec.md` `[CT-10]`), following `links.next` until it is `null`. A page
+  holds at most 500 episodes.
 
 Provider response types live in the integration packages.
 `app/backend/internal/core/library/metadata.go` maps those responses to the domain types in the
@@ -124,6 +139,7 @@ more than 30 days ago.
 
 | Title                                                                                                                               | Refreshed |
 | ----------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| `metadata_language` differs from the metadata language that the current setting gives its stored `original_language`                | yes       |
 | `refreshed_at` less than 12 h ago                                                                                                   | no        |
 | `refreshed_at` more than 30 days ago                                                                                                | yes       |
 | movie without `digital_release_on` and `physical_release_on`, or whose earlier of the two is less than 30 days ago or in the future | yes       |
@@ -153,17 +169,20 @@ A manual `RefreshTitle` returns the failure to the caller instead of writing a b
 
 Kind: invariant · Anchor: `app/backend/internal/core/library/metadata.go`, `app/backend/internal/core/library/store.go`
 
-| Column                                                       | Catalog value                                                                                                                                                            |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `original_language`                                          | TMDB's `original_language`, with `cn` stored as `zh`. A title whose code is outside `language` is not added or refreshed (`unsupported_language`)                        |
-| `tmdb_rating`, `tmdb_votes`                                  | TMDB's `vote_average` and `vote_count`, both `NULL` when `vote_count` is 0. Add and refresh update them, so a settled title's rating can be up to 30 days old (`[CT-3]`) |
-| `in_cinemas_on`, `digital_release_on`, `physical_release_on` | the earliest TMDB release date of type 3, 4 and 5, across countries                                                                                                      |
-| `series.status`                                              | `Returning Series` → `continuing`. `Ended`, `Canceled` → `ended`. Anything else → `upcoming`.                                                                            |
-| `series.series_type`                                         | detected on add (`[KD-5]`), then edited by the operator                                                                                                                  |
-| `series.tvdb_id`                                             | the TVDB token resolved by an automatic scan (`docs/library/scan.spec.md` `[KD-1]`), else TMDB's `external_ids.tvdb_id`                                                  |
-| `seasons`                                                    | TVDB's official season numbers, including seasons without episodes, plus season numbers from the official episode list                                                   |
-| `episodes`                                                   | TVDB's official episode list: `seasonNumber`, `number`, `absoluteNumber` (store `NULL` when it is 0), `name`, `overview`, `runtime`, and the episode `id` as `tvdb_id`   |
-| `episodes.aired_at`                                          | the end of TVDB's `aired` date in UTC−12, the earliest time it is over everywhere: `2026-01-05` becomes `2026-01-06T12:00:00Z`                                           |
+| Column                                                       | Catalog value                                                                                                                                                                                   |
+| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `original_language`                                          | TMDB's `original_language`, with `cn` stored as `zh`. A title whose code is outside `language` is not added or refreshed (`unsupported_language`)                                               |
+| `metadata_language`                                          | the language of the stored title, overview and episode names (`[KD-3.1]`)                                                                                                                       |
+| `title`, `overview`                                          | TMDB's `title` or `name` and `overview` in the metadata language                                                                                                                                |
+| alternate titles                                             | TMDB's alternative titles, and the translated titles in `native` and `foreign`, each kept when its clean title differs from the stored title's                                                  |
+| `tmdb_rating`, `tmdb_votes`                                  | TMDB's `vote_average` and `vote_count`, both `NULL` when `vote_count` is 0. Add and refresh update them, so a settled title's rating can be up to 30 days old (`[CT-3]`)                        |
+| `in_cinemas_on`, `digital_release_on`, `physical_release_on` | the earliest TMDB release date of type 3, 4 and 5, across countries                                                                                                                             |
+| `series.status`                                              | `Returning Series` → `continuing`. `Ended`, `Canceled` → `ended`. Anything else → `upcoming`.                                                                                                   |
+| `series.series_type`                                         | detected on add (`[KD-5]`), then edited by the operator                                                                                                                                         |
+| `series.tvdb_id`                                             | the TVDB token resolved by an automatic scan (`docs/library/scan.spec.md` `[KD-1]`), else TMDB's `external_ids.tvdb_id`                                                                         |
+| `seasons`                                                    | TVDB's official season numbers, including seasons without episodes, plus season numbers from the official episode list                                                                          |
+| `episodes`                                                   | TVDB's official episode list in the metadata language: `seasonNumber`, `number`, `absoluteNumber` (store `NULL` when it is 0), `name`, `overview`, `runtime`, and the episode `id` as `tvdb_id` |
+| `episodes.aired_at`                                          | the end of TVDB's `aired` date in UTC−12, the earliest time it is over everywhere: `2026-01-05` becomes `2026-01-06T12:00:00Z`                                                                  |
 
 ## Acceptance
 
@@ -204,14 +223,24 @@ Kind: invariant · Anchor: `app/backend/internal/core/library/metadata.go`, `app
   seasons 0, 2023 and 2024, and C with seasons 1 and 2 and genre `drama`, a scan adds A as
   `anime`, B as `daily` and C as `standard`. After `UpdateSeries` sets C to `anime`, a refresh
   keeps `anime`. — demonstrates `[SO-1]`
+- `[VC-5]` Given the setting `fr` and `en` and a TMDB stub where movie M has `original_language`
+  `fr`, title `Intouchables` in `fr-FR` and `The Intouchables` in `en-US`, with an `en`
+  translation titled `The Intouchables`: `Add` of M asks in `en-US` then `fr-FR`, stores
+  `Intouchables`, `metadata_language` `fr` and the alternate title `The Intouchables`, and creates
+  the folder `Intouchables (2011) {tmdb-77338}`. An English-original movie gets one `en-US` call
+  and stores `en`. A series with `original_language` `fr` requests its TVDB episodes with `fra`
+  and stores their French names. `RefreshTitle` on M makes one `fr-FR` call. After
+  `UpdateLanguages` with `en` and `en`, the requested `library.refresh` run refreshes M although
+  it was just refreshed, stores `The Intouchables` and `en`, and does not ask for the
+  English-original movie. — demonstrates `[SO-3]`
 
 ## Caveats
 
 - `[C-1]` TVDB's `aired` is a date without a time. Storing the end of that date in UTC−12 means an
   episode never counts as aired early, but it can count as aired up to about two days late. A
   later evolution can take exact air times from TVmaze, which needs no key, as HolyArrs does.
-- `[C-2]` Only English metadata is stored (`[KD-3]`). Titles show in English even when the
-  operator searches in French.
+- ~~`[C-2]` Only English metadata is stored (`[KD-3]`). Titles show in English even when the
+  operator searches in French.~~
 - `[C-3]` TVDB licenses its API: a project key and, for some projects, a subscriber PIN, which
   TVDB sells at $11.99 a year. The deployment's project key logged in without a PIN on
   2026-12-02.
@@ -234,3 +263,7 @@ Kind: invariant · Anchor: `app/backend/internal/core/library/metadata.go`, `app
   whose seasons are numbered by year but whose episodes are not daily still matches its files,
   because a name without an air date falls back to season and episode numbers
   (`docs/release_parsing.spec.md` `[KD-6]`).
+- `[C-9]` Each metadata language asks TMDB for one region, such as `fr-FR`, so a title whose
+  French name differs in Quebec shows the name used in France. TMDB's poster for a language
+  falls back to another language's poster when it has none. How TVDB answers `fra` for an episode
+  without a French translation was not checked against the live API.

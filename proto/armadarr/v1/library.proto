@@ -43,6 +43,10 @@ service LibrarySettingsService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   rpc UpdateAddDefaults(UpdateAddDefaultsRequest) returns (UpdateAddDefaultsResponse);
+  rpc GetLanguages(GetLanguagesRequest) returns (GetLanguagesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateLanguages(UpdateLanguagesRequest) returns (UpdateLanguagesResponse);
 }
 
 enum LibraryMediaKind {
@@ -333,3 +337,20 @@ message UpdateAddDefaultsRequest {
   LibraryAddDefaults defaults = 1;
 }
 message UpdateAddDefaultsResponse {}
+
+// A title whose original language is native is described in it and wants only forced subtitles
+// in it. Any other title is described in foreign and wants full subtitles in it. Both are
+// ISO 639-1 codes from GetLanguagesResponse.offered.
+message TitleLanguages {
+  string native = 1;
+  string foreign = 2;
+}
+message GetLanguagesRequest {}
+message GetLanguagesResponse {
+  TitleLanguages languages = 1;
+  repeated string offered = 2;
+}
+message UpdateLanguagesRequest {
+  TitleLanguages languages = 1;
+}
+message UpdateLanguagesResponse {}

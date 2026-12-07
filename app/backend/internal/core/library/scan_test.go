@@ -23,7 +23,7 @@ type scanMetadata struct {
 	calls  []int
 }
 
-func (m *scanMetadata) Movie(_ context.Context, id int) (MovieMetadata, error) {
+func (m *scanMetadata) Movie(_ context.Context, id int, _ string) (MovieMetadata, error) {
 	m.calls = append(m.calls, id)
 	movie, ok := m.movies[id]
 	if !ok {

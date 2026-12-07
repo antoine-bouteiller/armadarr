@@ -33,17 +33,18 @@ type refreshTitleID struct {
 func (title refreshTitleID) scope() string { return fmt.Sprintf("%s/%d", title.kind, title.id) }
 
 type refreshState struct {
-	tmdbID, tvdbID    int
-	refreshedAt       *time.Time
-	digital, physical *time.Time
-	status            SeriesStatus
-	lastAiredAt       *time.Time
+	tmdbID, tvdbID                     int
+	refreshedAt                        *time.Time
+	digital, physical                  *time.Time
+	status                             SeriesStatus
+	lastAiredAt                        *time.Time
+	originalLanguage, metadataLanguage string
 }
 
-func (state refreshState) eligible(kind MediaKind, now time.Time) bool {
+func (state refreshState) eligible(kind MediaKind, languages Languages, now time.Time) bool {
 	const recent = 12 * time.Hour
 	const stale = 30 * 24 * time.Hour
-	if state.refreshedAt == nil {
+	if state.refreshedAt == nil || state.metadataLanguage != languages.MetadataLanguage(state.originalLanguage) {
 		return true
 	}
 	age := now.Sub(*state.refreshedAt)
@@ -87,20 +88,24 @@ func (l *Library) refresh(ctx context.Context, report *tasks.Report) error {
 	if err != nil {
 		return err
 	}
+	languages, err := l.Languages(ctx)
+	if err != nil {
+		return err
+	}
 	now := l.now()
 	var failures []error
 	for _, title := range titles {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if err := l.refreshScheduledTitle(ctx, report, title, now); err != nil {
+		if err := l.refreshScheduledTitle(ctx, report, title, languages, now); err != nil {
 			failures = append(failures, fmt.Errorf("refresh %s: %w", title.scope(), err))
 		}
 	}
 	return errors.Join(failures...)
 }
 
-func (l *Library) refreshScheduledTitle(ctx context.Context, report *tasks.Report, title refreshTitleID, now time.Time) error {
+func (l *Library) refreshScheduledTitle(ctx context.Context, report *tasks.Report, title refreshTitleID, languages Languages, now time.Time) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	state, err := l.store.refreshState(ctx, title, now)
@@ -110,7 +115,7 @@ func (l *Library) refreshScheduledTitle(ctx context.Context, report *tasks.Repor
 	if err != nil {
 		return err
 	}
-	if !state.eligible(title.kind, now) {
+	if !state.eligible(title.kind, languages, now) {
 		return nil
 	}
 	err = l.updateMetadata(ctx, title, state, now)
@@ -135,13 +140,13 @@ func (l *Library) refreshScheduledTitle(ctx context.Context, report *tasks.Repor
 
 func (l *Library) updateMetadata(ctx context.Context, title refreshTitleID, state refreshState, now time.Time) error {
 	if title.kind == MediaMovie {
-		movie, err := l.prepareMovie(ctx, state.tmdbID)
+		movie, err := l.prepareMovie(ctx, state.tmdbID, state.originalLanguage)
 		if err != nil {
 			return err
 		}
 		return l.store.refreshMovie(ctx, title.id, movie, now)
 	}
-	series, err := l.prepareSeries(ctx, state.tmdbID, state.tvdbID)
+	series, err := l.prepareSeries(ctx, state.tmdbID, state.tvdbID, state.originalLanguage)
 	if err != nil {
 		return err
 	}

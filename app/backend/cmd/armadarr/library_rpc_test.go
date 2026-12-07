@@ -42,6 +42,26 @@ func TestLibraryRootRPCRejectsRelativeMissingAndOverlappingPaths(t *testing.T) {
 	}
 }
 
+func TestLibraryLanguagesRPCValidatesAndStoresTheSetting(t *testing.T) {
+	app := start(t, dbtest.New(t))
+	waitHealthy(t, app.health, app.done)
+	api := armadarrv1connect.NewLibrarySettingsServiceClient(profileClient(app))
+	res, err := api.GetLanguages(t.Context(), &pb.GetLanguagesRequest{})
+	if err != nil || res.GetLanguages().GetNative() != "en" || res.GetLanguages().GetForeign() != "en" || !slices.Contains(res.GetOffered(), "fr") {
+		t.Fatalf("GetLanguages on an empty database = %v, %v", res, err)
+	}
+	if _, err := api.UpdateLanguages(t.Context(), &pb.UpdateLanguagesRequest{Languages: &pb.TitleLanguages{Native: "sv", Foreign: "en"}}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("UpdateLanguages(sv) = %v, want InvalidArgument", err)
+	}
+	if _, err := api.UpdateLanguages(t.Context(), &pb.UpdateLanguagesRequest{Languages: &pb.TitleLanguages{Native: "fr", Foreign: "en"}}); err != nil {
+		t.Fatal(err)
+	}
+	res, err = api.GetLanguages(t.Context(), &pb.GetLanguagesRequest{})
+	if err != nil || res.GetLanguages().GetNative() != "fr" || res.GetLanguages().GetForeign() != "en" {
+		t.Fatalf("GetLanguages after saving French = %v, %v", res, err)
+	}
+}
+
 func TestLibraryRPCLeavesProfileUnconfiguredWhenRootDefaultChanges(t *testing.T) {
 	db := dbtest.New(t)
 	pool, err := database.Open(t.Context(), db)
@@ -198,8 +218,8 @@ func TestLibraryRefreshRPCReportsConflictAndPreservesTheEpisodeFile(t *testing.T
 	for _, sql := range []string{
 		`INSERT INTO quality_profiles (media_kind, name, upgrade_allowed, items, cutoff, min_format_score, cutoff_format_score, min_upgrade_format_score, trash_id)
 		 VALUES ('series', 'HD', true, '[]', '', 0, 0, 0, 'hd')`,
-		`INSERT INTO series (tmdb_id, tvdb_id, title, clean_title, overview, original_language, status, series_type, path, season_folder, quality_profile_id, added_at)
-		 VALUES (123, 500, 'Before refresh', 'before refresh', '', 'en', 'continuing', 'standard', '/shows/Show', true, 1, now())`,
+		`INSERT INTO series (tmdb_id, tvdb_id, title, clean_title, overview, original_language, metadata_language, status, series_type, path, season_folder, quality_profile_id, added_at)
+		 VALUES (123, 500, 'Before refresh', 'before refresh', '', 'en', 'en', 'continuing', 'standard', '/shows/Show', true, 1, now())`,
 		`INSERT INTO seasons VALUES (1, 1, true)`,
 		`INSERT INTO media_files (series_id, path, size_bytes, modified_at, quality, quality_revision, added_at)
 		 VALUES (1, '/shows/Show/S01E04.mkv', 10, now(), 'Unknown', 1, now())`,

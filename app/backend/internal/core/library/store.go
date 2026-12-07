@@ -188,6 +188,7 @@ func (s *Store) insertMovie(ctx context.Context, movie preparedMovie, path strin
 			OriginalLanguage: sqlc.Language(movie.OriginalLanguage), InCinemasOn: dbDate(movie.InCinemasOn), DigitalReleaseOn: dbDate(movie.DigitalReleaseOn),
 			PhysicalReleaseOn: dbDate(movie.PhysicalReleaseOn), Path: path, MinimumAvailability: sqlc.MinimumAvailability(defaults.MinimumAvailability), QualityProfileID: defaults.QualityProfileID,
 			AddedAt: pgtype.Timestamptz{Time: now, Valid: true}, TmdbRating: rating, TmdbVotes: votes,
+			MetadataLanguage: sqlc.Language(movie.MetadataLanguage),
 		})
 		if err != nil {
 			return err
@@ -219,6 +220,7 @@ func (s *Store) insertSeries(ctx context.Context, series preparedSeries, path st
 			OriginalLanguage: sqlc.Language(series.OriginalLanguage), Status: sqlc.SeriesStatus(series.Status), SeriesType: sqlc.SeriesType(series.SeriesType),
 			Path: path, SeasonFolder: defaults.SeasonFolder == nil || *defaults.SeasonFolder, QualityProfileID: defaults.QualityProfileID,
 			AddedAt: pgtype.Timestamptz{Time: now, Valid: true}, TmdbRating: rating, TmdbVotes: votes,
+			MetadataLanguage: sqlc.Language(series.MetadataLanguage),
 		})
 		if err != nil {
 			var pgErr *pgconn.PgError
@@ -322,6 +324,7 @@ func (s *Store) refreshState(ctx context.Context, title refreshTitleID, now time
 		state = refreshState{
 			tmdbID: int(row.TmdbID), refreshedAt: nullableTime(row.RefreshedAt.Time, row.RefreshedAt.Valid),
 			digital: nullableTime(row.DigitalReleaseOn.Time, row.DigitalReleaseOn.Valid), physical: nullableTime(row.PhysicalReleaseOn.Time, row.PhysicalReleaseOn.Valid),
+			originalLanguage: string(row.OriginalLanguage), metadataLanguage: string(row.MetadataLanguage),
 		}
 	case MediaSeries:
 		var row sqlc.ReadSeriesForRefreshRow
@@ -329,6 +332,7 @@ func (s *Store) refreshState(ctx context.Context, title refreshTitleID, now time
 		state = refreshState{
 			tmdbID: int(row.TmdbID), tvdbID: int(row.TvdbID), refreshedAt: nullableTime(row.RefreshedAt.Time, row.RefreshedAt.Valid),
 			status: SeriesStatus(row.Status), lastAiredAt: nullableTime(row.LastAiredAt.Time, row.LastAiredAt.Valid),
+			originalLanguage: string(row.OriginalLanguage), metadataLanguage: string(row.MetadataLanguage),
 		}
 	default:
 		return refreshState{}, fmt.Errorf("%w: unknown media kind %q", ErrInvalidArgument, title.kind)
@@ -357,7 +361,7 @@ func (s *Store) refreshMovie(ctx context.Context, id int32, movie preparedMovie,
 			Year: optionalNumber(movie.Year), Overview: movie.Overview, PosterPath: optionalString(movie.PosterPath), RuntimeMinutes: optionalNumber(movie.RuntimeMinutes),
 			OriginalLanguage: sqlc.Language(movie.OriginalLanguage), InCinemasOn: dbDate(movie.InCinemasOn), DigitalReleaseOn: dbDate(movie.DigitalReleaseOn),
 			PhysicalReleaseOn: dbDate(movie.PhysicalReleaseOn), RefreshedAt: pgtype.Timestamptz{Time: now, Valid: true},
-			TmdbRating: rating, TmdbVotes: votes,
+			TmdbRating: rating, TmdbVotes: votes, MetadataLanguage: sqlc.Language(movie.MetadataLanguage),
 		}); err != nil {
 			return err
 		}
@@ -385,7 +389,7 @@ func (s *Store) refreshSeries(ctx context.Context, id int32, series preparedSeri
 			ID: id, ImdbID: optionalString(series.IMDbID), Title: series.Title, CleanTitle: cleanTitle(MediaSeries, series.Title),
 			Year: optionalNumber(series.Year), Overview: series.Overview, PosterPath: optionalString(series.PosterPath), RuntimeMinutes: optionalNumber(series.RuntimeMinutes),
 			OriginalLanguage: sqlc.Language(series.OriginalLanguage), Status: sqlc.SeriesStatus(series.Status), RefreshedAt: pgtype.Timestamptz{Time: now, Valid: true},
-			TmdbRating: rating, TmdbVotes: votes,
+			TmdbRating: rating, TmdbVotes: votes, MetadataLanguage: sqlc.Language(series.MetadataLanguage),
 		}); err != nil {
 			return err
 		}

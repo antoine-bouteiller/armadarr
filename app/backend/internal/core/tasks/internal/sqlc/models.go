@@ -602,7 +602,7 @@ const (
 	SettingKeyLibrarymediaManagement SettingKey = "library.media_management"
 	SettingKeyLibraryaddDefaults     SettingKey = "library.add_defaults"
 	SettingKeyProfilestrashSync      SettingKey = "profiles.trash_sync"
-	SettingKeySubtitlesfrenchProfile SettingKey = "subtitles.french_profile"
+	SettingKeyLibrarylanguages       SettingKey = "library.languages"
 	SettingKeyPlexlink               SettingKey = "plex.link"
 )
 
@@ -775,12 +775,6 @@ type Issue struct {
 	NotifiedAt  *time.Time
 }
 
-type LanguageProfile struct {
-	ID        int32
-	Name      string
-	Languages string
-}
-
 type MediaFile struct {
 	ID              int32
 	MovieID         pgtype.Int4
@@ -816,9 +810,9 @@ type Movie struct {
 	Path                string
 	MinimumAvailability MinimumAvailability
 	QualityProfileID    int32
-	LanguageProfileID   pgtype.Int4
 	AddedAt             time.Time
 	RefreshedAt         *time.Time
+	MetadataLanguage    Language
 }
 
 type MovieAlternateTitle struct {
@@ -867,27 +861,27 @@ type Season struct {
 }
 
 type Series struct {
-	ID                int32
-	TmdbID            int32
-	TvdbID            int32
-	ImdbID            pgtype.Text
-	Title             string
-	CleanTitle        string
-	Year              pgtype.Int4
-	Overview          string
-	PosterPath        pgtype.Text
-	RuntimeMinutes    pgtype.Int4
-	TmdbRating        pgtype.Float4
-	TmdbVotes         pgtype.Int4
-	OriginalLanguage  Language
-	Status            SeriesStatus
-	SeriesType        SeriesType
-	Path              string
-	SeasonFolder      bool
-	QualityProfileID  int32
-	LanguageProfileID pgtype.Int4
-	AddedAt           time.Time
-	RefreshedAt       *time.Time
+	ID               int32
+	TmdbID           int32
+	TvdbID           int32
+	ImdbID           pgtype.Text
+	Title            string
+	CleanTitle       string
+	Year             pgtype.Int4
+	Overview         string
+	PosterPath       pgtype.Text
+	RuntimeMinutes   pgtype.Int4
+	TmdbRating       pgtype.Float4
+	TmdbVotes        pgtype.Int4
+	OriginalLanguage Language
+	Status           SeriesStatus
+	SeriesType       SeriesType
+	Path             string
+	SeasonFolder     bool
+	QualityProfileID int32
+	AddedAt          time.Time
+	RefreshedAt      *time.Time
+	MetadataLanguage Language
 }
 
 type SeriesAlternateTitle struct {

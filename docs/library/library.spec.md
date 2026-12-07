@@ -45,14 +45,21 @@ the release names on indexers use it, and the two databases number some series d
   quality profile.
 - `[G-6]` Inspect the container, embedded tracks and subtitle files of catalogued video files, and
   see files within the scan's depth limit that the catalog does not account for (`docs/library/scan.spec.md` `[CT-1]`).
+- `[G-7]` Configure, from a settings screen, the native and foreign languages that decide each
+  title's metadata language, wanted subtitles and wanted audio from its original language.
 - `[NG-1]` Searching, grabbing and importing releases, renaming files, and the naming settings.
   `docs/grabbing.spec.md` owns searching and grabbing.
 - `[NG-2]` Editing quality profiles. The profiles spec owns them.
 - `[NG-3]` Parsing file names and mapping them to episodes. `docs/release_parsing.spec.md` owns both.
-- `[NG-4]` Language profiles, language sync and Plex. The subtitles and language sync specs own
+- ~~`[NG-4]` Language profiles, language sync and Plex. The subtitles and language sync specs own
   them. The subtitles feature reports wanted subtitles that are missing and files
   that fail subtitle validation as distinct issues. A missing subtitle keeps its notification
-  delay (`docs/database_schema.spec.md` `[C-3]`).
+  delay (`docs/database_schema.spec.md` `[C-3]`).~~
+- `[NG-4.1]` Subtitles, language sync and Plex. The subtitles and language sync specs own them,
+  and read the title languages rule from the library (`docs/library/catalog.spec.md` `[CT-10]`).
+  The subtitles feature reports wanted subtitles that are missing and files that fail subtitle
+  validation as distinct issues. A missing subtitle keeps its notification delay
+  (`docs/database_schema.spec.md` `[C-3]`).
 - `[NG-5]` Library events and transcoding. Armadarr's import triggers transcoding. The step that
   fails reports one issue and keeps the source available for retry. A playable file already in
   the library is not Missing because its transcode failed. Transcoding also removes unwanted
@@ -166,6 +173,9 @@ flake.nix                                    edit: credential files and ffprobe 
   and `docs/library/catalog.spec.md` `[VC-3.1]`, `[VC-4]`, `[VC-5]`, `[VC-6]`
 - `[SO-7]` The server scans a 2,000-title library within its memory budget. — demonstrated by
   `docs/library/scan.spec.md` `[VC-5]`
+- `[SO-8]` A title's metadata is in the native language when that is its original language, and
+  in the foreign language otherwise, as set on the library settings screen. — demonstrated by
+  `docs/library/catalog.spec.md` `[VC-9]` and `docs/library/metadata.spec.md` `[VC-5]`
 
 ## Acceptance
 

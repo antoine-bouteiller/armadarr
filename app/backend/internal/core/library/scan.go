@@ -592,12 +592,12 @@ func (l *Library) prepareScanAddition(ctx context.Context, root RootFolder, tmdb
 		if defaults.Movie.QualityProfileID == 0 {
 			return scanAddition{}, errNoScanProfile
 		}
-		addition.movie, err = l.prepareMovie(ctx, int(tmdbID))
+		addition.movie, err = l.prepareMovie(ctx, int(tmdbID), "")
 	} else {
 		if defaults.Series.QualityProfileID == 0 {
 			return scanAddition{}, errNoScanProfile
 		}
-		addition.series, err = l.prepareSeries(ctx, int(tmdbID), int(tvdbID))
+		addition.series, err = l.prepareSeries(ctx, int(tmdbID), int(tvdbID), "")
 	}
 	return addition, err
 }

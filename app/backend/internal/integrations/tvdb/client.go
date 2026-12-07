@@ -84,8 +84,8 @@ func (c *Client) Series(ctx context.Context, id int) (Series, error) {
 	return *result.Data, nil
 }
 
-// Episodes fetches all pages of the English official (aired) order.
-func (c *Client) Episodes(ctx context.Context, id int) ([]Episode, error) {
+// Episodes fetches all pages of the official (aired) order in language, such as "fra".
+func (c *Client) Episodes(ctx context.Context, id int, language string) ([]Episode, error) {
 	var episodes []Episode
 	for page := 0; ; {
 		var result struct {
@@ -96,7 +96,7 @@ func (c *Client) Episodes(ctx context.Context, id int) ([]Episode, error) {
 				Next *string `json:"next"`
 			} `json:"links"`
 		}
-		if err := c.get(ctx, fmt.Sprintf("/series/%d/episodes/official/eng?page=%d", id, page), &result); err != nil {
+		if err := c.get(ctx, fmt.Sprintf("/series/%d/episodes/official/%s?page=%d", id, url.PathEscape(language), page), &result); err != nil {
 			return nil, err
 		}
 		if result.Data == nil {

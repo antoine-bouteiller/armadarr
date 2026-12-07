@@ -73,6 +73,12 @@ const (
 	// LibrarySettingsServiceUpdateAddDefaultsProcedure is the procedure name of the
 	// LibrarySettingsService's UpdateAddDefaults RPC.
 	LibrarySettingsServiceUpdateAddDefaultsProcedure = "/armadarr.v1.LibrarySettingsService/UpdateAddDefaults"
+	// LibrarySettingsServiceGetLanguagesProcedure is the procedure name of the LibrarySettingsService's
+	// GetLanguages RPC.
+	LibrarySettingsServiceGetLanguagesProcedure = "/armadarr.v1.LibrarySettingsService/GetLanguages"
+	// LibrarySettingsServiceUpdateLanguagesProcedure is the procedure name of the
+	// LibrarySettingsService's UpdateLanguages RPC.
+	LibrarySettingsServiceUpdateLanguagesProcedure = "/armadarr.v1.LibrarySettingsService/UpdateLanguages"
 )
 
 var (
@@ -595,6 +601,21 @@ var (
 			Procedure:  LibrarySettingsServiceUpdateAddDefaultsProcedure,
 		}
 	})
+	librarySettingsServiceGetLanguagesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_armadarr_v1_library_proto.Services().ByName("LibrarySettingsService").Methods().ByName("GetLanguages"),
+			Procedure:        LibrarySettingsServiceGetLanguagesProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	librarySettingsServiceUpdateLanguagesSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_armadarr_v1_library_proto.Services().ByName("LibrarySettingsService").Methods().ByName("UpdateLanguages"),
+			Procedure:  LibrarySettingsServiceUpdateLanguagesProcedure,
+		}
+	})
 )
 
 // LibrarySettingsServiceClient is a client for the armadarr.v1.LibrarySettingsService service.
@@ -604,6 +625,8 @@ type LibrarySettingsServiceClient interface {
 	DeleteRootFolder(context.Context, *v1.DeleteRootFolderRequest) (*v1.DeleteRootFolderResponse, error)
 	GetAddDefaults(context.Context, *v1.GetAddDefaultsRequest) (*v1.GetAddDefaultsResponse, error)
 	UpdateAddDefaults(context.Context, *v1.UpdateAddDefaultsRequest) (*v1.UpdateAddDefaultsResponse, error)
+	GetLanguages(context.Context, *v1.GetLanguagesRequest) (*v1.GetLanguagesResponse, error)
+	UpdateLanguages(context.Context, *v1.UpdateLanguagesRequest) (*v1.UpdateLanguagesResponse, error)
 }
 
 // NewLibrarySettingsServiceClient constructs a client for the armadarr.v1.LibrarySettingsService
@@ -620,6 +643,8 @@ type LibrarySettingsServiceHandler interface {
 	DeleteRootFolder(context.Context, *v1.DeleteRootFolderRequest) (*v1.DeleteRootFolderResponse, error)
 	GetAddDefaults(context.Context, *v1.GetAddDefaultsRequest) (*v1.GetAddDefaultsResponse, error)
 	UpdateAddDefaults(context.Context, *v1.UpdateAddDefaultsRequest) (*v1.UpdateAddDefaultsResponse, error)
+	GetLanguages(context.Context, *v1.GetLanguagesRequest) (*v1.GetLanguagesResponse, error)
+	UpdateLanguages(context.Context, *v1.UpdateLanguagesRequest) (*v1.UpdateLanguagesResponse, error)
 }
 
 // RegisterLibrarySettingsServiceHandler registers svc as the armadarr.v1.LibrarySettingsService
@@ -632,6 +657,8 @@ func RegisterLibrarySettingsServiceHandler(server *connect.Server, svc LibrarySe
 		connect.Method{Spec: librarySettingsServiceDeleteRootFolderSpec(), Handler: adapter.deleteRootFolder},
 		connect.Method{Spec: librarySettingsServiceGetAddDefaultsSpec(), Handler: adapter.getAddDefaults},
 		connect.Method{Spec: librarySettingsServiceUpdateAddDefaultsSpec(), Handler: adapter.updateAddDefaults},
+		connect.Method{Spec: librarySettingsServiceGetLanguagesSpec(), Handler: adapter.getLanguages},
+		connect.Method{Spec: librarySettingsServiceUpdateLanguagesSpec(), Handler: adapter.updateLanguages},
 	)
 }
 
@@ -656,6 +683,14 @@ func (UnimplementedLibrarySettingsServiceHandler) GetAddDefaults(context.Context
 
 func (UnimplementedLibrarySettingsServiceHandler) UpdateAddDefaults(context.Context, *v1.UpdateAddDefaultsRequest) (*v1.UpdateAddDefaultsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.LibrarySettingsService.UpdateAddDefaults is not implemented")
+}
+
+func (UnimplementedLibrarySettingsServiceHandler) GetLanguages(context.Context, *v1.GetLanguagesRequest) (*v1.GetLanguagesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.LibrarySettingsService.GetLanguages is not implemented")
+}
+
+func (UnimplementedLibrarySettingsServiceHandler) UpdateLanguages(context.Context, *v1.UpdateLanguagesRequest) (*v1.UpdateLanguagesResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.LibrarySettingsService.UpdateLanguages is not implemented")
 }
 
 type librarySettingsServiceClient struct {
@@ -697,6 +732,22 @@ func (c *librarySettingsServiceClient) GetAddDefaults(ctx context.Context, req *
 func (c *librarySettingsServiceClient) UpdateAddDefaults(ctx context.Context, req *v1.UpdateAddDefaultsRequest) (*v1.UpdateAddDefaultsResponse, error) {
 	var res v1.UpdateAddDefaultsResponse
 	if err := c.client.CallUnary(ctx, librarySettingsServiceUpdateAddDefaultsSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *librarySettingsServiceClient) GetLanguages(ctx context.Context, req *v1.GetLanguagesRequest) (*v1.GetLanguagesResponse, error) {
+	var res v1.GetLanguagesResponse
+	if err := c.client.CallUnary(ctx, librarySettingsServiceGetLanguagesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *librarySettingsServiceClient) UpdateLanguages(ctx context.Context, req *v1.UpdateLanguagesRequest) (*v1.UpdateLanguagesResponse, error) {
+	var res v1.UpdateLanguagesResponse
+	if err := c.client.CallUnary(ctx, librarySettingsServiceUpdateLanguagesSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -758,6 +809,30 @@ func (h librarySettingsServiceHandler) updateAddDefaults(ctx context.Context, _ 
 		return err
 	}
 	res, err := h.svc.UpdateAddDefaults(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h librarySettingsServiceHandler) getLanguages(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetLanguagesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetLanguages(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h librarySettingsServiceHandler) updateLanguages(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateLanguagesRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateLanguages(ctx, &req)
 	if err != nil {
 		return err
 	}

@@ -36,6 +36,20 @@ type AlternativeTitle struct {
 	Title string `json:"title"`
 }
 
+// Translation is a title's TMDB translation. Title or Name is empty when it keeps the original.
+type Translation struct {
+	Language string `json:"iso_639_1"`
+	Data     struct {
+		Title string `json:"title"`
+		Name  string `json:"name"`
+	} `json:"data"`
+}
+
+// Translations lists a title's TMDB translations.
+type Translations struct {
+	Translations []Translation `json:"translations"`
+}
+
 // ReleaseDate is the date of an individual release in a country.
 type ReleaseDate struct {
 	Date string `json:"release_date"`
@@ -76,6 +90,7 @@ type Movie struct {
 			Dates []ReleaseDate `json:"release_dates"`
 		} `json:"results"`
 	} `json:"release_dates"`
+	Translations Translations `json:"translations"`
 }
 
 // Series is a TMDB series detail record, without seasons or episodes.
@@ -90,6 +105,7 @@ type Series struct {
 	AlternativeTitles struct {
 		Results []AlternativeTitle `json:"results"`
 	} `json:"alternative_titles"`
+	Translations Translations `json:"translations"`
 }
 
 // FindResult lists the movies and series linked to an external ID.
@@ -110,40 +126,43 @@ func New(baseURL, token string) *Client {
 	return &Client{baseURL: strings.TrimRight(baseURL, "/"), token: token, http: &http.Client{Timeout: 30 * time.Second}}
 }
 
-// Movie fetches movie details, alternative titles, release dates and external IDs.
-func (c *Client) Movie(ctx context.Context, id int) (Movie, error) {
+// Movie fetches movie details in language, such as "fr-FR", with alternative titles, release
+// dates, external IDs and translations.
+func (c *Client) Movie(ctx context.Context, id int, language string) (Movie, error) {
 	var result Movie
-	err := c.get(ctx, "/movie/"+strconv.Itoa(id), url.Values{"append_to_response": {"alternative_titles,release_dates,external_ids"}}, &result)
+	query := url.Values{"append_to_response": {"alternative_titles,release_dates,external_ids,translations"}, "language": {language}}
+	err := c.get(ctx, "/movie/"+strconv.Itoa(id), query, &result)
 	return result, err
 }
 
-// Series fetches series details, alternative titles and external IDs.
-func (c *Client) Series(ctx context.Context, id int) (Series, error) {
+// Series fetches series details in language with alternative titles, external IDs and translations.
+func (c *Client) Series(ctx context.Context, id int, language string) (Series, error) {
 	var result Series
-	err := c.get(ctx, "/tv/"+strconv.Itoa(id), url.Values{"append_to_response": {"alternative_titles,external_ids"}}, &result)
+	query := url.Values{"append_to_response": {"alternative_titles,external_ids,translations"}, "language": {language}}
+	err := c.get(ctx, "/tv/"+strconv.Itoa(id), query, &result)
 	return result, err
 }
 
-// SearchMovies returns TMDB's ranked movie results, optionally filtered by release year.
-func (c *Client) SearchMovies(ctx context.Context, query string, year int) ([]MovieResult, error) {
+// SearchMovies returns TMDB's ranked movie results in language, optionally filtered by release year.
+func (c *Client) SearchMovies(ctx context.Context, query string, year int, language string) ([]MovieResult, error) {
 	var result struct {
 		Results []MovieResult `json:"results"`
 	}
-	err := c.get(ctx, "/search/movie", searchQuery(query, "year", year), &result)
+	err := c.get(ctx, "/search/movie", searchQuery(query, "year", year, language), &result)
 	return result.Results, err
 }
 
-// SearchSeries returns TMDB's ranked series results, optionally filtered by first-air year.
-func (c *Client) SearchSeries(ctx context.Context, query string, year int) ([]SeriesResult, error) {
+// SearchSeries returns TMDB's ranked series results in language, optionally filtered by first-air year.
+func (c *Client) SearchSeries(ctx context.Context, query string, year int, language string) ([]SeriesResult, error) {
 	var result struct {
 		Results []SeriesResult `json:"results"`
 	}
-	err := c.get(ctx, "/search/tv", searchQuery(query, "first_air_date_year", year), &result)
+	err := c.get(ctx, "/search/tv", searchQuery(query, "first_air_date_year", year, language), &result)
 	return result.Results, err
 }
 
-func searchQuery(query, yearKey string, year int) url.Values {
-	params := url.Values{"query": {query}}
+func searchQuery(query, yearKey string, year int, language string) url.Values {
+	params := url.Values{"query": {query}, "language": {language}}
 	if year != 0 {
 		params.Set(yearKey, strconv.Itoa(year))
 	}
@@ -158,7 +177,6 @@ func (c *Client) Find(ctx context.Context, source ExternalSource, id string) (Fi
 }
 
 func (c *Client) get(ctx context.Context, path string, query url.Values, result any) error {
-	query.Set("language", "en-US")
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path+"?"+query.Encode(), nil)
 	if err != nil {
 		return fmt.Errorf("TMDB: %w", err)

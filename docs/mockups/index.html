@@ -883,6 +883,17 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
             <div class="panel-head"><div><h2 id="defaults-title">Defaults for new titles</h2><p class="hint">Prefilled on every request. A title found by a scan keeps the root folder it is in.</p></div></div>
             <div class="edit-fields" id="defaults"></div>
           </section>
+
+          <!-- The title languages rule (library/catalog.spec.md [CT-10]) -->
+          <section class="panel" aria-labelledby="languages-title">
+            <div class="panel-head"><div><h2 id="languages-title">Languages</h2><p class="hint">Every title is wanted in its original audio.</p></div></div>
+            <div class="edit-fields" id="languages">
+              <div class="three">
+                <label class="field"><span>Native language</span><select class="select"><option value="en">English</option><option value="fr" selected>French</option><option value="de">German</option><option value="es">Spanish</option><option value="it">Italian</option><option value="nl">Dutch</option><option value="pt">Portuguese</option><option value="ja">Japanese</option><option value="ko">Korean</option><option value="zh">Chinese</option></select><small class="hint">Titles originally in it get their details in it, and only forced subtitles.</small></label>
+                <label class="field"><span>Foreign language</span><select class="select"><option value="en" selected>English</option><option value="fr">French</option><option value="de">German</option><option value="es">Spanish</option><option value="it">Italian</option><option value="nl">Dutch</option><option value="pt">Portuguese</option><option value="ja">Japanese</option><option value="ko">Korean</option><option value="zh">Chinese</option></select><small class="hint">Every other title gets its details and full subtitles in it.</small></label>
+              </div>
+            </div>
+          </section>
         </div>
 
         <div class="stack" data-area="library/import">
@@ -2725,6 +2736,7 @@ $('#defaults').addEventListener('change', (e) => {
   addDefaults[kind][field] = e.target.type === 'checkbox' ? e.target.checked : field === 'rootId' ? +e.target.value : e.target.value
   toast('Saved')
 })
+$('#languages').addEventListener('change', () => toast('Saved'))
 $('#btn-scan').addEventListener('click', () => requestWithToast(scanJob))
 $('#root-list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-remove-root]')
