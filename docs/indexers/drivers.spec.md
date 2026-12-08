@@ -1,6 +1,6 @@
 ---
 title: Indexer Drivers
-status: accepted
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-07
 module:
@@ -27,7 +27,7 @@ related:
 The v1 drivers cover the sites Prowlarr serves today. Prowlarr reaches EZTV, LimeTorrents and
 Nyaa.si through Cardigann definitions, Knaben through a built-in client, and YggReborn through its
 Torznab-style API. Armadarr provides one driver per site and a generic Torznab driver for
-operator-supplied feeds. They share `docs/indexers/indexers.spec.md` `[CT-2]`.
+operator-supplied feeds. They share `docs/indexers/indexers.spec.md` `[CT-2.1]`.
 
 ## Design
 
@@ -45,17 +45,17 @@ operator-supplied feeds. They share `docs/indexers/indexers.spec.md` `[CT-2]`.
 | `nyaa`                  | RSS search `/?page=rss&q=<terms>&c=<category>&f=<filter>`            | first title, season and episode                     | torrent URL, info-hash              | 2 s           |
 | `yggreborn`             | Torznab-style API `https://api.yggreborn.org/api`                    | `t=search` with the first title, season and episode | torrent URL with passkey, info-hash | 2.1 s         |
 
-| Decision                      | Choice                                                                                                                                                                                                                                    | Rationale                                                                                                                                                             |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[KD-1]` Base URL             | EZTV, LimeTorrents and Nyaa.si accept an optional base URL override. An empty override uses the driver's built-in mirror.                                                                                                                 | A mirror move can be fixed without a release.                                                                                                                         |
-| `[KD-2]` Titles as published  | A driver returns the title the site publishes. It never rewrites languages, `MULTi` or season tags.                                                                                                                                       | Release parsing and grabbing own interpretation (`docs/release_parsing.spec.md`, `docs/grabbing.spec.md` `[C-3]`). A rewrite would hide what the uploader wrote.      |
-| `[KD-3]` Terms                | A scraped site gets `<title> SxxEyy` for an episode, `<title> Sxx` for a season and `<title> <year>` for a movie. EZTV and LimeTorrents drop a season tag without an episode, because their search does not support it.                   | Prowlarr's definitions apply the same keyword filters (`[C-1]`).                                                                                                      |
-| `[KD-4]` LimeTorrents fetch   | A LimeTorrents search result has only a details page. `Fetch` reads that page and returns its magnet link, or the itorrents.net file when the page has none. Search results carry neither, so `Release.Magnet` and `InfoHash` stay empty. | The listing does not show the hash. Reading every details page during a search would multiply requests by the result count.                                           |
-| `[KD-5]` YggReborn            | The API URL and movie and TV categories are fixed. The driver sends its passkey and uses `t=search`. `Fetch` returns the torrent file, never a magnet.                                                                                    | The API needs search terms. The torrent file carries the private announce URL.                                                                                        |
-| `[KD-6]` Categories           | Drivers own their movie and series categories. Nyaa.si exposes a single category dropdown with names from its fixed category catalog and a separate filter. Both default to no restriction.                                               | Its categories cut across media kinds.                                                                                                                                |
-| `[KD-7]` Cloudflare           | Drivers do not detect Cloudflare. The driver maps `byparr.ErrBlocked` to `blocked`.                                                                                                                                                       | Solving belongs to the HTTP transport (`docs/indexers/byparr.spec.md` `[CT-2]`). EZTV and LimeTorrents answered `403` challenges from a direct request on 2026-12-07. |
-| `[KD-8]` Media kinds          | EZTV declares series only. Every other driver declares movies and series.                                                                                                                                                                 | EZTV carries only TV shows.                                                                                                                                           |
-| `[KD-9]` Torznab capabilities | Read `t=caps` on first use and cache it per session. Use `t=movie` or `t=tvsearch` with the supported identifiers. If unsupported, use `t=search` with the first title. `Recent` uses `t=search` without terms.                           | A feed can expose title search without either media-specific endpoint.                                                                                                |
+| Decision                      | Choice                                                                                                                                                                                                                                    | Rationale                                                                                                                                                        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[KD-1]` Base URL             | EZTV, LimeTorrents and Nyaa.si accept an optional base URL override. An empty override uses the driver's built-in mirror.                                                                                                                 | A mirror move can be fixed without a release.                                                                                                                    |
+| `[KD-2]` Titles as published  | A driver returns the title the site publishes. It never rewrites languages, `MULTi` or season tags.                                                                                                                                       | Release parsing and grabbing own interpretation (`docs/release_parsing.spec.md`, `docs/grabbing.spec.md` `[C-3]`). A rewrite would hide what the uploader wrote. |
+| `[KD-3]` Terms                | A scraped site gets `<title> SxxEyy` for an episode, `<title> Sxx` for a season and `<title> <year>` for a movie. EZTV and LimeTorrents drop a season tag without an episode, because their search does not support it.                   | Prowlarr's definitions apply the same keyword filters (`[C-1]`).                                                                                                 |
+| `[KD-4]` LimeTorrents fetch   | A LimeTorrents search result has only a details page. `Fetch` reads that page and returns its magnet link, or the itorrents.net file when the page has none. Search results carry neither, so `Release.Magnet` and `InfoHash` stay empty. | The listing does not show the hash. Reading every details page during a search would multiply requests by the result count.                                      |
+| `[KD-5]` YggReborn            | The API URL and movie and TV categories are fixed. The driver sends its passkey and uses `t=search`. `Fetch` returns the torrent file, never a magnet.                                                                                    | The API needs search terms. The torrent file carries the private announce URL.                                                                                   |
+| `[KD-6]` Categories           | Drivers own their movie and series categories. Nyaa.si exposes a single category dropdown with names from its fixed category catalog and a separate filter. Both default to no restriction.                                               | Its categories cut across media kinds.                                                                                                                           |
+| `[KD-7.1]` Challenges         | ~~`[KD-7]` Map solver errors to `blocked`.~~ A shared direct HTTP helper maps challenged responses to `blocked` without retrying.                                                                                                         | A site declining automation must not prevent other sites from answering.                                                                                         |
+| `[KD-8]` Media kinds          | EZTV declares series only. Every other driver declares movies and series.                                                                                                                                                                 | EZTV carries only TV shows.                                                                                                                                      |
+| `[KD-9]` Torznab capabilities | Read `t=caps` on first use and cache it per session. Use `t=movie` or `t=tvsearch` with the supported identifiers. If unsupported, use `t=search` with the first title. `Recent` uses `t=search` without terms.                           | A feed can expose title search without either media-specific endpoint.                                                                                           |
 
 Priority is fixed. RSS and search tier are editable and start with these defaults:
 
@@ -73,7 +73,7 @@ All enabled drivers participate in interactive search for the media kinds they s
 ## Outcome
 
 - `[SO-1]` Each v1 site turns a query into releases with the fields its pages carry, and lists
-  its recent releases. — demonstrated by `[VC-1]`
+  its recent releases. A challenge stops that call. — demonstrated by `[VC-1]`, `[VC-3]`
 - `[SO-2]` A grab returns a magnet link or a torrent file each site accepts, including YggReborn's
   passkeyed file. — demonstrated by `[VC-2]`
 
@@ -155,10 +155,11 @@ whose list container is missing fails the call as `invalid_response`.
   itorrents.net file when the page has none. YggReborn `Fetch` downloads the enclosure URL
   carrying the passkey. — demonstrates `[SO-2]`
 
+- `[VC-3]` A stub site returns a challenge. The call fails with `blocked` after one request. — demonstrates `[SO-1]`
+
 ## Caveats
 
 - `[C-1]` Request shapes, selectors and keyword filters follow Prowlarr's definitions and Knaben
   client as of 2026-12-07, not a contract with the sites. Recorded fixtures go stale when a site
   changes its pages, which ships as a driver fix.
-- `[C-2]` Manual qualification runs each driver against the live site, EZTV and LimeTorrents
-  through the host's Byparr. It is not a CI gate.
+- ~~`[C-2]` Manual qualification uses Byparr.~~ `[C-2.1]` Manual qualification uses only permitted direct requests. It is not a CI gate. Synthetic fixtures do not establish recorded-response coverage.

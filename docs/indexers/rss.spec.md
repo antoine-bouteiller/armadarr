@@ -1,6 +1,6 @@
 ---
 title: RSS Sync
-status: accepted
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-07
 module:
@@ -42,7 +42,9 @@ new ones to grabbing, which decides.
 
 ## Contracts
 
-### [CT-1] Grabbing seam
+### [CT-1.1] Grabbing seam
+
+~~`[CT-1]` The application registers the RSS job at startup.~~
 
 Kind: api · Anchor: null
 
@@ -56,7 +58,7 @@ type Evaluator interface {
 func New(x *indexers.Indexers, e Evaluator, m *tasks.Manager) *Sync
 ```
 
-`main` supplies grabbing's evaluator. `New` registers the job before the task manager starts.
+`New` registers the job before the task manager starts. Until grabbing supplies a production evaluator, `main` does not register the job. There is no discard evaluator.
 A nil return from `Evaluate` means the batch was handled, even if grabbing rejected every
 release. RSS does not inspect grab outcomes. An error does not imply that grabbing rolled back
 any downloads it already submitted. Grabbing must treat a repeated release as a retry, not

@@ -1,7 +1,7 @@
 ---
 title: Indexers
 kind: umbrella
-status: accepted
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-07
 module:
@@ -27,8 +27,7 @@ related:
 Prowlarr holds the indexers today, EZTV, Knaben, LimeTorrents, Nyaa.si and YggReborn, and serves
 them to Sonarr and Radarr as Torznab feeds that both apps search and poll for RSS. Armadarr
 replaces all three, so it queries the sites itself with drivers compiled into the binary
-(`docs/database_schema.spec.md` `[KD-15]`). EZTV and LimeTorrents sit behind Cloudflare, which
-Byparr, a FlareSolverr-compatible solver already running on the host, gets through. YggReborn is a
+(`docs/database_schema.spec.md` `[KD-15]`). A site can decline an automated request. YggReborn is a
 private French tracker, wanted only when the other sites have nothing to take. This umbrella owns
 the indexers domain: configuration, the driver boundary, search and fetch, call records, backoff
 and health.
@@ -42,8 +41,8 @@ and health.
   grabbing accepts.
 - `[G-4]` Poll the indexers' recent releases and hand new ones to grabbing
   (`docs/indexers/rss.spec.md`).
-- `[G-5]` Use Byparr when sites challenge a direct request. Indexers and subtitle providers share
-  the endpoint from Armadarr's startup config (`docs/indexers/byparr.spec.md`).
+- ~~`[G-5]` Use Byparr when sites challenge a direct request.~~
+- `[G-5.1]` Report a challenge as `blocked` without retrying it. Other sources remain available.
 - `[G-6]` Ship drivers for EZTV, Knaben, LimeTorrents, Nyaa.si, YggReborn and generic Torznab
   (`docs/indexers/drivers.spec.md`).
 - `[G-7]` Show each indexer's health and Prowlarr's per-indexer statistics, back off from a
@@ -68,21 +67,21 @@ and health.
 - `[PI-3]` Indexer credentials stay on the server. An API key, passkey or link that embeds either never reaches
   an API response, a log line or a stored row in plaintext (`[CT-3]`).
 
-| Leaf                            | Owns                                                                                           |
-| ------------------------------- | ---------------------------------------------------------------------------------------------- |
-| `docs/indexers/drivers.spec.md` | The v1 drivers: request mapping, parsing, settings and minimum request interval of each site.  |
-| `docs/indexers/rss.spec.md`     | The scheduled RSS sync, which polls enabled RSS sources and batches new releases for grabbing. |
-| `docs/indexers/byparr.spec.md`  | Byparr startup configuration and the HTTP transport that calls it.                             |
+| Leaf                            | Owns                                                                                          |
+| ------------------------------- | --------------------------------------------------------------------------------------------- |
+| `docs/indexers/drivers.spec.md` | The v1 drivers: request mapping, parsing, settings and minimum request interval of each site. |
+| `docs/indexers/rss.spec.md`     | The RSS job and batch handoff. Production registration awaits grabbing's evaluator.           |
+| `docs/indexers/byparr.spec.md`  | Deferred leaf. The direct-request implementation has no solver configuration or companion.    |
 
 | Decision                   | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                             | Rationale                                                                                                                                                                                     |
 | -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[KD-1]` Driver interface  | A driver opens a session from stored settings, opened secrets and an `*http.Client` supplied by the application. The session searches, lists recent releases and fetches a release (`[CT-2]`).                                                                                                                                                                                                                                                     | Challenge handling stays outside drivers. Every v1 site can list recent releases without terms, so `Recent` is part of every driver.                                                          |
+| `[KD-1]` Driver interface  | A driver opens a session from stored settings, opened secrets and an `*http.Client` supplied by the application. The session searches, lists recent releases and fetches a release (`[CT-2.1]`).                                                                                                                                                                                                                                                   | Challenge handling stays outside drivers. Every v1 site can list recent releases without terms, so `Recent` is part of every driver.                                                          |
 | `[KD-2]` Query             | A query carries title identifiers, ordered titles, year, season and episode. Each driver uses what its site accepts.                                                                                                                                                                                                                                                                                                                               | Grabbing knows the alternate titles. The indexers domain does not read the library.                                                                                                           |
 | `[KD-3]` Last resort       | The operator can change the search tier and RSS for each indexer. Last resort requires RSS off. Automatic search uses the requested tier. Grabbing asks the last-resort tier only after regular search returned no accepted release. Interactive search queries both tiers.                                                                                                                                                                        | RSS would bypass the tier order. YggReborn defaults to last resort because grabs count against its ratio rule (`[NG-5]`).                                                                     |
 | `[KD-4]` Fan-out           | Search and RSS poll sources concurrently, with at most five calls in flight per batch. Calls to one indexer run one at a time, at least its `MinInterval` apart, across searches, RSS and fetches. An indexer call has a 60 s deadline.                                                                                                                                                                                                            | Optional Torznab feeds do not increase concurrent response buffering in a batch. Nyaa.si and YggReborn require spacing.                                                                       |
 | `[KD-5]` Deduplication     | Releases with the same info-hash are one release, kept from the indexer with the lowest `priority`, then the lowest id. A release without an info-hash is never merged.                                                                                                                                                                                                                                                                            | Knaben aggregates other public sites, so the same torrent comes back from several indexers. Priority already breaks ties between equal releases (`docs/database_schema.spec.md` `[CT-7]`).    |
 | `[KD-6]` Backoff           | After a failed call, automatic searches and RSS skip the indexer for 5 min, doubling up to 6 h, or until `Retry-After` when that is later. A successful call resets it. Interactive searches and tests call the indexer anyway. Backoff is kept in memory.                                                                                                                                                                                         | A blocked or broken site stops costing every search a deadline. The operator can still see what the site answers. `docs/database_schema.spec.md` `[KD-12]` keeps backoff out of the database. |
-| `[KD-7]` Fetch             | A release that carries a magnet link becomes the magnet without a request. Otherwise the session downloads the torrent file through the session's HTTP client, reading at most 8 MiB.                                                                                                                                                                                                                                                              | `docs/download_clients.spec.md` `[KD-14]` accepts no HTTP URL and no file over 8 MiB, and only the session holds the cookie or passkey a private site needs.                                  |
+| `[KD-7]` Fetch             | A release that carries a magnet link becomes the magnet without a request. Otherwise the session resolves the release through its HTTP client to a magnet or a torrent file of at most 8 MiB.                                                                                                                                                                                                                                                      | `docs/download_clients.spec.md` `[KD-14]` accepts no HTTP URL and no file over 8 MiB, and only the session holds the cookie or passkey a private site needs.                                  |
 | `[KD-8]` Response bound    | A driver reads at most 2 MiB of a search or recent-list response. A larger body is an `invalid_response` failure.                                                                                                                                                                                                                                                                                                                                  | Five parallel calls stay within the server's peak budget (`docs/project_foundation.spec.md` `[CT-10]`). The largest v1 page, 100 Knaben hits, is a few hundred KB.                            |
 | `[KD-10]` Issues           | The second consecutive failed call, or a session that cannot open, is an issue of the source `indexers.calls` (`[CT-5]`). A successful call, disabling or removing the indexer clears it.                                                                                                                                                                                                                                                          | One failure is often transient.                                                                                                                                                               |
 | `[KD-11]` Settings and API | One durable row per built-in kind and one row per added Torznab feed. Settings can change without changing the row ID. API keys and passkeys are sealed with aad `indexers.secrets:<id>`.                                                                                                                                                                                                                                                          | Disabling an indexer preserves its settings, identity and statistics.                                                                                                                         |
@@ -101,10 +100,8 @@ and health.
   counted. — demonstrated by `[VC-4]`
 - `[SO-5]` `/indexers` shows Prowlarr's per-indexer queries, grabs, failures and response time over
   the last 90 days at most. — demonstrated by `[VC-6]`
-- `[SO-6]` Every v1 site returns releases, with Byparr handling challenged pages,
-  and RSS hands new feed releases to grabbing in one deduplicated batch per run. — demonstrated by
-  `docs/indexers/drivers.spec.md` `[VC-1]`, `docs/indexers/byparr.spec.md` `[VC-2]` and
-  `docs/indexers/rss.spec.md` `[VC-1]`, `[VC-2]`
+- ~~`[SO-6]` Every v1 site returns releases with Byparr handling challenges and RSS forwarding new releases.~~
+- `[SO-6.1]` Site drivers return releases from direct responses. A challenge yields a source failure, not another request. The RSS job offers one deduplicated batch to its evaluator. — demonstrated by `docs/indexers/drivers.spec.md` `[VC-1]`, `[VC-3]` and `docs/indexers/rss.spec.md` `[VC-1]`, `[VC-2]`
 
 ## Contracts
 
@@ -117,7 +114,9 @@ Each built-in kind has one disabled row. Driver policy provides priority and the
 and search tier for each kind (`docs/indexers/drivers.spec.md`). Torznab rows are not seeded. The migration adds `indexers.prune` to `task_name`
 and `issue_source`, `indexers.calls` to `issue_source`, and the reasons of `[CT-5]` to `issue_reason`.
 
-### [CT-2] Driver interface
+### [CT-2.1] Driver interface
+
+~~`[CT-2]` Fetch returned only file bytes.~~
 
 Kind: api · Anchor: null
 
@@ -137,8 +136,8 @@ type Session interface {
 	Search(ctx context.Context, q Query) ([]Release, error)
 	// Recent returns the site's latest releases for movies and series, without terms.
 	Recent(ctx context.Context) ([]Release, error)
-	// Fetch downloads a release without a magnet link. Only called for releases this session returned.
-	Fetch(ctx context.Context, r Release) ([]byte, error)
+	// Fetch resolves a release without a known magnet to a magnet or file.
+	Fetch(ctx context.Context, r Release) (Torrent, error)
 }
 
 type Query struct {
