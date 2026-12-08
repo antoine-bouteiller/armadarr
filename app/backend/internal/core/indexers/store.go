@@ -42,6 +42,8 @@ var (
 	ErrNotFound = errors.New("indexer not found")
 	// ErrInvalid reports an invalid configuration or request.
 	ErrInvalid = errors.New("invalid indexer configuration")
+	// ErrNameTaken indicates that another configured source already uses the name.
+	ErrNameTaken = fmt.Errorf("%w: indexer name is already in use", ErrInvalid)
 	// ErrPrecondition reports a configuration state that prevents the requested operation.
 	ErrPrecondition = errors.New("indexer precondition failed")
 )
@@ -118,7 +120,7 @@ func storeError(operation string, err error) error {
 	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "indexers_name_key" {
-		return fmt.Errorf("%w: indexer name is already in use", ErrInvalid)
+		return ErrNameTaken
 	}
 	return fmt.Errorf("%s: %w", operation, err)
 }

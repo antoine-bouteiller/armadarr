@@ -185,6 +185,33 @@ func TestStoreOnlyOpensTorznabAPIKeyForExactSavedURL(t *testing.T) {
 	}
 }
 
+func TestChangingFeedURLRequiresANewKey(t *testing.T) {
+	store, _, _ := openIndexerStore(t)
+	ctx := t.Context()
+	name, original, replacement := "Local feed", "old-key", "new-key"
+	feed, err := store.Create(ctx, indexers.Change{Name: &name, APIKey: &original, Settings: json.RawMessage(`{"url":"https://first.example/feed"}`)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		settings, url, want string
+		key                 *string
+	}{
+		{`{"url":"https://first.example/feed","movie_categories":[2000]}`, "https://first.example/feed", original, nil},
+		{`{"url":"https://second.example/feed"}`, "https://second.example/feed", "", nil},
+		{`{"url":"https://third.example/feed"}`, "https://third.example/feed", replacement, &replacement},
+	} {
+		row, err := store.Update(ctx, feed.ID, indexers.Change{Settings: json.RawMessage(tc.settings), APIKey: tc.key})
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := store.TorznabAPIKey(ctx, feed.ID, tc.url)
+		if err != nil || got != tc.want || row.HasAPIKey != (tc.want != "") {
+			t.Fatalf("wrong credential binding after changing settings to %s", tc.url)
+		}
+	}
+}
+
 func TestStoreRejectsCredentialedURLsAndWrongDriverSettings(t *testing.T) {
 	store, _, _ := openIndexerStore(t)
 	nyaa := storeBuiltin(t, store, indexers.Nyaa)

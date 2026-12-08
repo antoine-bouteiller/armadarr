@@ -169,6 +169,8 @@ func encodeFailure(failure core.Failure) pb.IndexerFailure {
 // Domain errors can wrap opaque database and site errors; use only fixed response messages.
 func rpcError(err error, fallback, precondition string) error {
 	switch {
+	case errors.Is(err, core.ErrNameTaken):
+		return connect.NewError(connect.CodeAlreadyExists, "indexer name is already in use")
 	case errors.Is(err, core.ErrInvalid):
 		return connect.NewError(connect.CodeInvalidArgument, "invalid indexer configuration")
 	case errors.Is(err, core.ErrNotFound):

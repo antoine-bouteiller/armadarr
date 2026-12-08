@@ -152,7 +152,9 @@ func TestSessionIsReusedUntilSettingsOrCredentialsChange(t *testing.T) {
 			APIKey string `json:"api_key"`
 		}
 		must(t, json.Unmarshal(settings, &feed))
-		must(t, json.Unmarshal(key, &secrets))
+		if key != nil {
+			must(t, json.Unmarshal(key, &secrets))
+		}
 		opens = append(opens, feed.URL+"/"+secrets.APIKey)
 		return stubSession{recent: func(context.Context) ([]indexers.Release, error) { return nil, nil }}, nil
 	}})
@@ -180,7 +182,7 @@ func TestSessionIsReusedUntilSettingsOrCredentialsChange(t *testing.T) {
 	must(t, err)
 	call()
 	call()
-	want := []string{"https://old.example.test/old", "https://new.example.test/old", "https://new.example.test/new"}
+	want := []string{"https://old.example.test/old", "https://new.example.test/", "https://new.example.test/new"}
 	if !slices.Equal(opens, want) {
 		t.Errorf("opened settings and credentials = %v; want %v", opens, want)
 	}

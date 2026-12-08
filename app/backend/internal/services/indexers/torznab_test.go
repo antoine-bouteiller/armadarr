@@ -39,6 +39,8 @@ func TestTorznabIndexerLifecycleDoesNotChangeOtherIndexers(t *testing.T) {
 		Name: "Feed B", Settings: &pb.TorznabSettings{Url: "https://second.example/api"}, LastResort: new(true),
 	})
 	requireSuccess(t, err)
+	_, err = api.UpdateIndexer(ctx, &pb.UpdateIndexerRequest{Id: second.GetIndexer().GetId(), Name: new("Feed A")})
+	requireCode(t, err, connect.CodeAlreadyExists)
 	firstRow, secondRow := first.GetIndexer(), second.GetIndexer()
 	if firstRow.GetId() == secondRow.GetId() || firstRow.GetEnabled() || secondRow.GetEnabled() ||
 		!firstRow.GetHasApiKey() || !firstRow.GetRss() || secondRow.GetHasApiKey() || secondRow.GetRss() || !secondRow.GetLastResort() {

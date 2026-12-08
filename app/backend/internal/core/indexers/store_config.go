@@ -111,6 +111,9 @@ func applyChange(config *Config, change Change) (storedCredentials, bool, error)
 		if err != nil {
 			return storedCredentials{}, false, err
 		}
+		if config.HasAPIKey && change.APIKey == nil && feedURL(config.Settings) != feedURL(settings) {
+			change.ClearAPIKey = true
+		}
 		config.Settings = settings
 	}
 	return applyCredentialChange(config, change)
@@ -185,6 +188,14 @@ func (s *Store) OpenSecrets(ctx context.Context, id int32) (json.RawMessage, err
 	return s.openCredentials(id, sealed)
 }
 
+func feedURL(settings json.RawMessage) string {
+	var feed torznabStoreSettings
+	if json.Unmarshal(settings, &feed) != nil {
+		return ""
+	}
+	return feed.URL
+}
+
 // TorznabAPIKey opens the key only for the exact URL read from the same row version as the key.
 func (s *Store) TorznabAPIKey(ctx context.Context, id int32, rawURL string) (string, error) {
 	row, err := s.q.GetIndexerSettingsAndSecrets(ctx, id)
@@ -194,11 +205,11 @@ func (s *Store) TorznabAPIKey(ctx context.Context, id int32, rawURL string) (str
 	if row.Kind != sqlc.IndexerKindTorznab {
 		return "", fmt.Errorf("%w: indexer is not Torznab", ErrInvalid)
 	}
-	var feed torznabStoreSettings
-	if err := json.Unmarshal([]byte(row.Settings), &feed); err != nil || feed.URL == "" {
+	savedURL := feedURL(json.RawMessage(row.Settings))
+	if savedURL == "" {
 		return "", fmt.Errorf("%w: stored feed settings are invalid", ErrPrecondition)
 	}
-	if rawURL != feed.URL {
+	if rawURL != savedURL {
 		return "", fmt.Errorf("%w: requested URL must match the saved feed URL", ErrInvalid)
 	}
 	plaintext, err := s.openCredentials(id, row.Secrets)
