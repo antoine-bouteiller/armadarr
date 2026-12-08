@@ -75,18 +75,23 @@ with stories that are both its catalogue and its tests.
 
 Kind: boundary · Anchor: `app/frontend/src/components/ui`
 
-| Category       | Components                                                                           |
-| -------------- | ------------------------------------------------------------------------------------ |
-| `actions`      | `button`, `text-link`, `segmented-control`, `filter-pills`                           |
-| `data-display` | `icons`, `kbd`, `status`, `progress-bar`, `tag`, `poster-card`, `sparkline`, `table` |
-| `feedback`     | `banner`, `empty-state`, `skeleton`, `toast`                                         |
-| `forms`        | `text-field`, `select-field`, `checkbox`, `check-row`, `search-input`, `file-drop`   |
-| `layout`       | `panel`                                                                              |
-| `overlays`     | `dialog`, `action-bar`                                                               |
+| Category       | Components                                                                                     |
+| -------------- | ---------------------------------------------------------------------------------------------- |
+| `actions`      | `button`, `text-link`, `segmented-control`, `filter-pills`                                     |
+| `data-display` | `icons`, `kbd`, `status`, `progress-bar`, `tag`, `poster-card`, `sparkline`, `table`           |
+| `feedback`     | `banner`, `empty-state`, `skeleton`, `toast`                                                   |
+| `forms`        | `text-field`, `select-field`, `checkbox`, `check-row`, `search-input`, `file-drop`, `combobox` |
+| `layout`       | `panel`                                                                                        |
+| `overlays`     | `dialog`, `action-bar`                                                                         |
 
 Story titles are `<Category>/<Component>`, such as `Forms/Text Field`. Status colours are the
 tones `info`, `idle`, `wait`, `check`, `ok` and `fail`, named after their tokens. Mapping a domain
 state, such as a download's status, to a tone belongs to the feature.
+
+`combobox` follows the Torznab category picker's selection behavior. It exposes a button and a
+named group of toggle buttons, not an editable input. A checkmark marks each selected option.
+The trigger shows the caller's empty label, the selected option's label, or the number of selected
+options.
 
 ### [CT-2] Theme
 
