@@ -98,10 +98,22 @@ func readRow(node *html.Node, source *url.URL, now time.Time) Row {
 		row.Size = sitehtml.Size(sitehtml.Text(cells[3]))
 	}
 	if len(cells) > 4 {
-		row.Uploaded = sitehtml.Age(now, sitehtml.Text(cells[4]))
+		row.Uploaded = releaseAge(now, sitehtml.Text(cells[4]))
 	}
 	if len(cells) > 5 {
 		row.Seeds = sitehtml.Count(sitehtml.Text(cells[5]))
 	}
 	return row
+}
+
+func releaseAge(now time.Time, raw string) time.Time {
+	// EZTV combines days and hours or hours and minutes in the Released column.
+	parts := strings.Fields(raw)
+	if len(parts) == 2 && (strings.HasSuffix(parts[0], "d") && strings.HasSuffix(parts[1], "h") ||
+		strings.HasSuffix(parts[0], "h") && strings.HasSuffix(parts[1], "m")) {
+		if earlier := sitehtml.Age(now, parts[0]); !earlier.IsZero() {
+			return sitehtml.Age(earlier, parts[1])
+		}
+	}
+	return sitehtml.Age(now, raw)
 }

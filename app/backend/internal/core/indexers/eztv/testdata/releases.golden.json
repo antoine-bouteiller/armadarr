@@ -6,6 +6,17 @@
     "DetailsURL": "https://mirror.example/ep/42/fixture/",
     "SizeBytes": 1610612736,
     "Seeders": 1234,
-    "Leechers": -1
+    "Leechers": -1,
+    "PublishedAt": "1999-12-31T21:00:00Z"
+  },
+  {
+    "Title": "Fixture Show S02E02",
+    "InfoHash": "fedcba9876543210fedcba9876543210fedcba98",
+    "Magnet": "magnet:?xt=urn:btih:fedcba9876543210fedcba9876543210fedcba98",
+    "DetailsURL": "https://mirror.example/ep/41/fixture/",
+    "SizeBytes": 1073741824,
+    "Seeders": 1,
+    "Leechers": -1,
+    "PublishedAt": "1999-12-25T21:00:00Z"
   }
 ]

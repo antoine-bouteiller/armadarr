@@ -1,0 +1,12 @@
+[
+  {
+    "Title": "Fixture Show S01E02 1080p",
+    "InfoHash": "1234567890abcdef1234567890abcdef12345678",
+    "Magnet": "magnet:?xt=urn:btih:1234567890abcdef1234567890abcdef12345678&dn=Fixture%20Show&tr=udp%3A%2F%2Ftracker.example%3A6969%2Fannounce",
+    "DetailsURL": "https://mirror.example/ep/1/fixture-show/",
+    "SizeBytes": 397410304,
+    "Seeders": 80,
+    "Leechers": -1,
+    "PublishedAt": "1999-12-31T22:16:00Z"
+  }
+]

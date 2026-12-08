@@ -9,25 +9,25 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"time"
+	"testing/synctest"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/eztv"
 )
 
 func TestList(t *testing.T) {
-	fixture := readFixture(t, "list.synthetic.html")
-	var want []indexers.Release
-	if err := json.Unmarshal(readFixture(t, "releases.golden.json"), &want); err != nil {
-		t.Fatal(err)
-	}
+	recorded := readFixture(t, "list.recorded.html")
+	recordedGolden := readFixture(t, "releases.recorded.json")
+	synthetic := readFixture(t, "list.synthetic.html")
+	syntheticGolden := readFixture(t, "releases.golden.json")
 	for _, tc := range []struct {
-		name, path string
-		query      indexers.Query
+		name, path   string
+		query        indexers.Query
+		body, golden []byte
 	}{
-		{"episode", "/search/ShowCase-TV-S02E03", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Show-Case &TV", "Ignored"}, Season: 2, Episode: 3}},
-		{"season", "/search/Show-Case", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Show Case"}, Season: 2}},
-		{"recent", "/home", indexers.Query{}},
+		{"episode", "/search/ShowCase-TV-S02E03", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Show-Case &TV", "Ignored"}, Season: 2, Episode: 3}, recorded, recordedGolden},
+		{"season", "/search/Show-Case", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Show Case"}, Season: 2}, synthetic, syntheticGolden},
+		{"recent", "/home", indexers.Query{}, recorded, recordedGolden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
@@ -40,29 +40,25 @@ func TestList(t *testing.T) {
 				if err != nil || layout.Value != "def_wlinks" {
 					t.Errorf("listing layout = %v, err = %v", layout, err)
 				}
-				return page(http.StatusOK, string(fixture))
+				return page(http.StatusOK, string(tc.body))
 			})}
 			session, err := (eztv.Driver{}).Open(json.RawMessage(`{"url":"https://mirror.example"}`), nil, client)
 			if err != nil || calls != 0 {
 				t.Fatalf("Open: err=%v, requests=%d", err, calls)
 			}
-			started := time.Now()
-			var got []indexers.Release
-			if tc.query.MediaKind == "" {
-				got, err = session.Recent(t.Context())
-			} else {
-				got, err = session.Search(t.Context(), tc.query)
+			var got, want []indexers.Release
+			if err := json.Unmarshal(tc.golden, &want); err != nil {
+				t.Fatal(err)
 			}
-			if err != nil || calls != 1 || len(got) != 1 {
-				t.Fatalf("list = %+v, err=%v, requests=%d; want one mapped release from one request", got, err, calls)
-			}
-			published := got[0].PublishedAt
-			if published.Before(started.Add(-3*time.Hour)) || published.After(time.Now().Add(-3*time.Hour)) {
-				t.Errorf("PublishedAt = %v, want three hours ago", published)
-			}
-			got[0].PublishedAt = time.Time{}
-			if !reflect.DeepEqual(got, want) {
-				t.Errorf("list = %+v, want %+v", got, want)
+			synctest.Test(t, func(t *testing.T) {
+				if tc.query.MediaKind == "" {
+					got, err = session.Recent(t.Context())
+				} else {
+					got, err = session.Search(t.Context(), tc.query)
+				}
+			})
+			if err != nil || calls != 1 || !reflect.DeepEqual(got, want) {
+				t.Fatalf("list = %+v, err=%v, requests=%d; want %+v from one listing request", got, err, calls, want)
 			}
 		})
 	}
@@ -96,7 +92,7 @@ func TestRecentEmptyAndFailedLists(t *testing.T) {
 		want   indexers.Failure
 	}{
 		{"empty list", http.StatusOK, `<table class="forum_header_border"><tr><th>Latest</th></tr></table>`, ""},
-		{"missing container", http.StatusOK, strings.Replace(string(readFixture(t, "list.synthetic.html")), "layout forum_header_border", "layout", 1), indexers.InvalidResponse},
+		{"missing container", http.StatusOK, strings.Replace(string(readFixture(t, "list.recorded.html")), `class="forum_header_border"`, `class="unrelated"`, 1), indexers.InvalidResponse},
 		{"challenge", http.StatusForbidden, "Challenge", indexers.Blocked},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
