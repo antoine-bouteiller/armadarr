@@ -3,7 +3,6 @@ package indexers
 import (
 	"context"
 	"errors"
-	"net/http"
 	"sync"
 	"time"
 
@@ -16,7 +15,7 @@ const pruneTaskName tasks.TaskName = "indexers.prune"
 type Indexers struct {
 	store   *Store
 	drivers map[Kind]Driver
-	client  *http.Client
+	clients Clients
 	issues  *tasks.Reporter
 
 	mu     sync.Mutex // guards states and their backoff deadlines
@@ -37,8 +36,8 @@ type indexerState struct {
 	backoffUntil time.Time
 }
 
-// New registers the drivers and the call-history retention job. The caller supplies the HTTP client.
-func New(store *Store, drivers []Driver, client *http.Client, issues *tasks.Reporter, manager *tasks.Manager) *Indexers {
+// New registers the drivers and the call-history retention job. The caller supplies the HTTP clients.
+func New(store *Store, drivers []Driver, clients Clients, issues *tasks.Reporter, manager *tasks.Manager) *Indexers {
 	byKind := make(map[Kind]Driver, len(drivers))
 	for _, driver := range drivers {
 		byKind[driver.Kind()] = driver
@@ -48,7 +47,7 @@ func New(store *Store, drivers []Driver, client *http.Client, issues *tasks.Repo
 			return store.Prune(ctx)
 		}})
 	}
-	return &Indexers{store: store, drivers: byKind, client: client, issues: issues, states: make(map[int32]*indexerState)}
+	return &Indexers{store: store, drivers: byKind, clients: clients, issues: issues, states: make(map[int32]*indexerState)}
 }
 
 // List returns saved configurations with their current in-memory backoff deadlines.

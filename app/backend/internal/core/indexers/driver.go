@@ -40,6 +40,18 @@ type Driver interface {
 	Open(settings, secrets json.RawMessage, client *http.Client) (Session, error)
 }
 
+// Clients are the HTTP clients a driver can be opened with.
+type Clients struct {
+	Direct *http.Client
+	// Solving asks Byparr when a GET is challenged, so it receives full request URLs.
+	Solving *http.Client
+}
+
+// SolverUser is implemented by drivers whose requests may reach the challenge solver.
+type SolverUser interface {
+	UsesSolver(settings json.RawMessage) bool
+}
+
 // Session translates calls to one configured source.
 type Session interface {
 	Search(context.Context, Query) ([]Release, error)

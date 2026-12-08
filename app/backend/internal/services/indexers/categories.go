@@ -30,7 +30,11 @@ func (s *Service) GetTorznabCategories(ctx context.Context, req *pb.GetTorznabCa
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	movies, series, err := torznab.Categories(ctx, s.client, rawURL, apiKey)
+	client := s.clients.Direct
+	if req.GetUseByparr() {
+		client = s.clients.Solving
+	}
+	movies, series, err := torznab.Categories(ctx, client, rawURL, apiKey)
 	if err != nil {
 		return nil, categoryError(ctx, err)
 	}

@@ -76,31 +76,66 @@ func TestChallengedIndexerRequestsReachTheConfiguredByparr(t *testing.T) {
 	waitHealthy(t, app.health, app.done)
 	api := armadarrv1connect.NewIndexerServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, "http://"+app.listeners[0]+"/api")))
 
-	created, err := api.CreateTorznabIndexer(t.Context(), &pb.CreateTorznabIndexerRequest{Name: "Challenged feed", Settings: &pb.TorznabSettings{Url: feed.URL}})
+	reached := func(what string) bool {
+		t.Helper()
+		select {
+		case budget := <-budgets:
+			if budget != 35000 {
+				t.Fatalf("%s sent maxTimeout %v", what, budget)
+			}
+			return true
+		default:
+			return false
+		}
+	}
+	test := func(id int32) {
+		t.Helper()
+		tested, err := api.TestIndexer(t.Context(), &pb.TestIndexerRequest{Id: id})
+		if err != nil || tested.GetFailure() != pb.IndexerFailure_INDEXER_FAILURE_BLOCKED {
+			t.Fatalf("test returned %v, %v", tested, err)
+		}
+	}
+	categories := func(useByparr bool) {
+		t.Helper()
+		request := &pb.GetTorznabCategoriesRequest{Url: feed.URL, Credential: &pb.GetTorznabCategoriesRequest_ApiKey{ApiKey: "key"}, UseByparr: useByparr}
+		if _, err := api.GetTorznabCategories(t.Context(), request); err == nil {
+			t.Fatal("categories of a challenged feed loaded")
+		}
+	}
+
+	created, err := api.CreateTorznabIndexer(t.Context(), &pb.CreateTorznabIndexerRequest{Name: "Challenged feed", Settings: &pb.TorznabSettings{Url: feed.URL}, ApiKey: new("key")})
 	if err != nil {
 		t.Fatal(err)
 	}
-	tested, err := api.TestIndexer(t.Context(), &pb.TestIndexerRequest{Id: created.GetIndexer().GetId()})
-	if err != nil || tested.GetFailure() != pb.IndexerFailure_INDEXER_FAILURE_BLOCKED {
-		t.Fatalf("test returned %v, %v", tested, err)
+	id := created.GetIndexer().GetId()
+	test(id)
+	if reached("feed without the switch") {
+		t.Fatal("feed without the switch reached Byparr")
 	}
-	select {
-	case budget := <-budgets:
-		if budget != 35000 {
-			t.Fatalf("indexer call sent maxTimeout %v", budget)
+	categories(false)
+	if reached("categories without the switch") {
+		t.Fatal("categories without the switch reached Byparr")
+	}
+
+	settings := &pb.IndexerSettings{Kind: &pb.IndexerSettings_Torznab{Torznab: &pb.TorznabSettings{Url: feed.URL, UseByparr: true}}}
+	if _, err := api.UpdateIndexer(t.Context(), &pb.UpdateIndexerRequest{Id: id, Settings: settings}); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := api.ListIndexers(t.Context(), &pb.ListIndexersRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, row := range listed.GetIndexers() {
+		if row.GetId() == id && !row.GetSettings().GetTorznab().GetUseByparr() {
+			t.Fatalf("listed settings = %v", row.GetSettings())
 		}
-	default:
-		t.Fatal("indexer call did not reach Byparr")
 	}
-	if _, err := api.GetTorznabCategories(t.Context(), &pb.GetTorznabCategoriesRequest{Url: feed.URL, Credential: &pb.GetTorznabCategoriesRequest_ApiKey{ApiKey: "key"}}); err == nil {
-		t.Fatal("categories of a challenged feed loaded")
+	test(id)
+	if !reached("feed with the switch") {
+		t.Fatal("feed with the switch did not reach Byparr")
 	}
-	select {
-	case budget := <-budgets:
-		if budget != 35000 {
-			t.Fatalf("categories call sent maxTimeout %v", budget)
-		}
-	default:
-		t.Fatal("categories call did not reach Byparr")
+	categories(true)
+	if !reached("categories with the switch") {
+		t.Fatal("categories with the switch did not reach Byparr")
 	}
 }

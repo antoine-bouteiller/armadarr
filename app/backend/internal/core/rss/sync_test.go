@@ -157,7 +157,7 @@ func newIndexers(t *testing.T, pool *pgxpool.Pool, drivers ...indexers.Driver) (
 	must(t, err)
 	store := tasks.NewStore(pool)
 	m := tasks.NewManager(store)
-	return indexers.New(indexers.NewStore(pool, cipher), drivers, &http.Client{}, store.Reporter("indexers.calls"), m), m
+	return indexers.New(indexers.NewStore(pool, cipher), drivers, indexers.Clients{Direct: &http.Client{}, Solving: &http.Client{}}, store.Reporter("indexers.calls"), m), m
 }
 
 func configureIndexer(t *testing.T, pool *pgxpool.Pool, kind indexers.Kind, enabled, rss bool) int32 {

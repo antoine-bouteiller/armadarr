@@ -4,7 +4,6 @@ package indexers
 import (
 	"context"
 	"errors"
-	"net/http"
 	"time"
 
 	"connectrpc.com/connect/v2"
@@ -19,12 +18,12 @@ import (
 type Service struct {
 	indexers *core.Indexers
 	store    *core.Store
-	client   *http.Client
+	clients  core.Clients
 }
 
-// New builds the service with the domain, its store and the direct HTTP client.
-func New(indexers *core.Indexers, store *core.Store, client *http.Client) *Service {
-	return &Service{indexers: indexers, store: store, client: client}
+// New builds the service with the domain, its store and the source HTTP clients.
+func New(indexers *core.Indexers, store *core.Store, clients core.Clients) *Service {
+	return &Service{indexers: indexers, store: store, clients: clients}
 }
 
 // Register mounts the indexer management service.

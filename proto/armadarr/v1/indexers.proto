@@ -51,6 +51,7 @@ message TorznabSettings {
   string url = 1;
   repeated int32 movie_categories = 2;
   repeated int32 series_categories = 3;
+  bool use_byparr = 4;
 }
 
 message IndexerSettings {
@@ -100,6 +101,7 @@ message GetTorznabCategoriesRequest {
     string api_key = 2;
     int32 saved_indexer_id = 3;
   }
+  bool use_byparr = 4;
 }
 
 message TorznabCategory {

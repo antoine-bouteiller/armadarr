@@ -27,6 +27,7 @@ type Settings struct {
 	URL              string `json:"url"`
 	MovieCategories  []int  `json:"movie_categories"`
 	SeriesCategories []int  `json:"series_categories"`
+	UseByparr        bool   `json:"use_byparr"`
 }
 
 // Secrets carries the optional feed API key.
@@ -52,6 +53,12 @@ func (Driver) MinInterval() time.Duration { return 0 }
 // MediaKinds lists the media supported by the driver.
 func (Driver) MediaKinds() []indexers.MediaKind {
 	return []indexers.MediaKind{indexers.Movie, indexers.Series}
+}
+
+// UsesSolver reports whether the operator let this feed's requests, API key included, reach Byparr.
+func (Driver) UsesSolver(rawSettings json.RawMessage) bool {
+	var settings Settings
+	return json.Unmarshal(rawSettings, &settings) == nil && settings.UseByparr
 }
 
 // Open validates configuration without making a request.

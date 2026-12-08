@@ -75,6 +75,9 @@ type session struct {
 // Kind returns the driver’s configuration kind.
 func (Driver) Kind() indexers.Kind { return indexers.Nyaa }
 
+// UsesSolver allows Byparr: the site's requests carry no credentials.
+func (Driver) UsesSolver(json.RawMessage) bool { return true }
+
 // MinInterval returns the minimum request spacing.
 func (Driver) MinInterval() time.Duration { return 2 * time.Second }
 

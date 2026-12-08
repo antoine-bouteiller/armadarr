@@ -231,7 +231,11 @@ func (x *Indexers) open(ctx context.Context, config Config, driver Driver) (Sess
 			return nil, "", nil
 		}
 	}
-	session, err := driver.Open(config.Settings, rawSecrets, x.client)
+	client := x.clients.Direct
+	if user, ok := driver.(SolverUser); ok && user.UsesSolver(config.Settings) {
+		client = x.clients.Solving
+	}
+	session, err := driver.Open(config.Settings, rawSecrets, client)
 	if err != nil {
 		return nil, "", nil
 	}

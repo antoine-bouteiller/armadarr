@@ -296,6 +296,7 @@ type TorznabSettings struct {
 	Url              string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
 	MovieCategories  []int32                `protobuf:"varint,2,rep,packed,name=movie_categories,json=movieCategories,proto3" json:"movie_categories,omitempty"`
 	SeriesCategories []int32                `protobuf:"varint,3,rep,packed,name=series_categories,json=seriesCategories,proto3" json:"series_categories,omitempty"`
+	UseByparr        bool                   `protobuf:"varint,4,opt,name=use_byparr,json=useByparr,proto3" json:"use_byparr,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -349,6 +350,13 @@ func (x *TorznabSettings) GetSeriesCategories() []int32 {
 		return x.SeriesCategories
 	}
 	return nil
+}
+
+func (x *TorznabSettings) GetUseByparr() bool {
+	if x != nil {
+		return x.UseByparr
+	}
+	return false
 }
 
 type IndexerSettings struct {
@@ -797,6 +805,7 @@ type GetTorznabCategoriesRequest struct {
 	//	*GetTorznabCategoriesRequest_ApiKey
 	//	*GetTorznabCategoriesRequest_SavedIndexerId
 	Credential    isGetTorznabCategoriesRequest_Credential `protobuf_oneof:"credential"`
+	UseByparr     bool                                     `protobuf:"varint,4,opt,name=use_byparr,json=useByparr,proto3" json:"use_byparr,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -861,6 +870,13 @@ func (x *GetTorznabCategoriesRequest) GetSavedIndexerId() int32 {
 		}
 	}
 	return 0
+}
+
+func (x *GetTorznabCategoriesRequest) GetUseByparr() bool {
+	if x != nil {
+		return x.UseByparr
+	}
+	return false
 }
 
 type isGetTorznabCategoriesRequest_Credential interface {
@@ -1549,11 +1565,13 @@ const file_armadarr_v1_indexers_proto_rawDesc = "" +
 	"\fNyaaSettings\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x1a\n" +
 	"\bcategory\x18\x02 \x01(\tR\bcategory\x12\x16\n" +
-	"\x06filter\x18\x03 \x01(\x05R\x06filter\"{\n" +
+	"\x06filter\x18\x03 \x01(\x05R\x06filter\"\x9a\x01\n" +
 	"\x0fTorznabSettings\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12)\n" +
 	"\x10movie_categories\x18\x02 \x03(\x05R\x0fmovieCategories\x12+\n" +
-	"\x11series_categories\x18\x03 \x03(\x05R\x10seriesCategories\"\xff\x01\n" +
+	"\x11series_categories\x18\x03 \x03(\x05R\x10seriesCategories\x12\x1d\n" +
+	"\n" +
+	"use_byparr\x18\x04 \x01(\bR\tuseByparr\"\xff\x01\n" +
 	"\x0fIndexerSettings\x12/\n" +
 	"\x04eztv\x18\x01 \x01(\v2\x19.armadarr.v1.EztvSettingsH\x00R\x04eztv\x12H\n" +
 	"\rlime_torrents\x18\x02 \x01(\v2!.armadarr.v1.LimeTorrentsSettingsH\x00R\flimeTorrents\x12/\n" +
@@ -1590,11 +1608,13 @@ const file_armadarr_v1_indexers_proto_rawDesc = "" +
 	"\f_last_resortB\x06\n" +
 	"\x04_rss\"N\n" +
 	"\x1cCreateTorznabIndexerResponse\x12.\n" +
-	"\aindexer\x18\x01 \x01(\v2\x14.armadarr.v1.IndexerR\aindexer\"\x84\x01\n" +
+	"\aindexer\x18\x01 \x01(\v2\x14.armadarr.v1.IndexerR\aindexer\"\xa3\x01\n" +
 	"\x1bGetTorznabCategoriesRequest\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x19\n" +
 	"\aapi_key\x18\x02 \x01(\tH\x00R\x06apiKey\x12*\n" +
-	"\x10saved_indexer_id\x18\x03 \x01(\x05H\x00R\x0esavedIndexerIdB\f\n" +
+	"\x10saved_indexer_id\x18\x03 \x01(\x05H\x00R\x0esavedIndexerId\x12\x1d\n" +
+	"\n" +
+	"use_byparr\x18\x04 \x01(\bR\tuseByparrB\f\n" +
 	"\n" +
 	"credential\"7\n" +
 	"\x0fTorznabCategory\x12\x0e\n" +

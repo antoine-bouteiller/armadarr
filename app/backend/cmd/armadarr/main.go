@@ -110,7 +110,7 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	queue := downloadclients.NewQueue(store, drivers, taskStore.Reporter("downloads.poller"))
 	downloadsService := downloads.New(store, queue, drivers)
 	manager := tasks.NewManager(taskStore)
-	sources := &http.Client{Transport: byparr.NewTransport(nil, cfg.Byparr.URL, cfg.Byparr.MaxTimeout)}
+	sources := indexers.Clients{Direct: http.DefaultClient, Solving: &http.Client{Transport: byparr.NewTransport(nil, cfg.Byparr.URL, cfg.Byparr.MaxTimeout)}}
 	indexerStore := indexers.NewStore(pool, cipher)
 	indexerDrivers := []indexers.Driver{eztv.Driver{}, knaben.Driver{}, limetorrents.Driver{}, nyaa.Driver{}, yggreborn.Driver{}, torznab.Driver{}}
 	indexerDomain := indexers.New(indexerStore, indexerDrivers, sources, taskStore.Reporter("indexers.calls"), manager)

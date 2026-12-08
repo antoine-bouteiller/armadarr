@@ -22,6 +22,7 @@ type torznabStoreSettings struct {
 	URL              string  `json:"url"`
 	MovieCategories  []int32 `json:"movie_categories,omitempty"`
 	SeriesCategories []int32 `json:"series_categories,omitempty"`
+	UseByparr        bool    `json:"use_byparr,omitempty"`
 }
 
 func validateStoreSettings(kind Kind, raw json.RawMessage) (json.RawMessage, error) {

@@ -57,8 +57,9 @@ func newIndexerService(t *testing.T, db config.Postgres, client *http.Client, dr
 	requireSuccess(t, err)
 	store := core.NewStore(pool, cipher)
 	issues := tasks.NewStore(pool)
-	x := core.New(store, drivers, client, issues.Reporter("indexers.calls"), tasks.NewManager(issues))
-	return indexers.New(x, store, client)
+	clients := core.Clients{Direct: client, Solving: client}
+	x := core.New(store, drivers, clients, issues.Reporter("indexers.calls"), tasks.NewManager(issues))
+	return indexers.New(x, store, clients)
 }
 
 func privateIndexerClient(t *testing.T, service *indexers.Service) armadarrv1connect.IndexerServiceClient {

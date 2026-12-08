@@ -25,6 +25,7 @@ type indexersFixture struct {
 	issueStore *tasks.Store
 	manager    *tasks.Manager
 	client     *http.Client
+	solving    *http.Client
 	cipher     *secrets.Cipher
 }
 
@@ -32,11 +33,11 @@ func newIndexersFixture(t *testing.T) indexersFixture {
 	t.Helper()
 	store, pool, cipher := openIndexerStore(t)
 	issueStore := tasks.NewStore(pool)
-	return indexersFixture{pool, store, issueStore, tasks.NewManager(issueStore), &http.Client{}, cipher}
+	return indexersFixture{pool, store, issueStore, tasks.NewManager(issueStore), &http.Client{}, &http.Client{}, cipher}
 }
 
 func (fixture indexersFixture) new(drivers ...indexers.Driver) *indexers.Indexers {
-	return indexers.New(fixture.store, drivers, fixture.client, fixture.issueStore.Reporter("indexers.calls"), fixture.manager)
+	return indexers.New(fixture.store, drivers, indexers.Clients{Direct: fixture.client, Solving: fixture.solving}, fixture.issueStore.Reporter("indexers.calls"), fixture.manager)
 }
 
 func (fixture indexersFixture) builtIn(t *testing.T, kind indexers.Kind) indexers.Config {

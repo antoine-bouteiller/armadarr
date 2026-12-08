@@ -29,6 +29,9 @@ var _ indexers.Driver = Driver{}
 // Kind identifies this indexer.
 func (Driver) Kind() indexers.Kind { return indexers.LimeTorrents }
 
+// UsesSolver allows Byparr: the site's requests carry no credentials.
+func (Driver) UsesSolver(json.RawMessage) bool { return true }
+
 // MinInterval returns the minimum spacing between LimeTorrents calls.
 func (Driver) MinInterval() time.Duration { return 0 }
 
