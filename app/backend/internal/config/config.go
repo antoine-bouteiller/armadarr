@@ -140,7 +140,7 @@ func loadByparr(getenv func(string) string) (Byparr, error) {
 	byparr := Byparr{URL: getenv("BYPARR_API_URL"), MaxTimeout: 50 * time.Second}
 	if byparr.URL != "" {
 		u, err := url.Parse(byparr.URL)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || strings.ContainsAny(byparr.URL, "?#") || !validPort(u.Port()) {
 			return Byparr{}, errors.New("BYPARR_API_URL must be an HTTP or HTTPS base URL without credentials")
 		}
 	}
@@ -197,6 +197,14 @@ func secret(getenv func(string) string, key string) (string, error) {
 	}
 	// Secret files are usually written with a trailing newline that is not part of the secret.
 	return strings.TrimRight(string(raw), "\r\n"), nil
+}
+
+func validPort(raw string) bool {
+	if raw == "" {
+		return true
+	}
+	port, err := strconv.ParseUint(raw, 10, 16)
+	return err == nil && port > 0
 }
 
 func loopbackListen(getenv func(string) string, key string) (string, error) {
