@@ -24,17 +24,18 @@ Byparr endpoint for indexers and subtitle providers instead of configuring a pro
 - `[PI-1]` Challenge handling belongs to the HTTP transport. Drivers receive an `*http.Client`
   and do not choose or call a solver.
 
-| Decision                   | Choice                                                                                                                                                                                              | Rationale                                                                                       |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `[KD-1]` Startup config    | Armadarr reads one optional endpoint from its process configuration. Changes take effect on restart. There is no proxy table, RPC, Settings page or per-source selector.                            | The solver belongs to the deployment, not to an indexer or provider account.                    |
-| `[KD-2]` Companion process | The NixOS module can run the upstream Byparr image as an opt-in companion. It sets Armadarr's endpoint automatically when enabled. A deployment can instead point Armadarr at an existing instance. | Armadarr does not launch the solver. Browser crashes, restarts and upgrades remain independent. |
-| `[KD-3]` Direct first      | The transport tries the site directly. It calls Byparr only for a challenged GET. A challenged non-GET, a missing endpoint or an unsuccessful solve fails as `blocked`.                             | Unchallenged requests do not use the browser.                                                   |
+| Decision                       | Choice                                                                                                                                                                                                  | Rationale                                                                                                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[KD-1]` Startup config        | Armadarr reads one optional endpoint from its process configuration. Changes take effect on restart. There is no proxy table, RPC, Settings page or per-source selector.                                | The solver belongs to the deployment, not to an indexer or provider account.                                                                                                              |
+| ~~`[KD-2]` Companion process~~ | ~~The NixOS module can run the upstream Byparr image as an opt-in companion. It sets Armadarr's endpoint automatically when enabled. A deployment can instead point Armadarr at an existing instance.~~ | ~~Armadarr does not launch the solver. Browser crashes, restarts and upgrades remain independent.~~                                                                                       |
+| `[KD-2.1]` Companion process   | The NixOS module can run the upstream Byparr image as an opt-in companion on a fixed loopback port and sets Armadarr's endpoint to it. The module offers no endpoint or port option.                    | Armadarr does not launch the solver. Browser crashes, restarts and upgrades remain independent. A configurable URL or port would have to be kept in step with the companion it points at. |
+| `[KD-3]` Direct first          | The transport tries the site directly. It calls Byparr only for a challenged GET. A challenged non-GET, a missing endpoint or an unsuccessful solve fails as `blocked`.                                 | Unchallenged requests do not use the browser.                                                                                                                                             |
 
 ## Outcome
 
 - `[SO-1]` One Armadarr startup config enables Byparr for both domains. Unchallenged requests
   still work without it. The NixOS companion needs no manual environment setup.
-  — demonstrated by `[VC-1.1]`, `[VC-3]`
+  — demonstrated by `[VC-1.1]`, `[VC-3.1]`
 - `[SO-2]` A challenged GET can return Byparr's response. Later requests to the same host can
   reuse its cookies and user agent. — demonstrated by `[VC-2]`
 
@@ -54,10 +55,9 @@ endpoint must be trusted because it receives the full URL of a challenged reques
 
 The NixOS module in `flake.nix` maps `services.armadarr.byparr` to the service environment:
 
-| Option   | Default                                                         | Effect                                                                                                                |
-| -------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `enable` | `false`                                                         | Run the upstream Byparr OCI image, pinned by digest, as a separate service with its port published only on localhost. |
-| `url`    | `http://127.0.0.1:8191` when `enable` is true, otherwise `null` | Set `BYPARR_API_URL` when non-null. Set an existing endpoint here with `enable = false` to skip the companion.        |
+| Option   | Default | Effect                                                                                                                                                              |
+| -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enable` | `false` | Run the upstream Byparr OCI image, pinned by digest, as a separate service published only on `127.0.0.1:8191`, and set `BYPARR_API_URL` to `http://127.0.0.1:8191`. |
 
 The module leaves `BYPARR_MAX_TIMEOUT_SECONDS` unset so that the application owns the 50 s
 default. Starting Armadarr does not depend on Byparr being healthy.
@@ -125,10 +125,13 @@ to the solved host and respects cookie scope and expiry. It does not save them i
   first GET returns P. The second goes directly with C and U. A challenged POST returns
   `ErrBlocked` without invoking the stub. A stub that returns HTTP 408, invalid JSON, or
   `status: "error"` produces `ErrBlocked`. — demonstrates `[SO-2]`
-- `[VC-3]` Evaluating the NixOS module with neither Byparr option set creates no companion and
+- ~~`[VC-3]` Evaluating the NixOS module with neither Byparr option set creates no companion and
   leaves `BYPARR_API_URL` unset. Enabling the companion sets it to `http://127.0.0.1:8191` and
   publishes the solver only on loopback. Setting an existing URL with the companion disabled
-  sets the environment variable without creating the companion. — demonstrates `[SO-1]`
+  sets the environment variable without creating the companion. — demonstrates `[SO-1]`~~
+- `[VC-3.1]` Evaluating the NixOS module without `byparr.enable` creates no companion and leaves
+  `BYPARR_API_URL` unset. Enabling the companion sets it to `http://127.0.0.1:8191` and publishes
+  the solver only on `127.0.0.1:8191`. — demonstrates `[SO-1]`
 
 ## Caveats
 
@@ -136,6 +139,6 @@ to the solved host and respects cookie scope and expiry. It does not save them i
   fingerprint need live qualification. A host that challenges again triggers another solve.
 - `[C-2]` A challenged torrent-file download is unsupported because Byparr returns the body as
   text.
-- `[C-3]` No test evaluates the NixOS module, so `[VC-3]` is checked by hand. On the deployment,
-  check that `BYPARR_API_URL` is set only when Byparr is enabled or a URL is given, and that the
-  companion listens only on `127.0.0.1:8191`.
+- `[C-3]` No test evaluates the NixOS module, so `[VC-3.1]` is checked by hand. On the deployment,
+  check that `BYPARR_API_URL` is set only when Byparr is enabled, and that the companion listens
+  only on `127.0.0.1:8191`.
