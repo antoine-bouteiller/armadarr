@@ -1,6 +1,6 @@
 ---
 title: Indexer Drivers
-status: amended
+status: implementing
 author: Antoine Bouteiller
 date: 2026-12-07
 module:
@@ -81,7 +81,7 @@ All enabled drivers participate in interactive search for the media kinds they s
 
 ### [CT-1] Settings
 
-Kind: type · Anchor: null
+Kind: type · Anchor: `app/backend/internal/core/indexers/torznab/driver.go#Settings`, `app/backend/internal/core/indexers/nyaa/driver.go#Settings`, `app/backend/internal/core/indexers/eztv/driver.go#Settings`, `app/backend/internal/core/indexers/limetorrents/driver.go#Settings`, `app/backend/internal/core/indexers/yggreborn/driver.go#Secrets`
 
 ```go
 // app/backend/internal/core/indexers/eztv and limetorrents
@@ -122,7 +122,7 @@ does not forward the API key to another host on redirect.
 
 ### [CT-2] Site mapping
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/indexers/{torznab,eztv,knaben,limetorrents,nyaa,yggreborn}/driver.go`, `app/backend/internal/integrations/indexerhttp/http.go#Do`
 
 Each `integrations/<site>` package returns the site's own rows. The driver in
 `core/indexers/<kind>` maps them to `Release`.
@@ -161,5 +161,5 @@ whose list container is missing fails the call as `invalid_response`.
 
 - `[C-1]` Request shapes, selectors and keyword filters follow Prowlarr's definitions and Knaben
   client as of 2026-12-07, not a contract with the sites. Recorded fixtures go stale when a site
-  changes its pages, which ships as a driver fix.
+  changes its pages, which ships as a driver fix. The current golden tests use synthetic responses for all six drivers. Recorded-response qualification remains open.
 - ~~`[C-2]` Manual qualification uses Byparr.~~ `[C-2.1]` Manual qualification uses only permitted direct requests. It is not a CI gate. Synthetic fixtures do not establish recorded-response coverage.

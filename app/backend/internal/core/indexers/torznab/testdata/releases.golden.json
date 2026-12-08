@@ -1,0 +1,12 @@
+[
+  {
+    "Title": "Fixture.MULTi.S02E03",
+    "TorrentURL": "https://feed.example/download/f.torrent?apikey=fixture-key",
+    "InfoHash": "abcdef0123456789abcdef0123456789abcdef01",
+    "Magnet": "magnet:?xt=urn:btih:ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+    "SizeBytes": 1234567,
+    "Seeders": 12,
+    "Leechers": 2,
+    "PublishedAt": "2026-03-31T19:06:13Z"
+  }
+]

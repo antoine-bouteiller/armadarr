@@ -1,0 +1,16 @@
+[
+  {
+    "Title": "Fixture Movie Édition MULTi",
+    "DetailsURL": "https://mirror.example/Fixture-Movie-%C3%89dition-MULTi-torrent-42.html",
+    "SizeBytes": 2415919104,
+    "Seeders": 40,
+    "Leechers": 2
+  },
+  {
+    "Title": "Fixture Show S01E02",
+    "DetailsURL": "https://mirror.example/Fixture-Show-S01E02-torrent-43.html",
+    "SizeBytes": 419430400,
+    "Seeders": 0,
+    "Leechers": -1
+  }
+]

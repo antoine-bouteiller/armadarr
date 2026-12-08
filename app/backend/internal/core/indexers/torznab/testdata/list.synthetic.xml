@@ -1,0 +1,5 @@
+<rss xmlns:torznab="http://torznab.com/schemas/2015/feed"><channel>
+<item><title>Fixture.MULTi.S02E03</title><pubDate>Tue, 31 Mar 2026 20:06:13 +0100</pubDate><enclosure url="/download/f.torrent?apikey=fixture-key"/><torznab:attr name="size" value="1234567"/><torznab:attr name="seeders" value="12"/><torznab:attr name="leechers" value="2"/><torznab:attr name="infohash" value="ABCDEF0123456789ABCDEF0123456789ABCDEF01"/><torznab:attr name="magneturl" value="magnet:?xt=urn:btih:ABCDEF0123456789ABCDEF0123456789ABCDEF01"/></item>
+<item><title>Missing source</title><link>https://feed.example/details/9</link></item>
+<item><enclosure url="/download/blank.torrent"/></item>
+</channel></rss>

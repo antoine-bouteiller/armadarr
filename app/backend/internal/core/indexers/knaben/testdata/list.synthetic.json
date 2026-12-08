@@ -1,0 +1,23 @@
+{
+  "hits": [
+    {
+      "title": "Fixture.Series.S02E03.MULTi.1080p",
+      "hash": "0123456789ABCDEF0123456789ABCDEF01234567",
+      "link": "https://downloads.example/fixture.torrent",
+      "magnetUrl": "magnet:?xt=urn:btih:0123456789ABCDEF0123456789ABCDEF01234567",
+      "bytes": 1610612736,
+      "seeders": 20,
+      "peers": 5,
+      "date": "2026-11-30T22:03:00+02:00"
+    },
+    {
+      "title": "Fixture.Movie.2025",
+      "link": "https://downloads.example/film.torrent",
+      "bytes": 1073741824,
+      "seeders": 0,
+      "date": "2026-11-29T22:03:00"
+    },
+    { "title": "No source", "link": "file:///etc/hosts" },
+    { "title": "", "link": "https://downloads.example/untitled.torrent" }
+  ]
+}

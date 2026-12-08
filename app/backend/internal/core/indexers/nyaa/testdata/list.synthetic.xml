@@ -1,0 +1,5 @@
+<rss xmlns:nyaa="https://nyaa.example/xmlns/nyaa" version="2.0"><channel>
+<item><title>[Test] Sample &amp; Friends MULTi - 03</title><link>https://nyaa.example/download/3.torrent</link><pubDate>Tue, 31 Mar 2026 20:06:13 +0100</pubDate><nyaa:infoHash>0123456789ABCDEF0123456789ABCDEF01234567</nyaa:infoHash><nyaa:seeders>0</nyaa:seeders><nyaa:size>1.25 GiB</nyaa:size></item>
+<item><title></title><link>/download/4.torrent</link></item>
+<item><title>No torrent</title></item>
+</channel></rss>

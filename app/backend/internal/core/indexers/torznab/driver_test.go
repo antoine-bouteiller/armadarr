@@ -1,0 +1,191 @@
+package torznab_test
+
+import (
+	_ "embed"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"net/url"
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/torznab"
+)
+
+const (
+	feed    = "https://feed.example/api"
+	capsXML = `<caps><searching>
+<movie-search available="yes" supportedParams="q,imdbid,tmdbid"/>
+<tv-search available="yes" supportedParams="q,tvdbid,season,ep"/>
+</searching><categories>
+<category id="2000" name="Movies"><subcat id="2040" name="HD"/></category>
+<category id="5000" name="TV"><subcat id="5070" name="Anime"/></category>
+<category id="7010" name="Books"><subcat id="7020" name="Foreign"/></category>
+</categories></caps>`
+)
+
+type transport func(*http.Request) *http.Response
+
+func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r), nil }
+
+func response(status int, headers http.Header, body string) *http.Response {
+	return &http.Response{StatusCode: status, Header: headers, Body: io.NopCloser(strings.NewReader(body))}
+}
+
+//go:embed testdata/list.synthetic.xml
+var syntheticList string
+
+//go:embed testdata/releases.golden.json
+var goldenReleases []byte
+
+func TestListUsesCapabilitiesAndSavedCategories(t *testing.T) {
+	body := syntheticList
+	var want []indexers.Release
+	if err := json.Unmarshal(goldenReleases, &want); err != nil {
+		t.Fatal(err)
+	}
+	calls := 0
+	targets := []string{
+		feed + "?apikey=fixture-key&source=stub&t=caps",
+		feed + "?apikey=fixture-key&cat=2040%2C2045&extended=1&imdbid=0012345&source=stub&t=movie&tmdbid=24",
+		feed + "?apikey=fixture-key&cat=5070&ep=3&extended=1&season=2&source=stub&t=tvsearch&tvdbid=42",
+		feed + "?apikey=fixture-key&cat=5070&extended=1&q=First+Title&source=stub&t=search",
+		feed + "?apikey=fixture-key&extended=1&source=stub&t=search",
+	}
+	client := &http.Client{Transport: transport(func(r *http.Request) *http.Response {
+		if calls >= len(targets) {
+			t.Fatalf("unexpected request %s", r.URL)
+		}
+		if r.Method != http.MethodGet || r.URL.String() != targets[calls] {
+			t.Errorf("request = %s %s, want GET %s", r.Method, r.URL, targets[calls])
+		}
+		calls++
+		if calls == 1 {
+			return response(200, nil, capsXML)
+		}
+		return response(200, nil, body)
+	})}
+	session, err := (torznab.Driver{}).Open([]byte(`{"url":"`+feed+`?source=stub&t=wrong&cat=99&q=unwanted","movie_categories":[2040,2045],"series_categories":[5070]}`), []byte(`{"api_key":"fixture-key"}`), client)
+	if err != nil || calls != 0 {
+		t.Fatalf("Open error=%v, requests=%d", err, calls)
+	}
+	for _, query := range []indexers.Query{
+		{MediaKind: indexers.Movie, Titles: []string{"First Title"}, IMDbID: "tt0012345", TMDBID: 24},
+		{MediaKind: indexers.Series, Titles: []string{"First Title"}, TVDBID: 42, TMDBID: 24, Season: 2, Episode: 3},
+		{MediaKind: indexers.Series, Titles: []string{"First Title", "Other Title"}, TMDBID: 24, Season: 2, Episode: 3},
+		{},
+	} {
+		var got []indexers.Release
+		if query.MediaKind == "" {
+			got, err = session.Recent(t.Context())
+		} else {
+			got, err = session.Search(t.Context(), query)
+		}
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("list for %+v = %+v, err=%v, want %+v", query, got, err, want)
+		}
+	}
+	if calls != len(targets) {
+		t.Fatalf("requests=%d, want %d", calls, len(targets))
+	}
+}
+
+func TestCategoriesUsesOnlyNamedMovieAndTVBranches(t *testing.T) {
+	client := &http.Client{Transport: transport(func(r *http.Request) *http.Response {
+		if r.URL.String() != feed+"?apikey=fixture-key&t=caps" {
+			t.Errorf("unexpected URL %s", r.URL)
+		}
+		return response(200, nil, capsXML)
+	})}
+	movie, series, err := torznab.Categories(t.Context(), client, feed, "fixture-key")
+	wantMovies := []torznab.Category{{ID: 2000, Label: "Movies"}, {ID: 2040, Label: "Movies › HD"}}
+	wantSeries := []torznab.Category{{ID: 5000, Label: "TV"}, {ID: 5070, Label: "TV › Anime"}}
+	if err != nil || !reflect.DeepEqual(movie, wantMovies) || !reflect.DeepEqual(series, wantSeries) {
+		t.Fatalf("categories=%+v / %+v, err=%v; want %+v / %+v", movie, series, err, wantMovies, wantSeries)
+	}
+}
+
+func TestListFailures(t *testing.T) {
+	for _, tc := range []struct {
+		name, body string
+		status     int
+		headers    http.Header
+		failure    indexers.Failure
+	}{
+		{"missing channel", `<rss></rss>`, 200, nil, indexers.InvalidResponse},
+		{"challenge", `<html><title>Just a moment...</title></html>`, 403, http.Header{"Cf-Mitigated": {"challenge"}}, indexers.Blocked},
+		{"API authentication error", `<error code="100" description="Incorrect credentials"/>`, 200, nil, indexers.Unauthorized},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			client := &http.Client{Transport: transport(func(*http.Request) *http.Response { calls++; return response(tc.status, tc.headers, tc.body) })}
+			session, err := (torznab.Driver{}).Open([]byte(`{"url":"`+feed+`"}`), nil, client)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = session.Recent(t.Context())
+			var got *indexers.Error
+			if !errors.As(err, &got) || got.Failure != tc.failure || calls != 1 {
+				t.Fatalf("err=%v calls=%d, want %s after one request", err, calls, tc.failure)
+			}
+		})
+	}
+}
+
+func TestCategoriesStopsCredentialedCrossOriginRedirect(t *testing.T) {
+	for _, location := range []string{"https://third-party.example/caps?apikey=fixture-key", "https://cdn.feed.example/caps", "https://feed.example:8443/caps", "http://feed.example/caps?apikey=fixture-key"} {
+		t.Run(location, func(t *testing.T) {
+			calls := 0
+			client := &http.Client{Transport: transport(func(r *http.Request) *http.Response {
+				calls++
+				if r.URL.Host != "feed.example" || r.URL.Scheme != "https" || calls > 1 {
+					t.Fatalf("unsafe request: %s, Referer %q", r.URL, r.Referer())
+				}
+				return response(302, http.Header{"Location": {location}}, "")
+			})}
+			_, _, err := torznab.Categories(t.Context(), client, feed, "fixture-key")
+			if err == nil || calls != 1 {
+				t.Fatalf("categories err=%v requests=%d, want failure after initial request", err, calls)
+			}
+		})
+	}
+}
+
+func TestSearchWithUnavailableMovieModeOmitsCategories(t *testing.T) {
+	client := &http.Client{Transport: transport(func(r *http.Request) *http.Response {
+		params := r.URL.Query()
+		if params.Get("t") == "caps" {
+			return response(200, nil, `<caps><searching><movie-search available="no" supportedParams="imdbid"/></searching></caps>`)
+		}
+		if !reflect.DeepEqual(params, url.Values{"t": {"search"}, "q": {"Only Title"}, "extended": {"1"}}) {
+			t.Errorf("query=%v", params)
+		}
+		return response(200, nil, `<rss><channel/></rss>`)
+	})}
+	session, err := (torznab.Driver{}).Open([]byte(`{"url":"`+feed+`"}`), nil, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := session.Search(t.Context(), indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Only Title"}, IMDbID: "tt0012345", Year: 2026})
+	if err != nil || len(got) != 0 {
+		t.Fatalf("list=%+v err=%v, want an empty successful list", got, err)
+	}
+}
+
+func TestOpenRejectsInvalidFeedURLWithoutRequest(t *testing.T) {
+	for _, raw := range []string{"", "/api", "ftp://feed.example/api", "https://user@feed.example/api", "https://feed.example/api#fragment", "https://feed.example/api?APIKey=hidden"} {
+		t.Run(raw, func(t *testing.T) {
+			settings, err := json.Marshal(map[string]string{"url": raw})
+			if err != nil {
+				t.Fatal(err)
+			}
+			client := &http.Client{Transport: transport(func(*http.Request) *http.Response { t.Fatal("Open made a request"); return nil })}
+			if _, err := (torznab.Driver{}).Open(settings, nil, client); err == nil {
+				t.Fatal("Open accepted an invalid feed URL")
+			}
+		})
+	}
+}
