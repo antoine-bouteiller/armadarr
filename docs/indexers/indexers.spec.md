@@ -346,10 +346,11 @@ accepts only Torznab IDs and removes their call history.
 
 The Torznab dialog loads category labels from the draft feed URL and saves selected IDs.
 It loads on reopen for an existing feed and offers **Load categories** for a new or changed
-URL. Movie and series categories each use a compact dropdown that allows multiple selections.
-No selection means all categories. Changing the URL clears selections for the old
-feed. A lookup error does not clear saved filters for the same URL. Saved IDs missing from a
-successful lookup appear as unavailable until deselected.
+URL. The movie and series dropdowns stay visible and disabled until categories load for the
+current URL. Each allows multiple selections and shows a checkmark next to each selected option.
+No selection means all categories.
+Changing the URL clears selections for the old feed. A lookup error does not clear saved filters
+for the same URL. Saved IDs missing from a successful lookup appear as unavailable until deselected.
 
 `GetTorznabCategories` is private and uses the same URL validation, deadline and response-size
 limit as the driver. It does not change settings or statistics. It can use a saved API key

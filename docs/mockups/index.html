@@ -343,15 +343,21 @@ dialog::backdrop { background: var(--scrim); }
 .config-dialog .dlg-body { overflow-y: auto; }
 .config-dialog .dlg-foot { padding-top: var(--s-2); flex-wrap: wrap; }
 .config-fields { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: var(--s-3); }
-.category-picker > button { display: flex; align-items: center; justify-content: space-between; text-align: left; }
+.category-picker { min-width: 0; }
+.category-picker > button { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); text-align: start; }
 .category-picker > button .icon { transform: rotate(90deg); }
 .category-options {
   inset: auto; margin: var(--s-1) 0; position-area: block-end span-inline-end; position-try-fallbacks: flip-block;
-  width: anchor-size(width); max-height: 40dvh; overflow: auto; padding: var(--s-3);
+  width: anchor-size(width); max-height: 40dvh; overflow: auto; padding: var(--s-1);
   border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--surface-1); color: var(--text); box-shadow: var(--shadow-modal);
 }
-.category-options:popover-open { display: grid; gap: var(--s-2); }
-.category-options label { display: flex; align-items: center; gap: var(--s-2); cursor: pointer; }
+.category-options:popover-open { display: grid; }
+.category-options button {
+  display: grid; grid-template-columns: 15px minmax(0, 1fr); align-items: center; gap: var(--s-2);
+  min-height: 28px; padding: var(--s-1) var(--s-2); border-radius: var(--r-sm); overflow-wrap: anywhere; text-align: start;
+}
+.category-options button:hover { background: var(--surface-2); }
+.category-options button[aria-pressed='false'] .icon { visibility: hidden; }
 @media (max-width: 640px) {
   .config-dialog { width: 100%; }
   .indexer-stats { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(58px, 1.25fr); padding-inline: var(--s-3); }
@@ -1081,13 +1087,13 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
           <button class="btn sm" id="btn-load-torznab-categories" type="button">Load categories</button>
           <p class="hint" id="torznab-categories-status" role="status"></p>
         </div>
-        <div class="two" id="torznab-category-pickers" hidden>
+        <div class="two" id="torznab-category-pickers">
           <div class="field category-picker" data-category-picker="movieCategories"><span id="torznab-movies-label">Movie categories</span>
-            <button class="select" type="button" popovertarget="torznab-movies-options" style="anchor-name: --torznab-movies" aria-labelledby="torznab-movies-label torznab-movies-value"><span id="torznab-movies-value">All categories</span><svg class="icon sm" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <button class="select" type="button" popovertarget="torznab-movies-options" style="anchor-name: --torznab-movies" aria-labelledby="torznab-movies-label torznab-movies-value" disabled><span class="ellipsis" id="torznab-movies-value">All categories</span><svg class="icon sm" aria-hidden="true"><use href="#i-chevron"/></svg></button>
             <div class="category-options" id="torznab-movies-options" popover role="group" aria-labelledby="torznab-movies-label" style="position-anchor: --torznab-movies"></div>
           </div>
           <div class="field category-picker" data-category-picker="seriesCategories"><span id="torznab-series-label">Series categories</span>
-            <button class="select" type="button" popovertarget="torznab-series-options" style="anchor-name: --torznab-series" aria-labelledby="torznab-series-label torznab-series-value"><span id="torznab-series-value">All categories</span><svg class="icon sm" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <button class="select" type="button" popovertarget="torznab-series-options" style="anchor-name: --torznab-series" aria-labelledby="torznab-series-label torznab-series-value" disabled><span class="ellipsis" id="torznab-series-value">All categories</span><svg class="icon sm" aria-hidden="true"><use href="#i-chevron"/></svg></button>
             <div class="category-options" id="torznab-series-options" popover role="group" aria-labelledby="torznab-series-label" style="position-anchor: --torznab-series"></div>
           </div>
         </div>
@@ -3156,25 +3162,27 @@ const torznabCategories = {
 }
 const categoryPickers = $('#torznab-category-pickers')
 const categoryPicker = (key) => $(`[data-category-picker="${key}"]`, categoryPickers)
-const selectedCategories = (key) => $$('input:checked', categoryPicker(key)).map((input) => Number(input.value))
+const selectedCategoryOptions = (picker) => $$('.category-options button[aria-pressed="true"]', picker)
+const selectedCategories = (key) => selectedCategoryOptions(categoryPicker(key)).map((option) => Number(option.value))
 
 function updateCategorySummary(picker) {
-  const selected = $$('input:checked', picker)
-  $('button span', picker).textContent = !selected.length ? 'All categories'
-    : selected.length === 1 ? selected[0].parentElement.textContent.trim() : `${selected.length} selected`
+  const selected = selectedCategoryOptions(picker)
+  $('[popovertarget] span', picker).textContent = !selected.length ? 'All categories'
+    : selected.length === 1 ? selected[0].textContent.trim() : `${selected.length} selected`
 }
 function renderTorznabCategories(i, loaded) {
   for (const [key, categories] of Object.entries(torznabCategories)) {
     const picker = categoryPicker(key)
     const options = $('.category-options', picker)
     options.hidePopover()
+    $('[popovertarget]', picker).disabled = !loaded
     const selected = i[key] ?? []
     options.innerHTML = loaded ? categories.map(([id, label]) =>
-      `<label><input type="checkbox" value="${id}" ${selected.includes(id) ? 'checked' : ''} />${label}</label>`).join('') : ''
+      `<button type="button" value="${id}" aria-pressed="${selected.includes(id)}"><svg class="icon sm" aria-hidden="true"><use href="#i-check"/></svg><span>${label}</span></button>`).join('') : ''
     updateCategorySummary(picker)
   }
-  categoryPickers.hidden = !loaded
-  $('#torznab-categories-status').textContent = loaded ? 'Categories loaded.' : 'Load categories from the feed URL.'
+  $('#torznab-categories-status').textContent = loaded ? 'Categories loaded.'
+    : indexerFields.feedURL.value.trim() ? 'Load categories from the feed URL.' : 'Enter a feed URL to load categories.'
 }
 function validateIndexerURL(field, torznab) {
   const url = field.value.trim()
@@ -3199,7 +3207,7 @@ function openIndexer(i = { kind: 'torznab', name: '', priority: 15, enabled: fal
   const torznab = i.kind === 'torznab'
   indexerFields.name.value = i.name
   indexerFields.feedURL.value = i.feedURL ?? ''
-  renderTorznabCategories(i, torznab && !!i.id)
+  renderTorznabCategories(i, torznab && !!i.feedURL)
   indexerFields.url.value = i.url ?? ''
   indexerFields.url.placeholder = i.defaultURL ?? ''
   indexerFields.category.value = i.category ?? '0_0'
@@ -3270,7 +3278,12 @@ indexerDialog.addEventListener('close', () => {
 })
 indexerForm.addEventListener('input', (e) => e.target.setCustomValidity?.(''))
 indexerFields.feedURL.addEventListener('input', () => renderTorznabCategories({}, false))
-categoryPickers.addEventListener('change', (e) => updateCategorySummary(e.target.closest('.category-picker')))
+categoryPickers.addEventListener('click', (e) => {
+  const option = e.target.closest('.category-options button')
+  if (!option) return
+  option.setAttribute('aria-pressed', String(option.getAttribute('aria-pressed') !== 'true'))
+  updateCategorySummary(option.closest('.category-picker'))
+})
 $('#btn-load-torznab-categories').addEventListener('click', () => {
   validateIndexerURL(indexerFields.feedURL, true)
   if (!indexerFields.feedURL.reportValidity()) return
