@@ -263,7 +263,7 @@ A skipped call is neither a failure nor a success. Tests of disabled indexers do
 
 ### [CT-6] API
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `proto/armadarr/v1/indexers.proto#IndexerService`, `app/backend/internal/services/indexers/service.go#Register`
 
 ```proto
 // proto/armadarr/v1/indexers.proto

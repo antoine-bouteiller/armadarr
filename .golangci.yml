@@ -62,6 +62,15 @@ linters:
           deny:
             - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/services
               desc: services must not import sibling services
+        indexers-service:
+          list-mode: lax
+          files: ['**/internal/services/indexers/**']
+          allow:
+            - github.com/antoine-bouteiller/armadarr/app/backend/internal/services/internal
+            - github.com/antoine-bouteiller/armadarr/app/backend/internal/services/indexers
+          deny:
+            - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/services
+              desc: services must not import sibling services
         profiles-service:
           list-mode: lax
           files: ['**/internal/services/profiles/**']

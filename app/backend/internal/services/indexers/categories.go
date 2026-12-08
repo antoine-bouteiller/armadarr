@@ -1,0 +1,72 @@
+package indexers
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"strings"
+	"time"
+
+	"connectrpc.com/connect/v2"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/torznab"
+	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/indexerhttp"
+)
+
+// GetTorznabCategories loads the feed's named movie and TV categories without recording a call.
+func (s *Service) GetTorznabCategories(ctx context.Context, req *pb.GetTorznabCategoriesRequest) (*pb.GetTorznabCategoriesResponse, error) {
+	rawURL := req.GetUrl()
+	if _, err := indexerhttp.URL(rawURL); err != nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "invalid Torznab feed URL")
+	}
+	apiKey := req.GetApiKey()
+	if saved, ok := req.GetCredential().(*pb.GetTorznabCategoriesRequest_SavedIndexerId); ok {
+		var err error
+		apiKey, err = s.store.TorznabAPIKey(ctx, saved.SavedIndexerId, rawURL)
+		if err != nil {
+			return nil, rpcError(err, "could not read the saved Torznab feed", "could not open saved Torznab credentials")
+		}
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Minute)
+	defer cancel()
+	movies, series, err := torznab.Categories(ctx, s.client, rawURL, apiKey)
+	if err != nil {
+		return nil, categoryError(ctx, err)
+	}
+	result := &pb.GetTorznabCategoriesResponse{}
+	for _, group := range []struct {
+		categories []torznab.Category
+		output     *[]*pb.TorznabCategory
+	}{{movies, &result.Movies}, {series, &result.Series}} {
+		for _, category := range group.categories {
+			// Labels are supplied by the site, which could echo the request or its API key.
+			if strings.Contains(category.Label, rawURL) ||
+				(apiKey != "" && (strings.Contains(category.Label, apiKey) || strings.Contains(category.Label, url.QueryEscape(apiKey)))) {
+				return nil, connect.NewError(connect.CodeUnavailable, "Torznab feed returned invalid categories")
+			}
+			*group.output = append(*group.output, &pb.TorznabCategory{Id: category.ID, Label: category.Label})
+		}
+	}
+	return result, nil
+}
+
+func categoryError(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return rpcError(ctx.Err(), "could not load Torznab categories", "Torznab categories are unavailable")
+	}
+	var failure *indexerhttp.Error
+	if errors.As(err, &failure) {
+		switch failure.Failure {
+		case indexerhttp.Unauthorized:
+			return connect.NewError(connect.CodeFailedPrecondition, "Torznab feed rejected the credentials")
+		case indexerhttp.RateLimited:
+			return connect.NewError(connect.CodeResourceExhausted, "Torznab feed is rate limiting requests")
+		case indexerhttp.Blocked:
+			return connect.NewError(connect.CodeUnavailable, "Torznab feed blocked the request")
+		case indexerhttp.InvalidResponse:
+			return connect.NewError(connect.CodeUnavailable, "Torznab feed returned invalid categories")
+		}
+	}
+	return connect.NewError(connect.CodeUnavailable, "could not load Torznab categories")
+}

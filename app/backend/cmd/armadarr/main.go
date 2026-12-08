@@ -20,6 +20,13 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/config"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients/qbittorrent"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/eztv"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/knaben"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/limetorrents"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/nyaa"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/torznab"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/yggreborn"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/profiles"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
@@ -31,6 +38,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/secrets"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/server"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/downloads"
+	indexerservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/indexers"
 	issueservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/issues"
 	libraryservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/library"
 	profileservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/profiles"
@@ -101,6 +109,9 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	queue := downloadclients.NewQueue(store, drivers, taskStore.Reporter("downloads.poller"))
 	downloadsService := downloads.New(store, queue, drivers)
 	manager := tasks.NewManager(taskStore)
+	indexerStore := indexers.NewStore(pool, cipher)
+	indexerDrivers := []indexers.Driver{eztv.Driver{}, knaben.Driver{}, limetorrents.Driver{}, nyaa.Driver{}, yggreborn.Driver{}, torznab.Driver{}}
+	indexerDomain := indexers.New(indexerStore, indexerDrivers, http.DefaultClient, taskStore.Reporter("indexers.calls"), manager)
 	profileStore := profiles.NewStore(pool)
 	profileSync, err := profiles.RegisterSync(ctx, manager, profileStore, downloadGuide)
 	if err != nil {
@@ -116,6 +127,7 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	catalog.RegisterJobs(manager)
 	services := []server.Service{
 		server.HealthService(), server.SessionService(), downloadsService.Register,
+		indexerservice.New(indexerDomain, indexerStore, http.DefaultClient).Register,
 		taskservice.New(manager).Register, issueservice.New(taskStore).Register,
 		profileservice.New(profileStore, profileSync).Register, libraryservice.New(catalog).Register,
 	}

@@ -1,0 +1,173 @@
+syntax = "proto3";
+
+package armadarr.v1;
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// Manages the built-in indexers and saved Torznab feeds on the private API.
+service IndexerService {
+  rpc ListIndexers(ListIndexersRequest) returns (ListIndexersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateTorznabIndexer(CreateTorznabIndexerRequest) returns (CreateTorznabIndexerResponse);
+  rpc GetTorznabCategories(GetTorznabCategoriesRequest) returns (GetTorznabCategoriesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateIndexer(UpdateIndexerRequest) returns (UpdateIndexerResponse);
+  rpc DeleteTorznabIndexer(DeleteTorznabIndexerRequest) returns (DeleteTorznabIndexerResponse);
+  rpc TestIndexer(TestIndexerRequest) returns (TestIndexerResponse);
+  rpc GetIndexerStats(GetIndexerStatsRequest) returns (GetIndexerStatsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+enum IndexerKind {
+  INDEXER_KIND_UNSPECIFIED = 0;
+  INDEXER_KIND_EZTV = 1;
+  INDEXER_KIND_KNABEN = 2;
+  INDEXER_KIND_LIME_TORRENTS = 3;
+  INDEXER_KIND_NYAA = 4;
+  INDEXER_KIND_YGG_REBORN = 5;
+  INDEXER_KIND_TORZNAB = 6;
+}
+
+message EztvSettings {
+  string url = 1;
+}
+
+message LimeTorrentsSettings {
+  string url = 1;
+}
+
+message NyaaSettings {
+  string url = 1;
+  string category = 2;
+  int32 filter = 3;
+}
+
+message TorznabSettings {
+  string url = 1;
+  repeated int32 movie_categories = 2;
+  repeated int32 series_categories = 3;
+}
+
+message IndexerSettings {
+  oneof kind {
+    EztvSettings eztv = 1;
+    LimeTorrentsSettings lime_torrents = 2;
+    NyaaSettings nyaa = 3;
+    TorznabSettings torznab = 4;
+  }
+}
+
+message Indexer {
+  int32 id = 1;
+  IndexerKind kind = 2;
+  string name = 3;
+  bool enabled = 4;
+  int32 priority = 5;
+  bool last_resort = 6;
+  bool rss = 7;
+  bool has_passkey = 8;
+  google.protobuf.Timestamp backoff_until = 9;
+  IndexerSettings settings = 10;
+  bool has_api_key = 11;
+}
+
+message ListIndexersRequest {}
+
+message ListIndexersResponse {
+  repeated Indexer indexers = 1;
+}
+
+message CreateTorznabIndexerRequest {
+  string name = 1;
+  TorznabSettings settings = 2;
+  optional string api_key = 3;
+  optional bool last_resort = 4;
+  optional bool rss = 5;
+}
+
+message CreateTorznabIndexerResponse {
+  Indexer indexer = 1;
+}
+
+message GetTorznabCategoriesRequest {
+  string url = 1;
+  oneof credential {
+    string api_key = 2;
+    int32 saved_indexer_id = 3;
+  }
+}
+
+message TorznabCategory {
+  int32 id = 1;
+  string label = 2;
+}
+
+message GetTorznabCategoriesResponse {
+  repeated TorznabCategory movies = 1;
+  repeated TorznabCategory series = 2;
+}
+
+message UpdateIndexerRequest {
+  int32 id = 1;
+  optional bool enabled = 2;
+  IndexerSettings settings = 3;
+  oneof credential_change {
+    string passkey = 4;
+    google.protobuf.Empty clear_passkey = 5;
+    string api_key = 6;
+    google.protobuf.Empty clear_api_key = 7;
+  }
+  optional bool last_resort = 8;
+  optional bool rss = 9;
+  optional string name = 10; // Torznab only
+}
+
+message UpdateIndexerResponse {
+  Indexer indexer = 1;
+}
+
+message DeleteTorznabIndexerRequest {
+  int32 id = 1;
+}
+
+message DeleteTorznabIndexerResponse {}
+
+enum IndexerFailure {
+  INDEXER_FAILURE_UNSPECIFIED = 0; // the test succeeded
+  INDEXER_FAILURE_UNREACHABLE = 1;
+  INDEXER_FAILURE_UNAUTHORIZED = 2;
+  INDEXER_FAILURE_RATE_LIMITED = 3;
+  INDEXER_FAILURE_BLOCKED = 4;
+  INDEXER_FAILURE_INVALID_RESPONSE = 5;
+}
+
+message TestIndexerRequest {
+  int32 id = 1;
+}
+
+message TestIndexerResponse {
+  IndexerFailure failure = 1;
+  google.protobuf.Duration elapsed = 2;
+}
+
+message GetIndexerStatsRequest {
+  int32 days = 1; // 1, 7, 30 or 90
+}
+
+message IndexerStats {
+  int32 indexer_id = 1;
+  int64 queries = 2;
+  int64 rss_queries = 3;
+  int64 grabs = 4;
+  int64 failures = 5;
+  google.protobuf.Duration mean_response = 6;
+}
+
+message GetIndexerStatsResponse {
+  repeated IndexerStats stats = 1;
+}
