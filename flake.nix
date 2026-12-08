@@ -290,6 +290,18 @@
               description = "File holding the TVDB subscriber PIN, if required.";
             };
           };
+          byparr = {
+            enable = lib.mkEnableOption "a Byparr companion that solves Cloudflare challenges on source requests";
+            url = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default =
+                if cfg.byparr.enable
+                then "http://127.0.0.1:8191"
+                else null;
+              defaultText = lib.literalExpression ''if byparr.enable then "http://127.0.0.1:8191" else null'';
+              description = "Byparr base URL Armadarr calls. Set an existing instance here and leave enable off to skip the companion. Null disables Byparr.";
+            };
+          };
           user = lib.mkOption {
             type = lib.types.str;
             default = "armadarr";
@@ -313,6 +325,14 @@
 
           users.groups = lib.mkIf (cfg.group == "armadarr") {
             armadarr = {};
+          };
+
+          # Armadarr does not wait for the companion: an unavailable solver only blocks challenged requests.
+          virtualisation.oci-containers.containers = lib.mkIf cfg.byparr.enable {
+            byparr = {
+              image = "ghcr.io/thephaseless/byparr:3.1.1@sha256:c66fa161187b8fa527bfad7eefa2647ea1c553f77df68cbffd6fe83366d1787b";
+              ports = ["127.0.0.1:8191:8191"];
+            };
           };
 
           systemd.sockets.armadarr = {
@@ -370,6 +390,9 @@
               }
               // lib.optionalAttrs (cfg.secrets.tvdbPinFile != null) {
                 TVDB_PIN_FILE = cfg.secrets.tvdbPinFile;
+              }
+              // lib.optionalAttrs (cfg.byparr.url != null) {
+                BYPARR_API_URL = cfg.byparr.url;
               }
               // lib.optionalAttrs (cfg.public.address != null) {
                 ARMADARR_PUBLIC_LISTEN = cfg.public.address;
