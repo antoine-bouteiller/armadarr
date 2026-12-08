@@ -10,6 +10,7 @@ type Subject = Pick<Issue, 'reason' | 'scope' | 'source'>
 // Keyed by source, or by `source/reason` to give one reason its own link. The spec that owns a source adds its entries.
 const fixLinks = new Map<string, (issue: Subject) => FixLink>([
   ['downloads.poller', ({ scope }) => ({ href: `/settings/download-clients?edit=${encodeURIComponent(scope)}`, label: 'Edit client' })],
+  ['indexers.calls', ({ scope }) => ({ href: `/indexers?focus=${encodeURIComponent(scope)}`, label: 'Open indexer' })],
   ['profiles.sync', () => ({ href: '/settings/profiles', label: 'Open profiles' })],
 ])
 

@@ -17,6 +17,15 @@ test('a scope is encoded so it cannot add to or end the query', () => {
   )
 })
 
+test('an indexer issue focuses its indexer regardless of the failure reason', () => {
+  for (const reason of ['indexer_failing', 'indexer_misconfigured']) {
+    expect(fixLink({ reason, scope: '12', source: 'indexers.calls' })).toEqual({
+      href: '/indexers?focus=12',
+      label: 'Open indexer',
+    })
+  }
+})
+
 test('a guide sync issue opens the profiles screen whatever its scope', () => {
   expect(fixLink({ reason: 'guide_unavailable', scope: 'run', source: 'profiles.sync' })).toEqual({
     href: '/settings/profiles',
