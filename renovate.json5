@@ -3,6 +3,15 @@
   extends: ['github>antoine-bouteiller/renovate'],
   automergeStrategy: 'squash',
   postUpdateOptions: ['gomodTidy'],
+  customManagers: [
+    {
+      customType: 'regex',
+      description: 'OCI images the NixOS module runs',
+      managerFilePatterns: ['/(^|/)flake\\.nix$/'],
+      matchStrings: ['image = "(?<depName>[^:"]+):(?<currentValue>[^@"]+)@(?<currentDigest>sha256:[a-f0-9]+)"'],
+      datasourceTemplate: 'docker',
+    },
+  ],
   packageRules: [
     {
       // The Nix build uses nixpkgs' pnpm, and other pnpm versions write a lockfile it rejects.
