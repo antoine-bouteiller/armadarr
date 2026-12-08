@@ -147,6 +147,7 @@ Kind: boundary · Anchor: null
 | `subtitles`                            | `subtitles`                                | `subtitle_providers`, `subtitle_provider_calls`, `subtitle_scans`, `subtitle_blocklist`, the provider columns of `subtitle_files`               | types, library, tasks       |
 | `users`                                | `users`                                    | `users`                                                                                                                                         | —                           |
 | `requests`                             | `requests`                                 | `media_requests`, `media_request_seasons`                                                                                                       | types, users                |
+| `plex`                                 | `plex`                                     | `plex_items` (`[CT-15]`)                                                                                                                        | types, library, tasks       |
 
 `download_client_kind` converts the shipped `download_clients.kind` to an enum (`[KD-4]`).
 
@@ -711,6 +712,25 @@ A job's owner migration adds the same name to `task_name` and `issue_source`. Th
 migration creates both enums and `issue_reason` with `issues` and `task_runs`
 (`docs/tasks.spec.md` `[CT-2]`). Only the task manager writes a `task_runs` row. A job's owner
 reads its status through the manager.
+
+### [CT-15] Plex
+
+Kind: schema · Anchor: null
+
+```sql
+CREATE TABLE plex_items (
+  movie_id          integer     UNIQUE REFERENCES movies ON DELETE CASCADE,
+  series_id         integer     UNIQUE REFERENCES series ON DELETE CASCADE,
+  rating_key        text,                  -- NULL: no Plex item matched at checked_at
+  metadata_language language,              -- the language applied to the item
+  checked_at        timestamptz NOT NULL,
+  CHECK ((movie_id IS NULL) <> (series_id IS NULL)),
+  CHECK ((rating_key IS NULL) = (metadata_language IS NULL))
+);
+```
+
+A row records what the Plex language sync last applied to a title's Plex item
+(`docs/plex.spec.md` `[KD-2]`).
 
 ## Acceptance
 
