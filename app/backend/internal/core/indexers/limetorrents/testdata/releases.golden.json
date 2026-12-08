@@ -4,13 +4,15 @@
     "DetailsURL": "https://mirror.example/Fixture-Movie-%C3%89dition-MULTi-torrent-42.html",
     "SizeBytes": 2415919104,
     "Seeders": 40,
-    "Leechers": 2
+    "Leechers": 2,
+    "PublishedAt": "1999-12-30T00:00:00Z"
   },
   {
     "Title": "Fixture Show S01E02",
     "DetailsURL": "https://mirror.example/Fixture-Show-S01E02-torrent-43.html",
     "SizeBytes": 419430400,
     "Seeders": 0,
-    "Leechers": -1
+    "Leechers": -1,
+    "PublishedAt": "1999-12-01T00:00:00Z"
   }
 ]
