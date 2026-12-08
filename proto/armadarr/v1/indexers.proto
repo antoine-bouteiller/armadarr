@@ -68,7 +68,8 @@ message Indexer {
   IndexerKind kind = 2;
   string name = 3;
   bool enabled = 4;
-  int32 priority = 5;
+  reserved 5;
+  reserved "priority";
   bool last_resort = 6;
   bool rss = 7;
   bool has_passkey = 8;

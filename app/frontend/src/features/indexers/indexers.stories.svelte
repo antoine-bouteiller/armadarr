@@ -33,7 +33,6 @@
     id: 6,
     kind: IndexerKind.TORZNAB,
     name: 'Library feed',
-    priority: 15,
     rss: true,
     settings: {
       kind: { case: 'torznab', value: { movieCategories: [2040, 2099], seriesCategories: [5000], url: 'https://old.example.invalid/feed' } },
@@ -51,7 +50,7 @@
     return within(await canvas.findByRole('dialog', { name: `${name} advanced settings` }))
   }
 
-  const knaben = create(IndexerSchema, { id: 2, kind: IndexerKind.KNABEN, name: 'Knaben', priority: 10, rss: true })
+  const knaben = create(IndexerSchema, { id: 2, kind: IndexerKind.KNABEN, name: 'Knaben', rss: true })
   // Synthetic call rows. The browser only receives aggregated RPC responses.
   const calls = [
     { age: 1, kind: 'query', milliseconds: 200 },

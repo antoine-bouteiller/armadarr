@@ -137,7 +137,7 @@
       {/if}
     </div>
     <p class="hint">
-      {indexer.kind === IndexerKind.TORZNAB ? 'Torznab · ' : ''}{indexer.kind === IndexerKind.EZTV ? 'Series only' : 'Movies and series'} · Priority {indexer.priority}
+      {indexer.kind === IndexerKind.TORZNAB ? 'Torznab · ' : ''}{indexer.kind === IndexerKind.EZTV ? 'Series only' : 'Movies and series'}
     </p>
     <div><Tag>{indexer.lastResort ? 'Last resort' : 'Regular'} · RSS {indexer.rss ? 'on' : 'off'}</Tag></div>
     <div class="actions">

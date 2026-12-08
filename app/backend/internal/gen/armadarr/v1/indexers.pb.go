@@ -479,7 +479,6 @@ type Indexer struct {
 	Kind          IndexerKind            `protobuf:"varint,2,opt,name=kind,proto3,enum=armadarr.v1.IndexerKind" json:"kind,omitempty"`
 	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	Enabled       bool                   `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	Priority      int32                  `protobuf:"varint,5,opt,name=priority,proto3" json:"priority,omitempty"`
 	LastResort    bool                   `protobuf:"varint,6,opt,name=last_resort,json=lastResort,proto3" json:"last_resort,omitempty"`
 	Rss           bool                   `protobuf:"varint,7,opt,name=rss,proto3" json:"rss,omitempty"`
 	HasPasskey    bool                   `protobuf:"varint,8,opt,name=has_passkey,json=hasPasskey,proto3" json:"has_passkey,omitempty"`
@@ -546,13 +545,6 @@ func (x *Indexer) GetEnabled() bool {
 		return x.Enabled
 	}
 	return false
-}
-
-func (x *Indexer) GetPriority() int32 {
-	if x != nil {
-		return x.Priority
-	}
-	return 0
 }
 
 func (x *Indexer) GetLastResort() bool {
@@ -1577,13 +1569,12 @@ const file_armadarr_v1_indexers_proto_rawDesc = "" +
 	"\rlime_torrents\x18\x02 \x01(\v2!.armadarr.v1.LimeTorrentsSettingsH\x00R\flimeTorrents\x12/\n" +
 	"\x04nyaa\x18\x03 \x01(\v2\x19.armadarr.v1.NyaaSettingsH\x00R\x04nyaa\x128\n" +
 	"\atorznab\x18\x04 \x01(\v2\x1c.armadarr.v1.TorznabSettingsH\x00R\atorznabB\x06\n" +
-	"\x04kind\"\x80\x03\n" +
+	"\x04kind\"\xf4\x02\n" +
 	"\aIndexer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12,\n" +
 	"\x04kind\x18\x02 \x01(\x0e2\x18.armadarr.v1.IndexerKindR\x04kind\x12\x12\n" +
 	"\x04name\x18\x03 \x01(\tR\x04name\x12\x18\n" +
-	"\aenabled\x18\x04 \x01(\bR\aenabled\x12\x1a\n" +
-	"\bpriority\x18\x05 \x01(\x05R\bpriority\x12\x1f\n" +
+	"\aenabled\x18\x04 \x01(\bR\aenabled\x12\x1f\n" +
 	"\vlast_resort\x18\x06 \x01(\bR\n" +
 	"lastResort\x12\x10\n" +
 	"\x03rss\x18\a \x01(\bR\x03rss\x12\x1f\n" +
@@ -1592,7 +1583,7 @@ const file_armadarr_v1_indexers_proto_rawDesc = "" +
 	"\rbackoff_until\x18\t \x01(\v2\x1a.google.protobuf.TimestampR\fbackoffUntil\x128\n" +
 	"\bsettings\x18\n" +
 	" \x01(\v2\x1c.armadarr.v1.IndexerSettingsR\bsettings\x12\x1e\n" +
-	"\vhas_api_key\x18\v \x01(\bR\thasApiKey\"\x15\n" +
+	"\vhas_api_key\x18\v \x01(\bR\thasApiKeyJ\x04\b\x05\x10\x06R\bpriority\"\x15\n" +
 	"\x13ListIndexersRequest\"H\n" +
 	"\x14ListIndexersResponse\x120\n" +
 	"\bindexers\x18\x01 \x03(\v2\x14.armadarr.v1.IndexerR\bindexers\"\xea\x01\n" +

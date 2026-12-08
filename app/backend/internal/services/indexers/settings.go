@@ -12,7 +12,7 @@ import (
 
 func encodeIndexer(config core.Config) (*pb.Indexer, error) {
 	row := &pb.Indexer{
-		Id: config.ID, Name: config.Name, Enabled: config.Enabled, Priority: config.Priority,
+		Id: config.ID, Name: config.Name, Enabled: config.Enabled,
 		LastResort: config.LastResort, Rss: config.RSS, HasPasskey: config.HasPasskey, HasApiKey: config.HasAPIKey,
 	}
 	if !config.BackoffUntil.IsZero() {

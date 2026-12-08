@@ -13,11 +13,11 @@ import type {
 
 // Synthetic fixtures; the router transport does not contact any indexer.
 export const builtIns = [
-  create(IndexerSchema, { id: 1, kind: IndexerKind.KNABEN, name: 'Knaben', priority: 10, rss: true }),
-  create(IndexerSchema, { id: 2, kind: IndexerKind.EZTV, name: 'EZTV', priority: 20, rss: true }),
-  create(IndexerSchema, { id: 3, kind: IndexerKind.NYAA, name: 'Nyaa.si', priority: 25, rss: true }),
-  create(IndexerSchema, { id: 4, kind: IndexerKind.LIME_TORRENTS, name: 'LimeTorrents', priority: 30, rss: true }),
-  create(IndexerSchema, { id: 5, kind: IndexerKind.YGG_REBORN, lastResort: true, name: 'YggReborn', priority: 50 }),
+  create(IndexerSchema, { id: 1, kind: IndexerKind.KNABEN, name: 'Knaben', rss: true }),
+  create(IndexerSchema, { id: 2, kind: IndexerKind.EZTV, name: 'EZTV', rss: true }),
+  create(IndexerSchema, { id: 3, kind: IndexerKind.NYAA, name: 'Nyaa.si', rss: true }),
+  create(IndexerSchema, { id: 4, kind: IndexerKind.LIME_TORRENTS, name: 'LimeTorrents', rss: true }),
+  create(IndexerSchema, { id: 5, kind: IndexerKind.YGG_REBORN, lastResort: true, name: 'YggReborn' }),
 ]
 
 export const stubIndexers = (seed: readonly Indexer[] = builtIns) => {
@@ -38,7 +38,6 @@ export const stubIndexers = (seed: readonly Indexer[] = builtIns) => {
       kind: IndexerKind.TORZNAB,
       lastResort,
       name,
-      priority: 15,
       rss,
       settings: settings ? { kind: { case: 'torznab', value: settings } } : undefined,
     })

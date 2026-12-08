@@ -285,7 +285,8 @@ message Indexer {
   IndexerKind kind = 2;
   string name = 3;
   bool enabled = 4;
-  int32 priority = 5;
+  reserved 5;
+  reserved "priority";
   bool last_resort = 6;
   bool rss = 7;
   bool has_passkey = 8;
@@ -343,7 +344,7 @@ message UpdateIndexerRequest {
 
 `IndexerSettings` contains one settings case for each driver with editable settings
 (`docs/indexers/drivers.spec.md` `[CT-1]`). A supplied case must match the row's driver and
-replaces its settings. Kind, priority and built-in names are read-only. Names are unique.
+replaces its settings. Kind and built-in names are read-only. Names are unique.
 Creating a Torznab feed requires a name and feed URL. It creates a disabled row. Deletion
 accepts only Torznab IDs and removes their call history.
 

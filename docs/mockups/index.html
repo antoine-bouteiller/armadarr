@@ -3053,11 +3053,11 @@ function libraryChanged() { renderShelf(); renderLibraryPage(currentPage()) }
 
 /* ---------- Indexers ---------- */
 const indexers = [
-  { kind: 'knaben', name: 'Knaben', priority: 10 },
-  { kind: 'eztv', name: 'EZTV', priority: 20, defaultURL: 'https://eztv.re', media: 'Series only' },
-  { kind: 'nyaa', name: 'Nyaa.si', priority: 25, defaultURL: 'https://nyaa.si' },
-  { kind: 'limetorrents', name: 'LimeTorrents', priority: 30, defaultURL: 'https://www.limetorrents.lol', enabled: false },
-  { kind: 'yggreborn', name: 'YggReborn', priority: 50, lastResort: true, rss: false, enabled: false },
+  { kind: 'knaben', name: 'Knaben' },
+  { kind: 'eztv', name: 'EZTV', defaultURL: 'https://eztv.re', media: 'Series only' },
+  { kind: 'nyaa', name: 'Nyaa.si', defaultURL: 'https://nyaa.si' },
+  { kind: 'limetorrents', name: 'LimeTorrents', defaultURL: 'https://www.limetorrents.lol', enabled: false },
+  { kind: 'yggreborn', name: 'YggReborn', lastResort: true, rss: false, enabled: false },
 ].map((i, n) => ({ id: n + 1, enabled: true, lastResort: false, rss: true, health: 'healthy', ...i }))
 let nextIndexerId = indexers.length + 1
 let indexerDays = 7
@@ -3109,7 +3109,7 @@ function renderIndexers() {
           <label class="indexer-switch"><input type="checkbox" role="switch" data-enable-indexer="${i.id}" aria-label="${name} enabled" ${i.enabled ? 'checked' : ''} ${missing ? 'disabled' : ''} /><span>Enabled</span></label>
         </div>
         <div class="indexer-state"><span class="status ${tone}">${status}</span>${backingOff ? `<span class="hint">Until <time datetime="${new Date(i.backoffUntil).toISOString()}">${fmtRetry.format(i.backoffUntil)}</time></span>` : ''}</div>
-        <p class="hint">${i.kind === 'torznab' ? 'Torznab · ' : ''}${i.media ?? 'Movies and series'} · Priority ${i.priority}</p>
+        <p class="hint">${i.kind === 'torznab' ? 'Torznab · ' : ''}${i.media ?? 'Movies and series'}</p>
         <div class="indexer-modes"><span class="tag">${i.lastResort ? 'Last resort' : 'Regular'} · RSS ${i.rss ? 'on' : 'off'}</span></div>
         <div class="indexer-actions">
           <button class="btn sm" data-test-indexer="${i.id}" aria-label="Test ${name}" ${missing ? 'disabled' : ''}>Test</button>
@@ -3200,7 +3200,7 @@ function syncIndexerTier() {
   indexerFields.rss.disabled = indexerFields.lastResort.checked
   if (indexerFields.rss.disabled) indexerFields.rss.checked = false
 }
-function openIndexer(i = { kind: 'torznab', name: '', priority: 15, enabled: false, lastResort: false, rss: true }) {
+function openIndexer(i = { kind: 'torznab', name: '', enabled: false, lastResort: false, rss: true }) {
   editingIndexer = i
   indexerForm.reset()
   for (const field of indexerFields) field.setCustomValidity?.('')
