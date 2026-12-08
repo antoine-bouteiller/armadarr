@@ -1,6 +1,6 @@
 ---
 title: Byparr
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-07
 module:
@@ -126,7 +126,7 @@ to the solved host and respects cookie scope and expiry. It does not save them i
 
 ### [CT-4] Source selection
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/core/indexers/driver.go#SolverUser`, `app/backend/internal/core/indexers/call.go#open`, `app/frontend/src/features/indexers/indexer-dialog.svelte`
 
 ```go
 // app/backend/internal/core/indexers/driver.go
