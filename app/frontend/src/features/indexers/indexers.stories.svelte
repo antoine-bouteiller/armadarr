@@ -43,6 +43,7 @@
   const staleCategory = stubIndexers([...builtIns, savedFeed])
   const staleDraft = stubIndexers([...builtIns, savedFeed])
   const ygg = stubIndexers()
+  const byparr = stubIndexers()
   const tier = stubIndexers()
   const nyaa = stubIndexers()
   const advanced = async (canvas: ReturnType<typeof within>, name: string) => {
@@ -309,6 +310,52 @@
   }}
 >
   <Indexers client={torznab.client} />
+</Story>
+
+<Story
+  name="Byparr is opt-in for each Torznab feed"
+  asChild
+  tags={['!dev']}
+  beforeEach={() => byparr.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByRole('listitem', { name: 'Knaben' })
+    await userEvent.click(canvas.getByRole('button', { name: 'Add Torznab indexer' }))
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Add Torznab indexer' }))
+    const solve = dialog.getByRole('checkbox', { name: /Solve challenges with Byparr/ })
+    await expect(solve).not.toBeChecked()
+    await waitFor(() => expect(dialog.getByText(/receives the feed URL with its API key/)).toBeVisible())
+    await userEvent.type(dialog.getByLabelText('Name'), 'Guarded feed')
+    await userEvent.type(dialog.getByLabelText('Torznab feed URL'), 'https://guarded.example.invalid/feed')
+    await userEvent.click(dialog.getByRole('button', { name: 'Load categories' }))
+    await waitFor(() =>
+      expect(byparr.getTorznabCategories).toHaveBeenLastCalledWith(expect.objectContaining({ useByparr: false }), expect.anything())
+    )
+    await userEvent.click(solve)
+    await userEvent.click(dialog.getByRole('button', { name: 'Load categories' }))
+    await waitFor(() => expect(byparr.getTorznabCategories).toHaveBeenLastCalledWith(expect.objectContaining({ useByparr: true }), expect.anything()))
+    await userEvent.click(dialog.getByRole('button', { name: 'Add indexer' }))
+    await canvas.findByRole('listitem', { name: 'Guarded feed' })
+    await expect(byparr.createTorznabIndexer).toHaveBeenCalledWith(
+      expect.objectContaining({ settings: expect.objectContaining({ useByparr: true }) }),
+      expect.anything()
+    )
+    const edit = await advanced(canvas, 'Guarded feed')
+    const saved = edit.getByRole('checkbox', { name: /Solve challenges with Byparr/ })
+    await expect(saved).toBeChecked()
+    await userEvent.click(saved)
+    await userEvent.click(edit.getByRole('button', { name: 'Save' }))
+    await waitFor(() =>
+      expect(byparr.updateIndexer).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          settings: expect.objectContaining({ kind: expect.objectContaining({ value: expect.objectContaining({ useByparr: false }) }) }),
+        }),
+        expect.anything()
+      )
+    )
+  }}
+>
+  <Indexers client={byparr.client} />
 </Story>
 
 <Story

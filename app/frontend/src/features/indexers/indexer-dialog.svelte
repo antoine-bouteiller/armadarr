@@ -52,6 +52,7 @@
   let filter = $state(settings?.case === 'nyaa' ? String(settings.value.filter) : '0')
   let movieCategories = $state([...(savedFeed?.movieCategories ?? [])])
   let seriesCategories = $state([...(savedFeed?.seriesCategories ?? [])])
+  let useByparr = $state(savedFeed?.useByparr ?? false)
   let lastResort = $state(initial?.lastResort ?? false)
   let rss = $state((initial?.rss ?? true) && !initial?.lastResort)
   let secret = $state('')
@@ -103,6 +104,10 @@
       clearSecret = false
     }
   }
+  const changeByparr = (next: boolean) => {
+    invalidateLookup()
+    useByparr = next
+  }
   const changeClear = (next: boolean) => {
     invalidateLookup()
     clearSecret = next
@@ -135,7 +140,7 @@
     }
     loadingCategories = true
     try {
-      const loaded = await client.getTorznabCategories({ credential, url: trimmedUrl }, { signal })
+      const loaded = await client.getTorznabCategories({ credential, url: trimmedUrl, useByparr }, { signal })
       if (!signal.aborted && open) {
         categories = loaded
       }
@@ -213,7 +218,7 @@
     }
     saving = true
     failure = undefined
-    const feed = { movieCategories: [...movieCategories], seriesCategories: [...seriesCategories], url: trimmedUrl }
+    const feed = { movieCategories: [...movieCategories], seriesCategories: [...seriesCategories], url: trimmedUrl, useByparr }
     const replacement = secret.trim() ? secret : undefined
     try {
       await (initial
@@ -322,6 +327,11 @@
       <p class="hint">A saved passkey is required to enable or test YggReborn.</p>
     {:else if torznab}
       {#if hasSecret && changedUrl}<p class="hint">Saving a new URL removes the saved API key unless you enter a replacement.</p>{/if}
+      <CheckRow
+        title="Solve challenges with Byparr"
+        description="When the feed answers with a Cloudflare challenge, Byparr receives the feed URL with its API key."
+        bind:checked={() => useByparr, changeByparr}
+      />
       <div class="actions">
         <Button disabled={invalidUrl !== undefined || loadingCategories} onclick={loadCategories} size="sm">Load categories</Button>
         <p class:failure={categoriesFailed} class="hint" role="status">
