@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
@@ -13,7 +14,11 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 )
 
-func TestMain(m *testing.M) { dbtest.Main(m) }
+func TestMain(m *testing.M) {
+	// Schedules name local times, and the tests count hours from synctest's start at midnight UTC.
+	time.Local = time.UTC
+	dbtest.Main(m)
+}
 
 // newPool returns a pool on a migrated test database whose closed sets the test extends with its
 // own values: jobs a, b, c, f, j and k, which are also issue sources, and the source p, which is

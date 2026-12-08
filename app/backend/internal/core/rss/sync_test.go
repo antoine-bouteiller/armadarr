@@ -104,7 +104,7 @@ func TestSyncRetriesFailedHandoffsOnTaskSchedule(t *testing.T) {
 			}
 		}
 		status := syncStatus(t, manager)
-		if status.Failures != 0 || status.Failure != nil || status.NextAt.Sub(status.FinishedAt) != 15*time.Minute {
+		if next := status.FinishedAt.Truncate(15 * time.Minute).Add(15 * time.Minute); status.Failures != 0 || status.Failure != nil || !status.NextAt.Equal(next) {
 			t.Fatalf("after successful handoff: %+v", status)
 		}
 		if !manager.Request("rss.sync") {

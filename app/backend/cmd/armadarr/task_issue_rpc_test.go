@@ -37,7 +37,7 @@ func startJob(t *testing.T, runJob func(context.Context, *tasks.Report) error) (
 	store := tasks.NewStore(pool)
 	manager := tasks.NewManager(store)
 	handle := manager.Register(tasks.Job{
-		Name: "test_job", Every: 24 * time.Hour,
+		Name: "test_job", Schedule: "0 0 * * *",
 		Backoff: func(int) time.Duration { return time.Hour }, Run: runJob,
 	})
 	services := []server.Service{taskservice.New(manager).Register, issueservice.New(store).Register}

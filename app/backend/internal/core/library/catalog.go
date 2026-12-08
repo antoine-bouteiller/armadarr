@@ -79,8 +79,8 @@ func New(store *Store, deps Dependencies) *Library {
 
 // RegisterJobs registers the scan and metadata refresh before the task manager starts.
 func (l *Library) RegisterJobs(manager *tasks.Manager) {
-	l.scanJob = manager.Register(tasks.Job{Name: scanTaskName, Every: 12 * time.Hour, Run: l.scan})
-	l.refreshJob = manager.Register(tasks.Job{Name: refreshTaskName, Every: 24 * time.Hour, Run: l.refresh})
+	l.scanJob = manager.Register(tasks.Job{Name: scanTaskName, Schedule: scanSchedule, Run: l.scan})
+	l.refreshJob = manager.Register(tasks.Job{Name: refreshTaskName, Schedule: refreshSchedule, Run: l.refresh})
 }
 
 // AddRootFolder registers the resolved path of a writable, non-overlapping directory.

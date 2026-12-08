@@ -128,7 +128,11 @@ func TestProfileGuideCommitPersistsAcrossRestartAndOldFormatRefreshes(t *testing
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	finished := time.Now().Add(-20 * time.Hour).Truncate(time.Microsecond)
+	finished := time.Now().Add(-time.Second).Truncate(time.Microsecond)
+	nextSync := time.Date(finished.Year(), finished.Month(), finished.Day(), 5, 0, 0, 0, time.Local)
+	if !nextSync.After(finished) {
+		nextSync = nextSync.AddDate(0, 0, 1)
+	}
 	if _, err := pool.Exec(t.Context(), `UPDATE task_runs SET started_at = $1, finished_at = $2 WHERE name = 'profiles.sync'`, finished.Add(-time.Second), finished); err != nil {
 		t.Fatal(err)
 	}
@@ -139,8 +143,8 @@ func TestProfileGuideCommitPersistsAcrossRestartAndOldFormatRefreshes(t *testing
 	if err != nil || guide.GetGuideCommit() != "c1" || guide.GetMovie() == nil || guide.GetSeries() == nil {
 		t.Fatalf("GetGuide on new server = %v, %v; want stored c1 for both kinds", guide, err)
 	}
-	if status.GetGuideCommit() != "c1" || !status.GetTask().GetFinishedAt().AsTime().Equal(finished) || !status.GetTask().GetNextAt().AsTime().Equal(finished.Add(24*time.Hour)) {
-		t.Fatalf("status after restart = %v; want c1, finish %v, next sync 4 hours from now", status, finished)
+	if status.GetGuideCommit() != "c1" || !status.GetTask().GetFinishedAt().AsTime().Equal(finished) || !status.GetTask().GetNextAt().AsTime().Equal(nextSync) {
+		t.Fatalf("status after restart = %v; want c1, finish %v, next sync at %v", status, finished, nextSync)
 	}
 	app.stop(t)
 	if got := stub.requests.Load(); got != 1 {

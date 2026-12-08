@@ -386,10 +386,10 @@ job handles to request scans and clear scopes when titles or roots are removed:
 ```go
 func (l *Library) RegisterJobs(manager *tasks.Manager) {
 	l.scanJob = manager.Register(tasks.Job{
-		Name: "library.scan", Every: 12 * time.Hour, Run: l.scan,
+		Name: "library.scan", Schedule: "0 3,15 * * *", Run: l.scan,
 	})
 	l.refreshJob = manager.Register(tasks.Job{
-		Name: "library.refresh", Every: 24 * time.Hour, Run: l.refresh,
+		Name: "library.refresh", Schedule: "0 4 * * *", Run: l.refresh,
 	})
 }
 ```

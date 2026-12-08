@@ -22,7 +22,7 @@ func RegisterSync(ctx context.Context, manager *tasks.Manager, store *Store, dow
 		return nil, fmt.Errorf("check TRaSH guide index version: %w", err)
 	}
 	handle := manager.Register(tasks.Job{
-		Name: syncName, Every: 24 * time.Hour,
+		Name: syncName, Schedule: "0 5 * * *",
 		Backoff: func(failures int) time.Duration { return min(time.Hour<<min(failures-1, 5), 24*time.Hour) },
 		Run: func(ctx context.Context, report *tasks.Report) error {
 			guide, err := download(ctx)

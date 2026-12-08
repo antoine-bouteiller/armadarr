@@ -44,8 +44,8 @@ func (l *eventLog) all() []event {
 	return slices.Clone(l.events)
 }
 
-func (l *eventLog) job(name tasks.TaskName, every time.Duration) tasks.Job {
-	return tasks.Job{Name: name, Every: every, Run: func(context.Context, *tasks.Report) error {
+func (l *eventLog) job(name tasks.TaskName, schedule string) tasks.Job {
+	return tasks.Job{Name: name, Schedule: schedule, Run: func(context.Context, *tasks.Report) error {
 		l.add(name, true)
 		time.Sleep(time.Hour)
 		l.add(name, false)
@@ -108,9 +108,9 @@ func TestJobsRunOneAtATimeAndRequestsGoFirst(t *testing.T) {
 		register := func(log *eventLog) (*tasks.Manager, map[tasks.TaskName]*tasks.Handle) {
 			mgr := tasks.NewManager(tasks.NewStore(pool))
 			return mgr, map[tasks.TaskName]*tasks.Handle{
-				"a": mgr.Register(log.job("a", 24*time.Hour)),
-				"b": mgr.Register(log.job("b", 12*time.Hour)),
-				"c": mgr.Register(log.job("c", 24*time.Hour)),
+				"a": mgr.Register(log.job("a", "0 2 * * *")),
+				"b": mgr.Register(log.job("b", "0 */12 * * *")),
+				"c": mgr.Register(log.job("c", "0 2 * * *")),
 			}
 		}
 		log := &eventLog{begin: begin}
@@ -164,22 +164,23 @@ func TestJobsRunOneAtATimeAndRequestsGoFirst(t *testing.T) {
 			t.Fatalf("runs = %v, want %v", got, want)
 		}
 
-		// A restart at 5 h runs only what is due: b, at 16 h.
+		// A restart at 5 h runs only what is due: b, at 12 h, its first scheduled time after its
+		// last run finished at 4 h.
 		restarted := &eventLog{begin: begin}
 		mgr, _ = register(restarted)
 		stop = start(t, mgr)
 		defer stop()
-		time.Sleep(hours(10.99))
+		time.Sleep(hours(6.99))
 		synctest.Wait()
 		if before := restarted.all(); len(before) != 0 {
-			t.Fatalf("runs before 16 h after the restart = %v, want none", before)
+			t.Fatalf("runs before 12 h after the restart = %v, want none", before)
 		}
 		time.Sleep(hours(0.51))
 		synctest.Wait()
 		lateRuns := restarted.all() // b is still running: stopping the manager lets it finish
 		stop()
-		if want := []event{{"b", true, hours(16)}}; !slices.Equal(lateRuns, want) {
-			t.Fatalf("runs by 16.5 h after the restart = %v, want %v", lateRuns, want)
+		if want := []event{{"b", true, hours(12)}}; !slices.Equal(lateRuns, want) {
+			t.Fatalf("runs by 12.5 h after the restart = %v, want %v", lateRuns, want)
 		}
 	})
 }
@@ -189,11 +190,11 @@ func TestEarlierPersistedDueTimeBeatsRegistrationOrder(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		begin := time.Now()
 		seedRun(t, pool, "a", begin.Add(-25*time.Hour))
-		seedRun(t, pool, "b", begin.Add(-26*time.Hour))
+		seedRun(t, pool, "b", begin.Add(-50*time.Hour))
 		log := &eventLog{begin: begin}
 		mgr := tasks.NewManager(tasks.NewStore(pool))
-		mgr.Register(log.job("a", 24*time.Hour))
-		mgr.Register(log.job("b", 24*time.Hour))
+		mgr.Register(log.job("a", "0 0 * * *"))
+		mgr.Register(log.job("b", "0 0 * * *"))
 		defer start(t, mgr)()
 
 		time.Sleep(2 * time.Hour)
@@ -214,7 +215,7 @@ func TestFailedRunsKeepTheirFailureAndBackOff(t *testing.T) {
 		var calls int
 		var returned atomic.Bool
 		job := tasks.Job{
-			Name: "f", Every: 24 * time.Hour,
+			Name: "f", Schedule: "0 0 * * *",
 			Backoff: func(failures int) time.Duration { return time.Hour << (failures - 1) },
 			Run: func(ctx context.Context, _ *tasks.Report) error {
 				mu.Lock()
@@ -347,7 +348,7 @@ func TestListKeepsStatusCoherentWhileJobsChange(t *testing.T) {
 	startedA, finishA, startedB := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	first := true
 	mgr := tasks.NewManager(tasks.NewStore(traced))
-	handleA := mgr.Register(tasks.Job{Name: "a", Every: time.Hour, Run: func(ctx context.Context, _ *tasks.Report) error {
+	handleA := mgr.Register(tasks.Job{Name: "a", Schedule: "0 0 * * *", Run: func(ctx context.Context, _ *tasks.Report) error {
 		if !first {
 			return &tasks.Failure{Subject: "a", Reason: "r1", Message: "second run failed"}
 		}
@@ -360,7 +361,7 @@ func TestListKeepsStatusCoherentWhileJobsChange(t *testing.T) {
 			return ctx.Err()
 		}
 	}})
-	handleB := mgr.Register(tasks.Job{Name: "b", Every: time.Hour, Run: func(ctx context.Context, _ *tasks.Report) error {
+	handleB := mgr.Register(tasks.Job{Name: "b", Schedule: "0 0 * * *", Run: func(ctx context.Context, _ *tasks.Report) error {
 		close(startedB)
 		<-ctx.Done()
 		return ctx.Err()
@@ -435,7 +436,7 @@ func TestFailedRecordingKeepsTheLastStoredOutcomeAndUpdatesTheSchedule(t *testin
 		mgr := tasks.NewManager(store)
 		var calls atomic.Int32
 		handle := mgr.Register(tasks.Job{
-			Name: "f", Every: 24 * time.Hour, Backoff: func(int) time.Duration { return time.Hour },
+			Name: "f", Schedule: "0 0 * * *", Backoff: func(int) time.Duration { return time.Hour },
 			Run: func(context.Context, *tasks.Report) error {
 				if calls.Add(1) == 2 {
 					return nil
@@ -466,11 +467,11 @@ func TestFailedRecordingKeepsTheLastStoredOutcomeAndUpdatesTheSchedule(t *testin
 			status.Failure == nil || *status.Failure != previousIssues[0] {
 			t.Errorf("status after rollback = %+v, want the previous durable failure", status)
 		}
-		if next := begin.Add(24*time.Hour + 15*time.Minute); status.State != tasks.Idle || !status.NextAt.Equal(next) {
+		if next := begin.Add(24 * time.Hour); status.State != tasks.Idle || !status.NextAt.Equal(next) {
 			t.Fatalf("schedule after rollback = %+v, want idle until %v based on the in-memory success", status, next)
 		}
 
-		time.Sleep(24*time.Hour - time.Minute)
+		time.Sleep(24*time.Hour - 16*time.Minute)
 		synctest.Wait()
 		if got := calls.Load(); got != 2 {
 			t.Fatalf("callback ran %d times before its next due time, want 2", got)
@@ -492,7 +493,7 @@ func TestShutdownRecordsAnAlreadyFinishedRun(t *testing.T) {
 	ok(t, err)
 
 	mgr := tasks.NewManager(tasks.NewStore(pool))
-	mgr.Register(tasks.Job{Name: "a", Every: time.Hour, Run: func(context.Context, *tasks.Report) error { return nil }})
+	mgr.Register(tasks.Job{Name: "a", Schedule: "0 0 * * *", Run: func(context.Context, *tasks.Report) error { return nil }})
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	done := make(chan error, 1)
@@ -521,7 +522,7 @@ func TestTypedNilFailureIsReportedAsUnexpected(t *testing.T) {
 	pool := newPool(t)
 	synctest.Test(t, func(t *testing.T) {
 		mgr := tasks.NewManager(tasks.NewStore(pool))
-		handle := mgr.Register(tasks.Job{Name: "f", Every: time.Hour, Run: func(context.Context, *tasks.Report) error {
+		handle := mgr.Register(tasks.Job{Name: "f", Schedule: "0 0 * * *", Run: func(context.Context, *tasks.Report) error {
 			var failure *tasks.Failure
 			return failure
 		}})
@@ -545,7 +546,7 @@ func TestRunScopeIsWrittenByTheManagerOnly(t *testing.T) {
 		var rejected, queryErr error
 		var written int
 		mgr := tasks.NewManager(store)
-		handle := mgr.Register(tasks.Job{Name: "k", Every: 24 * time.Hour, Run: func(ctx context.Context, r *tasks.Report) error {
+		handle := mgr.Register(tasks.Job{Name: "k", Schedule: "0 0 * * *", Run: func(ctx context.Context, r *tasks.Report) error {
 			report = r
 			rejected = r.Reconcile(ctx, "run", []tasks.Issue{{Subject: "x", Reason: "r1", Message: "m"}})
 			// The manager has not recorded the run yet, so any row in scope run is the job's.
@@ -619,7 +620,7 @@ func TestRunReconcilesItsScopesAndLeavesOthersAlone(t *testing.T) {
 		var rowVersions [3]map[string]string
 		var lastIssueID [3]int64
 		mgr := tasks.NewManager(store)
-		handle := mgr.Register(tasks.Job{Name: "j", Every: 24 * time.Hour, Run: func(ctx context.Context, r *tasks.Report) error {
+		handle := mgr.Register(tasks.Job{Name: "j", Schedule: "0 0 * * *", Run: func(ctx context.Context, r *tasks.Report) error {
 			for i, issues := range [][]tasks.Issue{set, set, {issue("D", "r1", "m"), issue("D", "r2", "m")}} {
 				reconcileErrs[i] = r.Reconcile(ctx, "a", issues)
 				if rowVersions[i], queryErr = versions(ctx); queryErr != nil {
@@ -682,9 +683,9 @@ func TestRequestBeforeRunIsKept(t *testing.T) {
 		}
 		log := &eventLog{begin: begin}
 		mgr := tasks.NewManager(tasks.NewStore(pool))
-		mgr.Register(log.job("a", 24*time.Hour))
-		b := mgr.Register(log.job("b", 24*time.Hour))
-		mgr.Register(log.job("c", 24*time.Hour))
+		mgr.Register(log.job("a", "0 12 * * *"))
+		b := mgr.Register(log.job("b", "0 12 * * *"))
+		mgr.Register(log.job("c", "0 12 * * *"))
 		if !mgr.Request("a") || mgr.Request("missing") {
 			t.Fatal("Request must report whether a job of that name is registered")
 		}
@@ -718,11 +719,14 @@ func TestRegisterRejectsInvalidJobs(t *testing.T) {
 	newManager := func() *tasks.Manager { return tasks.NewManager(tasks.NewStore(pool)) }
 
 	mgr := newManager()
-	mgr.Register(tasks.Job{Name: "a", Every: time.Hour, Run: noop})
+	mgr.Register(tasks.Job{Name: "a", Schedule: "0 0 * * *", Run: noop})
 	for name, register := range map[string]func(){
-		"a name registered twice": func() { mgr.Register(tasks.Job{Name: "a", Every: time.Hour, Run: noop}) },
-		"a zero Every":            func() { newManager().Register(tasks.Job{Name: "b", Run: noop}) },
-		"a negative Every":        func() { newManager().Register(tasks.Job{Name: "b", Every: -time.Hour, Run: noop}) },
+		"a name registered twice": func() { mgr.Register(tasks.Job{Name: "a", Schedule: "0 0 * * *", Run: noop}) },
+		"an empty Schedule":       func() { newManager().Register(tasks.Job{Name: "b", Run: noop}) },
+		"a day-of-week field":     func() { newManager().Register(tasks.Job{Name: "b", Schedule: "0 3 * * 1", Run: noop}) },
+		"a minute out of range":   func() { newManager().Register(tasks.Job{Name: "b", Schedule: "60 3 * * *", Run: noop}) },
+		"an hour out of range":    func() { newManager().Register(tasks.Job{Name: "b", Schedule: "0 24 * * *", Run: noop}) },
+		"a zero step":             func() { newManager().Register(tasks.Job{Name: "b", Schedule: "*/0 * * * *", Run: noop}) },
 	} {
 		if !panics(register) {
 			t.Errorf("Register accepted %s", name)
@@ -733,7 +737,7 @@ func TestRegisterRejectsInvalidJobs(t *testing.T) {
 		running := newManager()
 		stop := start(t, running)
 		synctest.Wait()
-		if !panics(func() { running.Register(tasks.Job{Name: "b", Every: time.Hour, Run: noop}) }) {
+		if !panics(func() { running.Register(tasks.Job{Name: "b", Schedule: "0 0 * * *", Run: noop}) }) {
 			t.Error("Register accepted a job after Run")
 		}
 		stop()
@@ -748,7 +752,7 @@ func TestRunPanicsOnNonPositiveBackoff(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		mgr := tasks.NewManager(tasks.NewStore(pool))
 		mgr.Register(tasks.Job{
-			Name: "f", Every: time.Hour, Backoff: func(int) time.Duration { return 0 },
+			Name: "f", Schedule: "0 0 * * *", Backoff: func(int) time.Duration { return 0 },
 			Run: func(context.Context, *tasks.Report) error { return errors.New("boom") },
 		})
 		ctx, cancel := context.WithCancel(t.Context())
@@ -769,7 +773,7 @@ func TestRunFailsWhenTaskRunsCannotBeRead(t *testing.T) {
 	pool := newPool(t)
 	var ran atomic.Bool
 	mgr := tasks.NewManager(tasks.NewStore(pool))
-	mgr.Register(tasks.Job{Name: "a", Every: time.Hour, Run: func(context.Context, *tasks.Report) error {
+	mgr.Register(tasks.Job{Name: "a", Schedule: "0 0 * * *", Run: func(context.Context, *tasks.Report) error {
 		ran.Store(true)
 		return nil
 	}})

@@ -30,7 +30,7 @@ func startRefreshManager(t *testing.T, pool *pgxpool.Pool, catalog *Library) (*t
 	t.Helper()
 	store := tasks.NewStore(pool)
 	manager := tasks.NewManager(store)
-	handle := manager.Register(tasks.Job{Name: refreshTaskName, Every: 24 * time.Hour, Run: catalog.refresh})
+	handle := manager.Register(tasks.Job{Name: refreshTaskName, Schedule: refreshSchedule, Run: catalog.refresh})
 	catalog.refreshJob = handle
 	// Seed a recent run so the worker runs only when the test requests one.
 	exec(t, pool, `INSERT INTO task_runs (name,started_at,finished_at,failures) VALUES ('library.refresh',now(),now(),0)`)

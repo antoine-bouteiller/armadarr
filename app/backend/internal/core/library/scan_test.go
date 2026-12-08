@@ -299,7 +299,7 @@ func runScanAcrossListing(t *testing.T, pool *pgxpool.Pool, catalog *Library, mu
 	t.Helper()
 	ready, resume := make(chan struct{}), make(chan struct{})
 	manager := tasks.NewManager(tasks.NewStore(pool))
-	handle := manager.Register(tasks.Job{Name: "library.scan", Every: 12 * time.Hour, Run: func(ctx context.Context, report *tasks.Report) error {
+	handle := manager.Register(tasks.Job{Name: "library.scan", Schedule: scanSchedule, Run: func(ctx context.Context, report *tasks.Report) error {
 		listings, err := catalog.listScanRoots(ctx)
 		if err != nil {
 			return err

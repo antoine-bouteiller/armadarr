@@ -13,10 +13,12 @@ import (
 
 // Job is a recurring unit of work that the manager runs one at a time.
 type Job struct {
-	Name    TaskName                         // a task_name value, which is also its issue_source
-	Every   time.Duration                    // wait after a successful run, from its finish
-	Backoff func(failures int) time.Duration // wait after the nth consecutive failure; nil means Every
-	Run     func(ctx context.Context, r *Report) error
+	Name TaskName // a task_name value, which is also its issue_source
+	// Schedule is a cron expression of minutes and hours in server local time, such as
+	// "0 3 * * *" or "*/15 * * * *". A job is due at its first match after its last run finished.
+	Schedule string
+	Backoff  func(failures int) time.Duration // wait after the nth consecutive failure; nil means Schedule
+	Run      func(ctx context.Context, r *Report) error
 }
 
 // Failure fails a whole run. Its reason, subject and message become the job's run issue.
@@ -68,6 +70,7 @@ type Status struct {
 // job is a registered Job and its schedule, which the manager's mutex guards.
 type job struct {
 	Job
+	schedule  schedule
 	handle    *Handle
 	running   bool
 	requested bool // due at once, ahead of jobs that are only due
@@ -94,7 +97,7 @@ func NewManager(store *Store) *Manager {
 }
 
 // Register adds entry and returns its Handle. It panics after Run, on a name registered twice and on
-// a non-positive Every.
+// an invalid Schedule.
 func (m *Manager) Register(entry Job) *Handle {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -103,10 +106,12 @@ func (m *Manager) Register(entry Job) *Handle {
 		panic(fmt.Sprintf("tasks: job %q registered after Run", entry.Name))
 	case m.byName[entry.Name] != nil:
 		panic(fmt.Sprintf("tasks: job %q registered twice", entry.Name))
-	case entry.Every <= 0:
-		panic(fmt.Sprintf("tasks: job %q: non-positive Every %v", entry.Name, entry.Every))
 	}
-	registered := &job{Job: entry}
+	parsed, err := parseSchedule(entry.Schedule)
+	if err != nil {
+		panic(fmt.Sprintf("tasks: job %q: %v", entry.Name, err))
+	}
+	registered := &job{Job: entry, schedule: parsed}
 	registered.handle = &Handle{m: m, entry: registered}
 	m.jobs = append(m.jobs, registered)
 	m.byName[entry.Name] = registered
@@ -143,7 +148,7 @@ func (m *Manager) List(ctx context.Context) ([]Status, error) {
 
 // Run reads the stored runs, then runs due jobs one at a time until ctx ends, and returns once
 // the run in progress has returned. It returns an error only when the first read fails. It
-// panics if called twice or when a wait, Every or the result of Backoff, is not positive.
+// panics if called twice or when a result of Backoff is not positive.
 func (m *Manager) Run(ctx context.Context) error {
 	m.mu.Lock()
 	if m.started {
@@ -164,7 +169,7 @@ func (m *Manager) Run(ctx context.Context) error {
 			continue
 		}
 		failures := int(row.Failures)
-		due := row.FinishedAt.Add(entry.waitAfter(failures))
+		due := entry.dueAfter(row.FinishedAt, failures)
 		m.mu.Lock()
 		entry.ran, entry.failures, entry.due = true, failures, due
 		m.mu.Unlock()
@@ -248,7 +253,7 @@ func (m *Manager) run(ctx context.Context, entry *job) {
 		}
 		slog.ErrorContext(ctx, "task failed", "task", entry.Name, "failures", failures, "error", err)
 	}
-	wait := entry.waitAfter(failures)
+	due := entry.dueAfter(finishedAt, failures)
 	// Shutdown waits for recording a completed callback, but never indefinitely.
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), recordTimeout)
 	recordErr := m.store.recordRun(recordCtx, entry.Name, startedAt, finishedAt, failures, failure)
@@ -260,7 +265,7 @@ func (m *Manager) run(ctx context.Context, entry *job) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	entry.running, entry.ran = false, true
-	entry.failures, entry.due = failures, finishedAt.Add(wait)
+	entry.failures, entry.due = failures, due
 	if entry.queued {
 		entry.requested, entry.queued = true, false
 	}
@@ -275,16 +280,17 @@ func call(ctx context.Context, entry *job, report *Report) (err error) {
 	return entry.Run(ctx, report)
 }
 
-// waitAfter returns the wait after a run that left failures consecutive failures.
-func (entry *job) waitAfter(failures int) time.Duration {
-	wait := entry.Every
-	if failures > 0 && entry.Backoff != nil {
-		wait = entry.Backoff(failures)
+// dueAfter returns when the job is due after a run that finished at finished and left failures
+// consecutive failures.
+func (entry *job) dueAfter(finished time.Time, failures int) time.Time {
+	if failures == 0 || entry.Backoff == nil {
+		return entry.schedule.next(finished)
 	}
+	wait := entry.Backoff(failures)
 	if wait <= 0 {
-		panic(fmt.Sprintf("tasks: job %q: non-positive wait %v", entry.Name, wait))
+		panic(fmt.Sprintf("tasks: job %q: non-positive backoff %v", entry.Name, wait))
 	}
-	return wait
+	return finished.Add(wait)
 }
 
 // Handle is a registered job.

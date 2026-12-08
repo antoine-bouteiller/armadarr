@@ -1,8 +1,8 @@
 ---
 title: RSS Sync
-status: implemented
+status: amended
 author: Antoine Bouteiller
-date: 2026-12-07
+date: 2026-12-08
 module:
   - app/backend/internal/core/rss
   - app/backend/internal/database/migrations
@@ -27,7 +27,8 @@ new ones to grabbing, which decides.
 
 | Decision                | Choice                                                                                                                                                                                                                                                                                                                                                              | Rationale                                                                               |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `[KD-1]` Schedule       | Register `rss.sync` with the task manager. Wait 15 min after success. On consecutive failures wait 5, 10, 20, 40, then 60 min until a success resets the backoff. **Run now** uses the same job and never overlaps it (`docs/tasks.spec.md` `[CT-1]`).                                                                                                              | RSS polls on its own cadence. The task manager owns scheduling and run history.         |
+| ~~`[KD-1]` Schedule~~   | ~~Register `rss.sync` with the task manager. Wait 15 min after success. On consecutive failures wait 5, 10, 20, 40, then 60 min until a success resets the backoff. **Run now** uses the same job and never overlaps it (`docs/tasks.spec.md` `[CT-1]`).~~                                                                                                          | ~~RSS polls on its own cadence. The task manager owns scheduling and run history.~~     |
+| `[KD-1.1]` Schedule     | Register `rss.sync` with the task manager on the schedule `*/15 * * * *`, every quarter hour. On consecutive failures wait 5, 10, 20, 40, then 60 min until a success resets the backoff. **Run now** uses the same job and never overlaps it (`docs/tasks.spec.md` `[CT-1.1]`).                                                                                    | RSS polls on its own cadence. The task manager owns scheduling and run history.         |
 | `[KD-2]` One batch      | Poll enabled RSS sources concurrently through `Indexers.Recent`, within the indexers batch limit (`docs/indexers/indexers.spec.md` `[KD-4]`). Wait for every poll to finish or be skipped, calculate each feed's delta, then deduplicate the combined delta by info-hash (`docs/indexers/indexers.spec.md` `[KD-5]`). Send one batch to grabbing, or none if empty. | A faster feed does not get to choose the release before the other feeds answer.         |
 | `[KD-3]` Feed snapshots | Keep the keys from each feed's last accepted snapshot in memory. Replace snapshots only after grabbing accepts the batch.                                                                                                                                                                                                                                           | There is no persistent RSS cursor or queue (`docs/database_schema.spec.md` `[KD-12]`).  |
 | `[KD-4]` Failures       | A failed or skipped poll keeps its snapshot and does not fail the job. Failing to list sources or evaluate the batch fails the job.                                                                                                                                                                                                                                 | Indexer failures belong to the indexers domain. A failed handoff belongs to `rss.sync`. |

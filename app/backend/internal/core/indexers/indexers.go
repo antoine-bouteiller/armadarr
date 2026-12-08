@@ -43,7 +43,7 @@ func New(store *Store, drivers []Driver, clients Clients, issues *tasks.Reporter
 		byKind[driver.Kind()] = driver
 	}
 	if manager != nil {
-		manager.Register(tasks.Job{Name: pruneTaskName, Every: 24 * time.Hour, Run: func(ctx context.Context, _ *tasks.Report) error {
+		manager.Register(tasks.Job{Name: pruneTaskName, Schedule: "30 5 * * *", Run: func(ctx context.Context, _ *tasks.Report) error {
 			return store.Prune(ctx)
 		}})
 	}

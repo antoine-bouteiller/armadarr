@@ -63,6 +63,8 @@ func (state refreshState) eligible(kind MediaKind, languages Languages, now time
 
 const refreshTaskName tasks.TaskName = "library.refresh"
 
+const refreshSchedule = "0 4 * * *"
+
 // RefreshTitle refreshes a title now, ignoring scheduled eligibility. It clears stale issues on
 // success but returns failures to the caller without reporting them to the background job.
 func (l *Library) RefreshTitle(ctx context.Context, kind MediaKind, id int32) error {

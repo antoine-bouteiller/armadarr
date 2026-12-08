@@ -18,6 +18,7 @@ import (
 
 const (
 	scanTaskName            = "library.scan"
+	scanSchedule            = "0 3,15 * * *"
 	removeSeasonIssueSource = "library.remove_season"
 )
 

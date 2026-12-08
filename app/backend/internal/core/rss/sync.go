@@ -39,9 +39,9 @@ type releaseKey struct {
 func New(domain *indexers.Indexers, evaluator Evaluator, manager *tasks.Manager) *Sync {
 	job := &Sync{sources: domain, evaluator: evaluator}
 	manager.Register(tasks.Job{
-		Name:    "rss.sync",
-		Every:   15 * time.Minute,
-		Backoff: retryDelay,
+		Name:     "rss.sync",
+		Schedule: "*/15 * * * *",
+		Backoff:  retryDelay,
 		Run: func(ctx context.Context, _ *tasks.Report) error {
 			return job.run(ctx)
 		},
