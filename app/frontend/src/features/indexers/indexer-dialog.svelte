@@ -40,6 +40,7 @@
   const nyaa = kind === IndexerKind.NYAA
   const editableUrl = nyaa || kind === IndexerKind.EZTV || kind === IndexerKind.LIME_TORRENTS
   const settings = initial?.settings?.kind
+  const savedFeed = settings?.case === 'torznab' ? settings.value : undefined
   const savedUrl = settings?.value?.url ?? ''
   const hasSecret = ygg ? initial?.hasPasskey : initial?.hasApiKey
   const tierHint = $props.id()
@@ -49,8 +50,8 @@
   let url = $state(savedUrl)
   let category = $state(settings?.case === 'nyaa' ? settings.value.category || '0_0' : '0_0')
   let filter = $state(settings?.case === 'nyaa' ? String(settings.value.filter) : '0')
-  let movieCategories = $state(settings?.case === 'torznab' ? [...settings.value.movieCategories] : [])
-  let seriesCategories = $state(settings?.case === 'torznab' ? [...settings.value.seriesCategories] : [])
+  let movieCategories = $state([...(savedFeed?.movieCategories ?? [])])
+  let seriesCategories = $state([...(savedFeed?.seriesCategories ?? [])])
   let lastResort = $state(initial?.lastResort ?? false)
   let rss = $state((initial?.rss ?? true) && !initial?.lastResort)
   let secret = $state('')
@@ -83,13 +84,17 @@
     categoriesFailed = false
   }
   const changeUrl = (next: string) => {
-    if (torznab && next.trim() !== url.trim()) {
+    const previous = trimmedUrl
+    url = next
+    if (torznab && previous !== trimmedUrl) {
       invalidateLookup()
       categories = undefined
-      movieCategories = []
-      seriesCategories = []
+      movieCategories = changedUrl ? [] : [...(savedFeed?.movieCategories ?? [])]
+      seriesCategories = changedUrl ? [] : [...(savedFeed?.seriesCategories ?? [])]
+      if (!changedUrl && savedUrl) {
+        void loadCategories()
+      }
     }
-    url = next
   }
   const changeSecret = (next: string) => {
     invalidateLookup()

@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { create } from '@bufbuild/protobuf'
+  import { timestampFromDate } from '@bufbuild/protobuf/wkt'
   import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
   import { builtIns, stubIndexers } from '@storybook-helpers/indexers-stub'
   import { defineMeta } from '@storybook/sveltekit'
@@ -15,6 +16,8 @@
   const { Story } = defineMeta({ component: Indexers, parameters: { layout: 'padded' }, title: 'Indexers' })
 
   const controls = stubIndexers()
+  const backoffUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
+  const longBackoff = stubIndexers([create(IndexerSchema, { ...builtIns[0], backoffUntil: timestampFromDate(backoffUntil), enabled: true })])
   const publicSurface = stubIndexers()
   const issueClient = createClient(
     IssueService,
@@ -32,7 +35,9 @@
     name: 'Library feed',
     priority: 15,
     rss: true,
-    settings: { kind: { case: 'torznab', value: { movieCategories: [2040, 2099], seriesCategories: [], url: 'https://old.example.invalid/feed' } } },
+    settings: {
+      kind: { case: 'torznab', value: { movieCategories: [2040, 2099], seriesCategories: [5000], url: 'https://old.example.invalid/feed' } },
+    },
   })
   const categoryRefresh = stubIndexers([...builtIns, savedFeed])
   const staleCategory = stubIndexers([...builtIns, savedFeed])
@@ -129,6 +134,20 @@
   }}
 >
   <Indexers client={controls.client} />
+</Story>
+
+<Story
+  name="Long backoff stays visible"
+  asChild
+  play={async ({ canvasElement }) => {
+    const row = within(await within(canvasElement).findByRole('listitem', { name: 'Knaben' }))
+    // Give any browser-overflowed timeout time to fire before checking the status.
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    await expect(row.getByText('In backoff')).toBeVisible()
+    await expect(row.getByText(backoffUntil.toLocaleTimeString())).toHaveAttribute('datetime', backoffUntil.toISOString())
+  }}
+>
+  <Indexers client={longBackoff.client} />
 </Story>
 
 <Story
@@ -268,8 +287,17 @@
     const edit = await advanced(canvas, 'One feed')
     await waitFor(() => expect(edit.getByRole('button', { name: 'Movie categories 2 selected' })).toBeEnabled())
     await expect(edit.getByLabelText('API key (optional)')).toHaveValue('')
-    await userEvent.clear(edit.getByLabelText('Name'))
-    await userEvent.type(edit.getByLabelText('Name'), 'Renamed feed')
+    const name = edit.getByLabelText('Name')
+    torznab.updateIndexer.mockImplementationOnce(() => {
+      throw new ConnectError('duplicate name', Code.AlreadyExists)
+    })
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Two feed')
+    await userEvent.click(edit.getByRole('button', { name: 'Save' }))
+    await expect(await edit.findByRole('alert')).toHaveTextContent('That name is already in use.')
+    await expect(name).toHaveValue('Two feed')
+    await userEvent.clear(name)
+    await userEvent.type(name, 'Renamed feed')
     await userEvent.click(edit.getByRole('button', { name: 'Save' }))
     const renamed = await advanced(canvas, 'Renamed feed')
     await userEvent.click(renamed.getByRole('button', { name: 'Remove' }))
@@ -284,15 +312,30 @@
 </Story>
 
 <Story
-  name="Failed category refresh preserves filters"
+  name="Saved category filters survive failed refreshes and a reverted URL"
   asChild
   tags={['!dev']}
   beforeEach={() => categoryRefresh.reset()}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
+    categoryRefresh.getTorznabCategories.mockRejectedValueOnce(new ConnectError('failed lookup', Code.Unavailable))
     const dialog = await advanced(canvas, 'Library feed')
     const movies = dialog.getByRole('button', { name: /^Movie categories/ })
+    await waitFor(() => expect(dialog.getByText('Categories could not be loaded.')).toBeVisible())
+    await expect(movies).toHaveAccessibleName('Movie categories 2 selected')
+    const series = dialog.getByRole('button', { name: /^Series categories/ })
+    await expect(series).toHaveAccessibleName('Series categories Saved category (5000)')
+    const url = dialog.getByLabelText('Torznab feed URL')
+    await userEvent.clear(url)
+    await userEvent.type(url, 'https://new.example.invalid/feed')
+    await userEvent.clear(url)
+    await userEvent.type(url, 'https://old.example.invalid/feed')
     await waitFor(() => expect(movies).toBeEnabled())
+    await expect(series).toHaveAccessibleName('Series categories TV')
+    await expect(categoryRefresh.getTorznabCategories).toHaveBeenLastCalledWith(
+      expect.objectContaining({ url: 'https://old.example.invalid/feed', credential: { case: 'savedIndexerId', value: 6 } }),
+      expect.anything()
+    )
     await userEvent.click(movies)
     await expect(dialog.getByRole('button', { name: 'Movies / HD' })).toHaveAttribute('aria-pressed', 'true')
     const unavailable = dialog.getByRole('button', { name: 'Unavailable category (2099)' })
@@ -307,7 +350,10 @@
     await waitFor(() =>
       expect(categoryRefresh.updateIndexer).toHaveBeenCalledWith(
         expect.objectContaining({
-          settings: expect.objectContaining({ kind: { case: 'torznab', value: expect.objectContaining({ movieCategories: [2040] }) } }),
+          credentialChange: { case: undefined },
+          settings: expect.objectContaining({
+            kind: { case: 'torznab', value: expect.objectContaining({ movieCategories: [2040], seriesCategories: [5000] }) },
+          }),
         }),
         expect.anything()
       )
@@ -364,7 +410,10 @@
         expect.objectContaining({
           credentialChange: expect.objectContaining({ case: 'clearApiKey' }),
           settings: expect.objectContaining({
-            kind: { case: 'torznab', value: expect.objectContaining({ url: 'https://new.example.invalid/feed', movieCategories: [] }) },
+            kind: {
+              case: 'torznab',
+              value: expect.objectContaining({ url: 'https://new.example.invalid/feed', movieCategories: [], seriesCategories: [] }),
+            },
           }),
         }),
         expect.anything()

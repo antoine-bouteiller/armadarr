@@ -40,12 +40,18 @@
   let result = $state<{ text: string; failed: boolean }>()
 
   $effect(() => {
-    const delay = indexer.enabled && retryAt ? retryAt.getTime() - Date.now() : 0
-    inBackoff = delay > 0
-    if (delay > 0) {
-      const timer = setTimeout(() => (inBackoff = false), delay)
-      return () => clearTimeout(timer)
+    const deadline = indexer.enabled ? retryAt?.getTime() : undefined
+    let timer: ReturnType<typeof setTimeout> | undefined = undefined
+    const checkDeadline = () => {
+      const remaining = deadline === undefined ? 0 : deadline - Date.now()
+      inBackoff = remaining > 0
+      if (remaining > 0) {
+        // Browser timeouts are limited to a signed 32-bit delay.
+        timer = setTimeout(checkDeadline, Math.min(remaining, 2_147_483_647))
+      }
     }
+    checkDeadline()
+    return () => clearTimeout(timer)
   })
 
   const failures = {
@@ -127,7 +133,7 @@
       {:else if issue}
         <Status label="Needs attention" tone="fail" />
       {:else}
-        <Status label="Enabled" tone="ok" />
+        <Status label="Enabled" tone="idle" />
       {/if}
     </div>
     <p class="hint">

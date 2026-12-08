@@ -34,10 +34,21 @@ export const nyaaFilters = [
 
 export const urlError = (value: string, feed: boolean) => {
   const url = URL.parse(value)
-  if (!/^https?:\/\//i.test(value) || !url?.hostname) {
+  const authority = /^https?:\/\/(?<authority>[^/?#]+)/i.exec(value)?.groups?.['authority']
+  if (!authority || authority.includes('\\') || !url?.hostname) {
     return 'Enter an absolute HTTP or HTTPS URL.'
   }
-  if (url.username || url.password || (feed && [...url.searchParams.keys()].some((key) => key.toLowerCase() === 'apikey'))) {
+  if (value.includes('#')) {
+    return 'Enter the URL without a fragment.'
+  }
+  // Go rejects raw ASCII controls instead of normalizing them.
+  // eslint-disable-next-line no-control-regex
+  const hasControls = /[\x00-\x1F\x7F]/.test(value)
+  // Unlike the browser, Go's URL parser rejects malformed escapes and unescaped query semicolons.
+  if (hasControls || /%(?![\da-f]{2})/i.test(value) || url.search.includes(';')) {
+    return 'Enter a valid HTTP or HTTPS URL.'
+  }
+  if (authority.includes('@') || [...url.searchParams.keys()].some((key) => /^(?:apikey|passkey)$/iu.test(key))) {
     return feed ? 'Enter the feed URL without credentials. Use the API key field instead.' : 'Enter the URL without credentials.'
   }
   return undefined
