@@ -154,7 +154,7 @@ func TestCategoriesStopsCredentialedCrossOriginRedirect(t *testing.T) {
 	}
 }
 
-func TestSearchWithUnavailableMovieModeOmitsCategories(t *testing.T) {
+func TestSearchWithUnavailableMovieModeFallsBackToTitle(t *testing.T) {
 	client := &http.Client{Transport: transport(func(r *http.Request) *http.Response {
 		params := r.URL.Query()
 		if params.Get("t") == "caps" {
@@ -172,6 +172,89 @@ func TestSearchWithUnavailableMovieModeOmitsCategories(t *testing.T) {
 	got, err := session.Search(t.Context(), indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Only Title"}, IMDbID: "tt0012345", Year: 2026})
 	if err != nil || len(got) != 0 {
 		t.Fatalf("list=%+v err=%v, want an empty successful list", got, err)
+	}
+}
+
+func TestFetchMagnetOrFile(t *testing.T) {
+	const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
+	const enclosure = "/download/fixture?apikey=fixture-key"
+	const file = "d4:infod4:name7:fixtureee"
+	calls := 0
+	client := &http.Client{Transport: transport(func(r *http.Request) *http.Response {
+		calls++
+		if r.Method != http.MethodGet || r.URL.String() != "https://feed.example"+enclosure {
+			t.Fatalf("request = %s %s, want GET with original same-origin enclosure key", r.Method, r.URL)
+		}
+		return response(http.StatusOK, nil, file)
+	})}
+	session, err := (torznab.Driver{}).Open([]byte(`{"url":"`+feed+`"}`), []byte(`{"api_key":"fixture-key"}`), client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := session.Fetch(t.Context(), indexers.Release{Magnet: magnet, TorrentURL: enclosure})
+	if err != nil || got.Magnet != magnet || len(got.File) != 0 || calls != 0 {
+		t.Fatalf("Fetch with magnet = %+v, err=%v, requests=%d; want just magnet and no request", got, err, calls)
+	}
+	got, err = session.Fetch(t.Context(), indexers.Release{TorrentURL: enclosure})
+	if err != nil || got.Magnet != "" || string(got.File) != file || calls != 1 {
+		t.Fatalf("Fetch with enclosure = %+v, err=%v, requests=%d; want just file and one request", got, err, calls)
+	}
+}
+
+func TestFetchDoesNotDiscloseEnclosureKeys(t *testing.T) {
+	const protected = "https://feed.example/download?apikey=fixture-key"
+	for _, tc := range []struct {
+		name, enclosure, secrets string
+		wantRequests             []string
+	}{
+		{"authenticated off-origin enclosure", "https://cdn.feed.example/download/fixture-key", `{"api_key":"fixture-key"}`, nil},
+		{"public off-origin enclosure with key", "https://cdn.feed.example/download?apikey=fixture-key", "", nil},
+		{"authenticated redirect", protected, `{"api_key":"fixture-key"}`, []string{protected, "https://feed.example/redirect"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var requests []string
+			client := &http.Client{Transport: transport(func(r *http.Request) *http.Response {
+				if len(requests) >= len(tc.wantRequests) || r.URL.String() != tc.wantRequests[len(requests)] || r.Referer() != "" {
+					t.Fatalf("unsafe request %s, Referer %q", r.URL, r.Referer())
+				}
+				requests = append(requests, r.URL.String())
+				location := "/redirect"
+				if len(requests) == 2 {
+					location = "https://cdn.feed.example/download?apikey=fixture-key"
+				}
+				return response(http.StatusFound, http.Header{"Location": {location}}, "")
+			})}
+			session, err := (torznab.Driver{}).Open([]byte(`{"url":"`+feed+`"}`), json.RawMessage(tc.secrets), client)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := session.Fetch(t.Context(), indexers.Release{TorrentURL: tc.enclosure})
+			var failure *indexers.Error
+			if !errors.As(err, &failure) || failure.Failure != indexers.InvalidResponse || strings.Contains(err.Error(), "fixture-key") ||
+				got.Magnet != "" || len(got.File) != 0 || !reflect.DeepEqual(requests, tc.wantRequests) {
+				t.Fatalf("Fetch = %+v, err=%v, requests=%v; want sanitized invalid_response and requests %v", got, err, requests, tc.wantRequests)
+			}
+		})
+	}
+}
+
+func TestFetchRejectsOversizedTorrent(t *testing.T) {
+	calls := 0
+	client := &http.Client{Transport: transport(func(r *http.Request) *http.Response {
+		calls++
+		if r.URL.String() != "https://feed.example/download" {
+			t.Fatalf("unexpected request %s", r.URL)
+		}
+		return response(http.StatusOK, nil, strings.Repeat("0", (8<<20)+1))
+	})}
+	session, err := (torznab.Driver{}).Open([]byte(`{"url":"`+feed+`"}`), nil, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := session.Fetch(t.Context(), indexers.Release{TorrentURL: "/download"})
+	var failure *indexers.Error
+	if !errors.As(err, &failure) || failure.Failure != indexers.InvalidResponse || got.Magnet != "" || len(got.File) != 0 || calls != 1 {
+		t.Fatalf("Fetch returned magnet=%q, %d bytes, err=%v, requests=%d; want invalid_response after one request", got.Magnet, len(got.File), err, calls)
 	}
 }
 

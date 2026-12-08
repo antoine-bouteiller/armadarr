@@ -31,10 +31,10 @@ func TestList(t *testing.T) {
 		name, request string
 		query         indexers.Query
 	}{
-		{"series episode", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"search_type":"100%","search_field":"title","query":"Fixture Series S02E03","categories":[2000000,2001000,2002000,2003000,2004000,2005000,2006000,2007000,2008000]}`, indexers.Query{MediaKind: indexers.Series, Titles: []string{"Fixture Series", "Ignored"}, Season: 2, Episode: 3}},
-		{"series season", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"search_type":"100%","search_field":"title","query":"Fixture Series S02","categories":[2000000,2001000,2002000,2003000,2004000,2005000,2006000,2007000,2008000]}`, indexers.Query{MediaKind: indexers.Series, Titles: []string{"Fixture Series"}, Season: 2}},
+		{"series episode", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"search_type":"100%","search_field":"title","query":"Fixture Series S02E03","categories":[2000000,2001000,2002000,2003000,2004000,2005000,2006000,2007000,2008000,6000000,6001000,6002000,6003000,6004000,6008000]}`, indexers.Query{MediaKind: indexers.Series, Titles: []string{"Fixture Series", "Ignored"}, Season: 2, Episode: 3}},
+		{"series season", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"search_type":"100%","search_field":"title","query":"Fixture Series S02","categories":[2000000,2001000,2002000,2003000,2004000,2005000,2006000,2007000,2008000,6000000,6001000,6002000,6003000,6004000,6008000]}`, indexers.Query{MediaKind: indexers.Series, Titles: []string{"Fixture Series"}, Season: 2}},
 		{"movie", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"search_type":"100%","search_field":"title","query":"Fixture Movie 2025","categories":[3000000,3001000,3002000,3003000,3004000,3005000,3006000,3007000,3008000]}`, indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Fixture Movie"}, Year: 2025}},
-		{"recent", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true}`, indexers.Query{}},
+		{"recent", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"categories":[3000000,3001000,3002000,3003000,3004000,3005000,3006000,3007000,3008000,2000000,2001000,2002000,2003000,2004000,2005000,2006000,2007000,2008000,6000000,6001000,6002000,6003000,6004000,6008000]}`, indexers.Query{}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
@@ -120,6 +120,33 @@ func TestRecentEmptyAndFailedLists(t *testing.T) {
 				t.Fatalf("Recent = %+v, err=%v, requests=%d; want no rows, failure %q and one request", got, err, requests, tc.want)
 			}
 		})
+	}
+}
+
+func TestRecentIgnoresLimeTorrentsDownloadLinks(t *testing.T) {
+	const magnet = "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"
+	const body = `{"hits":[
+		{"title":"Fixture.Series.S02E03.MULTi  ","trackerId":"limetorrents.cc","link":"https://downloads.example/one.torrent","magnetUrl":"` + magnet + `"},
+		{"title":"No magnet","trackerId":"limetorrents","link":"https://downloads.example/two.torrent"},
+		{"title":"Invalid magnet","trackerId":"limetorrents","link":"https://downloads.example/three.torrent","magnetUrl":"magnet:?dn=MissingHash"},
+		{"title":"Fixture.Movie.2025","trackerId":"other-tracker","link":"https://downloads.example/four.torrent"}
+	]}`
+	client := &http.Client{Transport: transport(func(*http.Request) *http.Response {
+		return response(http.StatusOK, "application/json", body)
+	})}
+	session, err := (knaben.Driver{}).Open(nil, nil, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := session.Recent(t.Context())
+	if err != nil || len(got) != 2 {
+		t.Fatalf("Recent = %+v, err=%v; want the LimeTorrents magnet and other tracker file", got, err)
+	}
+	if got[0].Title != "Fixture.Series.S02E03.MULTi  " || got[0].Magnet != magnet || got[0].TorrentURL != "" {
+		t.Errorf("LimeTorrents release = %+v, want unchanged title and magnet only", got[0])
+	}
+	if got[1].TorrentURL != "https://downloads.example/four.torrent" {
+		t.Errorf("other tracker = %+v, want original torrent URL", got[1])
 	}
 }
 

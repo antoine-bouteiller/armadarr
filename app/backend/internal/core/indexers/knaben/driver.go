@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -38,6 +39,14 @@ func (Driver) Open(_, _ json.RawMessage, client *http.Client) (indexers.Session,
 
 type session struct{ client *http.Client }
 
+var (
+	movieCategories  = []int{3000000, 3001000, 3002000, 3003000, 3004000, 3005000, 3006000, 3007000, 3008000}
+	seriesCategories = []int{
+		2000000, 2001000, 2002000, 2003000, 2004000, 2005000, 2006000, 2007000, 2008000,
+		6000000, 6001000, 6002000, 6003000, 6004000, 6008000, // Anime
+	}
+)
+
 func (s session) Search(ctx context.Context, query indexers.Query) ([]indexers.Release, error) {
 	var terms string
 	if len(query.Titles) > 0 {
@@ -46,12 +55,12 @@ func (s session) Search(ctx context.Context, query indexers.Query) ([]indexers.R
 	var categories []int
 	switch query.MediaKind {
 	case indexers.Movie:
-		categories = []int{3000000, 3001000, 3002000, 3003000, 3004000, 3005000, 3006000, 3007000, 3008000}
+		categories = movieCategories
 		if terms != "" && query.Year > 0 {
 			terms += fmt.Sprintf(" %d", query.Year)
 		}
 	case indexers.Series:
-		categories = []int{2000000, 2001000, 2002000, 2003000, 2004000, 2005000, 2006000, 2007000, 2008000}
+		categories = seriesCategories
 		if terms != "" && query.Season > 0 {
 			terms += fmt.Sprintf(" S%02d", query.Season)
 			if query.Episode > 0 {
@@ -63,7 +72,7 @@ func (s session) Search(ctx context.Context, query indexers.Query) ([]indexers.R
 }
 
 func (s session) Recent(ctx context.Context) ([]indexers.Release, error) {
-	return s.list(ctx, "", nil)
+	return s.list(ctx, "", slices.Concat(movieCategories, seriesCategories))
 }
 
 func (s session) list(ctx context.Context, terms string, categories []int) ([]indexers.Release, error) {
@@ -80,8 +89,11 @@ func (s session) list(ctx context.Context, terms string, categories []int) ([]in
 		if validMagnet(hit.MagnetURL) {
 			release.Magnet = hit.MagnetURL
 		}
-		if u, err := indexerhttp.URL(hit.Link); err == nil {
-			release.TorrentURL = u.String()
+		// Knaben's LimeTorrents download links are unusable; only keep their magnets.
+		if !strings.Contains(hit.TrackerID, "limetorrents") {
+			if u, err := indexerhttp.URL(hit.Link); err == nil {
+				release.TorrentURL = u.String()
+			}
 		}
 		if strings.TrimSpace(release.Title) != "" && (release.Magnet != "" || release.TorrentURL != "") {
 			releases = append(releases, release)

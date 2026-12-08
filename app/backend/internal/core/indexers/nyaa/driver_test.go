@@ -94,6 +94,49 @@ func TestListFailures(t *testing.T) {
 	}
 }
 
+func TestFetchTorrentFile(t *testing.T) {
+	const source = "https://downloads.example/download/3.torrent"
+	const file = "d4:infod4:name7:fixtureee"
+	for _, tc := range []struct {
+		name, source, body string
+		wantRequests       int
+		wantFailure        indexers.Failure
+	}{
+		{"public file from mirror's download host", source, file, 1, ""},
+		{"credentialed download URL", source + "?passkey=fixture-key", "", 0, indexers.InvalidResponse},
+		{"oversized file", source, strings.Repeat("0", (8<<20)+1), 1, indexers.InvalidResponse},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			calls := 0
+			client := &http.Client{Transport: transport(func(r *http.Request) *http.Response {
+				calls++
+				if calls > tc.wantRequests || r.Method != http.MethodGet || r.URL.String() != source {
+					t.Fatalf("unexpected request %s %s", r.Method, r.URL)
+				}
+				return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(tc.body))}
+			})}
+			session, err := (nyaa.Driver{}).Open([]byte(`{"url":"https://nyaa.example"}`), nil, client)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, err := session.Fetch(t.Context(), indexers.Release{TorrentURL: tc.source})
+			if calls != tc.wantRequests || got.Magnet != "" {
+				t.Fatalf("Fetch returned magnet=%q, requests=%d; want no magnet and %d requests", got.Magnet, calls, tc.wantRequests)
+			}
+			if tc.wantFailure == "" {
+				if err != nil || string(got.File) != file {
+					t.Fatalf("Fetch returned file=%q, err=%v; want original file", got.File, err)
+				}
+				return
+			}
+			var failure *indexers.Error
+			if !errors.As(err, &failure) || failure.Failure != tc.wantFailure || strings.Contains(err.Error(), "fixture-key") || len(got.File) != 0 {
+				t.Fatalf("Fetch returned %d bytes, err=%v; want sanitized %s", len(got.File), err, tc.wantFailure)
+			}
+		})
+	}
+}
+
 func TestOpenRejectsInvalidSettings(t *testing.T) {
 	for _, raw := range []string{`{"url":"relative"}`, `{"url":"https://user@nyaa.example"}`, `{"category":"1_99"}`, `{"filter":3}`} {
 		t.Run(raw, func(t *testing.T) {

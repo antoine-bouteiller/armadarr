@@ -18,6 +18,7 @@ type Hit struct {
 	Title     string `json:"title"`
 	Hash      string `json:"hash"`
 	Link      string `json:"link"`
+	TrackerID string `json:"trackerId"`
 	MagnetURL string `json:"magnetUrl"`
 	Bytes     int64  `json:"bytes"`
 	Seeders   *int   `json:"seeders"`
