@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="description" content="Armadarr UI mockup: shell, Today, Movies, Series, title pages, Downloads, Issues and Settings." />
+<meta name="description" content="Armadarr UI mockup: shell, Today, Movies, Series, title pages, Downloads, Indexers, Issues and Settings." />
 <title>Armadarr · UI mockup</title>
 <link rel="icon" type="image/svg+xml" href="../../app/frontend/static/icon.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -312,6 +312,51 @@ dialog::backdrop { background: var(--scrim); }
 .client-list b { font: var(--t-subhead); font-weight: 600; margin-right: var(--s-2); }
 .client-list p { margin-top: 2px; color: var(--text-muted); }
 .dlg-foot .start { margin-right: auto; }
+
+/* ---------- Indexers ---------- */
+.indexer-period { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-bottom: var(--s-4); }
+.indexer-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: var(--s-4); }
+.indexer-grid > li { min-width: 0; display: flex; flex-direction: column; }
+.indexer-add { margin-top: var(--s-4); }
+.indexer-main { display: grid; align-content: start; gap: var(--s-2); padding: var(--s-4) var(--s-5); flex: 1; }
+.indexer-heading, .indexer-state { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); }
+.indexer-heading h2 { font: var(--t-title3); letter-spacing: var(--t-title3-track); overflow-wrap: anywhere; }
+.indexer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); }
+.indexer-switch { display: inline-flex; align-items: center; gap: var(--s-2); color: var(--text-muted); font: var(--t-footnote); cursor: pointer; }
+.indexer-switch input { appearance: none; width: 32px; height: 18px; border-radius: var(--r-pill); background: var(--surface-3); border: 1px solid var(--line-strong); position: relative; }
+.indexer-switch input::before { content: ''; position: absolute; inset: 2px auto auto 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--text-muted); }
+.indexer-switch input:checked { background: var(--accent); border-color: var(--accent); }
+.indexer-switch input:checked::before { transform: translateX(14px); background: var(--accent-ink); }
+.indexer-switch:has(:disabled), .indexer-switch input:disabled { cursor: not-allowed; opacity: .65; }
+@media (forced-colors: active) {
+  .indexer-switch input { appearance: auto; }
+  .indexer-switch input::before { content: none; }
+}
+.indexer-main > .issue-note { margin-top: var(--s-1); }
+.indexer-modes { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+.indexer-stats { grid-template: auto auto / repeat(5, minmax(0, 1fr)); gap: var(--s-1) var(--s-2); }
+.indexer-stats > div { display: grid; grid-row: span 2; grid-template-rows: subgrid; }
+.indexer-stats dd { margin: 0; }
+
+.config-dialog { width: min(550px, calc(100vw - 32px)); max-height: 90dvh; }
+.config-dialog form { display: flex; flex-direction: column; max-height: inherit; }
+.config-dialog .dlg-body { overflow-y: auto; }
+.config-dialog .dlg-foot { padding-top: var(--s-2); flex-wrap: wrap; }
+.config-fields { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; gap: var(--s-3); }
+.category-picker > button { display: flex; align-items: center; justify-content: space-between; text-align: left; }
+.category-picker > button .icon { transform: rotate(90deg); }
+.category-options {
+  inset: auto; margin: var(--s-1) 0; position-area: block-end span-inline-end; position-try-fallbacks: flip-block;
+  width: anchor-size(width); max-height: 40dvh; overflow: auto; padding: var(--s-3);
+  border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--surface-1); color: var(--text); box-shadow: var(--shadow-modal);
+}
+.category-options:popover-open { display: grid; gap: var(--s-2); }
+.category-options label { display: flex; align-items: center; gap: var(--s-2); cursor: pointer; }
+@media (max-width: 640px) {
+  .config-dialog { width: 100%; }
+  .indexer-stats { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(58px, 1.25fr); padding-inline: var(--s-3); }
+  .indexer-stats dd { font-size: 15px; white-space: nowrap; }
+}
 
 .tasks { container: tasks / inline-size; }
 .task-list li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto; align-items: start; gap: var(--s-3) var(--s-5); padding: var(--s-4) var(--s-5); }
@@ -802,7 +847,24 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
       <div id="title-page"></div>
     </main>
 
-    <!-- Settings -->
+    <!-- Indexers -->
+    <main class="view" id="view-indexers">
+      <div class="page-head">
+        <div><h1>Indexers</h1><p class="lede">Manage built-in release sources and Torznab feeds.</p></div>
+      </div>
+      <div class="indexer-period" id="indexer-period">
+        <span class="hint" id="indexer-period-label">Statistics period</span>
+        <div class="seg" role="group" aria-labelledby="indexer-period-label">
+          <button data-days="1" aria-pressed="false">1 day</button>
+          <button data-days="7" aria-pressed="true">7 days</button>
+          <button data-days="30" aria-pressed="false">30 days</button>
+          <button data-days="90" aria-pressed="false">90 days</button>
+        </div>
+      </div>
+      <ul class="indexer-grid" id="indexer-list" role="list"></ul>
+      <button class="btn indexer-add" id="btn-add-torznab"><svg class="icon sm" aria-hidden="true"><use href="#i-add"/></svg>Add Torznab indexer</button>
+    </main>
+
     <main class="view" id="view-settings">
       <div class="page-head">
         <div><h1>Settings</h1><p class="lede">Changes apply at once, without a restart.</p></div>
@@ -922,7 +984,7 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
 
     <main class="view" id="view-issues">
       <div class="page-head">
-        <div><h1>Issues</h1><p class="lede">Current problems from background tasks and download clients.</p></div>
+        <div><h1>Issues</h1><p class="lede">Current problems from background tasks, download clients and indexers.</p></div>
         <span class="spacer"></span>
         <label class="issue-filter"><input type="checkbox" id="show-dismissed" />Show dismissed</label>
       </div>
@@ -941,7 +1003,7 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
     </main>
 
     <main class="view" id="view-placeholder">
-      <div class="placeholder"><svg class="icon"><use href="#i-sliders"/></svg><h1 id="ph-title"></h1><p>Not mocked yet. Today, Movies, Series, Downloads, Subtitles, Issues and Settings are.</p></div>
+      <div class="placeholder"><svg class="icon"><use href="#i-sliders"/></svg><h1 id="ph-title"></h1><p>Not mocked yet. Today, Movies, Series, Downloads, Indexers, Subtitles, Issues and Settings are.</p></div>
     </main>
     </div>
   </div>
@@ -1003,6 +1065,84 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
     <div class="dlg-head"><h2 id="delc-title">Delete client?</h2></div>
     <div class="dlg-body"><p class="muted">Armadarr stops polling it and forgets its settings and password. Torrents and files on the client stay as they are.</p></div>
     <div class="dlg-foot"><button class="btn ghost" value="cancel" autofocus>Cancel</button><button class="btn danger" value="delete">Delete</button></div>
+  </form>
+</dialog>
+
+<dialog class="config-dialog" id="indexer-dialog" aria-labelledby="indexer-dialog-title">
+  <form id="indexer-form" method="dialog">
+    <div class="dlg-head"><h2 id="indexer-dialog-title">Indexer settings</h2><button class="btn ghost icon-only" type="button" data-close-indexer aria-label="Close"><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <fieldset class="config-fields" id="indexer-torznab-fields" aria-label="Torznab settings">
+        <label class="field"><span>Name</span><input class="input" name="name" required autocomplete="off" /></label>
+        <label class="field"><span>Torznab feed URL</span><input class="input mono" name="feedURL" type="url" placeholder="http://localhost:9117/torznab/feed" required spellcheck="false" /></label>
+        <label class="field"><span>API key (optional)</span><input class="input" name="apiKey" type="password" autocomplete="new-password" /></label>
+        <label class="check-row" id="indexer-remove-api-key" hidden><input type="checkbox" name="clearAPIKey" /><span>Remove saved API key</span></label>
+        <div class="indexer-actions">
+          <button class="btn sm" id="btn-load-torznab-categories" type="button">Load categories</button>
+          <p class="hint" id="torznab-categories-status" role="status"></p>
+        </div>
+        <div class="two" id="torznab-category-pickers" hidden>
+          <div class="field category-picker" data-category-picker="movieCategories"><span id="torznab-movies-label">Movie categories</span>
+            <button class="select" type="button" popovertarget="torznab-movies-options" style="anchor-name: --torznab-movies" aria-labelledby="torznab-movies-label torznab-movies-value"><span id="torznab-movies-value">All categories</span><svg class="icon sm" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <div class="category-options" id="torznab-movies-options" popover role="group" aria-labelledby="torznab-movies-label" style="position-anchor: --torznab-movies"></div>
+          </div>
+          <div class="field category-picker" data-category-picker="seriesCategories"><span id="torznab-series-label">Series categories</span>
+            <button class="select" type="button" popovertarget="torznab-series-options" style="anchor-name: --torznab-series" aria-labelledby="torznab-series-label torznab-series-value"><span id="torznab-series-value">All categories</span><svg class="icon sm" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+            <div class="category-options" id="torznab-series-options" popover role="group" aria-labelledby="torznab-series-label" style="position-anchor: --torznab-series"></div>
+          </div>
+        </div>
+      </fieldset>
+      <fieldset class="config-fields" id="indexer-url-fields" aria-label="Endpoint">
+        <label class="field"><span>Base URL override</span><input class="input mono" name="url" type="url" spellcheck="false" /><small class="hint">Leave blank to use the built-in URL.</small></label>
+      </fieldset>
+      <fieldset class="config-fields" id="indexer-nyaa-fields" aria-label="Nyaa.si settings">
+        <div class="two">
+          <label class="field"><span>Category</span><select class="select" name="category">
+            <option value="0_0">All categories</option>
+            <optgroup label="Anime">
+              <option value="1_0">All anime</option><option value="1_1">Anime music videos</option><option value="1_2">English-translated anime</option><option value="1_3">Non-English-translated anime</option><option value="1_4">Raw anime</option>
+            </optgroup>
+            <optgroup label="Live action">
+              <option value="4_0">All live action</option><option value="4_1">English-translated live action</option><option value="4_2">Idol and promotional videos</option><option value="4_3">Non-English-translated live action</option><option value="4_4">Raw live action</option>
+            </optgroup>
+            <optgroup label="Audio">
+              <option value="2_0">All audio</option><option value="2_1">Lossless audio</option><option value="2_2">Lossy audio</option>
+            </optgroup>
+            <optgroup label="Literature">
+              <option value="3_0">All literature</option><option value="3_1">English-translated literature</option><option value="3_2">Non-English-translated literature</option><option value="3_3">Raw literature</option>
+            </optgroup>
+            <optgroup label="Pictures">
+              <option value="5_0">All pictures</option><option value="5_1">Graphics</option><option value="5_2">Photos</option>
+            </optgroup>
+            <optgroup label="Software">
+              <option value="6_0">All software</option><option value="6_1">Applications</option><option value="6_2">Games</option>
+            </optgroup>
+          </select></label>
+          <label class="field"><span>Filter</span><select class="select" name="filter"><option value="0">None</option><option value="1">No remakes</option><option value="2">Trusted only</option></select></label>
+        </div>
+      </fieldset>
+      <fieldset class="config-fields" id="indexer-passkey-fields" aria-label="YggReborn credentials">
+        <label class="field"><span>Passkey</span><input class="input" name="passkey" type="password" autocomplete="new-password" /></label>
+        <label class="check-row" id="indexer-remove-passkey" hidden><input type="checkbox" name="clearPasskey" /><span><b>Remove saved passkey</b><span>This also turns off YggReborn.</span></span></label>
+        <p class="hint">A saved passkey is required to enable or test YggReborn.</p>
+      </fieldset>
+      <fieldset class="config-fields" aria-label="Search and RSS">
+        <div class="two">
+          <label class="check-row"><input type="checkbox" name="lastResort" aria-describedby="indexer-tier-hint" /><span>Last resort</span></label>
+          <label class="check-row"><input type="checkbox" name="rss" aria-describedby="indexer-tier-hint" checked /><span>RSS</span></label>
+        </div>
+        <p class="hint" id="indexer-tier-hint">Last-resort indexers run only after regular automatic search finds no acceptable release. They can’t use RSS.</p>
+      </fieldset>
+    </div>
+    <div class="dlg-foot"><button class="btn ghost start" id="btn-remove-torznab" type="button" hidden>Remove</button><button class="btn ghost" type="button" data-close-indexer>Cancel</button><button class="btn primary" id="btn-save-indexer">Save</button></div>
+  </form>
+</dialog>
+
+<dialog id="remove-torznab-dialog" aria-labelledby="remove-torznab-title">
+  <form method="dialog">
+    <div class="dlg-head"><h2 id="remove-torznab-title">Remove Torznab indexer?</h2></div>
+    <div class="dlg-body"><p class="muted">This deletes its settings and statistics. Existing downloads are not affected.</p></div>
+    <div class="dlg-foot"><button class="btn ghost" value="cancel" autofocus>Cancel</button><button class="btn danger" value="remove">Remove</button></div>
   </form>
 </dialog>
 
@@ -1191,7 +1331,7 @@ function drawChart(svg, w, h) {
 }
 
 /* ---------- Routing ---------- */
-const mocked = ['today', 'downloads', 'movies', 'series', 'subtitles', 'issues', 'settings']
+const mocked = ['today', 'downloads', 'movies', 'series', 'indexers', 'subtitles', 'issues', 'settings']
 let firstDownloads = true
 // /settings has no content of its own: it opens its first area.
 const SETTINGS_HOME = '#settings/download-clients'
@@ -1218,10 +1358,14 @@ function route() {
     openEpisodes.add(`${id}/${season}/${number}`)
   }
   renderLibraryPage(page)
-  // An issue link can open a client's edit dialog: #settings/download-clients?edit=<id>.
-  const edit = clients.find((c) => c.id === new URLSearchParams(query).get('edit'))
+  const params = new URLSearchParams(query)
+  const edit = params.get('edit')
   if (query) window.history.replaceState(null, '', '#' + page)
-  if (edit) openClient(edit)
+  if (page === 'settings/download-clients') {
+    const client = clients.find((c) => c.id === edit)
+    if (client) openClient(client)
+  }
+  if (page === 'indexers') renderIndexers()
   if (page === 'downloads' && firstDownloads) {
     firstDownloads = false
     loading = true; renderTable()
@@ -1229,7 +1373,9 @@ function route() {
   }
   const subtitles = episode ? $(`[data-file-episode="${episode[2]}/${episode[3]}"] .subtitle-files`)
     : section === 'movies' && page.endsWith('/subtitles') ? $('#title-page .subtitle-files') : null
-  if (subtitles) { subtitles.scrollIntoView(); subtitles.focus({ preventScroll: true }) }
+  const indexer = page === 'indexers' && $('#indexer-' + Number(params.get('focus')))
+  const target = subtitles || indexer
+  if (target) { target.scrollIntoView(); target.focus({ preventScroll: true }) }
   else window.scrollTo(0, 0)
 }
 addEventListener('hashchange', route)
@@ -1689,6 +1835,10 @@ const TASKS = [
     run() { guide.ready = true; guide.commit = hash('guide' + Date.now()); applied = structuredClone(saved); renderSelection() } },
   { name: 'library.scan', label: 'Library scan', every: 12, ms: 4000, last: { at: Date.now() - 3 * HOUR - 17 * 60000, took: 252000, failures: 0 } },
   { name: 'library.refresh', label: 'Metadata refresh', every: 24, ms: 3000, last: { at: Date.now() - 20 * HOUR, took: 95000, failures: 0 } },
+  { name: 'rss.sync', label: 'RSS sync', every: .25, backoff: (n) => Math.min(1, 2 ** (n - 1) / 12), ms: 1500,
+    last: { at: Date.now() - 4 * 60000, took: 1500, failures: 0 }, run: runRssMock },
+  { name: 'indexers.prune', label: 'Prune indexer statistics', every: 24, ms: 700,
+    last: { at: Date.now() - 8 * HOUR, took: 700, failures: 0 }, run() { indexerCalls = indexerCalls.filter((c) => c.at >= Date.now() - 90 * DAY) } },
 ]
 let current = null
 const nextAt = (t) => t.last.at + (t.last.failures ? t.backoff(t.last.failures) : t.every) * HOUR
@@ -1765,6 +1915,7 @@ $('#task-list').addEventListener('click', (e) => {
 })
 
 const POLLER_SOURCE = 'downloads.poller'
+const INDEXER_SOURCE = 'indexers.calls'
 // The only issue state: every screen below reads it, as the client reads ListIssues (tasks.spec.md [KD-16]).
 let issues = [
   { id: 'guide-sync', source: 'profiles.sync', scope: 'run', subject: 'guide', reason: 'guide_unavailable', firstSeenAt: TASKS[0].last.at,
@@ -1776,12 +1927,13 @@ let issues = [
 const FIX_LINKS = {
   'downloads.poller/client_unreachable': (i) => ({ href: `#settings/download-clients?edit=${i.scope}`, label: 'Edit client' }),
   'profiles.sync': () => ({ href: '#settings/profiles', label: 'Open profiles' }),
+  [INDEXER_SOURCE]: (i) => ({ href: `#indexers?focus=${i.scope}`, label: 'Open indexer' }),
 }
 const linkOf = (i) => (FIX_LINKS[`${i.source}/${i.reason}`] ?? FIX_LINKS[i.source])?.(i)
 const TODAY_ISSUES = 3
 const newestFirst = (a, b) => b.firstSeenAt - a.firstSeenAt
 const runIssue = (t) => issues.find((i) => i.source === t.name && i.scope === 'run')
-const sourceLabel = (s) => (s === POLLER_SOURCE ? 'Download clients' : TASKS.find((t) => t.name === s)?.label ?? s)
+const sourceLabel = (s) => (s === POLLER_SOURCE ? 'Download clients' : s === INDEXER_SOURCE ? 'Indexers' : TASKS.find((t) => t.name === s)?.label ?? s)
 const chevron = '<svg class="icon sm" aria-hidden="true"><use href="#i-chevron"/></svg>'
 // A fix link is left out on the screen it points to.
 function fixLink(i, here, cls) {
@@ -1806,6 +1958,7 @@ function issuesChanged() {
   renderTasks()
   renderSync()
   if (location.hash.startsWith('#issues')) renderIssues()
+  if (currentPage() === 'indexers') renderIndexers()
   libraryChanged()
 }
 function clearIssues(source, scope) {
@@ -2891,6 +3044,304 @@ function renderLibraryPage(page) {
   if (page === 'settings/library/import') renderImport()
 }
 function libraryChanged() { renderShelf(); renderLibraryPage(currentPage()) }
+
+/* ---------- Indexers ---------- */
+const indexers = [
+  { kind: 'knaben', name: 'Knaben', priority: 10 },
+  { kind: 'eztv', name: 'EZTV', priority: 20, defaultURL: 'https://eztv.re', media: 'Series only' },
+  { kind: 'nyaa', name: 'Nyaa.si', priority: 25, defaultURL: 'https://nyaa.si' },
+  { kind: 'limetorrents', name: 'LimeTorrents', priority: 30, defaultURL: 'https://www.limetorrents.lol', enabled: false },
+  { kind: 'yggreborn', name: 'YggReborn', priority: 50, lastResort: true, rss: false, enabled: false },
+].map((i, n) => ({ id: n + 1, enabled: true, lastResort: false, rss: true, health: 'healthy', ...i }))
+let nextIndexerId = indexers.length + 1
+let indexerDays = 7
+let indexerCalls = indexers.flatMap((i) => [0.25, 2, 4, 13, 26, 51, 77].flatMap((age, n) => {
+  if (!i.enabled && age < 7) return []
+  const at = Date.now() - age * DAY
+  const sample = (kind, count, ms) => Array.from({ length: count }, (_, k) => ({ id: i.id, at, kind, ms: ms === null ? null : ms + k * 9 }))
+  const latency = 140 + i.id * 42 + n * 20
+  return [
+    ...sample('automatic_search', 12 + n * 5 - i.id, latency),
+    ...sample('interactive_search', 3 + n, latency),
+    ...sample('rss', i.rss ? 30 + n * 8 : 0, latency - 50),
+    ...sample('grab', 2 + n, ['yggreborn', 'nyaa'].includes(i.kind) ? latency + 180 : null),
+  ]
+}))
+const fmtCount = new Intl.NumberFormat(document.documentElement.lang)
+const fmtRetry = new Intl.DateTimeFormat(document.documentElement.lang, { hour: 'numeric', minute: '2-digit', second: '2-digit' })
+const indexerIssue = (i) => issues.find((issue) => issue.source === INDEXER_SOURCE && issue.scope === String(i.id))
+const escapeIndexerName = (name) => name.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+function statsFor(id, since) {
+  const totals = { 'Queries': 0, 'RSS queries': 0, 'Grabs': 0, 'Failures': 0 }
+  let elapsed = 0, timed = 0
+  for (const c of indexerCalls) {
+    if (c.id !== id || c.at < since) continue
+    if (['automatic_search', 'interactive_search'].includes(c.kind)) totals.Queries++
+    if (c.kind === 'rss') totals['RSS queries']++
+    if (c.kind === 'grab') totals.Grabs++
+    if (c.failed) totals.Failures++
+    else if (c.ms !== null) { elapsed += c.ms; timed++ }
+  }
+  const mean = timed ? Math.round(elapsed / timed) : null
+  const response = mean === null ? '—' : mean < 1000 ? `${mean} ms` : `${(mean / 1000).toFixed(2)} s`
+  return [...Object.entries(totals).map(([label, n]) => [label, fmtCount.format(n)]), ['Avg. response', response]]
+}
+const needsPasskey = (i) => i.kind === 'yggreborn' && !i.hasPasskey
+function renderIndexers() {
+  const now = Date.now()
+  $('#indexer-list').innerHTML = indexers.map((i) => {
+    const missing = needsPasskey(i)
+    const backingOff = i.enabled && i.backoffUntil > now
+    const [status, tone] = missing ? ['Passkey required', 'st-stalled'] : !i.enabled ? ['Disabled', 'st-paused'] : backingOff ? ['In backoff', 'st-stalled']
+      : i.health === 'healthy' ? ['Healthy', 'st-completed'] : i.health === 'failed' ? ['Needs attention', 'st-failed'] : ['Not tested', 'st-queued']
+    const issue = indexerIssue(i)
+    const name = escapeIndexerName(i.name)
+    return `<li class="panel" id="indexer-${i.id}" tabindex="-1" aria-labelledby="indexer-name-${i.id}">
+      <div class="indexer-main">
+        <div class="indexer-heading"><h2 id="indexer-name-${i.id}">${name}</h2><span class="spacer"></span>
+          <label class="indexer-switch"><input type="checkbox" role="switch" data-enable-indexer="${i.id}" aria-label="${name} enabled" ${i.enabled ? 'checked' : ''} ${missing ? 'disabled' : ''} /><span>Enabled</span></label>
+        </div>
+        <div class="indexer-state"><span class="status ${tone}">${status}</span>${backingOff ? `<span class="hint">Until <time datetime="${new Date(i.backoffUntil).toISOString()}">${fmtRetry.format(i.backoffUntil)}</time></span>` : ''}</div>
+        <p class="hint">${i.kind === 'torznab' ? 'Torznab · ' : ''}${i.media ?? 'Movies and series'} · Priority ${i.priority}</p>
+        <div class="indexer-modes"><span class="tag">${i.lastResort ? 'Last resort' : 'Regular'} · RSS ${i.rss ? 'on' : 'off'}</span></div>
+        <div class="indexer-actions">
+          <button class="btn sm" data-test-indexer="${i.id}" aria-label="Test ${name}" ${missing ? 'disabled' : ''}>Test</button>
+          <button class="btn sm ghost" data-edit-indexer="${i.id}" aria-label="Advanced settings for ${name}">Advanced</button>
+        </div>
+        ${i.testResult ? `<p class="hint ${i.testResult.failed ? 'error' : ''}">${i.testResult.text}</p>` : ''}
+        ${issue ? issueNote(issue, 'indexers') : ''}
+      </div>
+      <dl class="facts indexer-stats">${statsFor(i.id, now - indexerDays * DAY).map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+    </li>`
+  }).join('')
+}
+function recordIndexerCall(i, kind) {
+  const at = Date.now()
+  const failed = i.kind === 'eztv'
+  const ms = failed ? 410 : i.kind === 'limetorrents' ? 2430 : 286
+  const message = failed ? 'Byparr could not solve the Cloudflare challenge. Check Armadarr’s server configuration and test again.' : ''
+  indexerCalls.push({ id: i.id, at, kind, ms, failed })
+  if (!i.enabled) return { failed, message, ms }
+  i.health = failed ? 'failed' : 'healthy'
+  i.consecutiveFailures = failed ? (i.consecutiveFailures ?? 0) + 1 : 0
+  i.backoffUntil = failed ? at + Math.min(360, 5 * 2 ** (i.consecutiveFailures - 1)) * 60000 : 0
+  const issue = indexerIssue(i)
+  if (i.consecutiveFailures >= 2 && !issue) {
+    const scope = String(i.id)
+    issues.push({ id: `indexer-${i.id}`, source: INDEXER_SOURCE, scope, subject: scope, reason: 'indexer_failing', firstSeenAt: at, message: `${escapeIndexerName(i.name)}: ${message}` })
+    issuesChanged()
+  } else if (!failed && issue) clearIssues(INDEXER_SOURCE, String(i.id))
+  return { failed, message, ms }
+}
+function runRssMock() {
+  const now = Date.now()
+  for (const i of indexers.filter((i) => i.enabled && i.rss && !(i.backoffUntil > now))) recordIndexerCall(i, 'rss')
+  if (currentPage() === 'indexers') renderIndexers()
+}
+const eztv = indexers.find((i) => i.kind === 'eztv')
+recordIndexerCall(eztv, 'automatic_search')
+recordIndexerCall(eztv, 'interactive_search')
+
+const indexerList = $('#indexer-list')
+const indexerForm = $('#indexer-form')
+const indexerDialog = $('#indexer-dialog')
+const removeTorznabDialog = $('#remove-torznab-dialog')
+const indexerFields = indexerForm.elements
+let editingIndexer
+const toggleFields = (fieldset, active) => { fieldset.hidden = fieldset.disabled = !active }
+const torznabCategories = {
+  movieCategories: [[2000, 'Movies'], [2030, 'Movies › SD'], [2040, 'Movies › HD'], [2045, 'Movies › UHD']],
+  seriesCategories: [[5000, 'TV'], [5030, 'TV › SD'], [5040, 'TV › HD'], [5070, 'TV › Anime']],
+}
+const categoryPickers = $('#torznab-category-pickers')
+const categoryPicker = (key) => $(`[data-category-picker="${key}"]`, categoryPickers)
+const selectedCategories = (key) => $$('input:checked', categoryPicker(key)).map((input) => Number(input.value))
+
+function updateCategorySummary(picker) {
+  const selected = $$('input:checked', picker)
+  $('button span', picker).textContent = !selected.length ? 'All categories'
+    : selected.length === 1 ? selected[0].parentElement.textContent.trim() : `${selected.length} selected`
+}
+function renderTorznabCategories(i, loaded) {
+  for (const [key, categories] of Object.entries(torznabCategories)) {
+    const picker = categoryPicker(key)
+    const options = $('.category-options', picker)
+    options.hidePopover()
+    const selected = i[key] ?? []
+    options.innerHTML = loaded ? categories.map(([id, label]) =>
+      `<label><input type="checkbox" value="${id}" ${selected.includes(id) ? 'checked' : ''} />${label}</label>`).join('') : ''
+    updateCategorySummary(picker)
+  }
+  categoryPickers.hidden = !loaded
+  $('#torznab-categories-status').textContent = loaded ? 'Categories loaded.' : 'Load categories from the feed URL.'
+}
+function validateIndexerURL(field, torznab) {
+  const url = field.value.trim()
+  if (url && (!URL.canParse(url) || !/^https?:\/\//i.test(url))) field.setCustomValidity('Enter an absolute HTTP or HTTPS URL.')
+  else if (torznab && url) {
+    const parsed = new URL(url)
+    if (parsed.username || parsed.password || [...parsed.searchParams.keys()].some((key) => key.toLowerCase() === 'apikey')) {
+      field.setCustomValidity('Enter the feed URL without credentials. Use the API key field instead.')
+    }
+  }
+  return url
+}
+
+function syncIndexerTier() {
+  indexerFields.rss.disabled = indexerFields.lastResort.checked
+  if (indexerFields.rss.disabled) indexerFields.rss.checked = false
+}
+function openIndexer(i = { kind: 'torznab', name: '', priority: 15, enabled: false, lastResort: false, rss: true }) {
+  editingIndexer = i
+  indexerForm.reset()
+  for (const field of indexerFields) field.setCustomValidity?.('')
+  const torznab = i.kind === 'torznab'
+  indexerFields.name.value = i.name
+  indexerFields.feedURL.value = i.feedURL ?? ''
+  renderTorznabCategories(i, torznab && !!i.id)
+  indexerFields.url.value = i.url ?? ''
+  indexerFields.url.placeholder = i.defaultURL ?? ''
+  indexerFields.category.value = i.category ?? '0_0'
+  indexerFields.filter.value = i.filter ?? '0'
+  indexerFields.lastResort.checked = i.lastResort
+  indexerFields.rss.checked = i.rss
+  for (const [field, stored] of [[indexerFields.passkey, i.hasPasskey], [indexerFields.apiKey, i.hasAPIKey]]) {
+    field.placeholder = stored ? 'Set · leave blank to keep it' : ''
+    field.disabled = false
+  }
+  $('#indexer-dialog-title').textContent = i.id ? i.name + ' advanced settings' : 'Add Torznab indexer'
+  $('#btn-save-indexer').textContent = i.id ? 'Save' : 'Add indexer'
+  $('#btn-remove-torznab').hidden = !torznab || !i.id
+  $('#indexer-remove-passkey').hidden = !i.hasPasskey
+  $('#indexer-remove-api-key').hidden = !i.hasAPIKey
+  toggleFields($('#indexer-torznab-fields'), torznab)
+  toggleFields($('#indexer-url-fields'), !!i.defaultURL)
+  toggleFields($('#indexer-nyaa-fields'), i.kind === 'nyaa')
+  toggleFields($('#indexer-passkey-fields'), i.kind === 'yggreborn')
+  syncIndexerTier()
+  indexerDialog.showModal()
+}
+
+function setIndexerEnabled(i, enabled) {
+  i.enabled = enabled
+  if (!enabled) {
+    Object.assign(i, { health: undefined, consecutiveFailures: 0, backoffUntil: 0 })
+    if (indexerIssue(i)) clearIssues(INDEXER_SOURCE, String(i.id))
+  }
+}
+indexerList.addEventListener('change', (e) => {
+  const input = e.target.closest('[data-enable-indexer]')
+  if (!input) return
+  const i = indexers.find((item) => item.id === Number(input.dataset.enableIndexer))
+  setIndexerEnabled(i, input.checked)
+  renderIndexers()
+  $('[data-enable-indexer="' + i.id + '"]').focus()
+})
+indexerList.addEventListener('click', (e) => {
+  const edit = e.target.closest('[data-edit-indexer]')
+  const test = e.target.closest('[data-test-indexer]')
+  if (edit) openIndexer(indexers.find((i) => i.id === Number(edit.dataset.editIndexer)))
+  if (test) {
+    const i = indexers.find((item) => item.id === Number(test.dataset.testIndexer))
+    const { failed, message, ms } = recordIndexerCall(i, 'test')
+    const text = failed ? 'Test failed. ' + message : 'Test passed · ' + fmtCount.format(ms) + ' ms'
+    i.testResult = { failed, text }
+    renderIndexers()
+    $('[data-test-indexer="' + i.id + '"]').focus()
+    toast(escapeIndexerName(i.name) + ': ' + (failed ? 'Test failed' : 'Test passed'), failed ? 'error' : '')
+  }
+})
+$('#btn-add-torznab').addEventListener('click', () => openIndexer())
+$$('[data-close-indexer]', indexerForm).forEach((button) => button.addEventListener('click', () => indexerDialog.close()))
+indexerDialog.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return
+  const popover = $('[popover]:popover-open', categoryPickers)
+  if (!popover) return
+  e.preventDefault()
+  popover.hidePopover()
+  $(`[popovertarget="${popover.id}"]`, categoryPickers).focus({ preventScroll: true })
+})
+indexerDialog.addEventListener('close', () => {
+  if (!indexerDialog.open) {
+    indexerFields.passkey.value = indexerFields.apiKey.value = ''
+    $$('[popover]:popover-open', categoryPickers).forEach((popover) => popover.hidePopover())
+  }
+})
+indexerForm.addEventListener('input', (e) => e.target.setCustomValidity?.(''))
+indexerFields.feedURL.addEventListener('input', () => renderTorznabCategories({}, false))
+categoryPickers.addEventListener('change', (e) => updateCategorySummary(e.target.closest('.category-picker')))
+$('#btn-load-torznab-categories').addEventListener('click', () => {
+  validateIndexerURL(indexerFields.feedURL, true)
+  if (!indexerFields.feedURL.reportValidity()) return
+  renderTorznabCategories({
+    movieCategories: selectedCategories('movieCategories'),
+    seriesCategories: selectedCategories('seriesCategories'),
+  }, true)
+})
+indexerFields.lastResort.addEventListener('change', syncIndexerTier)
+indexerFields.clearPasskey.addEventListener('change', () => { indexerFields.passkey.disabled = indexerFields.clearPasskey.checked })
+indexerFields.clearAPIKey.addEventListener('change', () => { indexerFields.apiKey.disabled = indexerFields.clearAPIKey.checked })
+indexerForm.addEventListener('submit', (e) => {
+  e.preventDefault()
+  const i = editingIndexer
+  const torznab = i.kind === 'torznab'
+  const name = indexerFields.name.value.trim()
+  if (torznab && !name) indexerFields.name.setCustomValidity('Enter a name.')
+  if (torznab && indexers.some((other) => other !== i && other.name === name)) indexerFields.name.setCustomValidity('That name is already in use.')
+  const url = validateIndexerURL(torznab ? indexerFields.feedURL : indexerFields.url, torznab)
+  for (const field of [indexerFields.apiKey, indexerFields.passkey]) {
+    if (field.value && !field.value.trim()) field.setCustomValidity('Enter a nonblank value.')
+  }
+  if (!indexerForm.reportValidity()) return
+  i.lastResort = indexerFields.lastResort.checked
+  i.rss = indexerFields.rss.checked
+  if (torznab) Object.assign(i, {
+    name, feedURL: url,
+    movieCategories: selectedCategories('movieCategories'),
+    seriesCategories: selectedCategories('seriesCategories'),
+    hasAPIKey: !indexerFields.clearAPIKey.checked && (!!indexerFields.apiKey.value || i.hasAPIKey),
+  })
+  if (i.defaultURL) i.url = url
+  if (i.kind === 'nyaa') Object.assign(i, { category: indexerFields.category.value, filter: Number(indexerFields.filter.value) })
+  if (i.kind === 'yggreborn') {
+    if (indexerFields.clearPasskey.checked) {
+      i.hasPasskey = false
+      setIndexerEnabled(i, false)
+    } else if (indexerFields.passkey.value) i.hasPasskey = true
+  }
+  if (!i.id) {
+    i.id = nextIndexerId++
+    indexers.push(i)
+  }
+  delete i.testResult
+  indexerDialog.close()
+  renderIndexers()
+  $('[data-edit-indexer="' + i.id + '"]').focus()
+})
+$('#btn-remove-torznab').addEventListener('click', () => {
+  $('#remove-torznab-title').textContent = 'Remove ' + editingIndexer.name + '?'
+  removeTorznabDialog.returnValue = ''
+  removeTorznabDialog.showModal()
+})
+removeTorznabDialog.addEventListener('close', () => {
+  if (removeTorznabDialog.returnValue !== 'remove') return
+  const i = editingIndexer
+  indexers.splice(indexers.indexOf(i), 1)
+  indexerCalls = indexerCalls.filter((c) => c.id !== i.id)
+  if (indexerIssue(i)) clearIssues(INDEXER_SOURCE, String(i.id))
+  indexerDialog.close()
+  renderIndexers()
+  $('#btn-add-torznab').focus()
+})
+$('#indexer-period').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-days]')
+  if (!button) return
+  indexerDays = Number(button.dataset.days)
+  $$('#indexer-period [data-days]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)))
+  renderIndexers()
+})
+
 renderShelf()
 
 renderClients()

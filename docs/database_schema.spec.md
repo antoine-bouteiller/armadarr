@@ -69,12 +69,12 @@ constraints the database enforces.
 | `[KD-12]` In-memory state    | Indexer and subtitle provider backoff, queue-cleanup strikes and Telegram dialog state have no table.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | They are short-lived and rebuild after a restart, as in Autoscan (its queue cleanup spec `[NG-3]`).                                                                                                                                                                                                                                    |
 | `[KD-13]` Migrations         | Each domain's tables arrive in one migration when its first feature lands, numbered at that time. A migration follows every migration it references (`[CT-2]`).                                                                                                                                                                                                                                                                                                                                                                                                                                             | A table lands with the code that uses it. Only `00001_download_clients.sql` is numbered already.                                                                                                                                                                                                                                       |
 | `[KD-14]` Indexer stats      | Every indexer call and every grab writes one `indexer_calls` row (`[CT-7]`). Prowlarr's statistics are aggregates over it. The indexers domain deletes rows older than 90 days.                                                                                                                                                                                                                                                                                                                                                                                                                             | Prowlarr computes its stats from its history table the same way. Its per-application and per-host breakdowns become the call `kind`, because Armadarr is the only caller. 96 RSS polls a day for 10 indexers is under 100 000 rows in 90 days.                                                                                         |
-| `[KD-15]` Indexer drivers    | `indexers.kind` names a driver compiled into the binary: `torznab`, or one Go driver per supported tracker. There are no Cardigann definitions and no definition table. A tracker without a driver is reached through an external Torznab feed, such as Jackett.                                                                                                                                                                                                                                                                                                                                            | Only a handful of trackers are used, as in HolyArrs, which builds in five sites. A site change ships as a release, so the binary fully defines indexer behaviour.                                                                                                                                                                      |
+| `[KD-15]` Indexer drivers    | Seed one row per built-in site. Operators can add named Torznab feeds and set each row's RSS and search tier.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | Stable IDs keep statistics and release references when a driver is disabled.                                                                                                                                                                                                                                                           |
 | ~~`[KD-16]` Issues~~         | ~~Only scheduled jobs have issue sources.~~                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |                                                                                                                                                                                                                                                                                                                                        |
 | `[KD-16.1]` Issues           | One `issues` table holds current problems from scheduled jobs and other sources, keyed by `(source, scope, subject)` (`docs/tasks.spec.md` `[KD-8]`).                                                                                                                                                                                                                                                                                                                                                                                                                                                       | Problems survive a restart and share one screen and one notifier. Keeping only current problems needs no retention rule.                                                                                                                                                                                                               |
 | `[KD-17]` Subtitle wants     | No table holds subtitle wants. They follow `docs/library/catalog.spec.md` `[CT-10]`. Each file of a foreign title wants a full subtitle in `foreign`, hearing impaired or not. Each file of a native title wants a forced subtitle in `native` until the file is 7 days old, and nothing after that. An embedded track in `media_info` or a `subtitle_files` row of that language and kind meets the want. A missing full subtitle is an issue of a subtitles job (`[KD-16.1]`), whose `first_seen_at` starts the 3-day wait before a translation or an alert. A missing forced subtitle is never an issue. | Autoscan kept `french_profiles` and `missing_subtitles` because Bazarr owned the wanted list and forgot a released profile. Armadarr computes the wanted list (`[PI-2]`) from `original_language`, the setting and `media_files.added_at`. Most native titles have no forced subtitle, so its absence is expected.                     |
-| `[KD-18]` Subtitle providers | Subtitle providers mirror indexers: one row per configured account with a `name`, a `priority` and an optional proxy from `proxies` (`[KD-19]`), whose `kind` names a compiled-in driver, `opensubtitlescom` or `gestdown`. Every provider call writes one `subtitle_provider_calls` row, and the subtitles domain deletes rows older than 90 days. `subtitle_files` and `subtitle_blocklist` name the driver kind, not the row.                                                                                                                                                                            | Providers are external sources with the same operator needs as indexers: credentials, rate limits, a proxy and health figures. A subtitle id is unique per driver, so a blocklist entry blocks the subtitle for every account of that driver and outlives a deleted account.                                                           |
-| `[KD-19]` Proxies            | One `proxies` table, owned by a `proxies` domain, serves indexers and subtitle providers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Both reach external sites that may need the same FlareSolverr or SOCKS proxy. A domain of its own keeps the subtitles domain from depending on indexers.                                                                                                                                                                               |
+| `[KD-18]` Subtitle providers | Subtitle providers have one row per configured account with a `name`, a `priority` and a `kind`. The kind names a compiled-in driver: `opensubtitlescom` or `gestdown`. Every provider call writes one `subtitle_provider_calls` row, and the subtitles domain deletes rows older than 90 days. `subtitle_files` and `subtitle_blocklist` name the driver kind, not the row.                                                                                                                                                                                                                                | Providers are external sources with the same operator needs as indexers: credentials, rate limits and health figures. A subtitle id is unique per driver, so a blocklist entry blocks the subtitle for every account of that driver and outlives a deleted account.                                                                    |
+| `[KD-19]` Byparr             | Byparr is configured at startup and has no database state (`docs/indexers/byparr.spec.md` `[CT-1]`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | The endpoint belongs to the deployment, not to a source row.                                                                                                                                                                                                                                                                           |
 | `[KD-20]` Task runs          | `task_runs` holds the last run of each job of the task manager (`docs/tasks.spec.md` `[CT-1]`): one row per job, replaced after every run. The `tasks` domain owns it with `issues`.                                                                                                                                                                                                                                                                                                                                                                                                                        | A restart waits for each job's due time instead of running every daily job at once. One row per job needs no retention rule. A run's failure is an issue (`docs/tasks.spec.md` `[KD-6]`), so the row keeps none.                                                                                                                       |
 | `[KD-21]` Transcode state    | No table holds transcoding results. Whether a file needs transcoding is computed from `media_files.media_info`, its title's `original_language` and the current rules, so the rules read only fields the snapshot keeps (`docs/library/scan.spec.md` `[CT-2]`). A file without a snapshot is undecided.                                                                                                                                                                                                                                                                                                     | Autoscan's `transcode_scans` cached a passing verdict to avoid running `ffprobe` again. The library scan already stores the probe snapshot. A computed verdict follows rule and language changes without a scan version.                                                                                                               |
 
@@ -83,8 +83,8 @@ constraints the database enforces.
 - `[SO-1]` The database rejects a row that breaks a declared reference, uniqueness rule, closed
   set, identity or ownership rule. — demonstrated by `[VC-1.1]`
 - `[SO-2]` Deleting a series, movie or media file removes the state derived from it. Deleting
-  configuration in use is refused for a quality profile and detaches the row for an indexer or
-  proxy. Deleting an indexer or a subtitle provider removes its call records. — demonstrated by
+  a quality profile in use is refused. Deleting an indexer detaches its release blocklist rows.
+  Deleting an indexer or a subtitle provider removes its call records. — demonstrated by
   `[VC-1.1]`, `[VC-2]`
 
 ## Contracts
@@ -131,22 +131,22 @@ A movie's quality is in Radarr's list and a series' in Sonarr's (`docs/release_p
 
 Kind: boundary · Anchor: null
 
-| Domain (`app/backend/internal/core/…`) | Migration name                             | Tables                                                                                                                                          | References                     |
-| -------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| —                                      | `types`                                    | none: the shared enum types (`[CT-1]`)                                                                                                          | —                              |
-| `downloadclients`                      | `download_clients`, `download_client_kind` | `download_clients` (`docs/download_clients.spec.md` `[CT-1.2]`)                                                                                 | —                              |
-| `settings`                             | `settings`                                 | `settings`                                                                                                                                      | —                              |
-| `tasks`                                | `tasks`                                    | `task_runs`, `issues`                                                                                                                           | —                              |
-| `downloadclients`                      | `download_client_issues`                   | none: the poller's issue source and reason (`docs/download_clients.spec.md` `[CT-9.2]`)                                                         | tasks                          |
-| `profiles`                             | `profiles`                                 | `quality_definitions`, `quality_profiles`, `custom_formats`, `quality_profile_scores`, `trash_guide_indexes`                                    | types, tasks                   |
-| `library`                              | `library`                                  | `root_folders`, `movies`, `movie_alternate_titles`, `series`, `series_alternate_titles`, `seasons`, `media_files`, `episodes`, `subtitle_files` | types, profiles, tasks         |
-| `library`                              | `languages`                                | none: `metadata_language`, the `library.languages` key, and the removal of the unused language profiles (`[CT-3]`, `[CT-5]`)                    | settings, profiles, library    |
-| `proxies`                              | `proxies`                                  | `proxies`                                                                                                                                       | —                              |
-| `indexers`                             | `indexers`                                 | `indexers`, `indexer_calls`                                                                                                                     | proxies                        |
-| `activity`                             | `activity`                                 | `history`, `release_blocklist`                                                                                                                  | types, library, indexers       |
-| `subtitles`                            | `subtitles`                                | `subtitle_providers`, `subtitle_provider_calls`, `subtitle_scans`, `subtitle_blocklist`, the provider columns of `subtitle_files`               | types, library, proxies, tasks |
-| `users`                                | `users`                                    | `users`                                                                                                                                         | —                              |
-| `requests`                             | `requests`                                 | `media_requests`, `media_request_seasons`                                                                                                       | types, users                   |
+| Domain (`app/backend/internal/core/…`) | Migration name                             | Tables                                                                                                                                          | References                  |
+| -------------------------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| —                                      | `types`                                    | none: the shared enum types (`[CT-1]`)                                                                                                          | —                           |
+| `downloadclients`                      | `download_clients`, `download_client_kind` | `download_clients` (`docs/download_clients.spec.md` `[CT-1.2]`)                                                                                 | —                           |
+| `settings`                             | `settings`                                 | `settings`                                                                                                                                      | —                           |
+| `tasks`                                | `tasks`                                    | `task_runs`, `issues`                                                                                                                           | —                           |
+| `downloadclients`                      | `download_client_issues`                   | none: the poller's issue source and reason (`docs/download_clients.spec.md` `[CT-9.2]`)                                                         | tasks                       |
+| `profiles`                             | `profiles`                                 | `quality_definitions`, `quality_profiles`, `custom_formats`, `quality_profile_scores`, `trash_guide_indexes`                                    | types, tasks                |
+| `library`                              | `library`                                  | `root_folders`, `movies`, `movie_alternate_titles`, `series`, `series_alternate_titles`, `seasons`, `media_files`, `episodes`, `subtitle_files` | types, profiles, tasks      |
+| `library`                              | `languages`                                | none: `metadata_language`, the `library.languages` key, and the removal of the unused language profiles (`[CT-3]`, `[CT-5]`)                    | settings, profiles, library |
+| `indexers`                             | `indexers`                                 | `indexers`, `indexer_calls`                                                                                                                     | tasks                       |
+| `rss`                                  | `rss`                                      | none: the `rss.sync` job (`docs/indexers/rss.spec.md` `[CT-3]`)                                                                                 | tasks                       |
+| `activity`                             | `activity`                                 | `history`, `release_blocklist`                                                                                                                  | types, library, indexers    |
+| `subtitles`                            | `subtitles`                                | `subtitle_providers`, `subtitle_provider_calls`, `subtitle_scans`, `subtitle_blocklist`, the provider columns of `subtitle_files`               | types, library, tasks       |
+| `users`                                | `users`                                    | `users`                                                                                                                                         | —                           |
+| `requests`                             | `requests`                                 | `media_requests`, `media_request_seasons`                                                                                                       | types, users                |
 
 `download_client_kind` converts the shipped `download_clients.kind` to an enum (`[KD-4]`).
 
@@ -168,8 +168,6 @@ erDiagram
   indexers |o--o{ release_blocklist : ""
   movies ||--o{ subtitle_blocklist : ""
   series ||--o{ subtitle_blocklist : ""
-  proxies |o--o{ indexers : ""
-  proxies |o--o{ subtitle_providers : ""
   users ||--o{ media_requests : ""
 ```
 
@@ -415,44 +413,37 @@ CREATE TABLE subtitle_files (
   row current (`docs/library/scan.spec.md` `[CT-3]`). The subtitles and transcoding features write
   the other origins.
 
-### [CT-6] Proxies
-
-Kind: schema · Anchor: null
-
-```sql
-CREATE TYPE proxy_kind AS ENUM ('flaresolverr', 'http', 'socks5');
-
-CREATE TABLE proxies (
-  id       integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  name     text       NOT NULL UNIQUE,
-  kind     proxy_kind NOT NULL,
-  settings text       NOT NULL,  -- JSON
-  secrets  text       CHECK (secrets ~ '^v[0-9]+:')  -- sealed JSON: proxy password
-);
-```
-
 ### [CT-7] Indexers
 
 Kind: schema · Anchor: null
 
 ```sql
-CREATE TYPE indexer_kind AS ENUM ('torznab');  -- and one value per tracker driver (`[KD-15]`)
+CREATE TYPE indexer_kind AS ENUM ('eztv', 'knaben', 'limetorrents', 'nyaa', 'yggreborn', 'torznab');
 CREATE TYPE indexer_call_kind AS ENUM ('automatic_search', 'interactive_search', 'rss', 'grab', 'auth', 'test');
 CREATE TYPE indexer_call_failure AS ENUM ('unreachable', 'unauthorized', 'rate_limited', 'blocked', 'invalid_response');
 
 CREATE TABLE indexers (
-  id                 integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  name               text    NOT NULL UNIQUE,
-  kind               indexer_kind NOT NULL,
-  enabled            boolean NOT NULL,
-  priority           integer NOT NULL CHECK (priority BETWEEN 1 AND 50),  -- lower wins between equal releases
-  rss                boolean NOT NULL,
-  automatic_search   boolean NOT NULL,
-  interactive_search boolean NOT NULL,
-  proxy_id           integer REFERENCES proxies ON DELETE SET NULL,
-  settings           text    NOT NULL,  -- JSON: URL, categories, minimum seeders, seed goals
-  secrets            text    CHECK (secrets ~ '^v[0-9]+:')  -- sealed JSON: API key, passkey or login
+  id          integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  kind        indexer_kind NOT NULL,
+  name        text NOT NULL UNIQUE,
+  enabled     boolean NOT NULL DEFAULT false,
+  last_resort boolean NOT NULL DEFAULT false,
+  rss         boolean NOT NULL DEFAULT true,
+  settings    text NOT NULL DEFAULT '{}',  -- driver settings JSON
+  secrets     text CHECK (secrets ~ '^v[0-9]+:'),  -- sealed API key or passkey
+  CHECK (kind IN ('torznab', 'yggreborn') OR secrets IS NULL),
+  CHECK (kind <> 'yggreborn' OR NOT enabled OR secrets IS NOT NULL),
+  CHECK (NOT (last_resort AND rss))
 );
+
+CREATE UNIQUE INDEX indexers_builtin_kind ON indexers (kind) WHERE kind <> 'torznab';
+
+INSERT INTO indexers (kind, name, last_resort, rss) VALUES
+  ('knaben', 'Knaben', false, true),
+  ('eztv', 'EZTV', false, true),
+  ('nyaa', 'Nyaa.si', false, true),
+  ('limetorrents', 'LimeTorrents', false, true),
+  ('yggreborn', 'YggReborn', true, false);
 
 CREATE TABLE indexer_calls (
   id           integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -538,7 +529,6 @@ CREATE TABLE subtitle_providers (
   kind     subtitle_provider_kind NOT NULL,
   enabled  boolean NOT NULL,
   priority integer NOT NULL CHECK (priority BETWEEN 1 AND 50),  -- lower wins between equal subtitles
-  proxy_id integer REFERENCES proxies ON DELETE SET NULL,
   settings text    NOT NULL,  -- JSON
   secrets  text    CHECK (secrets ~ '^v[0-9]+:')  -- sealed JSON: API key and account login
 );
@@ -686,7 +676,7 @@ Kind: boundary · Anchor: null
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Sonarr      | `series`, `series_alternate_titles`, `seasons`, `episodes`, `media_files`, `root_folders`, `quality_definitions`, `quality_profiles`, `custom_formats`, `quality_profile_scores`, `history`, `release_blocklist`, `library.*` settings |
 | Radarr      | `movies`, `movie_alternate_titles`, `media_files`, and the same profile, activity and settings tables                                                                                                                                  |
-| Prowlarr    | `indexers`, `proxies`, `indexer_calls`                                                                                                                                                                                                 |
+| Prowlarr    | `indexers`, `indexer_calls`                                                                                                                                                                                                            |
 | Bazarr      | `subtitle_providers`, `subtitle_files`, `subtitle_blocklist`, the `subtitle_*` history events. Language profiles become the `library.languages` rule (`[KD-17]`)                                                                       |
 | Recyclarr   | `trash_id` on quality profiles and custom formats, `quality_definitions`, `profiles.trash_sync`                                                                                                                                        |
 | Seerr       | `users`, `media_requests`, `media_request_seasons`                                                                                                                                                                                     |
@@ -732,7 +722,7 @@ reads its status through the manager.
   | ------------------- | -------------------------------------------------------------------------------------------------------- | -------- |
   | Row id              | insert a `download_clients` row with explicit `id` 1; without `id`, the first two inserts return 1 and 2 | `428C9`  |
   | Ownership XOR       | insert a `history` row with both `movie_id` and `series_id`                                              | `23514`  |
-  | Credentials         | insert an `indexers` row with `secrets` `hunter2`                                                        | `23514`  |
+  | Credentials         | update the seeded YggReborn row with `secrets` `hunter2`                                                 | `23514`  |
   | Closed set          | insert a `movies` row with `original_language` `eng`                                                     | `22P02`  |
   | Composite reference | insert an `episodes` row whose `(series_id, season_number)` has no `seasons` row                         | `23503`  |
   | Uniqueness          | insert an `episodes` row repeating `(series_id, season_number, episode_number)`                          | `23505`  |
