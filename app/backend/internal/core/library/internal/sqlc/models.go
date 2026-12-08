@@ -94,6 +94,7 @@ const (
 	IssueSourceLibraryremoveSeason IssueSource = "library.remove_season"
 	IssueSourceIndexersprune       IssueSource = "indexers.prune"
 	IssueSourceIndexerscalls       IssueSource = "indexers.calls"
+	IssueSourceRsssync             IssueSource = "rss.sync"
 )
 
 func (e *IssueSource) Scan(src interface{}) error {

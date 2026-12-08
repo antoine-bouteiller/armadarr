@@ -232,6 +232,7 @@ const (
 	IssueSourceLibraryremoveSeason IssueSource = "library.remove_season"
 	IssueSourceIndexersprune       IssueSource = "indexers.prune"
 	IssueSourceIndexerscalls       IssueSource = "indexers.calls"
+	IssueSourceRsssync             IssueSource = "rss.sync"
 )
 
 func (e *IssueSource) Scan(src interface{}) error {
@@ -833,6 +834,7 @@ const (
 	TaskNameLibraryscan    TaskName = "library.scan"
 	TaskNameLibraryrefresh TaskName = "library.refresh"
 	TaskNameIndexersprune  TaskName = "indexers.prune"
+	TaskNameRsssync        TaskName = "rss.sync"
 )
 
 func (e *TaskName) Scan(src interface{}) error {

@@ -1,6 +1,6 @@
 ---
 title: RSS Sync
-status: amended
+status: implementing
 author: Antoine Bouteiller
 date: 2026-12-07
 module:
@@ -46,7 +46,7 @@ new ones to grabbing, which decides.
 
 ~~`[CT-1]` The application registers the RSS job at startup.~~
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/core/rss/sync.go#New`
 
 ```go
 // app/backend/internal/core/rss
@@ -66,7 +66,7 @@ submit an already accepted download again.
 
 ### [CT-2] Polling and snapshots
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/rss/sync.go#run`
 
 1. Read `Indexers.RSSSources` once per run (`docs/indexers/indexers.spec.md` `[CT-4]`). Search
    flags do not affect RSS eligibility. An indexer must be enabled, have RSS on and not be last
@@ -86,7 +86,7 @@ Kind: boundary · Anchor: null
 
 ### [CT-3] Task persistence
 
-Kind: schema · Anchor: null
+Kind: schema · Anchor: `app/backend/internal/database/migrations/00010_rss.sql`
 
 The `rss` migration adds `rss.sync` to `task_name` and `issue_source`. The task manager owns the
 last run and its issue. A poll skipped for indexer backoff creates no call row. An attempted RSS
