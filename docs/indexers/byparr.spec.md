@@ -1,11 +1,12 @@
 ---
 title: Byparr
-status: accepted
+status: implementing
 author: Antoine Bouteiller
 date: 2026-12-07
 module:
   - app/backend/internal/config
   - app/backend/internal/integrations/byparr
+  - app/backend/internal/integrations/indexerhttp
   - app/backend/cmd/armadarr
   - flake.nix
 related:
@@ -33,7 +34,7 @@ Byparr endpoint for indexers and subtitle providers instead of configuring a pro
 
 - `[SO-1]` One Armadarr startup config enables Byparr for both domains. Unchallenged requests
   still work without it. The NixOS companion needs no manual environment setup.
-  — demonstrated by `[VC-1]`, `[VC-3]`
+  — demonstrated by `[VC-1.1]`, `[VC-3]`
 - `[SO-2]` A challenged GET can return Byparr's response. Later requests to the same host can
   reuse its cookies and user agent. — demonstrated by `[VC-2]`
 
@@ -112,10 +113,14 @@ to the solved host and respects cookie scope and expiry. It does not save them i
 
 ## Acceptance
 
-- `[VC-1]` Without `BYPARR_API_URL`, an unchallenged request succeeds and a challenged GET
+- ~~`[VC-1]` Without `BYPARR_API_URL`, an unchallenged request succeeds and a challenged GET
   returns `ErrBlocked`. With a stub Byparr URL and a 35 s budget in the startup environment,
   challenged requests from clients for both domains reach the stub with `maxTimeout: 35000`.
-  — demonstrates `[SO-1]`
+  — demonstrates `[SO-1]`~~
+- `[VC-1.1]` Without `BYPARR_API_URL`, an unchallenged request succeeds and a challenged GET
+  returns `ErrBlocked`. With a stub Byparr URL and a 35 s budget in the startup environment,
+  challenged requests from the indexer clients reach the stub with `maxTimeout: 35000`. Subtitle
+  providers do not exist yet. They are to receive the same source client. — demonstrates `[SO-1]`
 - `[VC-2]` A stub Byparr returns page P, cookie C and user agent U for a challenged GET. The
   first GET returns P. The second goes directly with C and U. A challenged POST returns
   `ErrBlocked` without invoking the stub. A stub that returns HTTP 408, invalid JSON, or
@@ -131,3 +136,6 @@ to the solved host and respects cookie scope and expiry. It does not save them i
   fingerprint need live qualification. A host that challenges again triggers another solve.
 - `[C-2]` A challenged torrent-file download is unsupported because Byparr returns the body as
   text.
+- `[C-3]` No test evaluates the NixOS module, so `[VC-3]` is checked by hand. On the deployment,
+  check that `BYPARR_API_URL` is set only when Byparr is enabled or a URL is given, and that the
+  companion listens only on `127.0.0.1:8191`.
