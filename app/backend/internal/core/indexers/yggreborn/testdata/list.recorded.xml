@@ -1,0 +1,26 @@
+<?xml version='1.0' encoding='utf-8'?>
+<rss xmlns:torznab="http://torznab.com/schemas/2015/feed" version="2.0">
+  <channel>
+    <title>YggReborn</title>
+    <item>
+      <title>Example.Film.2026.MULTi.1080p</title>
+      <guid>fixture-release</guid>
+      <link>https://www.yggreborn.org/download/fixture?t=get&amp;token=fixture-token&amp;apikey=fixture-key</link>
+      <comments>https://www.yggreborn.org/fixture/comments</comments>
+      <pubDate>Tue, 08 Dec 2026 10:03:15 +0000</pubDate>
+      <category>2100</category>
+      <size>1675398954</size>
+      <description>Example.Film.2026.MULTi.1080p</description>
+      <enclosure url="https://www.yggreborn.org/download/fixture?t=get&amp;token=fixture-token&amp;apikey=fixture-key" type="application/x-bittorrent" length="1675398954" />
+      <torznab:attr name="category" value="2100" />
+      <torznab:attr name="size" value="1675398954" />
+      <torznab:attr name="seeders" value="21" />
+      <torznab:attr name="leechers" value="1" />
+      <torznab:attr name="peers" value="22" />
+      <torznab:attr name="grabs" value="22" />
+      <torznab:attr name="infohash" value="ABCDEF0123456789ABCDEF0123456789ABCDEF01" />
+      <torznab:attr name="downloadvolumefactor" value="1" />
+      <torznab:attr name="uploadvolumefactor" value="1" />
+    </item>
+  </channel>
+</rss>

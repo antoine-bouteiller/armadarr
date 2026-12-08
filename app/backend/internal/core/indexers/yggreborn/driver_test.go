@@ -17,7 +17,7 @@ import (
 const (
 	api        = "https://api.yggreborn.org/api"
 	stubConfig = `{"passkey":"fixture-key"}`
-	enclosure  = "https://www.yggreborn.org/download/fixture?passkey=fixture-key"
+	enclosure  = "https://www.yggreborn.org/download/fixture?t=get&token=fixture-token&apikey=fixture-key"
 )
 
 type transport func(*http.Request) *http.Response
@@ -32,22 +32,25 @@ func response(status int, headers http.Header, body string) *http.Response {
 var syntheticList string
 
 //go:embed testdata/releases.golden.json
-var goldenReleases []byte
+var syntheticGolden []byte
+
+//go:embed testdata/list.recorded.xml
+var recordedList string
+
+//go:embed testdata/releases.recorded.json
+var recordedGolden []byte
 
 func TestList(t *testing.T) {
-	body := syntheticList
-	var want []indexers.Release
-	if err := json.Unmarshal(goldenReleases, &want); err != nil {
-		t.Fatal(err)
-	}
 	for _, tc := range []struct {
 		name, params string
 		query        indexers.Query
+		body         string
+		golden       []byte
 	}{
-		{"movie", "apikey=fixture-key&cat=2000&q=Sample+Film+2026&t=search", indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Sample Film", "Ignored"}, Year: 2026, TMDBID: 42}},
-		{"series episode", "apikey=fixture-key&cat=5000&q=Sample+Series+S02E03&t=search", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample Series"}, Season: 2, Episode: 3}},
-		{"series season", "apikey=fixture-key&cat=5000&q=Sample+Series+S02&t=search", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample Series"}, Season: 2}},
-		{"recent", "apikey=fixture-key&cat=2000%2C5000&t=search", indexers.Query{}},
+		{"movie", "apikey=fixture-key&cat=2000&q=Sample+Film+2026&t=search", indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Sample Film", "Ignored"}, Year: 2026, TMDBID: 42}, recordedList, recordedGolden},
+		{"series episode", "apikey=fixture-key&cat=5000&q=Sample+Series+S02E03&t=search", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample Series"}, Season: 2, Episode: 3}, recordedList, recordedGolden},
+		{"series season", "apikey=fixture-key&cat=5000&q=Sample+Series+S02&t=search", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample Series"}, Season: 2}, syntheticList, syntheticGolden},
+		{"recent", "apikey=fixture-key&cat=2000%2C5000&t=search", indexers.Query{}, recordedList, recordedGolden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
@@ -56,7 +59,7 @@ func TestList(t *testing.T) {
 				if r.Method != http.MethodGet || r.URL.String() != api+"?"+tc.params {
 					t.Errorf("request=%s %s, want GET %s?%s", r.Method, r.URL, api, tc.params)
 				}
-				return response(200, nil, body)
+				return response(200, nil, tc.body)
 			})}
 			session, err := (yggreborn.Driver{}).Open(nil, []byte(stubConfig), client)
 			if err != nil || calls != 0 {
@@ -67,6 +70,10 @@ func TestList(t *testing.T) {
 				got, err = session.Recent(t.Context())
 			} else {
 				got, err = session.Search(t.Context(), tc.query)
+			}
+			var want []indexers.Release
+			if err := json.Unmarshal(tc.golden, &want); err != nil {
+				t.Fatal(err)
 			}
 			if err != nil || calls != 1 || !reflect.DeepEqual(got, want) {
 				t.Fatalf("list=%+v error=%v requests=%d, want %+v from one request", got, err, calls, want)
@@ -82,7 +89,7 @@ func TestListFailures(t *testing.T) {
 		headers    http.Header
 		failure    indexers.Failure
 	}{
-		{"missing channel", `<rss></rss>`, 200, nil, indexers.InvalidResponse},
+		{"missing channel", strings.NewReplacer("<channel>", "", "</channel>", "").Replace(recordedList), 200, nil, indexers.InvalidResponse},
 		{"challenge", `<html><title>Just a moment...</title></html>`, 503, http.Header{"Cf-Mitigated": {"challenge"}}, indexers.Blocked},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -102,13 +109,12 @@ func TestListFailures(t *testing.T) {
 }
 
 func TestFetchUsesPasskeyedEnclosure(t *testing.T) {
-	body := syntheticList
 	const file = "d4:infodee"
 	calls := 0
 	client := &http.Client{Transport: transport(func(r *http.Request) *http.Response {
 		calls++
 		if calls == 1 && r.URL.Host == "api.yggreborn.org" {
-			return response(200, nil, body)
+			return response(200, nil, recordedList)
 		}
 		if calls != 2 || r.Method != http.MethodGet || r.URL.String() != enclosure {
 			t.Fatalf("request #%d=%s %s, want GET %s", calls, r.Method, r.URL, enclosure)
