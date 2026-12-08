@@ -114,7 +114,7 @@ The selected category's code goes in the `c` parameter for search and Recent. A 
 does not change the dropdown's choices.
 
 The API accepts the YggReborn passkey on update and the optional Torznab API key on create
-or update (`docs/indexers/indexers.spec.md` `[CT-6]`). `Open` validates without I/O. Public URL
+or update (`docs/indexers/indexers.spec.md` `[CT-6.1]`). `Open` validates without I/O. Public URL
 overrides can be empty. A Torznab feed URL is required and must be an absolute HTTP or HTTPS
 URL with a host, without user info or an embedded `apikey` query parameter. The driver adds
 the API key from secrets. Empty category lists omit the category constraint. The driver

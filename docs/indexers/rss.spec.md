@@ -68,7 +68,7 @@ submit an already accepted download again.
 
 Kind: boundary · Anchor: `app/backend/internal/core/rss/sync.go#run`
 
-1. Read `Indexers.RSSSources` once per run (`docs/indexers/indexers.spec.md` `[CT-4]`). Search
+1. Read `Indexers.RSSSources` once per run (`docs/indexers/indexers.spec.md` `[CT-4.1]`). Search
    flags do not affect RSS eligibility. An indexer must be enabled, have RSS on and not be last
    resort.
 2. Call `Recent` once per listed source. The indexers domain handles request spacing, backoff,

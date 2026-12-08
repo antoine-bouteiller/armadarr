@@ -188,7 +188,9 @@ type Release struct {
   to `indexer_calls`, and the API never sends it to the browser. A caller that stores or shows a
   release keeps the other fields (`[PI-3]`).
 
-### [CT-4] Indexers domain
+### [CT-4.1] Indexers domain
+
+~~`[CT-4]` Search could return an error only for cancellation or an empty eligible set.~~
 
 Kind: api · Anchor: `app/backend/internal/core/indexers/indexers.go#Indexers`
 
@@ -237,8 +239,7 @@ func (x *Indexers) Test(ctx context.Context, indexerID int32) (Outcome, error)
 func (x *Indexers) Stats(ctx context.Context, since time.Time) ([]Stats, error)
 ```
 
-- `Search` returns an error only when no eligible indexer exists or `ctx` ends. Indexer failures
-  are outcomes (`[PI-2]`).
+- `Search` returns an error when the store cannot read configuration or credentials, no eligible indexer exists, or `ctx` ends. A local read failure is not an indexer failure. Site failures are outcomes (`[PI-2]`).
 - `Recent` skips an indexer that is no longer RSS-eligible or is in backoff (`[KD-6]`). It returns
   a non-nil error for a skip, without opening a session or recording a call. Actual polls write an
   `rss` row. A successful response with no releases is not a skip.
@@ -261,7 +262,9 @@ Kind: boundary · Anchor: `app/backend/internal/core/indexers/call.go#reconcile`
 
 A skipped call is neither a failure nor a success. Tests of disabled indexers do not open issues.
 
-### [CT-6] API
+### [CT-6.1] API
+
+~~`[CT-6]` An update retained an omitted Torznab API key even when replacing the feed URL.~~
 
 Kind: api · Anchor: `proto/armadarr/v1/indexers.proto#IndexerService`, `app/backend/internal/services/indexers/service.go#Register`
 
@@ -355,7 +358,9 @@ for the same URL. Saved IDs missing from a successful lookup appear as unavailab
 limit as the driver. It does not change settings or statistics. It can use a saved API key
 only if the requested URL matches that Torznab row's saved URL. It never returns credentials.
 
-An omitted update field keeps its saved value, except that setting Last resort turns RSS off
+Changing the Torznab feed URL clears its saved API key in the same transaction unless the update supplies a replacement. Editing category filters at the same URL preserves the key.
+
+Other omitted update fields keep their saved values, except that setting Last resort turns RSS off
 when RSS is omitted. A request explicitly enabling RSS in the last-resort tier returns
 `InvalidArgument`. Switching to regular does not turn RSS back on. On create, omitted RSS
 uses the Torznab default unless the feed is last resort.
