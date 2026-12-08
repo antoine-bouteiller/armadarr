@@ -3,12 +3,14 @@ package indexerhttp_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/byparr"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/indexerhttp"
 )
 
@@ -89,5 +91,29 @@ func TestInfoHash(t *testing.T) {
 		if got := indexerhttp.Hash(raw); got != want {
 			t.Errorf("Hash(%q)=%q, want %q", raw, got, want)
 		}
+	}
+}
+
+type failingTransport struct{ err error }
+
+func (f failingTransport) RoundTrip(*http.Request) (*http.Response, error) { return nil, f.err }
+
+func TestUnsolvedChallengeIsBlocked(t *testing.T) {
+	client := &http.Client{Transport: failingTransport{fmt.Errorf("%w: solver answered 500", byparr.ErrBlocked)}}
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.invalid/", nil)
+	_, err := indexerhttp.Do(client, req, 512)
+	var failed *indexerhttp.Error
+	if !errors.As(err, &failed) || failed.Failure != indexerhttp.Blocked {
+		t.Fatalf("error = %#v, want blocked", err)
+	}
+}
+
+func TestTransportFailureIsUnreachable(t *testing.T) {
+	client := &http.Client{Transport: failingTransport{errors.New("connection refused")}}
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://example.invalid/", nil)
+	_, err := indexerhttp.Do(client, req, 512)
+	var failed *indexerhttp.Error
+	if !errors.As(err, &failed) || failed.Failure != indexerhttp.Unreachable {
+		t.Fatalf("error = %#v, want unreachable", err)
 	}
 }

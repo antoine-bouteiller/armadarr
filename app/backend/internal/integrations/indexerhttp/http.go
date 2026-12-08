@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/byparr"
 )
 
 // Response size limits for a listing and a torrent file.
@@ -24,6 +26,9 @@ const (
 // Do reads a direct response and classifies failures without returning site URLs.
 func Do(client *http.Client, req *http.Request, limit int64) ([]byte, error) {
 	resp, err := client.Do(req) //nolint:gosec // configured feeds may be on the operator’hash local network
+	if errors.Is(err, byparr.ErrBlocked) {
+		return nil, &Error{Failure: Blocked}
+	}
 	if err != nil {
 		return nil, unreachable(req.Context())
 	}
