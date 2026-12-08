@@ -1,6 +1,6 @@
 ---
 title: Byparr
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-07
 module:
@@ -43,7 +43,7 @@ Byparr endpoint for indexers and subtitle providers instead of configuring a pro
 
 ### [CT-1] Startup configuration
 
-Kind: config · Anchor: null
+Kind: config · Anchor: `app/backend/internal/config/config.go#loadByparr`, `flake.nix#services.armadarr.byparr`
 
 | Variable                     | Default | Meaning                                                                                                               |
 | ---------------------------- | ------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -64,7 +64,7 @@ default. Starting Armadarr does not depend on Byparr being healthy.
 
 ### [CT-2] HTTP transport
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/integrations/byparr/transport.go#NewTransport`
 
 ```go
 // app/backend/internal/integrations/byparr/transport.go
@@ -90,7 +90,7 @@ caller deadline expiry preserve the request context error.
 
 ### [CT-3] Byparr API
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/integrations/byparr/transport.go#solve`
 
 A `403` or `503` is a challenge if it has `cf-mitigated: challenge`, or both `Server: cloudflare`
 and a body whose first 64 KiB contain `<title>Just a moment...</title>`. Detection stops reading
