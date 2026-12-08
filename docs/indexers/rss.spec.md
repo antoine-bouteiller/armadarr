@@ -1,6 +1,6 @@
 ---
 title: RSS Sync
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-07
 module:
