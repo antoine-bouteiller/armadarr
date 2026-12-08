@@ -1,6 +1,6 @@
 ---
 title: Indexer Drivers
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-07
 module:
@@ -161,5 +161,5 @@ whose list container is missing fails the call as `invalid_response`.
 
 - `[C-1]` Request shapes, selectors and keyword filters follow Prowlarr's definitions and Knaben
   client as of 2026-12-07, not a contract with the sites. Recorded fixtures go stale when a site
-  changes its pages, which ships as a driver fix. Knaben and Nyaa.si replay sanitized public responses. LimeTorrents replays a browser-saved `/latest100` listing. The generic Torznab driver replays a historical Anime Tosho response. Each fixture's `testdata/README.md` records its provenance. EZTV and YggReborn still have synthetic tests only.
+  changes its pages, which ships as a driver fix. Each driver's `testdata/README.md` identifies its sanitized recording. The generic Torznab driver replays a historical Anime Tosho response.
 - ~~`[C-2]` Manual qualification uses Byparr.~~ `[C-2.1]` Manual qualification uses only permitted direct requests. It is not a CI gate. Synthetic fixtures do not establish recorded-response coverage.

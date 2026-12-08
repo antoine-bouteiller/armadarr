@@ -1,7 +1,7 @@
 ---
 title: Indexers
 kind: umbrella
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-07
 module:
@@ -419,4 +419,4 @@ Criteria use stub drivers registered by the test unless they name a v1 driver.
   item; `docs/grabbing.spec.md` does not say yet.
 - `[C-2]` Grabbing needs a way to grab from an interactive search without the browser holding the
   torrent URL (`[CT-3]`), such as a server-side handle to the search result.
-- `[C-3]` The domain, private API and management screen are implemented. Knaben, LimeTorrents, Nyaa.si and generic Torznab have recorded-response tests. `docs/indexers/drivers.spec.md` `[VC-1]` still needs an EZTV listing with magnet links and a YggReborn search response. The umbrella remains `implementing` until that qualification is complete.
+- `[C-3]` All six drivers replay sanitized recordings of real listings. These tests check request mapping and release parsing offline, not live site availability.
