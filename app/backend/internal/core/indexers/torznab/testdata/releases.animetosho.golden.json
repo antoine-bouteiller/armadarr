@@ -1,0 +1,22 @@
+[
+  {
+    "Title": "[finFAGs]_Frame_Arms_Girl_07_(1280x720_TV_AAC)_[1262B6F7].mkv",
+    "TorrentURL": "https://feed.example/download/1.torrent",
+    "InfoHash": "1111111111111111111111111111111111111111",
+    "Magnet": "magnet:?xt=urn:btih:1111111111111111111111111111111111111111",
+    "SizeBytes": 316477946,
+    "Seeders": -1,
+    "Leechers": -1,
+    "PublishedAt": "2017-05-17T20:36:06Z"
+  },
+  {
+    "Title": "[HorribleSubs] Frame Arms Girl - 07 [720p].mkv",
+    "TorrentURL": "https://feed.example/download/2.torrent",
+    "InfoHash": "2222222222222222222222222222222222222222",
+    "Magnet": "magnet:?xt=urn:btih:2222222222222222222222222222222222222222",
+    "SizeBytes": 473987489,
+    "Seeders": -1,
+    "Leechers": -1,
+    "PublishedAt": "2017-05-15T19:15:56Z"
+  }
+]

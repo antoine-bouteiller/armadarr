@@ -41,6 +41,15 @@ var syntheticList string
 //go:embed testdata/releases.golden.json
 var goldenReleases []byte
 
+//go:embed testdata/list.animetosho.recorded.xml
+var animeToshoList string
+
+//go:embed testdata/caps.animetosho.upstream.xml
+var animeToshoCaps string
+
+//go:embed testdata/releases.animetosho.golden.json
+var animeToshoGolden []byte
+
 func TestListUsesCapabilitiesAndSavedCategories(t *testing.T) {
 	body := syntheticList
 	var want []indexers.Release
@@ -93,6 +102,44 @@ func TestListUsesCapabilitiesAndSavedCategories(t *testing.T) {
 	}
 }
 
+func TestAnimeToshoRecording(t *testing.T) {
+	var want []indexers.Release
+	if err := json.Unmarshal(animeToshoGolden, &want); err != nil {
+		t.Fatal(err)
+	}
+	var requests []string
+	client := &http.Client{Transport: transport(func(r *http.Request) *http.Response {
+		requests = append(requests, r.Method+" "+r.URL.String())
+		if r.URL.Query().Get("t") == "caps" {
+			return response(http.StatusOK, nil, animeToshoCaps)
+		}
+		return response(http.StatusOK, nil, animeToshoList)
+	})}
+	session, err := (torznab.Driver{}).Open([]byte(`{"url":"`+feed+`","movie_categories":[2020],"series_categories":[5070]}`), nil, client)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []indexers.MediaKind{indexers.Movie, indexers.Series} {
+		got, err := session.Search(t.Context(), indexers.Query{MediaKind: kind, Titles: []string{"Frame Arms Girl"}, IMDbID: "tt0012345", TVDBID: 42})
+		if err != nil || !reflect.DeepEqual(got, want) {
+			t.Errorf("Search %s = %+v, err=%v, want %+v", kind, got, err, want)
+		}
+	}
+	got, err := session.Recent(t.Context())
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Errorf("Recent = %+v, err=%v, want %+v", got, err, want)
+	}
+	wantRequests := []string{
+		"GET " + feed + "?t=caps",
+		"GET " + feed + "?cat=2020&extended=1&q=Frame+Arms+Girl&t=search",
+		"GET " + feed + "?cat=5070&extended=1&q=Frame+Arms+Girl&t=search",
+		"GET " + feed + "?extended=1&t=search",
+	}
+	if !reflect.DeepEqual(requests, wantRequests) {
+		t.Errorf("requests = %v, want %v", requests, wantRequests)
+	}
+}
+
 func TestCategoriesUsesOnlyNamedMovieAndTVBranches(t *testing.T) {
 	client := &http.Client{Transport: transport(func(r *http.Request) *http.Response {
 		if r.URL.String() != feed+"?apikey=fixture-key&t=caps" {
@@ -109,13 +156,18 @@ func TestCategoriesUsesOnlyNamedMovieAndTVBranches(t *testing.T) {
 }
 
 func TestListFailures(t *testing.T) {
+	before, channel, opened := strings.Cut(animeToshoList, "<channel>")
+	_, after, closed := strings.Cut(channel, "</channel>")
+	if !opened || !closed {
+		t.Fatal("recorded list has no channel to remove")
+	}
 	for _, tc := range []struct {
 		name, body string
 		status     int
 		headers    http.Header
 		failure    indexers.Failure
 	}{
-		{"missing channel", `<rss></rss>`, 200, nil, indexers.InvalidResponse},
+		{"missing recorded channel", before + after, 200, nil, indexers.InvalidResponse},
 		{"challenge", `<html><title>Just a moment...</title></html>`, 403, http.Header{"Cf-Mitigated": {"challenge"}}, indexers.Blocked},
 		{"API authentication error", `<error code="100" description="Incorrect credentials"/>`, 200, nil, indexers.Unauthorized},
 	} {

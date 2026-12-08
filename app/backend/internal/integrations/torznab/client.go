@@ -47,10 +47,11 @@ type feed struct {
 	Code    string `xml:"code,attr"`
 	Channel *struct {
 		Items []struct {
-			Title     string `xml:"title"`
-			PubDate   string `xml:"pubDate"`
-			Enclosure struct {
-				URL string `xml:"url,attr"`
+			Title      string `xml:"title"`
+			PubDate    string `xml:"pubDate"`
+			Enclosures []struct {
+				URL  string `xml:"url,attr"`
+				Type string `xml:"type,attr"`
 			} `xml:"enclosure"`
 			Attrs []struct {
 				Name  string `xml:"name,attr"`
@@ -96,7 +97,22 @@ func List(ctx context.Context, client *http.Client, target *url.URL) ([]Item, er
 	items := make([]Item, 0, len(rss.Channel.Items))
 	for _, raw := range rss.Channel.Items {
 		published, _ := mail.ParseDate(strings.TrimSpace(raw.PubDate))
-		item := Item{Title: raw.Title, Enclosure: raw.Enclosure.URL, PubDate: published.UTC(), Seeders: -1, Leechers: -1}
+		item := Item{Title: raw.Title, PubDate: published.UTC(), Seeders: -1, Leechers: -1}
+		for _, enclosure := range raw.Enclosures {
+			if strings.TrimSpace(enclosure.URL) == "" {
+				continue
+			}
+			kind, _, _ := strings.Cut(enclosure.Type, ";")
+			kind = strings.TrimSpace(kind)
+			if strings.EqualFold(kind, "application/x-bittorrent") {
+				item.Enclosure = enclosure.URL
+				break
+			}
+			// Some feeds use a generic binary type or omit the type for torrents.
+			if kind == "" || strings.EqualFold(kind, "application/octet-stream") {
+				item.Enclosure = enclosure.URL
+			}
+		}
 		for _, attr := range raw.Attrs {
 			value := strings.TrimSpace(attr.Value)
 			switch strings.ToLower(attr.Name) {
