@@ -10,6 +10,8 @@ import (
 	"testing/synctest"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
+
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers"
 )
 
@@ -45,17 +47,18 @@ func (s stubSession) Fetch(ctx context.Context, r indexers.Release) (indexers.To
 
 func TestSearchSelectsEligibleSourcesAndRecordsPartialResults(t *testing.T) {
 	fixture := newIndexersFixture(t)
-	preferred := fixture.enabled(t, indexers.Knaben)
-	other := fixture.enabled(t, indexers.LimeTorrents)
+	other := fixture.enabled(t, indexers.EZTV)
+	var preferredID int32
+	must(t, fixture.pool.QueryRow(t.Context(), `INSERT INTO indexers (name, kind, enabled) VALUES ('Preferred feed', 'torznab', true) RETURNING id`).Scan(&preferredID))
 	unavailable := fixture.enabled(t, indexers.Nyaa)
 	fallback := fixture.enabled(t, indexers.YggReborn)
-	fixture.enabled(t, indexers.EZTV) // not eligible for movies
+	fixture.enabled(t, indexers.LimeTorrents) // not eligible for movies
 	const hash = "0123456789abcdef0123456789abcdef01234567"
 	duplicate := []indexers.Release{{InfoHash: hash, Magnet: "magnet:?xt=urn:btih:" + hash}, {DetailsURL: "https://example.test/one"}}
 	var drivers []indexers.Driver
-	for _, kind := range []indexers.Kind{indexers.Knaben, indexers.LimeTorrents, indexers.Nyaa, indexers.YggReborn, indexers.EZTV} {
+	for _, kind := range []indexers.Kind{indexers.Torznab, indexers.EZTV, indexers.Nyaa, indexers.YggReborn, indexers.LimeTorrents} {
 		media := []indexers.MediaKind{indexers.Movie}
-		if kind == indexers.EZTV {
+		if kind == indexers.LimeTorrents {
 			media = []indexers.MediaKind{indexers.Series}
 		}
 		drivers = append(drivers, stubDriver{kind: kind, media: media, open: func(_, _ json.RawMessage, _ *http.Client) (indexers.Session, error) {
@@ -75,21 +78,21 @@ func TestSearchSelectsEligibleSourcesAndRecordsPartialResults(t *testing.T) {
 	query := indexers.Query{MediaKind: indexers.Movie, Titles: []string{"A searchable movie"}}
 	regular, err := domain.Search(t.Context(), indexers.Automatic, indexers.Regular, query)
 	must(t, err)
-	if got := outcomesByID(regular); len(got) != 3 || got[preferred.ID] != "" || got[other.ID] != "" || got[unavailable.ID] != indexers.Unreachable {
+	if got := outcomesByID(regular); len(got) != 3 || got[preferredID] != "" || got[other.ID] != "" || got[unavailable.ID] != indexers.Unreachable {
 		t.Fatalf("regular outcomes = %v", got)
 	}
 	if len(regular.Releases) != 3 {
 		t.Fatalf("releases = %+v; want one hash match and both releases without hashes", regular.Releases)
 	}
 	for _, r := range regular.Releases {
-		if r.InfoHash == hash && r.IndexerID != preferred.ID {
-			t.Errorf("duplicate kept indexer %d; want %d", r.IndexerID, preferred.ID)
+		if r.InfoHash == hash && r.IndexerID != preferredID {
+			t.Errorf("duplicate kept indexer %d; want higher-priority indexer %d despite its higher ID", r.IndexerID, preferredID)
 		}
 	}
 	var rows int
 	must(t, fixture.pool.QueryRow(t.Context(), `SELECT count(*) FROM indexer_calls WHERE kind = 'automatic_search' AND query = $1 AND (
 		(indexer_id IN ($2, $3) AND failure IS NULL AND result_count = 2)
-		OR (indexer_id = $4 AND failure = 'unreachable' AND result_count IS NULL))`, query.Titles[0], preferred.ID, other.ID, unavailable.ID).Scan(&rows))
+		OR (indexer_id = $4 AND failure = 'unreachable' AND result_count IS NULL))`, query.Titles[0], preferredID, other.ID, unavailable.ID).Scan(&rows))
 	if rows != 3 || fixture.callCount(t) != 3 {
 		t.Fatalf("persisted %d matching search rows, %d total; want 3 of 3", rows, fixture.callCount(t))
 	}
@@ -102,6 +105,46 @@ func TestSearchSelectsEligibleSourcesAndRecordsPartialResults(t *testing.T) {
 	must(t, err)
 	if got := outcomesByID(interactive); len(got) != 4 || got[unavailable.ID] != indexers.Unreachable {
 		t.Errorf("interactive outcomes = %v; want both tiers and the recorded failure", got)
+	}
+}
+
+func TestSearchReturnsStorageReadFailuresWithoutMarkingSourceUnhealthy(t *testing.T) {
+	for _, stage := range []string{"config", "credentials"} {
+		t.Run(stage, func(t *testing.T) {
+			fixture := newIndexersFixture(t)
+			row := fixture.enabled(t, indexers.YggReborn)
+			// Fail only the chosen read: List and the health/history queries must still work.
+			_, err := fixture.pool.Exec(t.Context(), `
+				ALTER TABLE indexers RENAME TO saved_indexers;
+				CREATE TABLE failed_read (stage text);
+				CREATE FUNCTION allow_indexer_read() RETURNS boolean LANGUAGE plpgsql AS $$
+				BEGIN
+					IF EXISTS (SELECT FROM failed_read WHERE
+						(stage = 'config' AND current_query() LIKE '%AS has_secret%WHERE id =%') OR
+						(stage = 'credentials' AND current_query() LIKE '%SELECT secrets FROM indexers WHERE id =%')) THEN
+						RAISE EXCEPTION 'test read failure' USING ERRCODE = '40001';
+					END IF;
+					RETURN true;
+				END;
+				$$;
+				CREATE VIEW indexers AS SELECT * FROM saved_indexers WHERE allow_indexer_read();`)
+			must(t, err)
+			_, err = fixture.pool.Exec(t.Context(), `INSERT INTO failed_read VALUES ($1)`, stage)
+			must(t, err)
+
+			domain := fixture.new(driverWithSession(indexers.YggReborn, stubSession{search: func(context.Context, indexers.Query) ([]indexers.Release, error) {
+				return nil, errors.New("driver unexpectedly called during storage failure")
+			}}))
+			result, err := domain.Search(t.Context(), indexers.Automatic, indexers.LastResort, indexers.Query{MediaKind: indexers.Movie})
+			var pgErr *pgconn.PgError
+			if !errors.As(err, &pgErr) || pgErr.Code != "40001" || len(result.Outcomes) != 0 {
+				t.Errorf("search = %+v, %v; want the storage error and no site outcome", result, err)
+			}
+			fixture.expectIssue(t, row.ID, "", "")
+			if calls, cfg := fixture.callCount(t), fixture.config(t, domain, row.ID); calls != 0 || !cfg.BackoffUntil.IsZero() {
+				t.Errorf("storage error left %d call rows and backoff until %v", calls, cfg.BackoffUntil)
+			}
+		})
 	}
 }
 

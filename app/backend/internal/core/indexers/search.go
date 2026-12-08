@@ -45,6 +45,7 @@ type SearchResult struct {
 const searchConcurrency = 5
 
 // Search queries enabled sources that carry q.MediaKind. Interactive searches ignore tier and backoff.
+// Source failures are outcomes; storage read failures are returned as errors.
 func (x *Indexers) Search(ctx context.Context, kind SearchKind, tier Tier, q Query) (SearchResult, error) {
 	name := automaticSearch
 	if kind == Interactive {
@@ -63,6 +64,7 @@ func (x *Indexers) Search(ctx context.Context, kind SearchKind, tier Tier, q Que
 	})
 
 	replies := make([]reply, len(configs))
+	readErrors := make([]error, len(configs))
 	jobs := make(chan int)
 	var wg sync.WaitGroup
 	for range min(len(configs), searchConcurrency) {
@@ -73,8 +75,9 @@ func (x *Indexers) Search(ctx context.Context, kind SearchKind, tier Tier, q Que
 				if errors.Is(err, errNotEligible) || errors.Is(err, ErrNotFound) {
 					continue // the saved configuration changed after the list
 				}
-				if err != nil && result.IndexerID == 0 {
-					result = reply{Outcome: Outcome{IndexerID: config.ID, Failure: Unreachable}, priority: config.Priority}
+				if err != nil && result.Failure == "" && !result.Skipped {
+					readErrors[i] = err
+					continue
 				}
 				replies[i] = result
 			}
@@ -92,6 +95,11 @@ queue:
 	wg.Wait()
 	if err := ctx.Err(); err != nil {
 		return SearchResult{}, err
+	}
+	for _, err := range readErrors {
+		if err != nil {
+			return SearchResult{}, err
+		}
 	}
 	result := mergeReplies(replies)
 	if len(result.Outcomes) == 0 {

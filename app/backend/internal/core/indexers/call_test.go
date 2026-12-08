@@ -92,6 +92,42 @@ func TestBackoffSkipsAutomaticAndRecentUntilAnExplicitCallRecovers(t *testing.T)
 	})
 }
 
+func TestBackoffCapsAtSixHours(t *testing.T) {
+	fixture := newIndexersFixture(t)
+	row := fixture.enabled(t, indexers.Knaben)
+	fixture.warmPool(t, 1)
+	synctest.Test(t, func(t *testing.T) {
+		domain := fixture.new(driverWithSession(indexers.Knaben, stubSession{recent: func(context.Context) ([]indexers.Release, error) {
+			return nil, &indexers.Error{Failure: indexers.Unreachable}
+		}}))
+		for attempt := 1; attempt <= 9; attempt++ {
+			started := time.Now()
+			outcome, err := domain.Test(t.Context(), row.ID)
+			must(t, err)
+			if outcome.Failure != indexers.Unreachable || outcome.Skipped {
+				t.Fatalf("failure %d outcome = %+v; want an attempted call", attempt, outcome)
+			}
+			if attempt < 7 {
+				continue
+			}
+			want := 6 * time.Hour
+			if attempt == 7 {
+				want = 5*time.Hour + 20*time.Minute
+			}
+			if got := fixture.config(t, domain, row.ID).BackoffUntil.Sub(started); got != want {
+				t.Errorf("backoff after failure %d = %v; want %v", attempt, got, want)
+			}
+		}
+		// The automatic caller may retry at the cap, not at the next doubling interval.
+		time.Sleep(6 * time.Hour)
+		_, err := domain.Recent(t.Context(), row.ID)
+		var siteErr *indexers.Error
+		if !errors.As(err, &siteErr) || siteErr.Failure != indexers.Unreachable {
+			t.Errorf("Recent at the cap = %v; want an attempted call", err)
+		}
+	})
+}
+
 func TestSearchRecentAndFetchShareRequestSpacing(t *testing.T) {
 	fixture := newIndexersFixture(t)
 	row := fixture.enabled(t, indexers.Knaben)

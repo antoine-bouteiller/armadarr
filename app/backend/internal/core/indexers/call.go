@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/secrets"
 )
 
 const (
@@ -102,13 +103,7 @@ func (x *Indexers) call(ctx context.Context, id int32, req request) (reply, erro
 	// Refresh eligibility while holding the gate; the caller's list may predate an update or delete.
 	config, err := x.store.Get(callCtx, id)
 	if err != nil {
-		if callCtx.Err() != nil {
-			return callInterrupted(ctx, result)
-		}
-		if errors.Is(err, ErrNotFound) {
-			x.setKnown(state, false)
-		}
-		return reply{}, err
+		return x.configReadFailed(ctx, state, err)
 	}
 	x.setKnown(state, true)
 	result.priority = config.Priority
@@ -138,7 +133,10 @@ func (x *Indexers) call(ctx context.Context, id int32, req request) (reply, erro
 		return result, errBackoff
 	}
 	if state.session == nil {
-		state.session, state.credential = x.open(callCtx, config, driver)
+		state.session, state.credential, err = x.open(callCtx, config, driver)
+		if err != nil {
+			return x.configReadFailed(ctx, state, err)
+		}
 		if state.session == nil {
 			if callCtx.Err() != nil {
 				return callInterrupted(ctx, result)
@@ -214,24 +212,40 @@ func (req request) run(ctx context.Context, session Session, result *reply) (err
 	return err
 }
 
-func (x *Indexers) open(ctx context.Context, config Config, driver Driver) (Session, string) {
+// open returns a nil session for an unusable configuration, or an error if storage could not be read.
+func (x *Indexers) open(ctx context.Context, config Config, driver Driver) (Session, string, error) {
 	if driver == nil {
-		return nil, ""
+		return nil, "", nil
 	}
 	var rawSecrets json.RawMessage
 	var credentials storedCredentials
 	if config.HasPasskey || config.HasAPIKey {
 		var err error
 		rawSecrets, err = x.store.OpenSecrets(ctx, config.ID)
-		if err != nil || json.Unmarshal(rawSecrets, &credentials) != nil {
-			return nil, ""
+		switch {
+		case errors.Is(err, secrets.ErrUndecryptable):
+			return nil, "", nil
+		case err != nil:
+			return nil, "", err
+		case json.Unmarshal(rawSecrets, &credentials) != nil:
+			return nil, "", nil
 		}
 	}
 	session, err := driver.Open(config.Settings, rawSecrets, x.client)
 	if err != nil {
-		return nil, ""
+		return nil, "", nil
 	}
-	return session, credentials.Passkey + credentials.APIKey // at most one is set per source
+	return session, credentials.Passkey + credentials.APIKey, nil // at most one is set per source
+}
+
+func (x *Indexers) configReadFailed(ctx context.Context, state *indexerState, err error) (reply, error) {
+	if errors.Is(err, ErrNotFound) {
+		x.setKnown(state, false)
+	}
+	if ctx.Err() != nil {
+		return reply{}, ctx.Err()
+	}
+	return reply{}, err
 }
 
 // Keep the credential only in the server-side torrent URL. A driver might return it in a

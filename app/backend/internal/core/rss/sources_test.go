@@ -67,25 +67,34 @@ func TestSyncWaitsForEveryPollWithAtMostFiveInFlight(t *testing.T) {
 	})
 }
 
-func TestSyncPrefersLowestIDWhenPrioritiesTie(t *testing.T) {
-	var batches [][]indexers.Release
-	job := &Sync{
-		sources: feedSources{
-			list: func() ([]indexers.RSSSource, error) {
-				return []indexers.RSSSource{{ID: 9, Priority: 10}, {ID: 2, Priority: 10}}, nil
-			},
-			recent: func(_ context.Context, id int32) ([]indexers.Release, error) {
-				return []indexers.Release{{IndexerID: id, InfoHash: strings.Repeat("a", 40), DetailsURL: "https://tracker.invalid/release"}}, nil
-			},
-		},
-		evaluator: evaluateFunc(func(_ context.Context, batch []indexers.Release) error {
-			batches = append(batches, batch)
-			return nil
-		}),
-	}
-	must(t, job.run(t.Context()))
-	if len(batches) != 1 || len(batches[0]) != 1 || batches[0][0].IndexerID != 2 {
-		t.Fatalf("handoffs = %v, want one batch with the release from indexer 2", batches)
+func TestSyncDeduplicatesByPriorityThenID(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		sources []indexers.RSSSource
+		want    int32
+	}{
+		{"better priority wins despite higher ID", []indexers.RSSSource{{ID: 2, Priority: 20}, {ID: 9, Priority: 10}}, 9},
+		{"lower ID breaks priority tie", []indexers.RSSSource{{ID: 9, Priority: 10}, {ID: 2, Priority: 10}}, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var batches [][]indexers.Release
+			job := &Sync{
+				sources: feedSources{
+					list: func() ([]indexers.RSSSource, error) { return tc.sources, nil },
+					recent: func(_ context.Context, id int32) ([]indexers.Release, error) {
+						return []indexers.Release{{IndexerID: id, InfoHash: strings.Repeat("a", 40), DetailsURL: "https://tracker.invalid/release"}}, nil
+					},
+				},
+				evaluator: evaluateFunc(func(_ context.Context, batch []indexers.Release) error {
+					batches = append(batches, batch)
+					return nil
+				}),
+			}
+			must(t, job.run(t.Context()))
+			if len(batches) != 1 || len(batches[0]) != 1 || batches[0][0].IndexerID != tc.want {
+				t.Fatalf("handoffs = %v, want one batch with the release from indexer %d", batches, tc.want)
+			}
+		})
 	}
 }
 
