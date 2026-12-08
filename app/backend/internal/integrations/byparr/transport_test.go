@@ -1,6 +1,7 @@
 package byparr_test
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -31,8 +32,10 @@ func newSolver(t *testing.T, reply func(w http.ResponseWriter, r *http.Request))
 	t.Helper()
 	stub := &solver{}
 	stub.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(bytes.NewReader(raw))
 		var command map[string]any
-		if r.Method != http.MethodPost || r.URL.Path != "/v1" || json.NewDecoder(r.Body).Decode(&command) != nil {
+		if r.Method != http.MethodPost || r.URL.Path != "/v1" || json.Unmarshal(raw, &command) != nil {
 			t.Errorf("solver received %s %s", r.Method, r.URL.Path)
 		}
 		stub.mu.Lock()
@@ -50,29 +53,36 @@ func (s *solver) calls() []map[string]any {
 	return append([]map[string]any(nil), s.commands...)
 }
 
+// solved answers with a page at the requested URL.
 func solved(cookies ...map[string]any) func(http.ResponseWriter, *http.Request) {
-	return func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]any{
-			"status":  "ok",
-			"message": "",
-			"solution": map[string]any{
-				"url":    "ignored",
-				"status": 200,
-				"headers": map[string]any{
-					"content-encoding":  "br",
-					"content-length":    "9999",
-					"transfer-encoding": "chunked",
-					"x-site":            "kept",
-					"x-structured":      map[string]any{"ignored": true},
-				},
-				"response":    "solved page",
-				"contentType": "text/html; charset=utf-8",
-				"cookies":     cookies,
-				"userAgent":   userAgent,
-			},
-		})
+	return func(w http.ResponseWriter, r *http.Request) {
+		var command struct{ URL string }
+		_ = json.NewDecoder(r.Body).Decode(&command)
+		answer(w, command.URL, cookies...)
 	}
+}
+
+func answer(w http.ResponseWriter, finalURL string, cookies ...map[string]any) {
+	w.Header().Set("Content-Type", "application/json")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"status":  "ok",
+		"message": "",
+		"solution": map[string]any{
+			"url":    finalURL,
+			"status": 200,
+			"headers": map[string]any{
+				"content-encoding":  "br",
+				"content-length":    "9999",
+				"transfer-encoding": "chunked",
+				"x-site":            "kept",
+				"x-structured":      map[string]any{"ignored": true},
+			},
+			"response":    "solved page",
+			"contentType": "text/html; charset=utf-8",
+			"cookies":     cookies,
+			"userAgent":   userAgent,
+		},
+	})
 }
 
 func clearanceCookie(host string) map[string]any {
@@ -139,7 +149,7 @@ func TestChallengedGetReturnsSolvedPageThenGoesDirectWithItsSession(t *testing.T
 	if resp.Header.Get("X-Site") != "kept" || resp.Header.Get("Content-Type") != "text/html; charset=utf-8" {
 		t.Errorf("solved headers = %v", resp.Header)
 	}
-	if resp.Header.Get("Content-Encoding") != "" || resp.Header.Get("Transfer-Encoding") != "" || resp.ContentLength != int64(len("solved page")) {
+	if resp.Header.Get("Content-Encoding") != "" || resp.Header.Get("Transfer-Encoding") != "" || resp.Header.Get("Content-Length") != "" || resp.ContentLength != int64(len("solved page")) {
 		t.Errorf("solved response kept the original framing: %v, length %d", resp.Header, resp.ContentLength)
 	}
 	calls := stub.calls()
@@ -183,6 +193,10 @@ func TestUnusableSolverResponsesAreBlocked(t *testing.T) {
 		"no solution": func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, `{"status":"ok"}`) },
 		"no page": func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(w, `{"status":"ok","solution":{"url":"x","status":200,"response":""}}`)
+		},
+		"trailing data": func(w http.ResponseWriter, r *http.Request) {
+			solved()(w, r)
+			_, _ = io.WriteString(w, "junk")
 		},
 		"no status": func(w http.ResponseWriter, _ *http.Request) {
 			_, _ = io.WriteString(w, `{"status":"ok","solution":{"url":"x","response":"page"}}`)
@@ -274,6 +288,7 @@ func TestSessionIsReplayedOnlyWithinCookieScopeOnTheSolvedHost(t *testing.T) {
 	stub := newSolver(t, solved(
 		clearanceCookie("127.0.0.1"),
 		map[string]any{"name": "expired", "value": "1", "domain": "127.0.0.1", "path": "/", "expires": float64(time.Now().Add(-time.Hour).Unix())},
+		map[string]any{"name": "epoch", "value": "1", "domain": "127.0.0.1", "path": "/", "expires": 0},
 		map[string]any{"name": "scoped", "value": "1", "domain": "127.0.0.1", "path": "/private", "expires": float64(time.Now().Add(time.Hour).Unix())},
 	))
 	client := &http.Client{Transport: byparr.NewTransport(nil, stub.URL, time.Minute)}
@@ -286,6 +301,9 @@ func TestSessionIsReplayedOnlyWithinCookieScopeOnTheSolvedHost(t *testing.T) {
 	replayed := (*seen)[1]
 	if _, err := replayed.Cookie("expired"); err == nil {
 		t.Error("expired cookie replayed")
+	}
+	if _, err := replayed.Cookie("epoch"); err == nil {
+		t.Error("cookie that expired at the epoch replayed")
 	}
 	if _, err := replayed.Cookie("scoped"); err == nil {
 		t.Error("cookie replayed outside its path")
@@ -301,20 +319,73 @@ func TestSessionIsReplayedOnlyWithinCookieScopeOnTheSolvedHost(t *testing.T) {
 
 func TestCallerCancellationKeepsTheContextError(t *testing.T) {
 	site, _ := challengedSite(t)
-	stub := newSolver(t, func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() })
+	entered := make(chan struct{}, 2)
+	stub := newSolver(t, func(_ http.ResponseWriter, r *http.Request) {
+		entered <- struct{}{}
+		<-r.Context().Done()
+	})
 	client := &http.Client{Transport: byparr.NewTransport(nil, stub.URL, time.Minute)}
 
-	deadline, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	deadline, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
 	defer cancel()
 	req, _ := http.NewRequestWithContext(deadline, http.MethodGet, site.URL, nil)
 	if _, _, err := send(t, client, req); !errors.Is(err, context.DeadlineExceeded) || errors.Is(err, byparr.ErrBlocked) {
 		t.Fatalf("deadline error = %v", err)
 	}
+	<-entered
 
 	canceled, cancelNow := context.WithCancel(t.Context())
-	time.AfterFunc(100*time.Millisecond, cancelNow)
+	go func() {
+		<-entered
+		cancelNow()
+	}()
 	req, _ = http.NewRequestWithContext(canceled, http.MethodGet, site.URL, nil)
 	if _, _, err := send(t, client, req); !errors.Is(err, context.Canceled) || errors.Is(err, byparr.ErrBlocked) {
 		t.Fatalf("cancellation error = %v", err)
+	}
+}
+
+func TestSolvedPageFromAnotherOriginIsBlocked(t *testing.T) {
+	for name, origin := range map[string]func(site string) string{
+		"other host":   func(string) string { return "http://elsewhere.example" },
+		"other scheme": func(site string) string { return strings.Replace(site, "http://", "https://", 1) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			site, seen := challengedSite(t)
+			stub := newSolver(t, func(w http.ResponseWriter, _ *http.Request) {
+				answer(w, origin(site.URL)+"/landing", clearanceCookie("127.0.0.1"))
+			})
+			client := &http.Client{Transport: byparr.NewTransport(nil, stub.URL, time.Minute)}
+			if _, _, err := get(t, client, site.URL); !errors.Is(err, byparr.ErrBlocked) {
+				t.Fatalf("foreign page error = %v", err)
+			}
+			_, _, _ = get(t, client, site.URL)
+			if len((*seen)[1].Cookies()) != 0 {
+				t.Fatal("session of a foreign page replayed")
+			}
+		})
+	}
+}
+
+func TestChallengePageIsDetectedBeforeTheBodyEnds(t *testing.T) {
+	release := make(chan struct{})
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Server", "cloudflare")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = io.WriteString(w, "<title>Just a moment...</title>")
+		w.(http.Flusher).Flush()
+		select {
+		case <-r.Context().Done():
+		case <-release:
+		}
+	}))
+	t.Cleanup(site.Close)
+	t.Cleanup(func() { close(release) })
+	client := &http.Client{Transport: byparr.NewTransport(nil, "", time.Minute)}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, site.URL, nil)
+	if _, _, err := send(t, client, req); !errors.Is(err, byparr.ErrBlocked) || ctx.Err() != nil {
+		t.Fatalf("error = %v, context = %v", err, ctx.Err())
 	}
 }

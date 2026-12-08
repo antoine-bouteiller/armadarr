@@ -3,7 +3,6 @@ package byparr
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -18,6 +17,25 @@ import (
 
 // ErrBlocked reports a challenge that the transport could not solve.
 var ErrBlocked = errors.New("blocked by a challenge")
+
+// blocked keeps the challenged response's Retry-After so the caller can back off.
+type blocked struct {
+	retryAfter string
+	cause      error
+}
+
+func (e *blocked) Error() string {
+	if e.cause == nil {
+		return ErrBlocked.Error()
+	}
+	return ErrBlocked.Error() + ": " + e.cause.Error()
+}
+
+func (e *blocked) Is(target error) bool { return target == ErrBlocked }
+func (e *blocked) Unwrap() error        { return e.cause }
+
+// RetryAfter returns the challenged response's raw Retry-After header.
+func (e *blocked) RetryAfter() string { return e.retryAfter }
 
 const (
 	challengePeek = 64 << 10
@@ -64,10 +82,16 @@ func (t *transport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return resp, nil
 	}
 	_ = resp.Body.Close()
-	if req.Method != http.MethodGet || t.endpoint == "" {
-		return nil, ErrBlocked
+	fail := func(cause error) error {
+		if err := req.Context().Err(); err != nil {
+			return err
+		}
+		return &blocked{retryAfter: resp.Header.Get("Retry-After"), cause: cause}
 	}
-	return t.solve(req)
+	if req.Method != http.MethodGet || t.endpoint == "" {
+		return nil, fail(nil)
+	}
+	return t.solve(req, fail)
 }
 
 func (t *transport) withSession(req *http.Request) *http.Request {
@@ -97,12 +121,24 @@ func challenged(resp *http.Response) bool {
 	if !strings.EqualFold(resp.Header.Get("Server"), "cloudflare") {
 		return false
 	}
-	peek, _ := io.ReadAll(io.LimitReader(resp.Body, challengePeek))
+	title := []byte("<title>Just a moment...</title>")
+	var peek []byte
+	chunk := make([]byte, 4<<10)
+	for len(peek) < challengePeek {
+		n, err := resp.Body.Read(chunk[:min(len(chunk), challengePeek-len(peek))])
+		peek = append(peek, chunk[:n]...)
+		if bytes.Contains(peek, title) {
+			return true
+		}
+		if err != nil {
+			break
+		}
+	}
 	resp.Body = struct {
 		io.Reader
 		io.Closer
 	}{io.MultiReader(bytes.NewReader(peek), resp.Body), resp.Body}
-	return bytes.Contains(peek, []byte("<title>Just a moment...</title>"))
+	return false
 }
 
 type command struct {
@@ -118,6 +154,7 @@ type answer struct {
 }
 
 type solution struct {
+	URL         string         `json:"url"`
 	Status      int            `json:"status"`
 	Headers     map[string]any `json:"headers"`
 	Response    string         `json:"response"`
@@ -136,42 +173,46 @@ type cookie struct {
 	Secure   bool    `json:"secure"`
 }
 
-func (t *transport) solve(req *http.Request) (*http.Response, error) {
-	ctx := req.Context()
+func (t *transport) solve(req *http.Request, fail func(error) error) (*http.Response, error) {
 	payload, err := json.Marshal(command{Cmd: "request.get", URL: req.URL.String(), MaxTimeout: t.maxTimeout.Milliseconds()})
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrBlocked, err)
+		return nil, fail(err)
 	}
-	call, err := http.NewRequestWithContext(ctx, http.MethodPost, t.endpoint, bytes.NewReader(payload))
+	call, err := http.NewRequestWithContext(req.Context(), http.MethodPost, t.endpoint, bytes.NewReader(payload))
 	if err != nil {
-		return nil, fmt.Errorf("%w: %w", ErrBlocked, err)
+		return nil, fail(err)
 	}
 	call.Header.Set("Content-Type", "application/json")
 	resp, err := t.base.RoundTrip(call)
 	if err != nil {
-		return nil, unsolved(ctx, err)
+		return nil, fail(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("%w: solver answered %d", ErrBlocked, resp.StatusCode)
+		return nil, fail(fmt.Errorf("solver answered %d", resp.StatusCode))
+	}
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, solutionLimit+1))
+	if err != nil {
+		return nil, fail(err)
 	}
 	var result answer
-	if err := json.NewDecoder(io.LimitReader(resp.Body, solutionLimit)).Decode(&result); err != nil {
-		return nil, unsolved(ctx, err)
+	if len(raw) > solutionLimit {
+		return nil, fail(errors.New("solver answer too large"))
+	}
+	if err := json.Unmarshal(raw, &result); err != nil {
+		return nil, fail(err)
 	}
 	found := result.Solution
 	if result.Status != "ok" || found == nil || found.Response == "" || found.Status < 100 || found.Status > 599 {
-		return nil, fmt.Errorf("%w: solver found no page", ErrBlocked)
+		return nil, fail(errors.New("solver found no page"))
+	}
+	// The browser may have followed a redirect that the source's own client would refuse.
+	final, err := url.Parse(found.URL)
+	if err != nil || !strings.EqualFold(final.Scheme, req.URL.Scheme) || !strings.EqualFold(final.Host, req.URL.Host) {
+		return nil, fail(errors.New("solver ended on another origin"))
 	}
 	t.remember(req.URL, found)
 	return found.response(req), nil
-}
-
-func unsolved(ctx context.Context, err error) error {
-	if ctx.Err() != nil {
-		return ctx.Err()
-	}
-	return fmt.Errorf("%w: %w", ErrBlocked, err)
 }
 
 func (t *transport) remember(source *url.URL, found *solution) {
@@ -179,7 +220,8 @@ func (t *transport) remember(source *url.URL, found *solution) {
 	cookies := make([]*http.Cookie, 0, len(found.Cookies))
 	for _, c := range found.Cookies {
 		parsed := &http.Cookie{Name: c.Name, Value: c.Value, Domain: c.Domain, Path: c.Path, Secure: c.Secure, HttpOnly: c.HTTPOnly} //nolint:gosec // Replays the attributes the site set.
-		if c.Expires > 0 {
+		// Playwright marks a session cookie with -1.
+		if c.Expires >= 0 {
 			parsed.Expires = time.Unix(int64(c.Expires), 0)
 		}
 		cookies = append(cookies, parsed)

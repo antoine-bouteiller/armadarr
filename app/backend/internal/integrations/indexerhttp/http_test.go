@@ -117,3 +117,25 @@ func TestTransportFailureIsUnreachable(t *testing.T) {
 		t.Fatalf("error = %#v, want unreachable", err)
 	}
 }
+
+func TestChallengeKeepsTheSiteRetryDelay(t *testing.T) {
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Cf-Mitigated", "challenge")
+		w.Header().Set("Retry-After", "3600")
+		w.WriteHeader(http.StatusServiceUnavailable)
+	}))
+	defer site.Close()
+	solver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusRequestTimeout) }))
+	defer solver.Close()
+	for name, endpoint := range map[string]string{"without Byparr": "", "unsolved": solver.URL} {
+		t.Run(name, func(t *testing.T) {
+			client := &http.Client{Transport: byparr.NewTransport(nil, endpoint, time.Minute)}
+			req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, site.URL, nil)
+			_, err := indexerhttp.Do(client, req, 512)
+			var failed *indexerhttp.Error
+			if !errors.As(err, &failed) || failed.Failure != indexerhttp.Blocked || failed.RetryAfter != time.Hour {
+				t.Fatalf("error = %#v, want blocked for an hour", err)
+			}
+		})
+	}
+}

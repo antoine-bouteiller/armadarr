@@ -27,7 +27,12 @@ const (
 func Do(client *http.Client, req *http.Request, limit int64) ([]byte, error) {
 	resp, err := client.Do(req) //nolint:gosec // configured feeds may be on the operator’hash local network
 	if errors.Is(err, byparr.ErrBlocked) {
-		return nil, &Error{Failure: Blocked}
+		var hinted interface{ RetryAfter() string }
+		blocked := &Error{Failure: Blocked}
+		if errors.As(err, &hinted) {
+			blocked.RetryAfter = retryAfter(hinted.RetryAfter())
+		}
+		return nil, blocked
 	}
 	if err != nil {
 		return nil, unreachable(req.Context())
