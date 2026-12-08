@@ -308,6 +308,7 @@ message GetTorznabCategoriesRequest {
     string api_key = 2;
     int32 saved_indexer_id = 3;
   }
+  bool use_byparr = 4; // docs/indexers/byparr.spec.md [CT-4]
 }
 
 message TorznabCategory {

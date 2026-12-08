@@ -102,6 +102,7 @@ type Settings struct {
 	URL              string `json:"url"`
 	MovieCategories  []int  `json:"movie_categories"`
 	SeriesCategories []int  `json:"series_categories"`
+	UseByparr        bool   `json:"use_byparr"` // docs/indexers/byparr.spec.md [CT-4]
 }
 type Secrets struct{ APIKey string `json:"api_key"` }
 ```
