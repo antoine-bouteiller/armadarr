@@ -55,9 +55,9 @@ endpoint must be trusted because it receives the full URL of a challenged reques
 
 The NixOS module in `flake.nix` maps `services.armadarr.byparr` to the service environment:
 
-| Option   | Default | Effect                                                                                                                                                              |
-| -------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enable` | `false` | Run the upstream Byparr OCI image, pinned by digest, as a separate service published only on `127.0.0.1:8191`, and set `BYPARR_API_URL` to `http://127.0.0.1:8191`. |
+| Option   | Default | Effect                                                                                                                                                                                                                                                                 |
+| -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enable` | `false` | Run the upstream Byparr OCI image, pinned by digest, as a separate service published only on `127.0.0.1:8191`, and set `BYPARR_API_URL` to `http://127.0.0.1:8191`. The companion runs with `LOG_LEVEL=CRITICAL`, because Byparr logs each target URL at lower levels. |
 
 The module leaves `BYPARR_MAX_TIMEOUT_SECONDS` unset so that the application owns the 50 s
 default. Starting Armadarr does not depend on Byparr being healthy.
@@ -84,7 +84,8 @@ closes a challenged response before calling Byparr. The solver call uses `base`,
 so it cannot invoke itself.
 
 When a challenge has no usable solver response, the transport returns an error matching
-`ErrBlocked` via `errors.Is`. Drivers map that error to `blocked`. Caller cancellation and
+`ErrBlocked` via `errors.Is`. The error keeps the challenged response's `Retry-After`, and
+drivers map it to `blocked` with that delay. Caller cancellation and
 caller deadline expiry preserve the request context error.
 
 ### [CT-3] Byparr API
@@ -92,7 +93,8 @@ caller deadline expiry preserve the request context error.
 Kind: boundary · Anchor: null
 
 A `403` or `503` is a challenge if it has `cf-mitigated: challenge`, or both `Server: cloudflare`
-and a body containing `<title>Just a moment...</title>`.
+and a body whose first 64 KiB contain `<title>Just a moment...</title>`. Detection stops reading
+once the title appears.
 
 ```json
 { "cmd": "request.get", "url": "<request URL>", "maxTimeout": 50000, "returnOnlyCookies": false }
@@ -102,8 +104,9 @@ The transport sends one JSON `POST` to `<BYPARR_API_URL>/v1` for the challenged 
 sends the configured budget in milliseconds and uses the request context for cancellation. It
 requests the page body explicitly so the result does not depend on Byparr's defaults.
 
-The transport requires a successful HTTP status and a JSON envelope with `status: "ok"` and a
-usable `solution`. It builds an `http.Response` from `solution.status`, `solution.headers` and
+The transport requires a successful HTTP status and a JSON envelope with `status: "ok"` and a usable
+`solution` whose `url` has the request's scheme and host, so a browser redirect cannot pass off
+another origin's page. It builds an `http.Response` from `solution.status`, `solution.headers` and
 `solution.response`. It uses `solution.contentType` when present and does not copy headers that
 would describe compression or framing of the original body. Non-2xx responses, invalid JSON,
 `status: "error"` and missing page data fail as `ErrBlocked`.
@@ -139,6 +142,8 @@ to the solved host and respects cookie scope and expiry. It does not save them i
   fingerprint need live qualification. A host that challenges again triggers another solve.
 - `[C-2]` A challenged torrent-file download is unsupported because Byparr returns the body as
   text.
+- `[C-4]` An instance that Armadarr reaches through `BYPARR_API_URL` outside the NixOS module
+  must not log target URLs, which can carry indexer API keys.
 - `[C-3]` No test evaluates the NixOS module, so `[VC-3.1]` is checked by hand. On the deployment,
   check that `BYPARR_API_URL` is set only when Byparr is enabled, and that the companion listens
   only on `127.0.0.1:8191`.
