@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -49,5 +50,57 @@ func TestPrivateServerReportsChallengedTorznabFeed(t *testing.T) {
 	}
 	if !prune {
 		t.Fatal("indexer history retention not scheduled")
+	}
+}
+
+func TestChallengedIndexerRequestsReachTheConfiguredByparr(t *testing.T) {
+	feed := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("cf-mitigated", "challenge")
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	t.Cleanup(feed.Close)
+	budgets := make(chan float64, 4)
+	solver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var command struct {
+			MaxTimeout float64 `json:"maxTimeout"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&command)
+		budgets <- command.MaxTimeout
+		w.WriteHeader(http.StatusRequestTimeout)
+	}))
+	t.Cleanup(solver.Close)
+	app := startWithEnv(t, dbtest.NewUnmigrated(t), unavailableGuide, map[string]string{
+		"BYPARR_API_URL":             solver.URL,
+		"BYPARR_MAX_TIMEOUT_SECONDS": "35",
+	})
+	waitHealthy(t, app.health, app.done)
+	api := armadarrv1connect.NewIndexerServiceClient(connect.NewClient(connecthttp.NewTransport(http.DefaultClient, "http://"+app.listeners[0]+"/api")))
+
+	created, err := api.CreateTorznabIndexer(t.Context(), &pb.CreateTorznabIndexerRequest{Name: "Challenged feed", Settings: &pb.TorznabSettings{Url: feed.URL}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tested, err := api.TestIndexer(t.Context(), &pb.TestIndexerRequest{Id: created.GetIndexer().GetId()})
+	if err != nil || tested.GetFailure() != pb.IndexerFailure_INDEXER_FAILURE_BLOCKED {
+		t.Fatalf("test returned %v, %v", tested, err)
+	}
+	select {
+	case budget := <-budgets:
+		if budget != 35000 {
+			t.Fatalf("indexer call sent maxTimeout %v", budget)
+		}
+	default:
+		t.Fatal("indexer call did not reach Byparr")
+	}
+	if _, err := api.GetTorznabCategories(t.Context(), &pb.GetTorznabCategoriesRequest{Url: feed.URL, Credential: &pb.GetTorznabCategoriesRequest_ApiKey{ApiKey: "key"}}); err == nil {
+		t.Fatal("categories of a challenged feed loaded")
+	}
+	select {
+	case budget := <-budgets:
+		if budget != 35000 {
+			t.Fatalf("categories call sent maxTimeout %v", budget)
+		}
+	default:
+		t.Fatal("categories call did not reach Byparr")
 	}
 }

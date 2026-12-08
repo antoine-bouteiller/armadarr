@@ -31,6 +31,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/profiles"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/byparr"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/ffprobe"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/tmdb"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/trash"
@@ -109,9 +110,10 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	queue := downloadclients.NewQueue(store, drivers, taskStore.Reporter("downloads.poller"))
 	downloadsService := downloads.New(store, queue, drivers)
 	manager := tasks.NewManager(taskStore)
+	sources := &http.Client{Transport: byparr.NewTransport(nil, cfg.Byparr.URL, cfg.Byparr.MaxTimeout)}
 	indexerStore := indexers.NewStore(pool, cipher)
 	indexerDrivers := []indexers.Driver{eztv.Driver{}, knaben.Driver{}, limetorrents.Driver{}, nyaa.Driver{}, yggreborn.Driver{}, torznab.Driver{}}
-	indexerDomain := indexers.New(indexerStore, indexerDrivers, http.DefaultClient, taskStore.Reporter("indexers.calls"), manager)
+	indexerDomain := indexers.New(indexerStore, indexerDrivers, sources, taskStore.Reporter("indexers.calls"), manager)
 	profileStore := profiles.NewStore(pool)
 	profileSync, err := profiles.RegisterSync(ctx, manager, profileStore, downloadGuide)
 	if err != nil {
@@ -127,7 +129,7 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	catalog.RegisterJobs(manager)
 	services := []server.Service{
 		server.HealthService(), server.SessionService(), downloadsService.Register,
-		indexerservice.New(indexerDomain, indexerStore, http.DefaultClient).Register,
+		indexerservice.New(indexerDomain, indexerStore, sources).Register,
 		taskservice.New(manager).Register, issueservice.New(taskStore).Register,
 		profileservice.New(profileStore, profileSync).Register, libraryservice.New(catalog).Register,
 	}
