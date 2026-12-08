@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/config"
 )
@@ -207,6 +208,52 @@ func TestLoadRequiresEncryptionKeyOfAtLeast32Bytes(t *testing.T) {
 			_, err := config.Load(env(with(validEnv(), "ARMADARR_ENCRYPTION_KEY", key)))
 			if err == nil || !strings.Contains(err.Error(), "ARMADARR_ENCRYPTION_KEY") {
 				t.Fatalf("Load error = %v, want an error naming ARMADARR_ENCRYPTION_KEY", err)
+			}
+		})
+	}
+}
+
+func TestLoadLeavesByparrDisabledWithTheDefaultBudget(t *testing.T) {
+	cfg, err := config.Load(env(validEnv()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Byparr.URL != "" || cfg.Byparr.MaxTimeout != 50*time.Second {
+		t.Fatalf("Byparr = %+v, want disabled with a 50 s budget", cfg.Byparr)
+	}
+}
+
+func TestLoadReadsByparrEndpointAndBudget(t *testing.T) {
+	vars := with(validEnv(), "BYPARR_API_URL", "http://127.0.0.1:8191")
+	vars["BYPARR_MAX_TIMEOUT_SECONDS"] = "35"
+	cfg, err := config.Load(env(vars))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Byparr.URL != "http://127.0.0.1:8191" || cfg.Byparr.MaxTimeout != 35*time.Second {
+		t.Fatalf("Byparr = %+v", cfg.Byparr)
+	}
+}
+
+func TestLoadRejectsInvalidByparrSettings(t *testing.T) {
+	for _, tc := range []struct{ key, value string }{
+		{"BYPARR_API_URL", "127.0.0.1:8191"},
+		{"BYPARR_API_URL", "/v1"},
+		{"BYPARR_API_URL", "ftp://byparr.local"},
+		{"BYPARR_API_URL", "http://user:secret@byparr.local"},
+		{"BYPARR_API_URL", "http://byparr.local/?token=1"},
+		{"BYPARR_API_URL", "http://byparr.local/#docs"},
+		{"BYPARR_API_URL", "http://:8191"},
+		{"BYPARR_MAX_TIMEOUT_SECONDS", "0"},
+		{"BYPARR_MAX_TIMEOUT_SECONDS", "-5"},
+		{"BYPARR_MAX_TIMEOUT_SECONDS", "1.5"},
+		{"BYPARR_MAX_TIMEOUT_SECONDS", "fifty"},
+		{"BYPARR_MAX_TIMEOUT_SECONDS", "99999999999999999999"},
+	} {
+		t.Run(tc.key+"="+tc.value, func(t *testing.T) {
+			_, err := config.Load(env(with(validEnv(), tc.key, tc.value)))
+			if err == nil || !strings.Contains(err.Error(), tc.key) {
+				t.Fatalf("Load error = %v, want an error naming %s", err, tc.key)
 			}
 		})
 	}

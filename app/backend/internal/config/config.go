@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+	"time"
 )
 
 // Config is the process configuration.
@@ -28,6 +29,14 @@ type Config struct {
 	EncryptionKey []byte
 	TMDB          TMDB
 	TVDB          TVDB
+	Byparr        Byparr
+}
+
+// Byparr configures the challenge solver for source requests.
+type Byparr struct {
+	// URL is empty when Byparr is disabled.
+	URL        string
+	MaxTimeout time.Duration
 }
 
 // TMDB configures title metadata.
@@ -121,7 +130,28 @@ func Load(getenv func(string) string) (Config, error) {
 		return Config{}, err
 	}
 	cfg.TVDB.URL = cmp.Or(getenv("TVDB_API_URL"), "https://api4.thetvdb.com/v4")
+	if cfg.Byparr, err = loadByparr(getenv); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+func loadByparr(getenv func(string) string) (Byparr, error) {
+	byparr := Byparr{URL: getenv("BYPARR_API_URL"), MaxTimeout: 50 * time.Second}
+	if byparr.URL != "" {
+		u, err := url.Parse(byparr.URL)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" {
+			return Byparr{}, errors.New("BYPARR_API_URL must be an HTTP or HTTPS base URL without credentials")
+		}
+	}
+	if raw := getenv("BYPARR_MAX_TIMEOUT_SECONDS"); raw != "" {
+		seconds, err := strconv.ParseUint(raw, 10, 31)
+		if err != nil || seconds == 0 {
+			return Byparr{}, errors.New("BYPARR_MAX_TIMEOUT_SECONDS must be a positive integer")
+		}
+		byparr.MaxTimeout = time.Duration(seconds) * time.Second
+	}
+	return byparr, nil
 }
 
 func loadPostgres(getenv func(string) string) (Postgres, error) {
