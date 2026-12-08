@@ -290,18 +290,7 @@
               description = "File holding the TVDB subscriber PIN, if required.";
             };
           };
-          byparr = {
-            enable = lib.mkEnableOption "a Byparr companion that solves Cloudflare challenges on source requests";
-            url = lib.mkOption {
-              type = lib.types.nullOr lib.types.str;
-              default =
-                if cfg.byparr.enable
-                then "http://127.0.0.1:8191"
-                else null;
-              defaultText = lib.literalExpression ''if byparr.enable then "http://127.0.0.1:8191" else null'';
-              description = "Byparr base URL Armadarr calls. Set an existing instance here and leave enable off to skip the companion. Null disables Byparr.";
-            };
-          };
+          byparr.enable = lib.mkEnableOption "a Byparr companion on 127.0.0.1:8191 that solves Cloudflare challenges on source requests";
           user = lib.mkOption {
             type = lib.types.str;
             default = "armadarr";
@@ -391,8 +380,8 @@
               // lib.optionalAttrs (cfg.secrets.tvdbPinFile != null) {
                 TVDB_PIN_FILE = cfg.secrets.tvdbPinFile;
               }
-              // lib.optionalAttrs (cfg.byparr.url != null) {
-                BYPARR_API_URL = cfg.byparr.url;
+              // lib.optionalAttrs cfg.byparr.enable {
+                BYPARR_API_URL = "http://127.0.0.1:8191";
               }
               // lib.optionalAttrs (cfg.public.address != null) {
                 ARMADARR_PUBLIC_LISTEN = cfg.public.address;
