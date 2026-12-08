@@ -22,22 +22,25 @@ func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f
 var syntheticList string
 
 //go:embed testdata/releases.golden.json
-var goldenReleases []byte
+var syntheticGolden []byte
+
+//go:embed testdata/list.recorded.xml
+var recordedList string
+
+//go:embed testdata/releases.recorded.json
+var recordedGolden []byte
 
 func TestList(t *testing.T) {
-	body := syntheticList
-	var want []indexers.Release
-	if err := json.Unmarshal(goldenReleases, &want); err != nil {
-		t.Fatal(err)
-	}
 	for _, tc := range []struct {
 		name, settings, target string
 		query                  indexers.Query
+		body                   string
+		golden                 []byte
 	}{
-		{"movie defaults", "", "https://nyaa.si/?c=0_0&f=0&page=rss&q=Sample+%26+Friends+2026", indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Sample & Friends", "Ignored"}, Year: 2026}},
-		{"series episode", `{"url":"https://nyaa.example","category":"1_2","filter":2}`, "https://nyaa.example/?c=1_2&f=2&page=rss&q=Sample+S02E03", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample"}, Season: 2, Episode: 3}},
-		{"series season", "", "https://nyaa.si/?c=0_0&f=0&page=rss&q=Sample+S02", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample"}, Season: 2}},
-		{"recent", `{"url":"https://nyaa.example","category":"1_2","filter":1}`, "https://nyaa.example/?c=1_2&f=1&page=rss&q=", indexers.Query{}},
+		{"movie defaults", "", "https://nyaa.si/?c=0_0&f=0&page=rss&q=Sample+%26+Friends+2026", indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Sample & Friends", "Ignored"}, Year: 2026}, recordedList, recordedGolden},
+		{"series episode", `{"url":"https://nyaa.example","category":"1_2","filter":2}`, "https://nyaa.example/?c=1_2&f=2&page=rss&q=Sample+S02E03", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample"}, Season: 2, Episode: 3}, recordedList, recordedGolden},
+		{"series season", "", "https://nyaa.si/?c=0_0&f=0&page=rss&q=Sample+S02", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample"}, Season: 2}, syntheticList, syntheticGolden},
+		{"recent", `{"url":"https://nyaa.example","category":"1_2","filter":1}`, "https://nyaa.example/?c=1_2&f=1&page=rss&q=", indexers.Query{}, recordedList, recordedGolden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
@@ -46,7 +49,7 @@ func TestList(t *testing.T) {
 				if r.Method != http.MethodGet || r.URL.String() != tc.target {
 					t.Errorf("request = %s %s, want GET %s", r.Method, r.URL, tc.target)
 				}
-				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(body))}
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(strings.NewReader(tc.body))}
 			})}
 			session, err := (nyaa.Driver{}).Open(json.RawMessage(tc.settings), nil, client)
 			if err != nil || calls != 0 {
@@ -57,6 +60,10 @@ func TestList(t *testing.T) {
 				got, err = session.Recent(t.Context())
 			} else {
 				got, err = session.Search(t.Context(), tc.query)
+			}
+			var want []indexers.Release
+			if err := json.Unmarshal(tc.golden, &want); err != nil {
+				t.Fatal(err)
 			}
 			if err != nil || calls != 1 || !reflect.DeepEqual(got, want) {
 				t.Fatalf("list=%+v error=%v requests=%d, want %+v from one request", got, err, calls, want)
@@ -72,7 +79,7 @@ func TestListFailures(t *testing.T) {
 		headers    http.Header
 		want       indexers.Failure
 	}{
-		{"missing channel", `<rss version="2.0"></rss>`, 200, nil, indexers.InvalidResponse},
+		{"missing channel", strings.NewReplacer("<channel>", "", "</channel>", "").Replace(recordedList), 200, nil, indexers.InvalidResponse},
 		{"challenge", `<html><title>Just a moment...</title></html>`, 403, http.Header{"Cf-Mitigated": {"challenge"}}, indexers.Blocked},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

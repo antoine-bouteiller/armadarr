@@ -15,26 +15,19 @@ import (
 )
 
 func TestList(t *testing.T) {
-	fixture, err := os.ReadFile("testdata/list.synthetic.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	golden, err := os.ReadFile("testdata/releases.golden.json")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var want []indexers.Release
-	if err := json.Unmarshal(golden, &want); err != nil {
-		t.Fatal(err)
-	}
+	synthetic, syntheticWant := loadList(t, "list.synthetic.json", "releases.golden.json")
+	recorded, recordedWant := loadList(t, "list.recorded.json", "releases.recorded.golden.json")
 	for _, tc := range []struct {
 		name, request string
 		query         indexers.Query
+		fixture       string
+		want          []indexers.Release
 	}{
-		{"series episode", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"search_type":"100%","search_field":"title","query":"Fixture Series S02E03","categories":[2000000,2001000,2002000,2003000,2004000,2005000,2006000,2007000,2008000,6000000,6001000,6002000,6003000,6004000,6008000]}`, indexers.Query{MediaKind: indexers.Series, Titles: []string{"Fixture Series", "Ignored"}, Season: 2, Episode: 3}},
-		{"series season", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"search_type":"100%","search_field":"title","query":"Fixture Series S02","categories":[2000000,2001000,2002000,2003000,2004000,2005000,2006000,2007000,2008000,6000000,6001000,6002000,6003000,6004000,6008000]}`, indexers.Query{MediaKind: indexers.Series, Titles: []string{"Fixture Series"}, Season: 2}},
-		{"movie", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"search_type":"100%","search_field":"title","query":"Fixture Movie 2025","categories":[3000000,3001000,3002000,3003000,3004000,3005000,3006000,3007000,3008000]}`, indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Fixture Movie"}, Year: 2025}},
-		{"recent", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"categories":[3000000,3001000,3002000,3003000,3004000,3005000,3006000,3007000,3008000,2000000,2001000,2002000,2003000,2004000,2005000,2006000,2007000,2008000,6000000,6001000,6002000,6003000,6004000,6008000]}`, indexers.Query{}},
+		{"series episode", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"search_type":"100%","search_field":"title","query":"Fixture Series S02E03","categories":[2000000,2001000,2002000,2003000,2004000,2005000,2006000,2007000,2008000,6000000,6001000,6002000,6003000,6004000,6008000]}`, indexers.Query{MediaKind: indexers.Series, Titles: []string{"Fixture Series", "Ignored"}, Season: 2, Episode: 3}, recorded, recordedWant},
+		{"series season", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"search_type":"100%","search_field":"title","query":"Fixture Series S02","categories":[2000000,2001000,2002000,2003000,2004000,2005000,2006000,2007000,2008000,6000000,6001000,6002000,6003000,6004000,6008000]}`, indexers.Query{MediaKind: indexers.Series, Titles: []string{"Fixture Series"}, Season: 2}, synthetic, syntheticWant},
+		{"movie", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"search_type":"100%","search_field":"title","query":"Big Buck Bunny","categories":[3000000,3001000,3002000,3003000,3004000,3005000,3006000,3007000,3008000]}`, indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Big Buck Bunny"}}, recorded, recordedWant},
+		{"movie year", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"search_type":"100%","search_field":"title","query":"Fixture Movie 2025","categories":[3000000,3001000,3002000,3003000,3004000,3005000,3006000,3007000,3008000]}`, indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Fixture Movie"}, Year: 2025}, synthetic, syntheticWant},
+		{"recent", `{"order_by":"date","order_direction":"desc","from":0,"size":100,"hide_unsafe":true,"categories":[3000000,3001000,3002000,3003000,3004000,3005000,3006000,3007000,3008000,2000000,2001000,2002000,2003000,2004000,2005000,2006000,2007000,2008000,6000000,6001000,6002000,6003000,6004000,6008000]}`, indexers.Query{}, recorded, recordedWant},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
@@ -54,7 +47,7 @@ func TestList(t *testing.T) {
 				if !reflect.DeepEqual(got, expected) {
 					t.Errorf("request = %v, want %v", got, expected)
 				}
-				return response(http.StatusOK, "application/json", string(fixture))
+				return response(http.StatusOK, "application/json", tc.fixture)
 			})}
 			session, err := (knaben.Driver{}).Open(nil, nil, client)
 			if err != nil || calls != 0 {
@@ -66,11 +59,33 @@ func TestList(t *testing.T) {
 			} else {
 				got, err = session.Search(t.Context(), tc.query)
 			}
-			if err != nil || calls != 1 || !reflect.DeepEqual(got, want) {
-				t.Fatalf("list = %+v, err=%v, requests=%d; want %+v from one request", got, err, calls, want)
+			if err != nil || calls != 1 || !reflect.DeepEqual(got, tc.want) {
+				t.Fatalf("list = %+v, err=%v, requests=%d; want %+v from one request", got, err, calls, tc.want)
 			}
 		})
 	}
+}
+
+func loadList(t *testing.T, fixture, golden string) (string, []indexers.Release) {
+	t.Helper()
+	root, err := os.OpenRoot("testdata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer root.Close()
+	body, err := root.ReadFile(fixture)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := root.ReadFile(golden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var want []indexers.Release
+	if err := json.Unmarshal(raw, &want); err != nil {
+		t.Fatal(err)
+	}
+	return string(body), want
 }
 
 type transport func(*http.Request) *http.Response
@@ -82,7 +97,7 @@ func response(status int, contentType, body string) *http.Response {
 }
 
 func TestRecentEmptyAndFailedLists(t *testing.T) {
-	fixture, err := os.ReadFile("testdata/list.synthetic.json")
+	fixture, err := os.ReadFile("testdata/list.recorded.json")
 	if err != nil {
 		t.Fatal(err)
 	}

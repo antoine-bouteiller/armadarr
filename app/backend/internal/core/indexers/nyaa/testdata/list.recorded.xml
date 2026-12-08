@@ -1,0 +1,26 @@
+<rss xmlns:atom="http://www.w3.org/2005/Atom" xmlns:nyaa="https://nyaa.si/xmlns/nyaa" version="2.0">
+	<channel>
+		<title>Nyaa - Home - Torrent File RSS</title>
+		<description>RSS Feed for Home</description>
+		<link>https://nyaa.si/</link>
+		<atom:link href="https://nyaa.si/?page=rss" rel="self" type="application/rss+xml" />
+		<item>
+			<title>[Kekkan] Doumo, Suki na Hito ni Horegusuri wo Irai sareta Majo desu. - S01E10 (WebRip 1080p AV1 Multi-Subs) / どうも、好きな人に惚れ薬を依頼された魔女です。 / Horemajo / 10</title>
+				<link>https://nyaa.example/download/1.torrent</link>
+				<guid isPermaLink="true">https://nyaa.example/view/1</guid>
+				<pubDate>Tue, 08 Dec 2026 10:28:36 -0000</pubDate>
+
+				<nyaa:seeders>19</nyaa:seeders>
+				<nyaa:leechers>7</nyaa:leechers>
+				<nyaa:downloads>30</nyaa:downloads>
+				<nyaa:infoHash>ABCDEF0123456789ABCDEF0123456789ABCDEF01</nyaa:infoHash>
+			<nyaa:categoryId>1_2</nyaa:categoryId>
+			<nyaa:category>Anime - English-translated</nyaa:category>
+			<nyaa:size>713.2 MiB</nyaa:size>
+			<nyaa:comments>0</nyaa:comments>
+			<nyaa:trusted>No</nyaa:trusted>
+			<nyaa:remake>No</nyaa:remake>
+			<description><![CDATA[Redacted]]></description>
+		</item>
+	</channel>
+</rss>

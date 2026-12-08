@@ -419,4 +419,4 @@ Criteria use stub drivers registered by the test unless they name a v1 driver.
   item; `docs/grabbing.spec.md` does not say yet.
 - `[C-2]` Grabbing needs a way to grab from an interactive search without the browser holding the
   torrent URL (`[CT-3]`), such as a server-side handle to the search result.
-- `[C-3]` The domain, private API and management screen are implemented. Driver request and mapping tests pass against synthetic responses; `docs/indexers/drivers.spec.md` `[VC-1]` still needs sanitized recordings from all six sources. The umbrella remains `implementing` until that qualification is complete.
+- `[C-3]` The domain, private API and management screen are implemented. Knaben, Nyaa.si and generic Torznab have recorded-response tests. `docs/indexers/drivers.spec.md` `[VC-1]` still needs listing recordings for EZTV, LimeTorrents and YggReborn. The umbrella remains `implementing` until that qualification is complete.
