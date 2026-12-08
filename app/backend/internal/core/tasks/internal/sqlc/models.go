@@ -12,6 +12,143 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type IndexerCallFailure string
+
+const (
+	IndexerCallFailureUnreachable     IndexerCallFailure = "unreachable"
+	IndexerCallFailureUnauthorized    IndexerCallFailure = "unauthorized"
+	IndexerCallFailureRateLimited     IndexerCallFailure = "rate_limited"
+	IndexerCallFailureBlocked         IndexerCallFailure = "blocked"
+	IndexerCallFailureInvalidResponse IndexerCallFailure = "invalid_response"
+)
+
+func (e *IndexerCallFailure) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = IndexerCallFailure(s)
+	case string:
+		*e = IndexerCallFailure(s)
+	default:
+		return fmt.Errorf("unsupported scan type for IndexerCallFailure: %T", src)
+	}
+	return nil
+}
+
+type NullIndexerCallFailure struct {
+	IndexerCallFailure IndexerCallFailure
+	Valid              bool // Valid is true if IndexerCallFailure is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullIndexerCallFailure) Scan(value interface{}) error {
+	if value == nil {
+		ns.IndexerCallFailure, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.IndexerCallFailure.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullIndexerCallFailure) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.IndexerCallFailure), nil
+}
+
+type IndexerCallKind string
+
+const (
+	IndexerCallKindAutomaticSearch   IndexerCallKind = "automatic_search"
+	IndexerCallKindInteractiveSearch IndexerCallKind = "interactive_search"
+	IndexerCallKindRss               IndexerCallKind = "rss"
+	IndexerCallKindGrab              IndexerCallKind = "grab"
+	IndexerCallKindAuth              IndexerCallKind = "auth"
+	IndexerCallKindTest              IndexerCallKind = "test"
+)
+
+func (e *IndexerCallKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = IndexerCallKind(s)
+	case string:
+		*e = IndexerCallKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for IndexerCallKind: %T", src)
+	}
+	return nil
+}
+
+type NullIndexerCallKind struct {
+	IndexerCallKind IndexerCallKind
+	Valid           bool // Valid is true if IndexerCallKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullIndexerCallKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.IndexerCallKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.IndexerCallKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullIndexerCallKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.IndexerCallKind), nil
+}
+
+type IndexerKind string
+
+const (
+	IndexerKindEztv         IndexerKind = "eztv"
+	IndexerKindKnaben       IndexerKind = "knaben"
+	IndexerKindLimetorrents IndexerKind = "limetorrents"
+	IndexerKindNyaa         IndexerKind = "nyaa"
+	IndexerKindYggreborn    IndexerKind = "yggreborn"
+	IndexerKindTorznab      IndexerKind = "torznab"
+)
+
+func (e *IndexerKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = IndexerKind(s)
+	case string:
+		*e = IndexerKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for IndexerKind: %T", src)
+	}
+	return nil
+}
+
+type NullIndexerKind struct {
+	IndexerKind IndexerKind
+	Valid       bool // Valid is true if IndexerKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullIndexerKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.IndexerKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.IndexerKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullIndexerKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.IndexerKind), nil
+}
+
 type IssueReason string
 
 const (
@@ -46,6 +183,8 @@ const (
 	IssueReasonEpisodeNumberConflict     IssueReason = "episode_number_conflict"
 	IssueReasonTmdbNotFound              IssueReason = "tmdb_not_found"
 	IssueReasonSeasonDeleteFailed        IssueReason = "season_delete_failed"
+	IssueReasonIndexerFailing            IssueReason = "indexer_failing"
+	IssueReasonIndexerMisconfigured      IssueReason = "indexer_misconfigured"
 )
 
 func (e *IssueReason) Scan(src interface{}) error {
@@ -91,6 +230,8 @@ const (
 	IssueSourceLibraryscan         IssueSource = "library.scan"
 	IssueSourceLibraryrefresh      IssueSource = "library.refresh"
 	IssueSourceLibraryremoveSeason IssueSource = "library.remove_season"
+	IssueSourceIndexersprune       IssueSource = "indexers.prune"
+	IssueSourceIndexerscalls       IssueSource = "indexers.calls"
 )
 
 func (e *IssueSource) Scan(src interface{}) error {
@@ -691,6 +832,7 @@ const (
 	TaskNameProfilessync   TaskName = "profiles.sync"
 	TaskNameLibraryscan    TaskName = "library.scan"
 	TaskNameLibraryrefresh TaskName = "library.refresh"
+	TaskNameIndexersprune  TaskName = "indexers.prune"
 )
 
 func (e *TaskName) Scan(src interface{}) error {
@@ -761,6 +903,28 @@ type Episode struct {
 	AiredAt             *time.Time
 	RuntimeMinutes      pgtype.Int4
 	MediaFileID         pgtype.Int4
+}
+
+type Indexer struct {
+	ID         int32
+	Kind       IndexerKind
+	Name       string
+	Enabled    bool
+	LastResort bool
+	Rss        bool
+	Settings   string
+	Secrets    pgtype.Text
+}
+
+type IndexerCall struct {
+	ID          int32
+	IndexerID   int32
+	OccurredAt  time.Time
+	Kind        IndexerCallKind
+	Query       string
+	Failure     NullIndexerCallFailure
+	ElapsedMs   pgtype.Int4
+	ResultCount pgtype.Int4
 }
 
 type Issue struct {

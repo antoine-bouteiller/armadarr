@@ -1,7 +1,7 @@
 ---
 title: Indexers
 kind: umbrella
-status: amended
+status: implementing
 author: Antoine Bouteiller
 date: 2026-12-07
 module:
@@ -107,7 +107,7 @@ and health.
 
 ### [CT-1] Schema
 
-Kind: schema · Anchor: null
+Kind: schema · Anchor: `app/backend/internal/database/migrations/00009_indexers.sql`
 
 The `indexers` migration creates and seeds the tables of `docs/database_schema.spec.md` `[CT-7]`.
 Each built-in kind has one disabled row. Driver policy provides priority and the initial RSS
@@ -118,7 +118,7 @@ and `issue_source`, `indexers.calls` to `issue_source`, and the reasons of `[CT-
 
 ~~`[CT-2]` Fetch returned only file bytes.~~
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/core/indexers/driver.go#Session`
 
 ```go
 // app/backend/internal/core/indexers/driver.go
@@ -165,7 +165,7 @@ Every session method returns `*Error` for every site failure. The domain spaces 
 
 ### [CT-3] Release
 
-Kind: type · Anchor: null
+Kind: type · Anchor: `app/backend/internal/core/indexers/release.go#Release`
 
 ```go
 // app/backend/internal/core/indexers/release.go
@@ -190,7 +190,7 @@ type Release struct {
 
 ### [CT-4] Indexers domain
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/core/indexers/indexers.go#Indexers`
 
 ```go
 // app/backend/internal/core/indexers/indexers.go
@@ -251,7 +251,7 @@ func (x *Indexers) Stats(ctx context.Context, since time.Time) ([]Stats, error)
 
 ### [CT-5] Issues
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/indexers/call.go#reconcile`
 
 | Event                                                       | Reconcile in the scope named by the decimal indexer id                                                |
 | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |

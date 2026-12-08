@@ -45,6 +45,8 @@ const (
 	IssueReasonEpisodeNumberConflict     IssueReason = "episode_number_conflict"
 	IssueReasonTmdbNotFound              IssueReason = "tmdb_not_found"
 	IssueReasonSeasonDeleteFailed        IssueReason = "season_delete_failed"
+	IssueReasonIndexerFailing            IssueReason = "indexer_failing"
+	IssueReasonIndexerMisconfigured      IssueReason = "indexer_misconfigured"
 )
 
 func (e *IssueReason) Scan(src interface{}) error {
@@ -90,6 +92,8 @@ const (
 	IssueSourceLibraryscan         IssueSource = "library.scan"
 	IssueSourceLibraryrefresh      IssueSource = "library.refresh"
 	IssueSourceLibraryremoveSeason IssueSource = "library.remove_season"
+	IssueSourceIndexersprune       IssueSource = "indexers.prune"
+	IssueSourceIndexerscalls       IssueSource = "indexers.calls"
 )
 
 func (e *IssueSource) Scan(src interface{}) error {

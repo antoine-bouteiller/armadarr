@@ -1,0 +1,130 @@
+package indexers
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"sync"
+	"time"
+)
+
+// Tier selects which indexers participate in an automatic search.
+type Tier int
+
+// Search tiers.
+const (
+	Regular Tier = iota
+	LastResort
+)
+
+// SearchKind distinguishes a background search from one requested by the operator.
+type SearchKind int
+
+// Search kinds.
+const (
+	Automatic SearchKind = iota
+	Interactive
+)
+
+// Outcome reports what happened at one eligible source. A skip means it was in backoff.
+type Outcome struct {
+	IndexerID int32
+	Failure   Failure
+	Skipped   bool
+	Elapsed   time.Duration
+}
+
+// SearchResult contains deduplicated releases and the per-source outcomes.
+type SearchResult struct {
+	Releases []Release
+	Outcomes []Outcome
+}
+
+const searchConcurrency = 5
+
+// Search queries enabled sources that carry q.MediaKind. Interactive searches ignore tier and backoff.
+func (x *Indexers) Search(ctx context.Context, kind SearchKind, tier Tier, q Query) (SearchResult, error) {
+	name := automaticSearch
+	if kind == Interactive {
+		name = interactiveSearch
+	}
+	req := request{kind: name, tier: tier, query: q}
+	configs, err := x.store.List(ctx)
+	if err != nil {
+		if ctx.Err() != nil {
+			return SearchResult{}, ctx.Err()
+		}
+		return SearchResult{}, err
+	}
+	configs = slices.DeleteFunc(configs, func(config Config) bool {
+		return !searchEligible(config, x.drivers[config.Kind], req)
+	})
+
+	replies := make([]reply, len(configs))
+	jobs := make(chan int)
+	var wg sync.WaitGroup
+	for range min(len(configs), searchConcurrency) {
+		wg.Go(func() {
+			for i := range jobs {
+				config := configs[i]
+				result, err := x.call(ctx, config.ID, req)
+				if errors.Is(err, errNotEligible) || errors.Is(err, ErrNotFound) {
+					continue // the saved configuration changed after the list
+				}
+				if err != nil && result.IndexerID == 0 {
+					result = reply{Outcome: Outcome{IndexerID: config.ID, Failure: Unreachable}, priority: config.Priority}
+				}
+				replies[i] = result
+			}
+		})
+	}
+queue:
+	for i := range configs {
+		select {
+		case jobs <- i:
+		case <-ctx.Done():
+			break queue
+		}
+	}
+	close(jobs)
+	wg.Wait()
+	if err := ctx.Err(); err != nil {
+		return SearchResult{}, err
+	}
+	result := mergeReplies(replies)
+	if len(result.Outcomes) == 0 {
+		return SearchResult{}, fmt.Errorf("%w: no eligible indexer", ErrPrecondition)
+	}
+	return result, nil
+}
+
+func searchEligible(config Config, driver Driver, req request) bool {
+	return config.Enabled && driver != nil && slices.Contains(driver.MediaKinds(), req.query.MediaKind) &&
+		(req.kind == interactiveSearch || config.LastResort == (req.tier == LastResort))
+}
+
+func mergeReplies(replies []reply) SearchResult {
+	slices.SortFunc(replies, func(a, b reply) int {
+		return cmp.Or(cmp.Compare(a.priority, b.priority), cmp.Compare(a.IndexerID, b.IndexerID))
+	})
+	var result SearchResult
+	seen := make(map[string]struct{})
+	for _, source := range replies {
+		if source.IndexerID == 0 {
+			continue
+		}
+		result.Outcomes = append(result.Outcomes, source.Outcome)
+		for _, release := range source.releases {
+			if hash := release.InfoHash; hash != "" {
+				if _, duplicate := seen[hash]; duplicate {
+					continue
+				}
+				seen[hash] = struct{}{}
+			}
+			result.Releases = append(result.Releases, release)
+		}
+	}
+	return result
+}
