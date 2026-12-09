@@ -1,7 +1,10 @@
 package series
 
 import (
+	"slices"
 	"testing"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/parser/internal/rx"
 )
 
 func TestParseFullSeasonRelease(t *testing.T) {
@@ -169,6 +172,29 @@ func TestParseMultiSeasonRelease(t *testing.T) {
 			wantEqual(check, "IsPartialSeason", result.IsPartialSeason, false)
 			wantEqual(check, "IsMultiSeason", result.isMultiSeason(), true)
 			wantSlice(check, "SeasonNumbers", result.SeasonNumbers, tc.expectedSeasons)
+		})
+	}
+}
+
+func TestParseQualifiedSeasonList(t *testing.T) {
+	for _, tc := range []struct {
+		qualifier string
+		part      int
+	}{
+		{"EXTRAS", 0},
+		{"[EXTRAS]", 0},
+		{"(SUBPACK)", 0},
+		{"Part.1", 1},
+		{"[Vol.2]", 2},
+		{"(Part.3)", 3},
+	} {
+		t.Run(tc.qualifier, func(t *testing.T) {
+			name := "Show.S01+S03." + tc.qualifier + ".1080p.BluRay.x264-GRP"
+			got, ok := ParseTitle(rx.NewSession(), name)
+			if !ok || !slices.Equal(got.SeasonNumbers, []int{1, 3}) || got.FullSeason ||
+				got.IsSeasonExtra != (tc.part == 0) || got.IsPartialSeason != (tc.part != 0) || got.SeasonPart != tc.part {
+				t.Fatalf("got %+v, %v; want seasons [1 3] with qualifier %q and no full season", got, ok, tc.qualifier)
+			}
 		})
 	}
 }

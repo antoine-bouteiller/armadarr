@@ -253,6 +253,12 @@ func findISO(code string) (isoLanguage, bool) {
 	return isoLanguage{}, false
 }
 
+// LanguageCode returns the ISO 639-1 base code for a Sonarr language ID.
+func LanguageCode(id int) string {
+	l, _ := getISO(id)
+	return l.twoLetterCode
+}
+
 func getISO(language int) (isoLanguage, bool) {
 	for _, l := range isoLanguages {
 		if l.language == language {

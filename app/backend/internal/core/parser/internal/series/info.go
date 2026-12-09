@@ -19,6 +19,8 @@ type Info struct {
 	SpecialAbsoluteEpisodeNumbers []float64
 	AirDate                       string
 	Languages                     []int
+	AudioLanguages                []int
+	MultiAudio                    bool
 	FullSeason                    bool
 	IsPartialSeason               bool
 	IsSeasonExtra                 bool
@@ -71,7 +73,8 @@ const (
 	releaseMultiSeasonPack
 )
 
-func (i Info) releaseType() int {
+// ReleaseType reports Sonarr's release-type enumeration used by custom formats.
+func (i Info) ReleaseType() int {
 	switch n := max(len(i.EpisodeNumbers), len(i.AbsoluteEpisodeNumbers)); {
 	case n > 1:
 		return releaseMultiEpisode

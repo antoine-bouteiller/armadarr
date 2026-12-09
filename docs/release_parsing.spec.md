@@ -114,6 +114,11 @@ When a parse succeeds, `media_files.quality` is `Quality.Name`, `quality_revisio
 and `release_group` and `edition` come from the same result. The library owns the fallback for a
 movie name that does not parse (`docs/library/scan.spec.md` `[CT-4]`).
 
+An explicit `+`-separated season list followed by `EXTRAS`, `SUBPACK`, `Part` or `Vol` is not a
+full-season pack. The qualifier may be bare, bracketed or parenthesized. `MULTi-SUBS` and its
+separator variants are subtitle tags, not `MultiAudio` evidence; their attached subtitle languages
+are excluded from `AudioLanguages` in both movie and episode parses.
+
 ~~`[CT-2]` used UUIDs for catalog episode ids.~~
 
 ### [CT-2.2] Episode matching

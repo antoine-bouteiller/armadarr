@@ -107,7 +107,8 @@ func parseNumberedMatches(matches []*regexp2.Match, result *Info, end *int) matc
 			case rx.Success(first, "special"):
 				result.Special = true
 			default:
-				result.FullSeason = true
+				// Preserve Sonarr's FullSeason flag on extras outside the explicit list syntax.
+				result.FullSeason = !result.IsSeasonExtra || !rx.Success(first, "seasonlist")
 			}
 		}
 		if len(episodes) == 2 && rx.Success(first, "episodecount") && episodes[1] == rx.Group(first, "episodecount") {
@@ -134,7 +135,11 @@ func parseNumberedMatches(matches []*regexp2.Match, result *Info, end *int) matc
 			result.IsMiniSeries = true
 		}
 	case 2:
-		result.SeasonNumbers = numbersBetween(seasons[0], seasons[1])
+		if rx.Success(first, "seasonlist") {
+			result.SeasonNumbers = seasons
+		} else {
+			result.SeasonNumbers = numbersBetween(seasons[0], seasons[1])
+		}
 	default:
 		result.SeasonNumbers = seasons
 	}

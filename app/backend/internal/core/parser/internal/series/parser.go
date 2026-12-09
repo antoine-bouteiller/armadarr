@@ -10,6 +10,7 @@ import (
 
 	"github.com/dlclark/regexp2/v2"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/parser/internal/audio"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/parser/internal/rx"
 )
 
@@ -84,6 +85,12 @@ func ParseTitle(session *rx.Session, title string) (Info, bool) {
 			hash := strings.Trim(rx.Group(matches[0], "hash"), "[]()")
 			if hash != "1280x720" {
 				result.ReleaseHash = hash
+			}
+			tokens, multi := audio.WithoutSubtitles(session, result.ReleaseTokens, parseLanguages)
+			result.MultiAudio = multi
+			result.AudioLanguages = result.Languages
+			if tokens != result.ReleaseTokens {
+				result.AudioLanguages = parseLanguages(session, tokens)
 			}
 			return result, true
 		}

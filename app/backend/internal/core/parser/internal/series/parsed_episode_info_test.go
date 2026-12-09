@@ -69,7 +69,7 @@ func TestGetReleaseType(t *testing.T) {
 		{"Series.Title.S01E01.1080p.BluRay.x264-RlsGrp", releaseSingleEpisode},
 	} {
 		runFixture(t, "ParsedEpisodeInfoFixture.should_get_release_type", tc.title, func(f *fixtureCheck) {
-			wantEqual(f, "Parser.Parser.ParseTitle(title).ReleaseType", fixtureTitle(f, tc.title).releaseType(), tc.expected)
+			wantEqual(f, "Parser.Parser.ParseTitle(title).ReleaseType", fixtureTitle(f, tc.title).ReleaseType(), tc.expected)
 		})
 	}
 }

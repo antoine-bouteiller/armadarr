@@ -43,6 +43,34 @@ func TestParsesLibraryMovieNames(t *testing.T) {
 	}
 }
 
+func TestMovieKeepsLegacyIDsWhenTerminalSubtitleResemblesGroup(t *testing.T) {
+	got, ok := ParseMovie("Arrival.2016.1080p.BluRay.FRENCH.ENGLISH-SUBS")
+	if !ok {
+		t.Fatal("did not parse")
+	}
+	if !slices.Equal(got.Languages, []int{1, 2}) || !slices.Equal(got.AudioLanguages, []int{2}) {
+		t.Fatalf("legacy languages = %v, audio languages = %v; want [1 2] and [2]", got.Languages, got.AudioLanguages)
+	}
+}
+
+func TestMovieMultiSubtitleListDoesNotCountAsAudio(t *testing.T) {
+	for _, tag := range []string{"MULTi-SUBS", "MULTi_sub", "MULTi.subtitle", "MULTisubtitles"} {
+		t.Run(tag, func(t *testing.T) {
+			got, ok := ParseMovie("Arrival.2016.FRENCH.[" + tag + ":English+Spanish].1080p.BluRay.x264-GRP")
+			if !ok || got.MultiAudio || !slices.Equal(got.AudioLanguages, []int{2}) {
+				t.Fatalf("got %+v, %v; want only French audio", got, ok)
+			}
+		})
+	}
+}
+
+func TestEpisodeMultiSubtitleListDoesNotCountAsAudio(t *testing.T) {
+	got, ok := ParseEpisode("Show.S01E01.FRENCH.[MULTi-SUBS:English+Spanish].1080p.BluRay.x264-GRP")
+	if !ok || got.MultiAudio || !slices.Equal(got.AudioLanguages, []int{2}) {
+		t.Fatalf("got %+v, %v; want only French audio", got, ok)
+	}
+}
+
 func TestParsesLibraryEpisodeName(t *testing.T) {
 	got, ok := ParseEpisode("Show.S01E01.1080p.WEB-DL.DDP5.1.H.264-GRP.mkv")
 	if !ok || !slices.Equal(got.Seasons, []int{1}) || !slices.Equal(got.Episodes, []int{1}) ||
@@ -53,8 +81,37 @@ func TestParsesLibraryEpisodeName(t *testing.T) {
 
 func TestMultiSeasonPackListsEverySeason(t *testing.T) {
 	got, ok := ParseEpisode("Show.S01-S03.1080p.BluRay.x264-GRP")
-	if !ok || !got.FullSeason || !slices.Equal(got.Seasons, []int{1, 2, 3}) {
+	if !ok || !got.FullSeason || got.ReleaseType != 4 || !slices.Equal(got.Seasons, []int{1, 2, 3}) {
 		t.Fatalf("got %+v, %v", got, ok)
+	}
+}
+
+func TestExplicitSeasonListDoesNotFillTheGap(t *testing.T) {
+	got, ok := ParseEpisode("Show.S01+S03.1080p.BluRay.x264-GRP")
+	if !ok || !got.FullSeason || !slices.Equal(got.Seasons, []int{1, 3}) {
+		t.Fatalf("got %+v, %v", got, ok)
+	}
+}
+
+func TestQualifiedSeasonListsAreNotFullPacks(t *testing.T) {
+	for _, tc := range []struct {
+		qualifier string
+		extra     bool
+	}{
+		{"EXTRAS", true},
+		{"[EXTRAS]", true},
+		{"(SUBPACK)", true},
+		{"Vol.1", false},
+		{"(Vol.1)", false},
+		{"[Part.2]", false},
+	} {
+		t.Run(tc.qualifier, func(t *testing.T) {
+			got, ok := ParseEpisode("Show.S01+S03." + tc.qualifier + ".1080p.BluRay.x264-GRP")
+			if !ok || !slices.Equal(got.Seasons, []int{1, 3}) || got.FullSeason ||
+				got.IsSeasonExtra != tc.extra || got.IsPartialSeason == tc.extra {
+				t.Fatalf("got %+v, %v; want seasons [1 3] with qualifier %q and no full season", got, ok, tc.qualifier)
+			}
+		})
 	}
 }
 

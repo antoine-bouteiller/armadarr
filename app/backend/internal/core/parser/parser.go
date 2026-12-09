@@ -28,28 +28,35 @@ type Quality struct {
 
 // Movie is a parsed movie name.
 type Movie struct {
-	Titles       []string
-	Year         int // 0 when absent
-	Edition      string
-	Quality      Quality
-	ReleaseGroup string
-	Languages    []int
-	TimedOut     []string // patterns whose match timed out, then "budget" once the parse budget is spent
+	Titles         []string
+	Year           int // 0 when absent
+	Edition        string
+	Quality        Quality
+	ReleaseGroup   string
+	Languages      []int    // legacy Radarr language IDs
+	AudioLanguages []int    // the same numbering, excluding subtitle tags
+	MultiAudio     bool     // standalone MULTi tag, not multi-language subtitles
+	TimedOut       []string // patterns whose match timed out, then "budget" once the parse budget is spent
 }
 
 // Episode is a parsed episode name.
 type Episode struct {
-	SeriesTitle  string
-	Seasons      []int // every season the name lists, in order
-	Episodes     []int
-	Absolutes    []int
-	AirDate      string // "2026-01-05", or ""
-	FullSeason   bool
-	Special      bool
-	Quality      Quality
-	ReleaseGroup string
-	Languages    []int
-	TimedOut     []string // patterns whose match timed out, then "budget" once the parse budget is spent
+	SeriesTitle     string
+	Seasons         []int // every season the name lists, in order
+	Episodes        []int
+	Absolutes       []int
+	AirDate         string // "2026-01-05", or ""
+	FullSeason      bool
+	IsPartialSeason bool
+	IsSeasonExtra   bool
+	Special         bool
+	ReleaseType     int // Sonarr enumeration used by custom formats
+	Quality         Quality
+	ReleaseGroup    string
+	Languages       []int    // legacy Sonarr language IDs
+	AudioLanguages  []int    // the same numbering, excluding subtitle tags
+	MultiAudio      bool     // standalone MULTi tag, not multi-language subtitles
+	TimedOut        []string // patterns whose match timed out, then "budget" once the parse budget is spent
 }
 
 // ParseMovie parses a movie release or file name as Radarr does. ok is false when Radarr finds no
@@ -73,9 +80,11 @@ func ParseMovie(name string) (Movie, bool) {
 			Version:    queue.Revision.Version,
 			Real:       queue.Revision.Real,
 		},
-		ReleaseGroup: info.ReleaseGroup,
-		Languages:    info.Languages,
-		TimedOut:     session.TimedOut,
+		ReleaseGroup:   info.ReleaseGroup,
+		Languages:      info.Languages,
+		AudioLanguages: info.AudioLanguages,
+		MultiAudio:     info.MultiAudio,
+		TimedOut:       session.TimedOut,
 	}, true
 }
 
@@ -101,13 +110,16 @@ func episode(session *rx.Session, info series.Info, ok bool) (Episode, bool) {
 	}
 	queue := info.Quality
 	return Episode{
-		SeriesTitle: info.SeriesTitle,
-		Seasons:     info.SeasonNumbers,
-		Episodes:    info.EpisodeNumbers,
-		Absolutes:   info.AbsoluteEpisodeNumbers,
-		AirDate:     info.AirDate,
-		FullSeason:  info.FullSeason,
-		Special:     info.Special,
+		SeriesTitle:     info.SeriesTitle,
+		Seasons:         info.SeasonNumbers,
+		Episodes:        info.EpisodeNumbers,
+		Absolutes:       info.AbsoluteEpisodeNumbers,
+		AirDate:         info.AirDate,
+		FullSeason:      info.FullSeason,
+		IsPartialSeason: info.IsPartialSeason,
+		IsSeasonExtra:   info.IsSeasonExtra,
+		Special:         info.Special,
+		ReleaseType:     info.ReleaseType(),
 		Quality: Quality{
 			Name:       queue.Quality.Name,
 			Source:     queue.Quality.Source,
@@ -115,10 +127,28 @@ func episode(session *rx.Session, info series.Info, ok bool) (Episode, bool) {
 			Version:    queue.Revision.Version,
 			Real:       queue.Revision.Real,
 		},
-		ReleaseGroup: info.ReleaseGroup,
-		Languages:    info.Languages,
-		TimedOut:     session.TimedOut,
+		ReleaseGroup:   info.ReleaseGroup,
+		Languages:      info.Languages,
+		AudioLanguages: info.AudioLanguages,
+		MultiAudio:     info.MultiAudio,
+		TimedOut:       session.TimedOut,
 	}, true
+}
+
+// LanguageOriginal is the release language ID for the catalog title's original audio.
+const LanguageOriginal = -2
+
+// LanguageCode maps a Radarr or Sonarr language ID to an ISO 639-1 base code.
+// Special values (including Original) and unknown IDs have no code.
+func LanguageCode(kind MediaKind, id int) string {
+	switch kind {
+	case MediaMovie:
+		return movie.LanguageCode(id)
+	case MediaSeries:
+		return series.LanguageCode(id)
+	default:
+		return ""
+	}
 }
 
 // CleanTitle normalizes a title as the media kind's app does, for `clean_title` columns.

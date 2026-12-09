@@ -9,6 +9,7 @@ import (
 
 	"github.com/dlclark/regexp2/v2"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/parser/internal/audio"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/parser/internal/rx"
 )
 
@@ -20,6 +21,8 @@ type Info struct {
 	Quality            QualityModel
 	ReleaseGroup       string
 	Languages          []int
+	AudioLanguages     []int
+	MultiAudio         bool
 	ImdbID             string
 	TmdbID             int
 	HardcodedSubs      string
@@ -105,11 +108,13 @@ func parseMovieTitle(session *rx.Session, title string, isDir bool) (Info, bool)
 	}
 
 	result.HardcodedSubs = parseHardcodedSubs(session, title)
-	languageTitle := simpleReleaseTitle
-	if strings.TrimSpace(result.ReleaseGroup) != "" {
-		languageTitle = strings.ReplaceAll(languageTitle, result.ReleaseGroup, "RlsGrp")
+	stripGroup := func(tokens string) string {
+		if strings.TrimSpace(result.ReleaseGroup) != "" {
+			return strings.ReplaceAll(tokens, result.ReleaseGroup, "RlsGrp")
+		}
+		return tokens
 	}
-	result.Languages = parseLanguages(session, languageTitle)
+	result.Languages = parseLanguages(session, stripGroup(simpleReleaseTitle))
 	result.Quality = parseQuality(session, title)
 	if result.Quality.invalidRevision {
 		return Info{}, false
@@ -131,6 +136,14 @@ func parseMovieTitle(session *rx.Session, title string, isDir bool) (Info, bool)
 	}
 	if match := session.Match(reportTmdbID, simpleReleaseTitle); match != nil {
 		result.TmdbID, _ = parseInt(rx.Group(match, "tmdbid"))
+	}
+	// A terminal "-SUBS" may look like a group to Radarr. Separate subtitle
+	// evidence before stripping the group for the audio-only language parse.
+	tokens, multi := audio.WithoutSubtitles(session, simpleReleaseTitle, parseLanguages)
+	result.MultiAudio = multi
+	result.AudioLanguages = result.Languages
+	if tokens != simpleReleaseTitle {
+		result.AudioLanguages = parseLanguages(session, stripGroup(tokens))
 	}
 	return result, true
 }

@@ -1,6 +1,6 @@
 ---
 title: Grabbing
-status: accepted
+status: implementing
 author: Antoine Bouteiller
 date: 2026-12-09
 module:
@@ -146,7 +146,7 @@ inputs cannot be evaluated, the score is unknown.
 
 ```text
 languages(p, kind, title) → set of ISO 639-1 base codes
-  for id in p.languages:
+  for id in p.audio_languages:             # exclude subtitle-qualified tags before mapping language IDs
     -2 Original → title.original_language
      0 Unknown  → skip
      other      → base(kind.languageTable[id])    # 26 = Hindi (movie), Arabic (series)
@@ -333,6 +333,7 @@ client settings JSON: {movie_category, series_category}   (docs/database_schema.
 Default client, maintained in the same transaction as client changes:
 
 ```text
+upgrade existing install → lowest-ID enabled client becomes default, if any
 enable first client      → becomes default
 enable another           → default unchanged
 switch on /settings/download-clients

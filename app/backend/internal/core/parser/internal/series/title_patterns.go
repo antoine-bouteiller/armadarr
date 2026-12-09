@@ -7,6 +7,7 @@ import (
 )
 
 var reportTitleRegex = []*regexp2.Regexp{
+	rx.MustCompile(`^(?:\[(?<subgroup>[^\]]+)\][-_. ]*)?(?<title>.+?)[-_. ]+S(?<season>\d{1,2})(?<seasonlist>(?:[_. ]*\+[_. ]*S(?<season>\d{1,2}))+)(?:[-_. \[(]+|$)(?:(?<extras>EXTRAS|SUBPACK)|(?:Part|Vol|P)[_. ]*(?<seasonpart>\d{1,2}))?`, regexp2.IgnoreCase),
 	rx.MustCompile(`^^(?<title>.+?\((?<titleyear>\d{4})\))[-_. ]+(?<airyear>19[4-9]\d|20\d\d)(?<sep>[-_]?)(?<airmonth>0\d|1[0-2])\k<sep>(?<airday>[0-2]\d|3[01])[-_. ]\d{2}[-_. ]\d{2}[-_. ]\d{2}`, regexp2.IgnoreCase),
 	rx.MustCompile(`^(?<airyear>19[6-9]\d|20\d\d)(?<sep>[-_]?)(?<airmonth>0\d|1[0-2])\k<sep>(?<airday>[0-2]\d|3[01])(?!\d)`, regexp2.IgnoreCase),
 	rx.MustCompile(`^(?:\W*S(?<season>(?<!\d+)(?:\d{1,2}|\d{4})(?!\d+))(?:e{1,2}(?<episode>\d{1,3}(?!\d+)))+){2,}`, regexp2.IgnoreCase),

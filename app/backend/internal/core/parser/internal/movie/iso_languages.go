@@ -18,6 +18,7 @@ var isoLanguages = []isoLanguage{
 	{"it", "", "ita", "Italian", languageItalian},
 	{"da", "", "dan", "Danish", languageDanish},
 	{"nl", "", "nld", "Dutch", languageDutch},
+	{"nl", "be", "nld", "Flemish", languageFlemish},
 	{"ja", "", "jpn", "Japanese", languageJapanese},
 	{"is", "", "isl", "Icelandic", languageIcelandic},
 	{"zh", "cn", "zho", "Chinese", languageChinese},
@@ -133,6 +134,14 @@ func findISOLanguage(code string) *isoLanguage {
 		}
 	}
 	return nil
+}
+
+// LanguageCode returns the ISO 639-1 base code for a Radarr language ID.
+func LanguageCode(id int) string {
+	if l := isoLanguageForID(id); l != nil {
+		return l.twoLetterCode
+	}
+	return ""
 }
 
 func isoLanguageForID(id int) *isoLanguage {
