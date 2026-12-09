@@ -1,6 +1,6 @@
 ---
 title: Grabbing
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-09
 module:
@@ -82,7 +82,7 @@ indexers returned and lets the operator pick any release, even one Armadarr woul
 
 ### [CT-1] Entry points and search tiers
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/grabbing/automatic.go#searchMissing`, `app/backend/internal/core/grabbing/automatic.go#Evaluate`, `app/backend/cmd/armadarr/main.go#runWithGuide`
 
 | Entry point                                                                 | Targets                                                             | Indexer call                                     | Auto-submit |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------ | ----------- |
@@ -124,7 +124,7 @@ Evaluate(ctx, batch) error
 
 ### [CT-2] Title, coverage and language
 
-Kind: invariant · Anchor: null
+Kind: invariant · Anchor: `app/backend/internal/core/grabbing/match.go#MatchParsed`, `app/backend/internal/core/grabbing/match.go#Languages`
 
 ```text
 match(release, kind, target?) → (title, coverage) | rejection
@@ -161,7 +161,7 @@ languageCF(c) := evaluated against the same set
 
 ### [CT-3] Profile evaluation and automatic selection
 
-Kind: invariant · Anchor: null
+Kind: invariant · Anchor: `app/backend/internal/core/grabbing/evaluation/evaluate.go#Evaluate`, `app/backend/internal/core/grabbing/evaluation/choose.go#Choose`
 
 Inputs: the title's current synced profile, its scored formats, and the size definition of the
 parsed quality. Never the guide index Settings uses (`docs/profiles.spec.md` `[CT-1]`).
@@ -226,7 +226,7 @@ for c in order:
 
 ### [CT-4] Interactive search and manual attribution
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `proto/armadarr/v1/grabbing.proto`, `app/backend/internal/services/grabbing/service.go#Grab`, `app/frontend/src/features/library/release-search.svelte`
 
 ```text
 # private listener only
@@ -288,7 +288,7 @@ a conflicting parse, as the [Radarr][radarr-grab] and [Sonarr][sonarr-grab] grab
 
 ### [CT-5] Submission, activity and removal
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/grabbing/submission.go#deliver`, `app/backend/internal/core/activity/grab.go#Accepted`, `app/backend/internal/core/activity/removal.go#Removed`
 
 The happy path, serialized on overlapping coverage or torrent identity:
 
@@ -392,7 +392,7 @@ stateDiagram-v2
 
 ### [CT-6] Reconcile a live queue item
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/activity/poll.go#Reconcile`, `app/backend/internal/core/downloadclients/queue_activity.go#reconcileActivity`, `proto/armadarr/v1/download_activity.proto`
 
 On each successful poll, the first matching row decides an item `(client ID, client item ID)`:
 
@@ -538,16 +538,16 @@ unique and complete :=
   `series.Info.SeasonNumbers`, `IsPartialSeason` and `IsSeasonExtra`. The public parser must expose
   them before `[KD-3]`; grabbing must not reparse ranges (`docs/release_parsing.spec.md` `[CT-1]`).
   Coverage is only as complete as the catalog.~~
-- `[C-1.1]` The public parser does not expose `series.Info.IsPartialSeason` and `IsSeasonExtra`
+- ~~`[C-1.1]` The public parser does not expose `series.Info.IsPartialSeason` and `IsSeasonExtra`
   yet. It must before `[KD-3]`, because grabbing must not reparse ranges
-  (`docs/release_parsing.spec.md` `[CT-1.1]`). Coverage is only as complete as the catalog.
+  (`docs/release_parsing.spec.md` `[CT-1.1]`). Coverage is only as complete as the catalog.~~
 - `[C-2]` Air dates are stored as end of day in UTC−12, so an automatic grab can lag the broadcast
   by about two days (`docs/library/metadata.spec.md` `[CT-4]`).
-- `[C-3]` The parser API returns language integers only. `[CT-2]` needs the port's per-kind
+- ~~`[C-3]` The parser API returns language integers only. `[CT-2]` needs the port's per-kind
   language and ISO tables and the `MULTi` audio qualifier, without changing the numbers guide
-  specifications compare (`docs/release_parsing.spec.md` `[KD-3]`).
-- `[C-4]` `Queue.Add` returns only an error. A crash between an accepted add and the history
-  commit leaves a queue item that blocks a second add but does not prove ownership. The same gap
+  specifications compare (`docs/release_parsing.spec.md` `[KD-3]`).~~
+- `[C-4]` A crash between an accepted add and the history commit leaves a queue item that blocks
+  a second add but does not prove ownership. The same gap
   exists between an Armadarr delete and its blocklist write. If the torrent also disappears before
   recovery, nothing is left to reconstruct and normal Missing rules apply.
 
