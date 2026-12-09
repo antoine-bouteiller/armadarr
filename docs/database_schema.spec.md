@@ -77,6 +77,7 @@ constraints the database enforces.
 | `[KD-19]` Byparr             | Byparr is configured at startup and has no database state (`docs/indexers/byparr.spec.md` `[CT-1]`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | The endpoint belongs to the deployment, not to a source row.                                                                                                                                                                                                                                                                           |
 | `[KD-20]` Task runs          | `task_runs` holds the last run of each job of the task manager (`docs/tasks.spec.md` `[CT-1.1]`): one row per job, replaced after every run. The `tasks` domain owns it with `issues`.                                                                                                                                                                                                                                                                                                                                                                                                                      | A restart waits for each job's due time instead of running every daily job at once. One row per job needs no retention rule. A run's failure is an issue (`docs/tasks.spec.md` `[KD-6]`), so the row keeps none.                                                                                                                       |
 | `[KD-21]` Transcode state    | No table holds transcoding results. Whether a file needs transcoding is computed from `media_files.media_info`, its title's `original_language` and the current rules, so the rules read only fields the snapshot keeps (`docs/library/scan.spec.md` `[CT-2]`). A file without a snapshot is undecided.                                                                                                                                                                                                                                                                                                     | Autoscan's `transcode_scans` cached a passing verdict to avoid running `ffprobe` again. The library scan already stores the probe snapshot. A computed verdict follows rule and language changes without a scan version.                                                                                                               |
+| `[KD-22]` Subtitle checks    | A subtitle is checked once, when a provider download or the import brings it. Embedded tracks and every other subtitle file, including those the library scan finds, are trusted and never checked on a schedule. `subtitle_files.verdict` holds the result. `NULL` means never checked. `pending` queues a check, also when the operator requests one for a title.                                                                                                                                                                                                                                         | A check samples the video's audio. Autoscan's re-check of its whole library, about 1,430 sidecars, took an estimated 1–5 hours of host time. Armadarr imports every new file, so a subtitle already in the library was checked on arrival or predates Armadarr.                                                                        |
 
 ## Outcome
 
@@ -144,7 +145,7 @@ Kind: boundary · Anchor: null
 | `indexers`                             | `indexers`                                 | `indexers`, `indexer_calls`                                                                                                                     | tasks                       |
 | `rss`                                  | `rss`                                      | none: the `rss.sync` job (`docs/indexers/rss.spec.md` `[CT-3]`)                                                                                 | tasks                       |
 | `activity`                             | `activity`                                 | `history`, `release_blocklist`                                                                                                                  | types, library, indexers    |
-| `subtitles`                            | `subtitles`                                | `subtitle_providers`, `subtitle_provider_calls`, `subtitle_scans`, `subtitle_blocklist`, the provider columns of `subtitle_files`               | types, library, tasks       |
+| `subtitles`                            | `subtitles`                                | `subtitle_providers`, `subtitle_provider_calls`, `subtitle_blocklist`, the provider and verdict columns of `subtitle_files`                     | types, library, tasks       |
 | `users`                                | `users`                                    | `users`                                                                                                                                         | —                           |
 | `requests`                             | `requests`                                 | `media_requests`, `media_request_seasons`                                                                                                       | types, users                |
 | `plex`                                 | `plex`                                     | `plex_items` (`[CT-15]`)                                                                                                                        | types, library, tasks       |
@@ -161,7 +162,6 @@ erDiagram
   series ||--o{ media_files : owns
   media_files |o--o{ episodes : contains
   media_files ||--o{ subtitle_files : ""
-  subtitle_files ||--o| subtitle_scans : ""
   movies ||--o{ history : ""
   series ||--o{ history : ""
   movies ||--o{ release_blocklist : ""
@@ -521,8 +521,7 @@ Kind: schema · Anchor: null
 CREATE TYPE subtitle_provider_kind AS ENUM ('opensubtitlescom', 'gestdown');  -- `[KD-18]`
 CREATE TYPE subtitle_provider_call_kind AS ENUM ('automatic_search', 'interactive_search', 'download', 'auth', 'test');
 CREATE TYPE subtitle_provider_call_failure AS ENUM ('unreachable', 'unauthorized', 'rate_limited', 'quota_exceeded', 'invalid_response');
-CREATE TYPE subtitle_verdict AS ENUM ('passed', 'invalid', 'inconclusive');
-CREATE TYPE subtitle_evidence AS ENUM ('audio', 'reference');
+CREATE TYPE subtitle_verdict AS ENUM ('pending', 'passed', 'invalid', 'inconclusive');
 
 CREATE TABLE subtitle_providers (
   id       integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -551,19 +550,9 @@ CREATE INDEX ON subtitle_provider_calls (occurred_at);
 ALTER TABLE subtitle_files
   ADD COLUMN provider             subtitle_provider_kind,
   ADD COLUMN provider_subtitle_id text,
+  ADD COLUMN verdict              subtitle_verdict,  -- NULL: never checked, trusted (`[KD-22]`)
   ADD CHECK ((origin = 'provider') = (provider IS NOT NULL)),
   ADD CHECK ((provider IS NULL) = (provider_subtitle_id IS NULL));
-
-CREATE TABLE subtitle_scans (
-  subtitle_file_id integer     PRIMARY KEY REFERENCES subtitle_files ON DELETE CASCADE,
-  scan_version     integer     NOT NULL,
-  verdict          subtitle_verdict NOT NULL,
-  evidence         subtitle_evidence,
-  file_size_bytes  bigint      NOT NULL,  -- stat of the snapshot the verdict judged
-  file_modified_at timestamptz NOT NULL,
-  scanned_at       timestamptz NOT NULL,
-  CHECK ((verdict = 'passed') = (evidence IS NOT NULL))
-);
 
 CREATE TABLE subtitle_blocklist (
   provider             subtitle_provider_kind NOT NULL,
@@ -581,8 +570,8 @@ CREATE TABLE subtitle_blocklist (
 - `origin`: `provider` was downloaded by Armadarr, `translated` was produced from another
   subtitle, `extracted` came out of the container during transcoding, and `external` was found on
   disk.
-- A `subtitle_scans` row counts only at the current scan version and while its stat equals the
-  `subtitle_files` stat. A changed file keeps its row and path and becomes a candidate again.
+- The library scan sets `verdict` to `NULL` when it updates a subtitle file's stat, so a file
+  changed on disk is trusted again (`[G-4]`). Otherwise only the subtitles domain writes it.
 - The wanted list is computed from the title's `original_language` and the `library.languages`
   setting (`[KD-17]`), its `subtitle_files` and the subtitle streams in `media_info`.
 - A search drops every candidate whose `(provider, provider_subtitle_id)` is in
@@ -688,7 +677,7 @@ Kind: boundary · Anchor: null
 | `media` (`tmdb_id`, `type`, languages, title) | `movies` and `series`, with `original_language` (`[KD-7]`)                                               |
 | `plex_tokens`                                 | `plex.link` setting, sealed                                                                              |
 | `transcode_scans` keyed by `file_path`        | computed from `media_files.media_info` (`[KD-21]`)                                                       |
-| `subtitle_scans` keyed by `file_path`         | `subtitle_scans` keyed by `subtitle_file_id`, without `sync_requested`                                   |
+| `subtitle_scans` keyed by `file_path`         | `subtitle_files.verdict`, without `sync_requested`, evidence or scan version (`[KD-22]`)                 |
 | `missing_subtitles` keyed by Bazarr item      | `issues` of a subtitles job (`[KD-17]`)                                                                  |
 | `french_profiles` keyed by Bazarr item        | derived from `original_language`, the `library.languages` setting and `media_files.added_at` (`[KD-17]`) |
 | Queue-cleanup strikes, in memory              | in memory (`[KD-12]`)                                                                                    |
