@@ -8,6 +8,7 @@ import (
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
@@ -93,9 +94,33 @@ func encodeItems(items []downloadclients.Item) []*pb.DownloadItem {
 			Message: item.Message, Progress: item.Progress, SizeBytes: item.SizeBytes,
 			RemainingBytes: item.RemainingBytes, DownloadSpeed: item.DownloadSpeed,
 			Eta: durationpb.New(item.ETA), ContentPath: item.ContentPath, AddedAt: addedAt,
+			Link: encodeLink(item.Link),
 		})
 	}
 	return result
+}
+
+func encodeLink(link *activity.Link) *pb.DownloadLink {
+	if link == nil {
+		return nil
+	}
+	wire := &pb.DownloadLink{Coverage: &pb.DownloadCoverage{}, Imported: link.Imported}
+	if link.MovieID != 0 {
+		wire.Coverage.Media = &pb.DownloadCoverage_MovieId{MovieId: link.MovieID}
+	} else {
+		wire.Coverage.Media = &pb.DownloadCoverage_Series{Series: &pb.DownloadEpisodeCoverage{
+			SeriesId: link.SeriesID, EpisodeIds: link.EpisodeIDs,
+		}}
+	}
+	switch link.Origin {
+	case "grabbed":
+		wire.Origin = pb.DownloadLinkOrigin_DOWNLOAD_LINK_ORIGIN_GRABBED
+	case "operator":
+		wire.Origin = pb.DownloadLinkOrigin_DOWNLOAD_LINK_ORIGIN_OPERATOR
+	case "automatic":
+		wire.Origin = pb.DownloadLinkOrigin_DOWNLOAD_LINK_ORIGIN_AUTOMATIC
+	}
+	return wire
 }
 
 func encodeStatus(status downloadclients.Status) pb.DownloadStatus {

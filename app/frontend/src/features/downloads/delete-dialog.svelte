@@ -36,7 +36,7 @@
 </script>
 
 <Dialog bind:open title="Delete {plural(count, 'torrent')}?">
-  <p class="text">Nothing is blocklisted.</p>
+  <p class="text">This blocklists linked releases for their movie or series.</p>
   <CheckRow bind:checked={deleteFiles} description="This can't be undone." title="Also delete files" />
   {#if invalid}<ErrorText>{invalid}</ErrorText>{/if}
   {#if error && error !== invalid}<ErrorText>{error}</ErrorText>{/if}

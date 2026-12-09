@@ -82,6 +82,14 @@ func (s *session) Resume(ctx context.Context, ids []string) error {
 	return translate(s.client.Resume(ctx, ids))
 }
 
+func (s *session) LiveItemIDs(ctx context.Context, ids []string) ([]string, error) {
+	if err := validateIDs(ids); err != nil {
+		return nil, err
+	}
+	live, err := s.client.LiveHashes(ctx, ids)
+	return live, translate(err)
+}
+
 func (s *session) Delete(ctx context.Context, ids []string, deleteFiles bool) error {
 	if err := validateIDs(ids); err != nil {
 		return err
@@ -131,6 +139,7 @@ func toItem(torrent vendor.Torrent) downloadclients.Item {
 
 	return downloadclients.Item{
 		ID:             torrent.Hash,
+		AlternateID:    torrent.AlternateHash(),
 		Name:           torrent.Name,
 		Category:       torrent.Category,
 		Status:         toStatus(torrent.State),
@@ -176,6 +185,10 @@ func translate(err error) error {
 	var vendorErr *vendor.Error
 	if !errors.As(err, &vendorErr) {
 		return &downloadclients.Error{Reason: downloadclients.Unreachable, Err: err}
+	}
+
+	if errors.Is(vendorErr, vendor.ErrUnconfirmedAdd) {
+		return &downloadclients.Error{Reason: downloadclients.Rejected, Err: downloadclients.ErrUnconfirmedAdd}
 	}
 
 	var reason downloadclients.ErrorReason

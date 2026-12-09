@@ -21,6 +21,7 @@
   import type { TableColumn } from '@/components/ui/data-display/table/table.svelte'
   import Tag from '@/components/ui/data-display/tag/tag.svelte'
 
+  import DownloadMatch from './download-match.svelte'
   import { formatAdded, formatBytes, formatEta, formatSpeed } from './format'
   import { downloadStatus } from './status'
 
@@ -51,9 +52,11 @@
   {@const presentation = downloadStatus(item.status)}
   {#if column.key === 'name'}
     <div class="title" title={item.name}>{item.name}</div>
-    {#if item.category || item.message}
+    {#if item.category || item.message || item.link}
       <div class="sub">
         {#if item.category}<Tag>{item.category}</Tag>{/if}
+        {#if item.link}<DownloadMatch link={item.link} />{/if}
+        {#if item.link?.imported}<Tag>Imported</Tag>{/if}
         {#if item.message}<span class="message">{item.message}</span>{/if}
       </div>
     {/if}
@@ -102,6 +105,7 @@
 
   .sub {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: var(--s-2);
     margin-top: 3px;

@@ -154,6 +154,7 @@ message SeriesEpisode {
   google.protobuf.Timestamp aired_at = 4;
   bool missing = 5;
   int32 file_id = 6;
+  int32 id = 7;
 }
 
 message LibraryMediaFile {

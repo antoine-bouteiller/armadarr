@@ -1,0 +1,52 @@
+syntax = "proto3";
+
+package armadarr.v1;
+
+// Resolves activity issues on the private listener.
+service DownloadActivityService {
+  rpc ConfirmCoverage(ConfirmCoverageRequest) returns (ConfirmCoverageResponse);
+  rpc ResolveRemoval(ResolveRemovalRequest) returns (ResolveRemovalResponse);
+}
+
+message DownloadCoverage {
+  oneof media {
+    int32 movie_id = 1;
+    DownloadEpisodeCoverage series = 2;
+  }
+}
+
+message DownloadEpisodeCoverage {
+  int32 series_id = 1;
+  repeated int32 episode_ids = 2;
+}
+
+message DownloadLink {
+  DownloadCoverage coverage = 1;
+  DownloadLinkOrigin origin = 2;
+  bool imported = 3; // all linked coverage imported from this torrent
+}
+
+enum DownloadLinkOrigin {
+  DOWNLOAD_LINK_ORIGIN_UNSPECIFIED = 0;
+  DOWNLOAD_LINK_ORIGIN_GRABBED = 1;
+  DOWNLOAD_LINK_ORIGIN_OPERATOR = 2;
+  DOWNLOAD_LINK_ORIGIN_AUTOMATIC = 3;
+}
+
+message ConfirmCoverageRequest {
+  int32 client_id = 1;
+  string item_id = 2;
+  DownloadCoverage coverage = 3;
+  int32 issue_id = 4; // required: instance ID from IssueService.ListIssues
+}
+
+message ConfirmCoverageResponse {}
+
+message ResolveRemovalRequest {
+  int32 client_id = 1;
+  string item_id = 2;
+  optional bool blocklist = 3; // required: false releases the coverage without blocklisting
+  int32 issue_id = 4; // required: instance ID from IssueService.ListIssues
+}
+
+message ResolveRemovalResponse {}

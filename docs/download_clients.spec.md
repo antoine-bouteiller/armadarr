@@ -299,13 +299,14 @@ Session protocol:
   `403`, or a `403` with no configured username, fails the call with `Unauthorized`.
 - `full_update: true` replaces the torrent map. Otherwise the session merges each partial torrent
   into the map field by field, by decoding it over the stored struct (`[KD-17]`), and deletes
-  `torrents_removed`.
+  `torrents_removed`. A new truncated v2 key with matching hybrid hash metadata removes its
+  old v1 key even if the delta omits that removal.
 
 | Method       | Request                                                                                                                   |
 | ------------ | ------------------------------------------------------------------------------------------------------------------------- |
 | `Pause`      | `POST /api/v2/torrents/stop` from WebAPI 2.11.0 (qBittorrent 5.0), `/torrents/pause` before, with `hashes` joined by `\|` |
 | `Resume`     | `POST /api/v2/torrents/start` from WebAPI 2.11.0, `/torrents/resume` before                                               |
-| `Delete`     | `POST /api/v2/torrents/delete` with `hashes` and `deleteFiles` `true` or `false`                                          |
+| `Delete`     | `GET /api/v2/torrents/info?hashes=…` to verify live keys, then `POST /api/v2/torrents/delete` with the live `hashes` and `deleteFiles` |
 | `Add`        | `POST /api/v2/torrents/add`, multipart: the magnet as `urls` or the file as one `torrents` part, and `category` when set  |
 | `Categories` | `GET /api/v2/torrents/categories`, whose object keys are the names                                                        |
 
@@ -385,8 +386,9 @@ type Resync struct{}
 - An action uses the session of the client's running poller. `Start` replaces that session and
   gives the replacement a fresh ID. An action already running finishes on the session it selected.
 - `Delete` checks the nonzero session ID while selecting the session. A mismatch returns
-  `ErrSessionChanged` without calling a session. A successful poll publishes item changes before
-  it reports the session Connected.
+  `ErrSessionChanged` without calling a session. Under the activity gate, only keys still live
+  on a fresh query are dispatched or recorded as removed. A successful poll publishes item changes
+  before it reports the session Connected.
 - `Add` returns `ErrInvalidAddition`, before calling the session, unless exactly one source is set
   and that source matches `[KD-14]`.
 

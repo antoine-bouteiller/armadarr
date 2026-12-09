@@ -2,11 +2,13 @@
   import { create } from '@bufbuild/protobuf'
   import type { MessageInitShape } from '@bufbuild/protobuf'
   import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
+  import { stubLibrary } from '@storybook-helpers/library-stub'
   import { desktop, phone, widthOf } from '@storybook-helpers/viewports'
   import { defineMeta } from '@storybook/sveltekit'
   import { expect, userEvent, waitFor, within } from 'storybook/test'
 
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
+  import type { DownloadLinkSchema } from '@/gen/armadarr/v1/download_activity_pb'
   import {
     ConnectionStatus,
     DownloadClientService,
@@ -18,6 +20,9 @@
   import type { ClientQueue, DownloadClient } from '@/gen/armadarr/v1/download_clients_pb'
   import { IssueService, IssueSchema } from '@/gen/armadarr/v1/issues_pb'
   import type { Issue } from '@/gen/armadarr/v1/issues_pb'
+  import { SeriesSchema } from '@/gen/armadarr/v1/library_pb'
+  import type { Series } from '@/gen/armadarr/v1/library_pb'
+  import { libraryClient } from '@/lib/client/api'
 
   import Downloads from './downloads.svelte'
 
@@ -30,6 +35,7 @@
     category?: string
     downloadSpeed?: bigint
     etaSeconds?: bigint
+    link?: MessageInitShape<typeof DownloadLinkSchema>
     message?: string
     progress?: number
     status?: DownloadStatus
@@ -220,6 +226,26 @@
   }
 
   const overview = scenario()
+  const seriesId = 19
+  const linkedPack = (episodeIds: number[], imported = false) =>
+    item('pack', 'Example.Show.S01', { link: { coverage: { media: { case: 'series', value: { episodeIds, seriesId } } }, imported } })
+  const linkedQueue = scenario({ clients: [qbittorrent], queues: [{ clientId: qbittorrent.id, items: [linkedPack([15, 16])] }] })
+  const linkedCatalog = stubLibrary({
+    series: [
+      {
+        seasons: [
+          {
+            episodes: [
+              { id: 15, number: 1 },
+              { id: 16, number: 2 },
+            ],
+            number: 1,
+          },
+        ],
+        summary: { id: seriesId, title: 'Example Show' },
+      },
+    ],
+  })
   const unreachable = scenario({
     issues: [
       create(IssueSchema, {
@@ -318,6 +344,57 @@
   }}
 >
   {@render page(overview)}
+</Story>
+
+<Story
+  name="Refresh episode codes when the same linked download changes coverage"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  beforeEach={() => {
+    linkedCatalog.reset()
+    const getSeries = libraryClient.getSeries
+    libraryClient.getSeries = linkedCatalog.client.getSeries
+    return () => {
+      libraryClient.getSeries = getSeries
+    }
+  }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const row = within(await canvas.findByRole('row', { name: /Example\.Show\.S01/ }))
+    await expect(await row.findByText(/Example Show\s*· S01E01, S01E02/)).toBeVisible()
+
+    // Metadata renumbered a retained episode and added another. Hold the catalog response
+    // while the queue already shows the new automatic coverage for the same torrent.
+    const answer = Promise.withResolvers<{ series: Series }>()
+    linkedCatalog.getSeries.mockImplementationOnce(() => answer.promise)
+    linkedQueue.push({
+      case: 'itemsChanged',
+      value: { clientId: qbittorrent.id, removed: [], upserted: [{ ...linkedPack([15, 17]), progress: 0.75 }] },
+    })
+    await waitFor(() => expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '75'))
+    await expect(row.queryByText(/S01E0[12]/)).toBeNull()
+    answer.resolve({
+      series: create(SeriesSchema, {
+        seasons: [
+          {
+            episodes: [
+              { id: 15, number: 2 },
+              { id: 17, number: 3 },
+            ],
+            number: 1,
+          },
+        ],
+        summary: { id: seriesId, title: 'Example Show' },
+      }),
+    })
+    await expect(await row.findByText(/Example Show\s*· S01E02, S01E03/)).toBeVisible()
+    linkedQueue.push({ case: 'itemsChanged', value: { clientId: qbittorrent.id, removed: [], upserted: [linkedPack([15, 17], true)] } })
+    await expect(await row.findByText('Imported')).toBeVisible()
+    await expect(row.getByText(/Example Show\s*· S01E02, S01E03/)).toBeVisible()
+  }}
+>
+  {@render page(linkedQueue)}
 </Story>
 
 <Story

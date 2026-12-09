@@ -339,6 +339,7 @@ type DownloadItem struct {
 	Eta            *durationpb.Duration   `protobuf:"bytes,10,opt,name=eta,proto3" json:"eta,omitempty"`                                          // zero when the client reports none
 	ContentPath    string                 `protobuf:"bytes,11,opt,name=content_path,json=contentPath,proto3" json:"content_path,omitempty"`
 	AddedAt        *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
+	Link           *DownloadLink          `protobuf:"bytes,13,opt,name=link,proto3" json:"link,omitempty"` // unset until exact library coverage is known
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -453,6 +454,13 @@ func (x *DownloadItem) GetContentPath() string {
 func (x *DownloadItem) GetAddedAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.AddedAt
+	}
+	return nil
+}
+
+func (x *DownloadItem) GetLink() *DownloadLink {
+	if x != nil {
+		return x.Link
 	}
 	return nil
 }
@@ -1981,7 +1989,7 @@ var File_armadarr_v1_download_clients_proto protoreflect.FileDescriptor
 
 const file_armadarr_v1_download_clients_proto_rawDesc = "" +
 	"\n" +
-	"\"armadarr/v1/download_clients.proto\x12\varmadarr.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbf\x01\n" +
+	"\"armadarr/v1/download_clients.proto\x12\varmadarr.v1\x1a#armadarr/v1/download_activity.proto\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbf\x01\n" +
 	"\x0eDownloadClient\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
@@ -2001,7 +2009,7 @@ const file_armadarr_v1_download_clients_proto_rawDesc = "" +
 	"\x0fseries_category\x18\x06 \x01(\tH\x02R\x0eseriesCategory\x88\x01\x01B\v\n" +
 	"\t_passwordB\x11\n" +
 	"\x0f_movie_categoryB\x12\n" +
-	"\x10_series_category\"\xaf\x03\n" +
+	"\x10_series_category\"\xde\x03\n" +
 	"\fDownloadItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -2016,7 +2024,8 @@ const file_armadarr_v1_download_clients_proto_rawDesc = "" +
 	"\x03eta\x18\n" +
 	" \x01(\v2\x19.google.protobuf.DurationR\x03eta\x12!\n" +
 	"\fcontent_path\x18\v \x01(\tR\vcontentPath\x125\n" +
-	"\badded_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAt\"y\n" +
+	"\badded_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAt\x12-\n" +
+	"\x04link\x18\r \x01(\v2\x19.armadarr.v1.DownloadLinkR\x04link\"y\n" +
 	"\vClientState\x125\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x1d.armadarr.v1.ConnectionStatusR\x06status\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x12\x1d\n" +
@@ -2180,58 +2189,60 @@ var file_armadarr_v1_download_clients_proto_goTypes = []any{
 	(*AddDownloadResponse)(nil),      // 35: armadarr.v1.AddDownloadResponse
 	(*durationpb.Duration)(nil),      // 36: google.protobuf.Duration
 	(*timestamppb.Timestamp)(nil),    // 37: google.protobuf.Timestamp
+	(*DownloadLink)(nil),             // 38: armadarr.v1.DownloadLink
 }
 var file_armadarr_v1_download_clients_proto_depIdxs = []int32{
 	3,  // 0: armadarr.v1.DownloadClient.qbittorrent:type_name -> armadarr.v1.QbittorrentSettings
 	0,  // 1: armadarr.v1.DownloadItem.status:type_name -> armadarr.v1.DownloadStatus
 	36, // 2: armadarr.v1.DownloadItem.eta:type_name -> google.protobuf.Duration
 	37, // 3: armadarr.v1.DownloadItem.added_at:type_name -> google.protobuf.Timestamp
-	1,  // 4: armadarr.v1.ClientState.status:type_name -> armadarr.v1.ConnectionStatus
-	5,  // 5: armadarr.v1.ClientQueue.state:type_name -> armadarr.v1.ClientState
-	4,  // 6: armadarr.v1.ClientQueue.items:type_name -> armadarr.v1.DownloadItem
-	6,  // 7: armadarr.v1.QueueSnapshot.queues:type_name -> armadarr.v1.ClientQueue
-	4,  // 8: armadarr.v1.ItemsChanged.upserted:type_name -> armadarr.v1.DownloadItem
-	5,  // 9: armadarr.v1.ClientStateChanged.state:type_name -> armadarr.v1.ClientState
-	2,  // 10: armadarr.v1.ListClientsResponse.clients:type_name -> armadarr.v1.DownloadClient
-	2,  // 11: armadarr.v1.CreateClientRequest.client:type_name -> armadarr.v1.DownloadClient
-	2,  // 12: armadarr.v1.CreateClientResponse.client:type_name -> armadarr.v1.DownloadClient
-	2,  // 13: armadarr.v1.UpdateClientRequest.client:type_name -> armadarr.v1.DownloadClient
-	2,  // 14: armadarr.v1.UpdateClientResponse.client:type_name -> armadarr.v1.DownloadClient
-	6,  // 15: armadarr.v1.GetQueueResponse.queues:type_name -> armadarr.v1.ClientQueue
-	7,  // 16: armadarr.v1.WatchQueueResponse.snapshot:type_name -> armadarr.v1.QueueSnapshot
-	8,  // 17: armadarr.v1.WatchQueueResponse.items_changed:type_name -> armadarr.v1.ItemsChanged
-	9,  // 18: armadarr.v1.WatchQueueResponse.client_state_changed:type_name -> armadarr.v1.ClientStateChanged
-	10, // 19: armadarr.v1.WatchQueueResponse.client_removed:type_name -> armadarr.v1.ClientRemoved
-	11, // 20: armadarr.v1.WatchQueueResponse.resync:type_name -> armadarr.v1.Resync
-	12, // 21: armadarr.v1.DownloadClientService.ListClients:input_type -> armadarr.v1.ListClientsRequest
-	14, // 22: armadarr.v1.DownloadClientService.CreateClient:input_type -> armadarr.v1.CreateClientRequest
-	16, // 23: armadarr.v1.DownloadClientService.UpdateClient:input_type -> armadarr.v1.UpdateClientRequest
-	18, // 24: armadarr.v1.DownloadClientService.DeleteClient:input_type -> armadarr.v1.DeleteClientRequest
-	20, // 25: armadarr.v1.DownloadClientService.SetDefaultClient:input_type -> armadarr.v1.SetDefaultClientRequest
-	22, // 26: armadarr.v1.DownloadQueueService.GetQueue:input_type -> armadarr.v1.GetQueueRequest
-	24, // 27: armadarr.v1.DownloadQueueService.WatchQueue:input_type -> armadarr.v1.WatchQueueRequest
-	26, // 28: armadarr.v1.DownloadQueueService.ListCategories:input_type -> armadarr.v1.ListCategoriesRequest
-	28, // 29: armadarr.v1.DownloadQueueService.PauseDownloads:input_type -> armadarr.v1.PauseDownloadsRequest
-	30, // 30: armadarr.v1.DownloadQueueService.ResumeDownloads:input_type -> armadarr.v1.ResumeDownloadsRequest
-	32, // 31: armadarr.v1.DownloadQueueService.DeleteDownloads:input_type -> armadarr.v1.DeleteDownloadsRequest
-	34, // 32: armadarr.v1.DownloadQueueService.AddDownload:input_type -> armadarr.v1.AddDownloadRequest
-	13, // 33: armadarr.v1.DownloadClientService.ListClients:output_type -> armadarr.v1.ListClientsResponse
-	15, // 34: armadarr.v1.DownloadClientService.CreateClient:output_type -> armadarr.v1.CreateClientResponse
-	17, // 35: armadarr.v1.DownloadClientService.UpdateClient:output_type -> armadarr.v1.UpdateClientResponse
-	19, // 36: armadarr.v1.DownloadClientService.DeleteClient:output_type -> armadarr.v1.DeleteClientResponse
-	21, // 37: armadarr.v1.DownloadClientService.SetDefaultClient:output_type -> armadarr.v1.SetDefaultClientResponse
-	23, // 38: armadarr.v1.DownloadQueueService.GetQueue:output_type -> armadarr.v1.GetQueueResponse
-	25, // 39: armadarr.v1.DownloadQueueService.WatchQueue:output_type -> armadarr.v1.WatchQueueResponse
-	27, // 40: armadarr.v1.DownloadQueueService.ListCategories:output_type -> armadarr.v1.ListCategoriesResponse
-	29, // 41: armadarr.v1.DownloadQueueService.PauseDownloads:output_type -> armadarr.v1.PauseDownloadsResponse
-	31, // 42: armadarr.v1.DownloadQueueService.ResumeDownloads:output_type -> armadarr.v1.ResumeDownloadsResponse
-	33, // 43: armadarr.v1.DownloadQueueService.DeleteDownloads:output_type -> armadarr.v1.DeleteDownloadsResponse
-	35, // 44: armadarr.v1.DownloadQueueService.AddDownload:output_type -> armadarr.v1.AddDownloadResponse
-	33, // [33:45] is the sub-list for method output_type
-	21, // [21:33] is the sub-list for method input_type
-	21, // [21:21] is the sub-list for extension type_name
-	21, // [21:21] is the sub-list for extension extendee
-	0,  // [0:21] is the sub-list for field type_name
+	38, // 4: armadarr.v1.DownloadItem.link:type_name -> armadarr.v1.DownloadLink
+	1,  // 5: armadarr.v1.ClientState.status:type_name -> armadarr.v1.ConnectionStatus
+	5,  // 6: armadarr.v1.ClientQueue.state:type_name -> armadarr.v1.ClientState
+	4,  // 7: armadarr.v1.ClientQueue.items:type_name -> armadarr.v1.DownloadItem
+	6,  // 8: armadarr.v1.QueueSnapshot.queues:type_name -> armadarr.v1.ClientQueue
+	4,  // 9: armadarr.v1.ItemsChanged.upserted:type_name -> armadarr.v1.DownloadItem
+	5,  // 10: armadarr.v1.ClientStateChanged.state:type_name -> armadarr.v1.ClientState
+	2,  // 11: armadarr.v1.ListClientsResponse.clients:type_name -> armadarr.v1.DownloadClient
+	2,  // 12: armadarr.v1.CreateClientRequest.client:type_name -> armadarr.v1.DownloadClient
+	2,  // 13: armadarr.v1.CreateClientResponse.client:type_name -> armadarr.v1.DownloadClient
+	2,  // 14: armadarr.v1.UpdateClientRequest.client:type_name -> armadarr.v1.DownloadClient
+	2,  // 15: armadarr.v1.UpdateClientResponse.client:type_name -> armadarr.v1.DownloadClient
+	6,  // 16: armadarr.v1.GetQueueResponse.queues:type_name -> armadarr.v1.ClientQueue
+	7,  // 17: armadarr.v1.WatchQueueResponse.snapshot:type_name -> armadarr.v1.QueueSnapshot
+	8,  // 18: armadarr.v1.WatchQueueResponse.items_changed:type_name -> armadarr.v1.ItemsChanged
+	9,  // 19: armadarr.v1.WatchQueueResponse.client_state_changed:type_name -> armadarr.v1.ClientStateChanged
+	10, // 20: armadarr.v1.WatchQueueResponse.client_removed:type_name -> armadarr.v1.ClientRemoved
+	11, // 21: armadarr.v1.WatchQueueResponse.resync:type_name -> armadarr.v1.Resync
+	12, // 22: armadarr.v1.DownloadClientService.ListClients:input_type -> armadarr.v1.ListClientsRequest
+	14, // 23: armadarr.v1.DownloadClientService.CreateClient:input_type -> armadarr.v1.CreateClientRequest
+	16, // 24: armadarr.v1.DownloadClientService.UpdateClient:input_type -> armadarr.v1.UpdateClientRequest
+	18, // 25: armadarr.v1.DownloadClientService.DeleteClient:input_type -> armadarr.v1.DeleteClientRequest
+	20, // 26: armadarr.v1.DownloadClientService.SetDefaultClient:input_type -> armadarr.v1.SetDefaultClientRequest
+	22, // 27: armadarr.v1.DownloadQueueService.GetQueue:input_type -> armadarr.v1.GetQueueRequest
+	24, // 28: armadarr.v1.DownloadQueueService.WatchQueue:input_type -> armadarr.v1.WatchQueueRequest
+	26, // 29: armadarr.v1.DownloadQueueService.ListCategories:input_type -> armadarr.v1.ListCategoriesRequest
+	28, // 30: armadarr.v1.DownloadQueueService.PauseDownloads:input_type -> armadarr.v1.PauseDownloadsRequest
+	30, // 31: armadarr.v1.DownloadQueueService.ResumeDownloads:input_type -> armadarr.v1.ResumeDownloadsRequest
+	32, // 32: armadarr.v1.DownloadQueueService.DeleteDownloads:input_type -> armadarr.v1.DeleteDownloadsRequest
+	34, // 33: armadarr.v1.DownloadQueueService.AddDownload:input_type -> armadarr.v1.AddDownloadRequest
+	13, // 34: armadarr.v1.DownloadClientService.ListClients:output_type -> armadarr.v1.ListClientsResponse
+	15, // 35: armadarr.v1.DownloadClientService.CreateClient:output_type -> armadarr.v1.CreateClientResponse
+	17, // 36: armadarr.v1.DownloadClientService.UpdateClient:output_type -> armadarr.v1.UpdateClientResponse
+	19, // 37: armadarr.v1.DownloadClientService.DeleteClient:output_type -> armadarr.v1.DeleteClientResponse
+	21, // 38: armadarr.v1.DownloadClientService.SetDefaultClient:output_type -> armadarr.v1.SetDefaultClientResponse
+	23, // 39: armadarr.v1.DownloadQueueService.GetQueue:output_type -> armadarr.v1.GetQueueResponse
+	25, // 40: armadarr.v1.DownloadQueueService.WatchQueue:output_type -> armadarr.v1.WatchQueueResponse
+	27, // 41: armadarr.v1.DownloadQueueService.ListCategories:output_type -> armadarr.v1.ListCategoriesResponse
+	29, // 42: armadarr.v1.DownloadQueueService.PauseDownloads:output_type -> armadarr.v1.PauseDownloadsResponse
+	31, // 43: armadarr.v1.DownloadQueueService.ResumeDownloads:output_type -> armadarr.v1.ResumeDownloadsResponse
+	33, // 44: armadarr.v1.DownloadQueueService.DeleteDownloads:output_type -> armadarr.v1.DeleteDownloadsResponse
+	35, // 45: armadarr.v1.DownloadQueueService.AddDownload:output_type -> armadarr.v1.AddDownloadResponse
+	34, // [34:46] is the sub-list for method output_type
+	22, // [22:34] is the sub-list for method input_type
+	22, // [22:22] is the sub-list for extension type_name
+	22, // [22:22] is the sub-list for extension extendee
+	0,  // [0:22] is the sub-list for field type_name
 }
 
 func init() { file_armadarr_v1_download_clients_proto_init() }
@@ -2239,6 +2250,7 @@ func file_armadarr_v1_download_clients_proto_init() {
 	if File_armadarr_v1_download_clients_proto != nil {
 		return
 	}
+	file_armadarr_v1_download_activity_proto_init()
 	file_armadarr_v1_download_clients_proto_msgTypes[0].OneofWrappers = []any{
 		(*DownloadClient_Qbittorrent)(nil),
 	}

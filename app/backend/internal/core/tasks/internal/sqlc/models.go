@@ -12,6 +12,58 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+type HistoryEvent string
+
+const (
+	HistoryEventGrabbed             HistoryEvent = "grabbed"
+	HistoryEventImported            HistoryEvent = "imported"
+	HistoryEventDownloadFailed      HistoryEvent = "download_failed"
+	HistoryEventImportFailed        HistoryEvent = "import_failed"
+	HistoryEventFileDeleted         HistoryEvent = "file_deleted"
+	HistoryEventFileRenamed         HistoryEvent = "file_renamed"
+	HistoryEventSubtitleDownloaded  HistoryEvent = "subtitle_downloaded"
+	HistoryEventSubtitleUpgraded    HistoryEvent = "subtitle_upgraded"
+	HistoryEventSubtitleTranslated  HistoryEvent = "subtitle_translated"
+	HistoryEventSubtitleRepaired    HistoryEvent = "subtitle_repaired"
+	HistoryEventSubtitleDeleted     HistoryEvent = "subtitle_deleted"
+	HistoryEventSubtitleBlocklisted HistoryEvent = "subtitle_blocklisted"
+)
+
+func (e *HistoryEvent) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = HistoryEvent(s)
+	case string:
+		*e = HistoryEvent(s)
+	default:
+		return fmt.Errorf("unsupported scan type for HistoryEvent: %T", src)
+	}
+	return nil
+}
+
+type NullHistoryEvent struct {
+	HistoryEvent HistoryEvent
+	Valid        bool // Valid is true if HistoryEvent is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullHistoryEvent) Scan(value interface{}) error {
+	if value == nil {
+		ns.HistoryEvent, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.HistoryEvent.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullHistoryEvent) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.HistoryEvent), nil
+}
+
 type IndexerCallFailure string
 
 const (
@@ -185,6 +237,8 @@ const (
 	IssueReasonSeasonDeleteFailed        IssueReason = "season_delete_failed"
 	IssueReasonIndexerFailing            IssueReason = "indexer_failing"
 	IssueReasonIndexerMisconfigured      IssueReason = "indexer_misconfigured"
+	IssueReasonAmbiguousDownload         IssueReason = "ambiguous_download"
+	IssueReasonPendingRemoval            IssueReason = "pending_removal"
 )
 
 func (e *IssueReason) Scan(src interface{}) error {
@@ -233,6 +287,7 @@ const (
 	IssueSourceIndexersprune       IssueSource = "indexers.prune"
 	IssueSourceIndexerscalls       IssueSource = "indexers.calls"
 	IssueSourceRsssync             IssueSource = "rss.sync"
+	IssueSourceDownloadsactivity   IssueSource = "downloads.activity"
 )
 
 func (e *IssueSource) Scan(src interface{}) error {
@@ -872,6 +927,22 @@ func (ns NullTaskName) Value() (driver.Value, error) {
 	return string(ns.TaskName), nil
 }
 
+type ActivityLink struct {
+	ClientID      int32
+	ItemID        string
+	MovieID       pgtype.Int4
+	SeriesID      pgtype.Int4
+	EpisodeIds    []int32
+	Origin        string
+	SourceTitle   string
+	InfoHash      string
+	IndexerID     pgtype.Int4
+	Quality       Quality
+	LinkedAt      time.Time
+	Pending       bool
+	AlternateHash pgtype.Text
+}
+
 type CustomFormat struct {
 	ID              int32
 	MediaKind       MediaKind
@@ -906,6 +977,18 @@ type Episode struct {
 	AiredAt             *time.Time
 	RuntimeMinutes      pgtype.Int4
 	MediaFileID         pgtype.Int4
+}
+
+type History struct {
+	ID          int32
+	OccurredAt  time.Time
+	Event       HistoryEvent
+	MovieID     pgtype.Int4
+	SeriesID    pgtype.Int4
+	EpisodeID   pgtype.Int4
+	SourceTitle string
+	DownloadID  pgtype.Text
+	Data        string
 }
 
 type Indexer struct {
@@ -1013,6 +1096,19 @@ type QualityProfileScore struct {
 	QualityProfileID int32
 	CustomFormatID   int32
 	Score            int32
+}
+
+type ReleaseBlocklist struct {
+	ID            int32
+	MovieID       pgtype.Int4
+	SeriesID      pgtype.Int4
+	SourceTitle   string
+	InfoHash      pgtype.Text
+	IndexerID     pgtype.Int4
+	Quality       Quality
+	Message       string
+	BlockedAt     time.Time
+	AlternateHash pgtype.Text
 }
 
 type RootFolder struct {

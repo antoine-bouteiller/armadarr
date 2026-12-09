@@ -85,6 +85,9 @@ func TestQueueReplacementKeepsInFlightDelete(t *testing.T) {
 		if err := queue.Delete(ctx, client.ID, oldState.SessionID, []string{"x"}, true); !errors.Is(err, ErrSessionChanged) {
 			t.Fatalf("delete with stale ID while replacement is Connecting: got %v, want %v", err, ErrSessionChanged)
 		}
+		if _, err := queue.AddIdentifiedToSession(ctx, client.ID, oldState.SessionID, Addition{Magnet: "magnet:?xt=urn:btih:abc"}); !errors.Is(err, ErrSessionChanged) {
+			t.Fatalf("add after replacement = %v, want ErrSessionChanged", err)
+		}
 		close(pollReplacement)
 		synctest.Wait()
 		if err := queue.Delete(ctx, client.ID, newID, []string{"x"}, true); !errors.Is(err, typed) {

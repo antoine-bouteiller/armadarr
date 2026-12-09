@@ -266,3 +266,28 @@ func TestSyncHonoursContext(t *testing.T) {
 		t.Fatalf("error = %v, want it to wrap context.Canceled", err)
 	}
 }
+
+func TestSyncDropsV1KeyWhenHybridTorrentChangesKey(t *testing.T) {
+	t.Parallel()
+	mux := http.NewServeMux()
+	mux.HandleFunc(maindata, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Query().Get("rid") {
+		case "0":
+			writeJSON(w, map[string]any{"rid": 1, "full_update": true, "torrents": map[string]any{hashA: torrentA()}})
+		case "1":
+			writeJSON(w, map[string]any{"rid": 2, "torrents": map[string]any{hashB: map[string]any{
+				"name": "Alpha", "infohash_v1": hashA, "infohash_v2": hashB + "123456789012345678901234",
+			}}})
+		default:
+			writeJSON(w, map[string]any{"rid": 3})
+		}
+	})
+	srv, _ := newStub(t, mux)
+	client := newClient(t, srv.URL, "", "")
+	for _, want := range []string{hashA, hashB, hashB} {
+		got, err := client.Sync(t.Context())
+		if err != nil || len(got) != 1 || got[0].Hash != want {
+			t.Fatalf("Sync = %+v, %v; want only %s", got, err, want)
+		}
+	}
+}

@@ -1,6 +1,7 @@
 package downloadclients
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -27,6 +28,11 @@ type Client struct {
 	HasPassword bool
 
 	sealedSecrets pgtype.Text
+}
+
+// SameSessionConfig compares stored settings and sealed credentials, not mutable routing metadata.
+func (c Client) SameSessionConfig(other Client) bool {
+	return c.ID == other.ID && c.Kind == other.Kind && bytes.Equal(c.Settings, other.Settings) && c.sealedSecrets == other.sealedSecrets
 }
 
 var (

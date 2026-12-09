@@ -82,10 +82,9 @@ func (s *Service) DeleteClient(ctx context.Context, req *pb.DeleteClientRequest)
 
 	s.mutations.Lock()
 	defer s.mutations.Unlock()
-	if err := s.store.Delete(ctx, id); err != nil {
+	if err := s.queue.DeleteClient(ctx, id); err != nil {
 		return nil, rpcError(err)
 	}
-	s.queue.Stop(id)
 	return &pb.DeleteClientResponse{}, nil
 }
 

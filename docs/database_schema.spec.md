@@ -469,7 +469,7 @@ CREATE INDEX ON indexer_calls (occurred_at);
 
 ### [CT-8] Activity
 
-Kind: schema · Anchor: null
+Kind: schema · Anchor: `app/backend/internal/database/migrations/00012_activity.sql`
 
 ```sql
 CREATE TYPE history_event AS ENUM (
@@ -505,13 +505,18 @@ CREATE TABLE release_blocklist (
   quality      quality     NOT NULL,
   message      text        NOT NULL,
   blocked_at   timestamptz NOT NULL,
+  alternate_hash text,
+  title_fingerprint text, -- SHA-256 of listing title, which may be redacted for display
   CHECK ((movie_id IS NULL) <> (series_id IS NULL))
 );
 CREATE INDEX ON release_blocklist (info_hash) WHERE info_hash IS NOT NULL;
 ```
 
 A grab of several episodes writes one `grabbed` row per episode with the same `download_id`.
-Indexer and download-client names go in `data`, so history outlives them.
+Indexer and download-client names go in `data`, so history outlives them. `activity_links`
+retains the listing fingerprint for a grab and copies it to `release_blocklist` on blocklisting.
+`awaiting_observation` identifies acknowledged grabs not yet observed by a poll; `linked_at`
+is the start of that grace period (`docs/grabbing.spec.md` `[CT-5]`).
 
 ### [CT-9] Subtitles
 

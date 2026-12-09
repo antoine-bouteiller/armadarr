@@ -565,11 +565,23 @@ func TestDeleteCannotUseAReplacementSession(t *testing.T) {
 	}
 	stub := func(name string) (string, <-chan deletion) {
 		calls := make(chan deletion, 3)
+		var deleted atomic.Bool
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			switch r.URL.Path {
 			case "/api/v2/sync/maindata":
+				if deleted.Load() {
+					fmt.Fprint(w, `{"rid":1,"full_update":true,"torrents":{}}`)
+					return
+				}
 				fmt.Fprintf(w, `{"rid":1,"full_update":true,"torrents":{"%s":{"name":%q,"state":"stoppedDL"}}}`, testHash, name)
+			case "/api/v2/torrents/info":
+				if r.URL.Query().Get("hashes") == testHash && !deleted.Load() {
+					fmt.Fprintf(w, `[{"hash":%q}]`, testHash)
+				} else {
+					fmt.Fprint(w, `[]`)
+				}
 			case "/api/v2/torrents/delete":
+				deleted.Store(true)
 				select {
 				case calls <- deletion{r.FormValue("hashes"), r.FormValue("deleteFiles")}:
 				default:

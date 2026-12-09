@@ -4,10 +4,13 @@
   import { timestampFromDate } from '@bufbuild/protobuf/wkt'
   import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
   import type { ConnectRouter } from '@connectrpc/connect'
+  import { stubLibrary } from '@storybook-helpers/library-stub'
   import { desktop, phone, widthOf } from '@storybook-helpers/viewports'
   import { defineMeta } from '@storybook/sveltekit'
   import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
+  import { DownloadActivityService } from '@/gen/armadarr/v1/download_activity_pb'
+  import type { ConfirmCoverageRequest, ResolveRemovalRequest } from '@/gen/armadarr/v1/download_activity_pb'
   import { IssueSchema, IssueService } from '@/gen/armadarr/v1/issues_pb'
   import type { Issue } from '@/gen/armadarr/v1/issues_pb'
   import {
@@ -353,6 +356,108 @@
     subject: '7',
   })
   const dismissedNote = issueFixture({ dismissed: true, id: 10, message: 'A dismissed problem', minutes: 2, source: 'library.scan', subject: 's' })
+
+  const pendingHash = 'c3a789cbea09'
+  const pendingWest = issueFixture({
+    id: 51,
+    message:
+      'Download missing after restart.\nRelease: Station.S01E02E04.WEB\nClient: Seedbox West (#7)\nSeries: Station (2021)\nLinked episodes: S01E02, S01E04',
+    minutes: 2,
+    reason: 'pending_removal',
+    scope: '7',
+    source: 'downloads.activity',
+    subject: pendingHash,
+  })
+  const pendingEast = issueFixture({
+    id: 52,
+    message: 'Download missing after restart.\nRelease: Night.Train.2024.BluRay\nClient: Seedbox East (#8)\nMovie: Night Train (2024)',
+    minutes: 1,
+    reason: 'pending_removal',
+    scope: '8',
+    source: 'downloads.activity',
+    subject: pendingHash,
+  })
+  const pendingReplacement = create(IssueSchema, {
+    ...pendingWest,
+    id: 53,
+    message:
+      'Download missing after restart.\nRelease: Station.S02E01.WEB\nClient: Seedbox West (#7)\nSeries: Station (2021)\nLinked episodes: S02E01',
+  })
+
+  const stubRemovals = () => {
+    const resolveRemoval = fn(async (request: ResolveRemovalRequest) => {
+      seededIssues.remove(request.issueId)
+      return {}
+    })
+    const seededIssues = stubIssues({ issues: [pendingWest, pendingEast] }, (router) => router.service(DownloadActivityService, { resolveRemoval }))
+    return {
+      ...seededIssues,
+      activity: createClient(DownloadActivityService, seededIssues.transport),
+      reset() {
+        resolveRemoval.mockReset()
+        seededIssues.reset()
+      },
+      resolveRemoval,
+    }
+  }
+  const ambiguousHash = 'Seedbox:Opaque-Hash'
+  const ambiguous = issueFixture({
+    id: 61,
+    message: 'No unique library match.\nRelease: Arrival.2016.1080p',
+    minutes: 2,
+    reason: 'ambiguous_download',
+    scope: '7',
+    source: 'downloads.activity',
+    subject: ambiguousHash,
+  })
+  const ambiguousReplacement = create(IssueSchema, { ...ambiguous, id: 62, message: 'No unique library match.\nRelease: Changed.Release' })
+  const coverageLibrary = stubLibrary({
+    movies: [{ summary: { id: 97, title: 'Arrival', year: 2016 } }],
+    series: [
+      {
+        seasons: [
+          {
+            episodes: [
+              { id: 51, number: 1, title: 'First' },
+              { id: 52, number: 2, title: 'Second' },
+            ],
+            number: 1,
+            selected: true,
+          },
+          { episodes: [{ id: 61, number: 1, title: 'Opener' }], number: 2 },
+        ],
+        summary: { id: 42, title: 'Example show' },
+      },
+    ],
+  })
+  const stubCoverage = () => {
+    const confirmCoverage = fn(async (request: ConfirmCoverageRequest) => {
+      seeded.remove(request.issueId)
+      return {}
+    })
+    const seeded = stubIssues({ issues: [ambiguous] }, (router) => router.service(DownloadActivityService, { confirmCoverage }))
+    return {
+      ...seeded,
+      activity: createClient(DownloadActivityService, seeded.transport),
+      confirmCoverage,
+      reset() {
+        confirmCoverage.mockReset()
+        seeded.reset()
+        coverageLibrary.reset()
+      },
+    }
+  }
+  const coverageMovie = stubCoverage()
+  const coverageEpisodes = stubCoverage()
+  const coverageStale = stubCoverage()
+  const openCoverage = async (canvas: ReturnType<typeof within>) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Confirm coverage' }))
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Confirm download coverage' }))
+    await dialog.findByRole('combobox', { name: 'Library title' })
+    return dialog
+  }
+  const pending = stubRemovals()
+  const pendingChanged = stubRemovals()
 </script>
 
 <Story name="Overview" asChild beforeEach={() => overview.reset()}>
@@ -819,6 +924,144 @@
   }}
 >
   <Issues client={refusedDelete.client} files={refusedDelete.files} />
+</Story>
+
+<Story
+  name="Pending removals on distinct clients"
+  asChild
+  globals={desktop}
+  beforeEach={() => pending.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText(/Client: Seedbox West/)
+    await expect(rowOf(canvas, /Client: Seedbox East/).getByText(pendingHash)).toBeVisible()
+    await userEvent.click(rowOf(canvas, /Client: Seedbox West/).getByRole('button', { name: 'Resolve removal' }))
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Resolve missing download' }))
+    for (const label of [/Release: Station\.S01E02E04\.WEB/, /Client: Seedbox West/, /Series: Station \(2021\)/, /Linked episodes: S01E02, S01E04/]) {
+      await waitFor(() => expect(dialog.getByText(label)).toBeVisible())
+    }
+    await expect(dialog.queryByText(/Night Train/)).toBeNull()
+    await expect(pending.resolveRemoval).not.toHaveBeenCalled()
+    await userEvent.click(dialog.getByRole('button', { name: 'Release and blocklist' }))
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+    await expect(pending.resolveRemoval.mock.calls[0]?.[0]).toMatchObject({ blocklist: true, clientId: 7, issueId: 51, itemId: pendingHash })
+    await waitFor(() => expect(canvas.queryByText(/Client: Seedbox West/)).toBeNull())
+    await expect(canvas.getByText(/Client: Seedbox East/)).toBeVisible()
+  }}
+>
+  <Issues activity={pending.activity} client={pending.client} />
+</Story>
+
+<Story
+  name="Stale removal refreshes the list"
+  asChild
+  globals={desktop}
+  beforeEach={() => pendingChanged.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const openWest = async () => {
+      await canvas.findByText(/Client: Seedbox West/)
+      await userEvent.click(rowOf(canvas, /Client: Seedbox West/).getByRole('button', { name: 'Resolve removal' }))
+      return within(await canvas.findByRole('dialog', { name: 'Resolve missing download' }))
+    }
+    pendingChanged.resolveRemoval.mockRejectedValueOnce(new ConnectError('client temporarily offline', Code.Unavailable))
+    pendingChanged.resolveRemoval.mockRejectedValueOnce(new ConnectError('download attribution changed', Code.FailedPrecondition))
+
+    const dialog = await openWest()
+    const release = dialog.getByRole('button', { name: 'Release without blocklist' })
+    await userEvent.click(release)
+    await expect(await dialog.findByRole('alert')).toHaveTextContent('client temporarily offline')
+    await expect(release).toBeEnabled()
+    await expect(pendingChanged.listIssues).toHaveBeenCalledTimes(1)
+
+    pendingChanged.remove(pendingWest.id)
+    pendingChanged.listIssues.mockResolvedValueOnce({ issues: [pendingReplacement, pendingEast] })
+    await userEvent.click(release)
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+    await expect(await canvas.findByText(/Download activity changed/)).toBeVisible()
+    await expect(await canvas.findByText(/Linked episodes: S02E01/)).toBeVisible()
+    await expect(canvas.queryByText(/Linked episodes: S01E02/)).toBeNull()
+
+    const refreshed = await openWest()
+    await userEvent.click(refreshed.getByRole('button', { name: 'Release without blocklist' }))
+    await waitFor(() => expect(pendingChanged.resolveRemoval).toHaveBeenCalledTimes(3))
+    await expect(pendingChanged.resolveRemoval.mock.calls[2]?.[0]).toMatchObject({ blocklist: false, clientId: 7, issueId: 53, itemId: pendingHash })
+  }}
+>
+  <Issues activity={pendingChanged.activity} client={pendingChanged.client} />
+</Story>
+
+<Story
+  name="Confirm coverage of a movie"
+  asChild
+  globals={desktop}
+  beforeEach={() => coverageMovie.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const dialog = await openCoverage(canvas)
+    const confirm = dialog.getByRole('button', { name: 'Confirm coverage' })
+    await expect(confirm).toBeDisabled()
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Library title' }), 'Arrival (2016)')
+    await expect(confirm).toBeEnabled()
+    await userEvent.click(confirm)
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+    await expect(coverageMovie.confirmCoverage.mock.calls.map(([request]) => request)).toMatchObject([
+      { clientId: 7, coverage: { media: { case: 'movieId', value: 97 } }, issueId: 61, itemId: ambiguousHash },
+    ])
+  }}
+>
+  <Issues activity={coverageMovie.activity} client={coverageMovie.client} files={coverageLibrary.client} />
+</Story>
+
+<Story
+  name="Confirm exact episodes including an unselected season"
+  asChild
+  globals={desktop}
+  beforeEach={() => coverageEpisodes.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const dialog = await openCoverage(canvas)
+    const confirm = dialog.getByRole('button', { name: 'Confirm coverage' })
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Media type' }), 'Series')
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Library title' }), 'Example show')
+    await userEvent.click(await dialog.findByRole('checkbox', { name: /S02E01/ }))
+    await userEvent.click(dialog.getByRole('checkbox', { name: /S01E02/ }))
+    await expect(confirm).toBeEnabled()
+    await userEvent.click(dialog.getByRole('checkbox', { name: /S01E02/ }))
+    await userEvent.click(dialog.getByRole('checkbox', { name: /S02E01/ }))
+    await expect(confirm).toBeDisabled()
+    await userEvent.click(dialog.getByRole('checkbox', { name: /S01E02/ }))
+    await userEvent.click(dialog.getByRole('checkbox', { name: /S02E01/ }))
+    await userEvent.click(confirm)
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+    await expect(coverageEpisodes.confirmCoverage.mock.calls.map(([request]) => request)).toMatchObject([
+      { coverage: { media: { case: 'series', value: { episodeIds: [52, 61], seriesId: 42 } } }, issueId: 61 },
+    ])
+  }}
+>
+  <Issues activity={coverageEpisodes.activity} client={coverageEpisodes.client} files={coverageLibrary.client} />
+</Story>
+
+<Story
+  name="Stale coverage confirmation refreshes the list"
+  asChild
+  globals={desktop}
+  beforeEach={() => coverageStale.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const dialog = await openCoverage(canvas)
+    coverageStale.confirmCoverage.mockRejectedValueOnce(new ConnectError('download attribution changed', Code.FailedPrecondition))
+    coverageStale.remove(ambiguous.id)
+    coverageStale.listIssues.mockResolvedValueOnce({ issues: [ambiguousReplacement] })
+    await userEvent.selectOptions(dialog.getByRole('combobox', { name: 'Library title' }), 'Arrival (2016)')
+    await userEvent.click(dialog.getByRole('button', { name: 'Confirm coverage' }))
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+    await expect(await canvas.findByText(/Download activity changed/)).toBeVisible()
+    await expect(await canvas.findByText(/Release: Changed.Release/)).toBeVisible()
+    await expect(canvas.queryByText(/Release: Arrival.2016/)).toBeNull()
+  }}
+>
+  <Issues activity={coverageStale.activity} client={coverageStale.client} files={coverageLibrary.client} />
 </Story>
 
 <Story

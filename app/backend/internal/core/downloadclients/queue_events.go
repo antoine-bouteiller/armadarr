@@ -88,6 +88,9 @@ func (q *Queue) publish(event Event) {
 		}
 		if change, ok := event.(ItemsChanged); ok {
 			change.Upserted = slices.Clone(change.Upserted)
+			for i, item := range change.Upserted {
+				change.Upserted[i] = item.clone()
+			}
 			change.Removed = slices.Clone(change.Removed)
 			events <- change
 		} else {

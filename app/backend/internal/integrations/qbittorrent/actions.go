@@ -15,6 +15,9 @@ import (
 	"strings"
 )
 
+// ErrUnconfirmedAdd is a response that can mean the torrent already exists.
+var ErrUnconfirmedAdd = errors.New("torrent addition not confirmed")
+
 // apiVersion is a WebAPI version such as 2.11.0.
 type apiVersion struct{ major, minor int }
 
@@ -93,6 +96,36 @@ func (c *Client) Resume(ctx context.Context, hashes []string) error {
 	return c.postHashes(ctx, path, hashes, nil)
 }
 
+// LiveHashes checks the server directly rather than trusting the cached sync view.
+func (c *Client) LiveHashes(ctx context.Context, hashes []string) ([]string, error) {
+	resp, err := c.do(ctx, request{method: http.MethodGet, path: "torrents/info", query: url.Values{"hashes": {strings.Join(hashes, "|")}}})
+	if err != nil {
+		return nil, err
+	}
+	defer closeBody(resp)
+	if resp.StatusCode != http.StatusOK {
+		return nil, unexpectedStatus(resp)
+	}
+	var torrents []struct {
+		Hash string `json:"hash"`
+	}
+	dec := json.NewDecoder(io.LimitReader(resp.Body, maxBodyBytes))
+	if err := dec.Decode(&torrents); err != nil || torrents == nil {
+		return nil, &Error{Reason: InvalidResponse, Err: errors.New("decode torrent info response")}
+	}
+	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
+		return nil, &Error{Reason: InvalidResponse, Err: errors.New("unexpected data after torrent info response")}
+	}
+	live := make([]string, 0, len(torrents))
+	for _, torrent := range torrents {
+		if !isDigest(torrent.Hash, 40) {
+			return nil, &Error{Reason: InvalidResponse, Err: errors.New("torrent info response has no valid hash")}
+		}
+		live = append(live, strings.ToLower(torrent.Hash))
+	}
+	return live, nil
+}
+
 // Delete removes the torrents named by hashes, and their files when deleteFiles is set, under
 // the same caller guarantee as Pause.
 func (c *Client) Delete(ctx context.Context, hashes []string, deleteFiles bool) error {
@@ -158,7 +191,9 @@ func (c *Client) Add(ctx context.Context, addition Addition) error {
 	defer closeBody(resp)
 
 	switch resp.StatusCode {
-	case http.StatusUnsupportedMediaType, http.StatusConflict:
+	case http.StatusConflict:
+		return &Error{Reason: Rejected, Err: ErrUnconfirmedAdd}
+	case http.StatusUnsupportedMediaType:
 		return &Error{Reason: Rejected, Err: fmt.Errorf("torrent refused with status %d", resp.StatusCode)}
 	case http.StatusOK:
 		// Before WebAPI 2.14.0 a refusal is a 200 whose body is "Fails.".
@@ -168,7 +203,7 @@ func (c *Client) Add(ctx context.Context, addition Addition) error {
 		}
 
 		if strings.TrimSpace(string(b)) == "Fails." {
-			return &Error{Reason: Rejected, Err: errors.New("torrent refused")}
+			return &Error{Reason: Rejected, Err: ErrUnconfirmedAdd}
 		}
 
 		return nil

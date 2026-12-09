@@ -2,6 +2,7 @@ syntax = "proto3";
 
 package armadarr.v1;
 
+import "armadarr/v1/download_activity.proto";
 import "google/protobuf/duration.proto";
 import "google/protobuf/timestamp.proto";
 
@@ -83,6 +84,7 @@ message DownloadItem {
   google.protobuf.Duration eta = 10; // zero when the client reports none
   string content_path = 11;
   google.protobuf.Timestamp added_at = 12;
+  DownloadLink link = 13; // unset until exact library coverage is known
 }
 
 message ClientState {

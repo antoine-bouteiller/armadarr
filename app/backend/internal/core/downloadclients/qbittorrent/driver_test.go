@@ -248,6 +248,8 @@ func TestActionsRejectInvalidIDsBeforeAnyRequest(t *testing.T) {
 
 func TestActionsAndPollReachClientAndTranslateFailures(t *testing.T) {
 	hash := strings.Repeat("b", 40)
+	var addStatus atomic.Int32
+	addStatus.Store(http.StatusUnsupportedMediaType)
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -258,7 +260,7 @@ func TestActionsAndPollReachClientAndTranslateFailures(t *testing.T) {
 		case "/api/v2/torrents/categories":
 			_, _ = w.Write([]byte(`{"b":{},"a":{}}`))
 		case "/api/v2/torrents/add":
-			w.WriteHeader(http.StatusUnsupportedMediaType)
+			w.WriteHeader(int(addStatus.Load()))
 		default:
 			w.WriteHeader(http.StatusForbidden)
 		}
@@ -281,12 +283,16 @@ func TestActionsAndPollReachClientAndTranslateFailures(t *testing.T) {
 		t.Fatalf("Categories = %v, %v", names, err)
 	}
 
-	var de *downloadclients.Error
-	if err := session.Add(ctx, downloadclients.Addition{Magnet: "m"}); !errors.As(err, &de) || de.Reason != downloadclients.Rejected {
-		t.Fatalf("Add = %v", err)
+	var failure *downloadclients.Error
+	if err := session.Add(ctx, downloadclients.Addition{Magnet: "m"}); !errors.As(err, &failure) || failure.Reason != downloadclients.Rejected || !downloadclients.DefiniteAddRefusal(err) {
+		t.Fatalf("invalid torrent: expected a definite refusal, got %v", err)
+	}
+	addStatus.Store(http.StatusConflict)
+	if err := session.Add(ctx, downloadclients.Addition{Magnet: "m"}); !errors.Is(err, downloadclients.ErrUnconfirmedAdd) || downloadclients.DefiniteAddRefusal(err) {
+		t.Fatalf("possible duplicate: expected a fresh poll to be required, got %v", err)
 	}
 
-	if err := session.Pause(ctx, []string{hash}); !errors.As(err, &de) || de.Reason != downloadclients.Unauthorized {
+	if err := session.Pause(ctx, []string{hash}); !errors.As(err, &failure) || failure.Reason != downloadclients.Unauthorized {
 		t.Fatalf("Pause = %v", err)
 	}
 }

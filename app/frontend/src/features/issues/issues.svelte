@@ -8,19 +8,25 @@
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import Checkbox from '@/components/ui/forms/checkbox/checkbox.svelte'
+  import type { DownloadActivityService } from '@/gen/armadarr/v1/download_activity_pb'
   import type { Issue, IssueService } from '@/gen/armadarr/v1/issues_pb'
   import type { LibraryService, LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
   import type { ProfileService } from '@/gen/armadarr/v1/profiles_pb'
+  import { libraryClient } from '@/lib/client/api'
 
   import { connectMessage } from './connect-message'
   import { isDeletableFile } from './delete-file'
   import DeleteFileDialog from './delete-file-dialog.svelte'
+  import { downloadActivityClient, downloadIssue } from './download-activity'
+  import type { DownloadIssue } from './download-activity'
+  import DownloadActivityDialog from './download-activity-dialog.svelte'
   import IssueDisplay from './issue-display.svelte'
   import { isMatchable } from './match-folder'
   import MatchFolderDialog from './match-folder-dialog.svelte'
 
   interface Props {
     client: Client<typeof IssueService>
+    activity?: Client<typeof DownloadActivityService>
     /** What Delete file calls. Without it, no issue offers Delete file. */
     files?: Client<typeof LibraryService>
     /** What Match folder reads and writes. Without it, an unmatched folder offers no Match folder. */
@@ -33,7 +39,7 @@
     target?: string
   }
 
-  const { client, files, matching, target }: Props = $props()
+  const { client, activity = downloadActivityClient, files, matching, target }: Props = $props()
 
   let listed = $state.raw<readonly Issue[]>()
   let listFailure = $state<string>()
@@ -42,6 +48,8 @@
   let rowFailure = $state.raw<{ id: number; message: string }>()
   let matched = $state.raw<Issue>()
   let deleting = $state.raw<Issue>()
+  let downloadAction = $state.raw<DownloadIssue>()
+  let staleDecision = $state(false)
 
   let latest = 0
   // An older retry must not undo a later dismissal on screen.
@@ -64,6 +72,12 @@
   $effect(() => {
     void load()
   })
+
+  const refreshStale = () => {
+    staleDecision = true
+    listed = undefined
+    void load()
+  }
 
   // Only opening a dismissed target overrides the operator's filter.
   let openedTarget: string | undefined = undefined
@@ -129,6 +143,10 @@
     <label class="filter"><Checkbox bind:checked={showDismissed} />Show dismissed</label>
   </header>
 
+  {#if staleDecision}
+    <Banner><p>Download activity changed. Your choice was not applied. Review the latest issues before deciding again.</p></Banner>
+  {/if}
+
   {#if listFailure !== undefined}
     <div class="failure">
       <Banner>
@@ -149,9 +167,22 @@
     <ul class="panel list">
       {#each visible as issue (issue.id)}
         {@const marked = String(issue.id) === target}
+        {@const action = issue.dismissedAt === undefined ? downloadIssue(issue) : undefined}
         <li aria-current={marked ? 'location' : undefined} class={['item', { marked }]} {@attach (row) => scrollTo(row, marked)}>
           <IssueDisplay error={rowFailure?.id === issue.id ? rowFailure.message : undefined} here="/issues" {issue} variant="row">
             {#snippet actions()}
+              {#if action !== undefined}
+                <Button
+                  disabled={busy}
+                  onclick={() => {
+                    staleDecision = false
+                    downloadAction = action
+                  }}
+                  size="sm"
+                >
+                  {action.kind === 'ambiguous_download' ? 'Confirm coverage' : 'Resolve removal'}
+                </Button>
+              {/if}
               {#if matching !== undefined && isMatchable(issue)}
                 <Button disabled={busy} onclick={() => (matched = issue)} size="sm">Match folder</Button>
               {/if}
@@ -185,6 +216,17 @@
 {#if files !== undefined && deleting !== undefined}
   {@const issue = deleting}
   <DeleteFileDialog onclose={() => (deleting = undefined)} onconfirm={() => deleteFile(files, issue)} path={issue.subject} />
+{/if}
+
+{#if downloadAction !== undefined}
+  <DownloadActivityDialog
+    action={downloadAction}
+    {activity}
+    library={matching?.library ?? files ?? libraryClient}
+    onclose={() => (downloadAction = undefined)}
+    onresolved={load}
+    onstale={refreshStale}
+  />
 {/if}
 
 <style>

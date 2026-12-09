@@ -63,6 +63,14 @@ func (c *Client) Sync(ctx context.Context) ([]Torrent, error) {
 		return nil, err
 	}
 
+	// A hybrid can move from v1 to the truncated v2 key without a removal delta.
+	for hash, torrent := range torrents {
+		torrent.Hash = hash
+		if alias := torrent.AlternateHash(); alias != "" && strings.EqualFold(alias, torrent.InfoHashV1) {
+			delete(torrents, alias)
+		}
+	}
+
 	c.rid, c.torrents = rid, torrents
 
 	out := make([]Torrent, 0, len(torrents))

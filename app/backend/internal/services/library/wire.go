@@ -75,7 +75,7 @@ func encodeSeries(series core.Series) *pb.Series {
 	for _, source := range series.Seasons {
 		season := &pb.SeriesSeason{Number: source.Number, Selected: source.Selected, Availability: encodeAvailability(source.Availability)}
 		for _, entry := range source.Episodes {
-			episode := &pb.SeriesEpisode{Number: entry.Number, Title: entry.Title, Overview: entry.Overview, Missing: entry.Missing}
+			episode := &pb.SeriesEpisode{Id: entry.ID, Number: entry.Number, Title: entry.Title, Overview: entry.Overview, Missing: entry.Missing}
 			if entry.AiredAt != nil {
 				episode.AiredAt = timestamppb.New(*entry.AiredAt)
 			}

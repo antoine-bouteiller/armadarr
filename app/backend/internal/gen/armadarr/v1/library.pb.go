@@ -845,6 +845,7 @@ type SeriesEpisode struct {
 	AiredAt       *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=aired_at,json=airedAt,proto3" json:"aired_at,omitempty"`
 	Missing       bool                   `protobuf:"varint,5,opt,name=missing,proto3" json:"missing,omitempty"`
 	FileId        int32                  `protobuf:"varint,6,opt,name=file_id,json=fileId,proto3" json:"file_id,omitempty"`
+	Id            int32                  `protobuf:"varint,7,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -917,6 +918,13 @@ func (x *SeriesEpisode) GetMissing() bool {
 func (x *SeriesEpisode) GetFileId() int32 {
 	if x != nil {
 		return x.FileId
+	}
+	return 0
+}
+
+func (x *SeriesEpisode) GetId() int32 {
+	if x != nil {
+		return x.Id
 	}
 	return 0
 }
@@ -3591,14 +3599,15 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x1a\n" +
 	"\bselected\x18\x02 \x01(\bR\bselected\x12D\n" +
 	"\favailability\x18\x03 \x01(\x0e2 .armadarr.v1.LibraryAvailabilityR\favailability\x126\n" +
-	"\bepisodes\x18\x04 \x03(\v2\x1a.armadarr.v1.SeriesEpisodeR\bepisodes\"\xc3\x01\n" +
+	"\bepisodes\x18\x04 \x03(\v2\x1a.armadarr.v1.SeriesEpisodeR\bepisodes\"\xd3\x01\n" +
 	"\rSeriesEpisode\x12\x16\n" +
 	"\x06number\x18\x01 \x01(\x05R\x06number\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x1a\n" +
 	"\boverview\x18\x03 \x01(\tR\boverview\x125\n" +
 	"\baired_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aairedAt\x12\x18\n" +
 	"\amissing\x18\x05 \x01(\bR\amissing\x12\x17\n" +
-	"\afile_id\x18\x06 \x01(\x05R\x06fileId\"\xdd\x02\n" +
+	"\afile_id\x18\x06 \x01(\x05R\x06fileId\x12\x0e\n" +
+	"\x02id\x18\a \x01(\x05R\x02id\"\xdd\x02\n" +
 	"\x10LibraryMediaFile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n" +

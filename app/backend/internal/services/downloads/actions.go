@@ -2,12 +2,15 @@ package downloads
 
 import (
 	"context"
+	"errors"
 
 	"connectrpc.com/connect/v2"
 	"github.com/google/uuid"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
 )
 
 // ListCategories returns the categories from the running client session.
@@ -56,4 +59,47 @@ func (s *Service) AddDownload(ctx context.Context, req *pb.AddDownloadRequest) (
 		return nil, rpcError(err)
 	}
 	return &pb.AddDownloadResponse{}, nil
+}
+
+// RegisterActivity registers the operator actions on the private server.
+func (s *Service) RegisterActivity(server *connect.Server) {
+	armadarrv1connect.RegisterDownloadActivityServiceHandler(server, s)
+}
+
+// ConfirmCoverage records the exact library match chosen by the operator.
+func (s *Service) ConfirmCoverage(ctx context.Context, req *pb.ConfirmCoverageRequest) (*pb.ConfirmCoverageResponse, error) {
+	if req.GetClientId() <= 0 || req.GetItemId() == "" || req.GetIssueId() <= 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "a download client, item and issue ID are required")
+	}
+	coverage := req.GetCoverage()
+	media := activity.Media{MovieID: coverage.GetMovieId(), SeriesID: coverage.GetSeries().GetSeriesId(), EpisodeIDs: coverage.GetSeries().GetEpisodeIds()}
+	if media.MovieID <= 0 && (media.SeriesID <= 0 || len(media.EpisodeIDs) == 0) {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "choose a library movie or exact series episodes")
+	}
+	if err := s.queue.ConfirmCoverage(ctx, req.GetClientId(), req.GetItemId(), req.GetIssueId(), media); err != nil {
+		return nil, activityError(err)
+	}
+	return &pb.ConfirmCoverageResponse{}, nil
+}
+
+// ResolveRemoval releases pending coverage with the operator's explicit blocklist choice.
+func (s *Service) ResolveRemoval(ctx context.Context, req *pb.ResolveRemovalRequest) (*pb.ResolveRemovalResponse, error) {
+	if req.GetClientId() <= 0 || req.GetItemId() == "" || req.GetIssueId() <= 0 || req.Blocklist == nil {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "a download client, item, issue ID and blocklist choice are required")
+	}
+	if err := s.queue.ResolveRemoval(ctx, req.GetClientId(), req.GetItemId(), req.GetIssueId(), req.GetBlocklist()); err != nil {
+		return nil, activityError(err)
+	}
+	return &pb.ResolveRemovalResponse{}, nil
+}
+
+func activityError(err error) error {
+	switch {
+	case errors.Is(err, activity.ErrInvalidMedia):
+		return connect.NewError(connect.CodeInvalidArgument, "choose a library movie or exact series episodes")
+	case errors.Is(err, activity.ErrConflict):
+		return connect.NewError(connect.CodeFailedPrecondition, "download attribution changed; refresh the issue list")
+	default:
+		return rpcError(err)
+	}
 }

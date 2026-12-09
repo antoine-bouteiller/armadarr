@@ -43,7 +43,7 @@
       <span class="dot"><Alert size="sm" /></span>
       <div class="body">
         <p class="message">
-          <b>{issue.message}</b>
+          <b class:multiline={issue.source === 'downloads.activity' && issue.reason === 'pending_removal'}>{issue.message}</b>
           {#if dismissed}<Tag>Dismissed</Tag>{/if}
         </p>
         <p class="subject">{issue.subject}</p>
@@ -143,6 +143,10 @@
     font: var(--t-subhead);
     font-weight: 600;
     overflow-wrap: anywhere;
+  }
+
+  .multiline {
+    white-space: pre-line;
   }
 
   .subject,

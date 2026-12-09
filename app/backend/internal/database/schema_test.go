@@ -286,3 +286,66 @@ func migrateThrough(t *testing.T, pool *pgxpool.Pool, pattern string) {
 		t.Fatal(err)
 	}
 }
+
+func TestForeignKeysLeadAnIndex(t *testing.T) {
+	pool := open(t, dbtest.New(t))
+	missing := scalar[[]string](t, pool, `SELECT ARRAY(
+		SELECT conrelid::regclass::text || '.' || conname FROM pg_constraint c
+		WHERE contype = 'f' AND connamespace = 'public'::regnamespace
+		AND NOT EXISTS (
+			SELECT FROM pg_index i WHERE i.indrelid = c.conrelid AND i.indisvalid AND i.indpred IS NULL
+			AND i.indnkeyatts >= cardinality(c.conkey)
+			AND i.indkey[0:cardinality(c.conkey)-1] = c.conkey
+		) ORDER BY 1)`)
+	if len(missing) != 0 {
+		t.Fatalf("foreign keys without a leading index: %v", missing)
+	}
+}
+
+func TestActivityForeignKeyDeleteActions(t *testing.T) {
+	pool := open(t, dbtest.New(t))
+	exec := func(query string) {
+		t.Helper()
+		if _, err := pool.Exec(t.Context(), query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(query string, want int) {
+		t.Helper()
+		if got := scalar[int](t, pool, query); got != want {
+			t.Fatalf("%s = %d, want %d", query, got, want)
+		}
+	}
+	exec(`INSERT INTO quality_profiles(media_kind,name,upgrade_allowed,items,cutoff,min_format_score,cutoff_format_score,min_upgrade_format_score,trash_id)
+		VALUES ('movie','Test',true,'[]','DVD',0,0,0,'test'),('series','Test',true,'[]','DVD',0,0,0,'test');
+		INSERT INTO movies(tmdb_id,title,clean_title,overview,original_language,metadata_language,path,minimum_availability,quality_profile_id,added_at)
+		VALUES (1,'Movie','movie','','en','en','/movies/1','released',1,now());
+		INSERT INTO series(tmdb_id,tvdb_id,title,clean_title,overview,original_language,metadata_language,status,series_type,path,season_folder,quality_profile_id,added_at)
+		VALUES (2,2,'Show','show','','en','en','continuing','standard','/tv/show',true,2,now());
+		INSERT INTO seasons VALUES (1,1,true);
+		INSERT INTO episodes(series_id,season_number,episode_number,tvdb_id,title,overview) VALUES (1,1,1,1,'Episode','');
+		INSERT INTO download_clients(name,kind,enabled,settings) VALUES ('One','qbittorrent',false,'{}'),('Two','qbittorrent',false,'{}');
+		INSERT INTO history(occurred_at,event,movie_id,series_id,episode_id,source_title,data) VALUES
+		(now(),'grabbed',1,NULL,NULL,'movie','{}'),(now(),'grabbed',NULL,1,NULL,'series','{}'),(now(),'grabbed',NULL,1,1,'episode','{}');
+		INSERT INTO release_blocklist(movie_id,series_id,source_title,indexer_id,quality,message,blocked_at) VALUES
+		(1,NULL,'movie',1,'DVD','blocked',now()),(NULL,1,'series',1,'DVD','blocked',now());
+		INSERT INTO activity_links(client_id,item_id,movie_id,series_id,episode_ids,origin,source_title,info_hash,indexer_id,quality) VALUES
+		(1,'movie',1,NULL,'{}','grabbed','movie','v1',1,'DVD'),(1,'series',NULL,1,'{1}','grabbed','series','v2',1,'DVD'),
+		(2,'other',1,NULL,'{}','grabbed','movie','v3',1,'DVD');`)
+	exec(`DELETE FROM indexers WHERE id=1`)
+	count(`SELECT count(*) FROM release_blocklist WHERE indexer_id IS NULL`, 2)
+	count(`SELECT count(*) FROM activity_links WHERE indexer_id IS NULL`, 3)
+	exec(`DELETE FROM download_clients WHERE id=2`)
+	count(`SELECT count(*) FROM activity_links`, 2)
+	exec(`DELETE FROM episodes WHERE id=1`)
+	count(`SELECT count(*) FROM history WHERE series_id=1`, 1)
+	count(`SELECT count(*) FROM activity_links WHERE series_id=1`, 1)
+	exec(`DELETE FROM series WHERE id=1`)
+	count(`SELECT count(*) FROM history`, 1)
+	count(`SELECT count(*) FROM release_blocklist`, 1)
+	count(`SELECT count(*) FROM activity_links`, 1)
+	exec(`DELETE FROM movies WHERE id=1`)
+	count(`SELECT count(*) FROM history`, 0)
+	count(`SELECT count(*) FROM release_blocklist`, 0)
+	count(`SELECT count(*) FROM activity_links`, 0)
+}

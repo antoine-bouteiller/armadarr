@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/task"
 )
@@ -30,6 +31,9 @@ type Queue struct {
 	issues  *tasks.Reporter
 	ready   chan struct{}
 
+	activity *activity.Store
+	identify func() activity.Identify
+
 	// Serialize lifecycle changes separately: Group.Start and Group.Stop can wait
 	// for polls, which must be able to acquire mu to finish.
 	lifecycle sync.Mutex
@@ -43,6 +47,7 @@ type Queue struct {
 }
 
 type clientPoller struct {
+	config  Client
 	session Session
 	state   ClientState
 	items   map[string]Item
@@ -61,6 +66,25 @@ func NewQueue(store *Store, drivers []Driver, issues *tasks.Reporter) *Queue {
 		store: store, drivers: byKind, issues: issues, ready: make(chan struct{}),
 		clients: make(map[int32]*clientPoller), subscribers: make(map[chan Event]func() bool),
 	}
+}
+
+// SetActivity installs the shared submission/poll/delete gate. Call before Run.
+// The factory is called at most once per poll, only when reconciliation needs a match.
+func (q *Queue) SetActivity(store *activity.Store, identify func() activity.Identify) {
+	q.activity, q.identify = store, identify
+}
+
+// Session returns the configuration and generation of the running session.
+func (q *Queue) Session(id int32) (Client, uuid.UUID, bool) {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	poller := q.clients[id]
+	if poller == nil || poller.session == nil {
+		return Client{}, uuid.Nil, false
+	}
+	config := poller.config
+	config.Settings = slices.Clone(config.Settings)
+	return config, poller.state.SessionID, true
 }
 
 // Ready closes once Run has initialized every enabled client, without waiting for its first poll.
@@ -147,6 +171,8 @@ func (q *Queue) start(client Client) {
 	} else if session != nil {
 		state.SessionID = uuid.New()
 	}
+	client.Settings = slices.Clone(client.Settings)
+	poller.config = client
 	poller.session = session
 	poller.failures = 0
 	q.setState(client.ID, poller, state)
@@ -155,7 +181,7 @@ func (q *Queue) start(client Client) {
 	if session != nil {
 		q.group.Start(client.ID, task.Task{
 			Name: "download client " + strconv.Itoa(int(client.ID)), Every: pollInterval, Backoff: pollBackoff,
-			Run: func(ctx context.Context) error { return q.poll(ctx, client, poller, session) },
+			Run: func(ctx context.Context) error { return q.poll(ctx, client, poller, session, state.SessionID) },
 		})
 	}
 }
@@ -175,25 +201,6 @@ func (q *Queue) openSession(client Client) (Session, error) {
 	return driver.Open(client.Settings, credentials)
 }
 
-// Stop cancels the client's poller, waits for it to finish, and removes its view from the queue.
-func (q *Queue) Stop(id int32) {
-	q.lifecycle.Lock()
-	defer q.lifecycle.Unlock()
-	if q.group != nil {
-		q.group.Stop(id)
-	}
-	// A committed disable or delete can arrive after Run has stopped.
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	q.reconcileIssues(ctx, id, nil)
-	cancel()
-	q.mu.Lock()
-	defer q.mu.Unlock()
-	if _, ok := q.clients[id]; ok {
-		delete(q.clients, id)
-		q.publish(ClientRemoved{ClientID: id})
-	}
-}
-
 func pollBackoff(failures int) time.Duration {
 	// The sixth delay (2s * 32) would already exceed a minute.
 	if failures >= 6 {
@@ -202,8 +209,38 @@ func pollBackoff(failures int) time.Duration {
 	return pollInterval << (failures - 1)
 }
 
-func (q *Queue) poll(ctx context.Context, client Client, poller *clientPoller, session Session) error {
+func (q *Queue) poll(ctx context.Context, client Client, poller *clientPoller, session Session, sessionID uuid.UUID) error {
+	run := func(locked *activity.Locked) error {
+		return q.pollSession(ctx, client, poller, session, sessionID, locked)
+	}
+	if q.activity != nil {
+		return q.activity.WithClient(ctx, client.ID, run)
+	}
+	return run(nil)
+}
+
+func (q *Queue) pollSession(ctx context.Context, client Client, poller *clientPoller, session Session, sessionID uuid.UUID, locked *activity.Locked) error {
+	// Deletion retires the session under the activity gate before joining the poll task.
+	q.mu.Lock()
+	current := q.currentSession(client.ID, sessionID)
+	q.mu.Unlock()
+	if !current {
+		return nil
+	}
 	items, err := session.Poll(ctx)
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	// Lifecycle replacement cancels and joins this task before changing the session.
+	if locked != nil {
+		if err == nil {
+			items, err = q.reconcileActivity(ctx, locked, client, sessionID, items)
+		}
+		if err != nil {
+			// Keep last-known presence and coverage, but require a fresh observation for dispatch.
+			locked.Uncertain()
+		}
+	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
@@ -223,7 +260,9 @@ func (q *Queue) poll(ctx context.Context, client Client, poller *clientPoller, s
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
-	sessionID := poller.state.SessionID
+	if !q.currentSession(id, sessionID) {
+		return ErrSessionChanged
+	}
 	if err != nil {
 		q.setState(id, poller, ClientState{Status: ConnectionUnreachable, Error: err.Error(), SessionID: sessionID})
 		return err
@@ -264,12 +303,8 @@ func (q *Queue) updateItems(id int32, poller *clientPoller, items []Item) {
 	}
 	event := ItemsChanged{ClientID: id}
 	for id, item := range next {
-		old, ok := poller.items[id]
-		if ok && old.AddedAt.Equal(item.AddedAt) {
-			old.AddedAt = item.AddedAt // compare the instant, not the time representation
-			if old == item {
-				continue
-			}
+		if old, ok := poller.items[id]; ok && sameItem(old, item) {
+			continue
 		}
 		event.Upserted = append(event.Upserted, item)
 	}
@@ -298,7 +333,7 @@ func (q *Queue) snapshot() []ClientQueue {
 	for id, poller := range q.clients {
 		queue := ClientQueue{ClientID: id, State: poller.state, Items: make([]Item, 0, len(poller.items))}
 		for _, item := range poller.items {
-			queue.Items = append(queue.Items, item)
+			queue.Items = append(queue.Items, item.clone())
 		}
 		sortItems(queue.Items)
 		snapshot = append(snapshot, queue)

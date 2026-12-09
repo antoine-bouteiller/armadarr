@@ -47,6 +47,8 @@ const (
 	IssueReasonSeasonDeleteFailed        IssueReason = "season_delete_failed"
 	IssueReasonIndexerFailing            IssueReason = "indexer_failing"
 	IssueReasonIndexerMisconfigured      IssueReason = "indexer_misconfigured"
+	IssueReasonAmbiguousDownload         IssueReason = "ambiguous_download"
+	IssueReasonPendingRemoval            IssueReason = "pending_removal"
 )
 
 func (e *IssueReason) Scan(src interface{}) error {
@@ -95,6 +97,7 @@ const (
 	IssueSourceIndexersprune       IssueSource = "indexers.prune"
 	IssueSourceIndexerscalls       IssueSource = "indexers.calls"
 	IssueSourceRsssync             IssueSource = "rss.sync"
+	IssueSourceDownloadsactivity   IssueSource = "downloads.activity"
 )
 
 func (e *IssueSource) Scan(src interface{}) error {

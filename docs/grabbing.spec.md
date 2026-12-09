@@ -343,13 +343,14 @@ any change               → enabled clients ≠ ∅ ⇒ default is one of them
 
 Never send HTTP URLs to the client. Never put source URLs, magnets, passkeys or torrent bytes in
 responses, history, errors or logs. Correlate activity with the **originating client's** queue by
-item ID, never title or category.
+item ID or its proven alternate hash, never title or category.
 
 ```mermaid
 stateDiagram-v2
   [*] --> Tracked: Add accepted, or [CT-6] link
   Tracked --> Tracked: client unreachable, stale session, failed or cancelled delete
-  Tracked --> Blocklisted: Armadarr delete confirmed
+  Tracked --> Tracked: accepted but not yet observed (up to 2 minutes)
+  Tracked --> Blocklisted: verified live, Armadarr delete acknowledged
   Tracked --> Released: absent on a successful poll, not the first after restart
   Tracked --> Pending: absent on the first successful poll after restart, no removal recorded
   Pending --> Blocklisted: operator confirms removal with blocklist
@@ -367,8 +368,12 @@ stateDiagram-v2
 
 - Leaving Tracked for an unimported grab writes `download_failed` with the removal origin, in the
   same transaction as any blocklist entry. The Armadarr delete confirmation says it will blocklist.
-- Only the explicit delete action identifies an Armadarr removal. A poll cannot tell who deleted.
-  `docs/download_clients.spec.md` `[CT-5.1]` keeps its session-ID check.
+- An accepted add gets up to two minutes to appear: qBittorrent can acknowledge a torrent file
+  before asynchronous insertion, later than the two-second poll. Once observed or past the grace
+  period, normal absence rules apply.
+- Only an acknowledged delete of a freshly verified live item identifies an Armadarr removal.
+  Items already gone are left to normal poll absence. `docs/download_clients.spec.md` `[CT-5.1]`
+  keeps its session-ID check.
 - A `[CT-6]`-linked torrent blocklists for its matched title without a `grabbed` row. An unlinked
   torrent has no title to blocklist.
 - Blocklist match: torrent hash across indexers within the title. Hashless listing: exact source
@@ -401,6 +406,8 @@ unique and complete :=
   link is rebuilt on restart.
 - The row 5 issue offers one action: confirm the movie or the exact episode set. The confirmation
   is recorded as the operator's decision, not a grab. Dismissing only hides the issue.
+- If a proven alternate hash becomes the live queue key, update the link in place and clear
+  pending removal. Imports correlated by either hash still count for that link.
 - Never add the same torrent again while it is present on that client, whatever its attribution.
 
 ## Acceptance
@@ -489,11 +496,13 @@ unique and complete :=
   | ------------------------------------ | ------------------------------ | ----------------- |
   | Through Armadarr                     | Ineligible                     | Eligible          |
   | In qBittorrent, then successful poll | Eligible                       | Eligible          |
+  | Already gone at Armadarr delete     | Eligible                       | Eligible          |
   | Failed Armadarr delete, or lost poll | No blocklist entry             | —                 |
 
 - `[VC-10]` Restart after the client deletes a tracked torrent before Armadarr records it. After a
   successful poll confirms absence: no blocklist and no re-grab until the operator decides.
-  Removal without blocklist makes the release eligible again. — demonstrates `[SO-4]`
+  Removal without blocklist makes the release eligible again. A returning alternate key instead
+  restores the existing link without a failure or loss of import credit. — demonstrates `[SO-4]`
 - `[VC-11]` A fresh poll finds `Oppenheimer.2023.1080p.BluRay.DTS-HD.MA.5.1.x264` in `movies`, no
   grab history, one matching _Oppenheimer (2023)_. — demonstrates `[SO-5]`
 

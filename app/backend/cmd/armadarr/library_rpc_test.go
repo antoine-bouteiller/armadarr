@@ -284,6 +284,9 @@ func TestLibraryRefreshRPCReportsConflictAndPreservesTheEpisodeFile(t *testing.T
 	if len(seasons) != 1 || len(seasons[0].GetEpisodes()) != 2 || len(files) != 1 || seasons[0].GetEpisodes()[0].GetFileId() != files[0].GetId() {
 		t.Fatalf("GetSeries lost the retained episode's file: %v", series)
 	}
+	if episode := seasons[0].GetEpisodes()[0]; episode.GetId() != 1 {
+		t.Fatalf("retained episode ID = %d, want library ID 1", episode.GetId())
+	}
 }
 
 func runLibraryTask(t *testing.T, done <-chan error, api armadarrv1connect.TaskServiceClient, name string, previous time.Time) time.Time {
