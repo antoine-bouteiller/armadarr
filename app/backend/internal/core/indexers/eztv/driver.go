@@ -66,7 +66,7 @@ func (s session) Search(ctx context.Context, query indexers.Query) ([]indexers.R
 	if len(query.Titles) > 0 {
 		terms = strings.TrimSpace(query.Titles[0])
 	}
-	if terms != "" && query.Season > 0 && query.Episode > 0 {
+	if terms != "" && query.HasSeason && query.Episode > 0 {
 		terms += fmt.Sprintf(" S%02dE%02d", query.Season, query.Episode)
 	}
 	return s.list(ctx, terms)

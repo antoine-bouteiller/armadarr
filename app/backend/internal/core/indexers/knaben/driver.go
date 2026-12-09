@@ -64,7 +64,7 @@ func (s session) Search(ctx context.Context, query indexers.Query) ([]indexers.R
 		}
 	case indexers.Series:
 		categories = seriesCategories
-		if terms != "" && query.Season > 0 {
+		if terms != "" && query.HasSeason {
 			terms += fmt.Sprintf(" S%02d", query.Season)
 			if query.Episode > 0 {
 				terms += fmt.Sprintf("E%02d", query.Episode)

@@ -49,6 +49,7 @@ const (
 	IssueReasonIndexerMisconfigured      IssueReason = "indexer_misconfigured"
 	IssueReasonAmbiguousDownload         IssueReason = "ambiguous_download"
 	IssueReasonPendingRemoval            IssueReason = "pending_removal"
+	IssueReasonReleasePatternTimeout     IssueReason = "release_pattern_timeout"
 )
 
 func (e *IssueReason) Scan(src interface{}) error {
@@ -89,15 +90,16 @@ func (ns NullIssueReason) Value() (driver.Value, error) {
 type IssueSource string
 
 const (
-	IssueSourceDownloadspoller     IssueSource = "downloads.poller"
-	IssueSourceProfilessync        IssueSource = "profiles.sync"
-	IssueSourceLibraryscan         IssueSource = "library.scan"
-	IssueSourceLibraryrefresh      IssueSource = "library.refresh"
-	IssueSourceLibraryremoveSeason IssueSource = "library.remove_season"
-	IssueSourceIndexersprune       IssueSource = "indexers.prune"
-	IssueSourceIndexerscalls       IssueSource = "indexers.calls"
-	IssueSourceRsssync             IssueSource = "rss.sync"
-	IssueSourceDownloadsactivity   IssueSource = "downloads.activity"
+	IssueSourceDownloadspoller       IssueSource = "downloads.poller"
+	IssueSourceProfilessync          IssueSource = "profiles.sync"
+	IssueSourceLibraryscan           IssueSource = "library.scan"
+	IssueSourceLibraryrefresh        IssueSource = "library.refresh"
+	IssueSourceLibraryremoveSeason   IssueSource = "library.remove_season"
+	IssueSourceIndexersprune         IssueSource = "indexers.prune"
+	IssueSourceIndexerscalls         IssueSource = "indexers.calls"
+	IssueSourceRsssync               IssueSource = "rss.sync"
+	IssueSourceDownloadsactivity     IssueSource = "downloads.activity"
+	IssueSourceGrabbingsearchMissing IssueSource = "grabbing.search_missing"
 )
 
 func (e *IssueSource) Scan(src interface{}) error {

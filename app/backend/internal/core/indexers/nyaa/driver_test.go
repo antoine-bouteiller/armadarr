@@ -38,8 +38,8 @@ func TestList(t *testing.T) {
 		golden                 []byte
 	}{
 		{"movie defaults", "", "https://nyaa.si/?c=0_0&f=0&page=rss&q=Sample+%26+Friends+2026", indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Sample & Friends", "Ignored"}, Year: 2026}, recordedList, recordedGolden},
-		{"series episode", `{"url":"https://nyaa.example","category":"1_2","filter":2}`, "https://nyaa.example/?c=1_2&f=2&page=rss&q=Sample+S02E03", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample"}, Season: 2, Episode: 3}, recordedList, recordedGolden},
-		{"series season", "", "https://nyaa.si/?c=0_0&f=0&page=rss&q=Sample+S02", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample"}, Season: 2}, syntheticList, syntheticGolden},
+		{"series episode", `{"url":"https://nyaa.example","category":"1_2","filter":2}`, "https://nyaa.example/?c=1_2&f=2&page=rss&q=Sample+S02E03", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample"}, HasSeason: true, Season: 2, Episode: 3}, recordedList, recordedGolden},
+		{"series season", "", "https://nyaa.si/?c=0_0&f=0&page=rss&q=Sample+S02", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample"}, HasSeason: true, Season: 2}, syntheticList, syntheticGolden},
 		{"recent", `{"url":"https://nyaa.example","category":"1_2","filter":1}`, "https://nyaa.example/?c=1_2&f=1&page=rss&q=", indexers.Query{}, recordedList, recordedGolden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

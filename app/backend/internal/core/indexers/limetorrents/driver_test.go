@@ -25,8 +25,8 @@ func TestList(t *testing.T) {
 		query        indexers.Query
 		body, golden []byte
 	}{
-		{"episode", "/search/all/Fixture%20Show%20S02E03/date/1/", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Fixture Show", "Ignored"}, Season: 2, Episode: 3}, recorded, recordedGolden},
-		{"season", "/search/all/Fixture%20Show/date/1/", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Fixture Show"}, Season: 2}, synthetic, syntheticGolden},
+		{"episode", "/search/all/Fixture%20Show%20S02E03/date/1/", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Fixture Show", "Ignored"}, HasSeason: true, Season: 2, Episode: 3}, recorded, recordedGolden},
+		{"season", "/search/all/Fixture%20Show/date/1/", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Fixture Show"}, HasSeason: true, Season: 2}, synthetic, syntheticGolden},
 		{"movie", "/search/all/Fixture%20&%20Movie%20%2F%20Alt%202025/date/1/", indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Fixture & Movie / Alt", "Ignored"}, Year: 2025}, recorded, recordedGolden},
 		{"recent", "/latest100", indexers.Query{}, recorded, recordedGolden},
 	} {

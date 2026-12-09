@@ -61,6 +61,8 @@ func TestListUsesCapabilitiesAndSavedCategories(t *testing.T) {
 		feed + "?apikey=fixture-key&source=stub&t=caps",
 		feed + "?apikey=fixture-key&cat=2040%2C2045&extended=1&imdbid=0012345&source=stub&t=movie&tmdbid=24",
 		feed + "?apikey=fixture-key&cat=5070&ep=3&extended=1&season=2&source=stub&t=tvsearch&tvdbid=42",
+		feed + "?apikey=fixture-key&cat=5070&extended=1&season=0&source=stub&t=tvsearch&tvdbid=42",
+		feed + "?apikey=fixture-key&cat=5070&ep=1&extended=1&season=0&source=stub&t=tvsearch&tvdbid=42",
 		feed + "?apikey=fixture-key&cat=5070&extended=1&q=First+Title&source=stub&t=search",
 		feed + "?apikey=fixture-key&extended=1&source=stub&t=search",
 	}
@@ -83,8 +85,10 @@ func TestListUsesCapabilitiesAndSavedCategories(t *testing.T) {
 	}
 	for _, query := range []indexers.Query{
 		{MediaKind: indexers.Movie, Titles: []string{"First Title"}, IMDbID: "tt0012345", TMDBID: 24},
-		{MediaKind: indexers.Series, Titles: []string{"First Title"}, TVDBID: 42, TMDBID: 24, Season: 2, Episode: 3},
-		{MediaKind: indexers.Series, Titles: []string{"First Title", "Other Title"}, TMDBID: 24, Season: 2, Episode: 3},
+		{MediaKind: indexers.Series, Titles: []string{"First Title"}, TVDBID: 42, TMDBID: 24, HasSeason: true, Season: 2, Episode: 3},
+		{MediaKind: indexers.Series, TVDBID: 42, HasSeason: true},
+		{MediaKind: indexers.Series, TVDBID: 42, HasSeason: true, Episode: 1},
+		{MediaKind: indexers.Series, Titles: []string{"First Title", "Other Title"}, TMDBID: 24, HasSeason: true, Season: 2, Episode: 3},
 		{},
 	} {
 		var got []indexers.Release

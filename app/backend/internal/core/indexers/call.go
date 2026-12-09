@@ -28,6 +28,9 @@ const (
 )
 
 var (
+	// ErrStorage indicates a local read failure, not a failure at the indexer.
+	ErrStorage = errors.New("could not read indexer configuration")
+
 	errNotEligible = errors.New("indexer is not eligible for this call")
 	errBackoff     = errors.New("indexer is in backoff")
 )
@@ -103,7 +106,7 @@ func (x *Indexers) call(ctx context.Context, id int32, req request) (reply, erro
 	// Refresh eligibility while holding the gate; the caller's list may predate an update or delete.
 	config, err := x.store.Get(callCtx, id)
 	if err != nil {
-		return x.configReadFailed(ctx, state, err)
+		return x.configReadFailed(ctx, state, req.kind, err)
 	}
 	x.setKnown(state, true)
 	result.priority = config.Priority
@@ -135,7 +138,7 @@ func (x *Indexers) call(ctx context.Context, id int32, req request) (reply, erro
 	if state.session == nil {
 		state.session, state.credential, err = x.open(callCtx, config, driver)
 		if err != nil {
-			return x.configReadFailed(ctx, state, err)
+			return x.configReadFailed(ctx, state, req.kind, err)
 		}
 		if state.session == nil {
 			if callCtx.Err() != nil {
@@ -242,9 +245,11 @@ func (x *Indexers) open(ctx context.Context, config Config, driver Driver) (Sess
 	return session, credentials.Passkey + credentials.APIKey, nil // at most one is set per source
 }
 
-func (x *Indexers) configReadFailed(ctx context.Context, state *indexerState, err error) (reply, error) {
+func (x *Indexers) configReadFailed(ctx context.Context, state *indexerState, kind string, err error) (reply, error) {
 	if errors.Is(err, ErrNotFound) {
 		x.setKnown(state, false)
+	} else if kind == grabCall {
+		err = ErrStorage
 	}
 	if ctx.Err() != nil {
 		return reply{}, ctx.Err()

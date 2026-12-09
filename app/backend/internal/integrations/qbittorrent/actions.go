@@ -3,6 +3,7 @@ package qbittorrent
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -150,33 +151,43 @@ func (c *Client) postHashes(ctx context.Context, path string, hashes []string, e
 
 // Add sends one torrent, as a magnet link or as the bytes of a .torrent file.
 func (c *Client) Add(ctx context.Context, addition Addition) error {
+	_, err := c.add(ctx, addition, false)
+	return err
+}
+
+// AddIdentified requests one torrent. A legacy acknowledgement has no returned ID.
+func (c *Client) AddIdentified(ctx context.Context, addition Addition) (string, error) {
+	return c.add(ctx, addition, true)
+}
+
+func (c *Client) add(ctx context.Context, addition Addition, identified bool) (string, error) {
 	var buf bytes.Buffer
 
 	writer := multipart.NewWriter(&buf)
 
 	if addition.Magnet != "" {
 		if err := writer.WriteField("urls", addition.Magnet); err != nil {
-			return &Error{Reason: Unreachable, Err: errors.New("encode request")}
+			return "", &Error{Reason: Unreachable, Err: errors.New("encode request")}
 		}
 	} else {
 		part, err := writer.CreateFormFile("torrents", "upload.torrent")
 		if err != nil {
-			return &Error{Reason: Unreachable, Err: errors.New("encode request")}
+			return "", &Error{Reason: Unreachable, Err: errors.New("encode request")}
 		}
 
 		if _, err := part.Write(addition.TorrentFile); err != nil {
-			return &Error{Reason: Unreachable, Err: errors.New("encode request")}
+			return "", &Error{Reason: Unreachable, Err: errors.New("encode request")}
 		}
 	}
 
 	if addition.Category != "" {
 		if err := writer.WriteField("category", addition.Category); err != nil {
-			return &Error{Reason: Unreachable, Err: errors.New("encode request")}
+			return "", &Error{Reason: Unreachable, Err: errors.New("encode request")}
 		}
 	}
 
 	if err := writer.Close(); err != nil {
-		return &Error{Reason: Unreachable, Err: errors.New("encode request")}
+		return "", &Error{Reason: Unreachable, Err: errors.New("encode request")}
 	}
 
 	resp, err := c.do(ctx, request{
@@ -186,32 +197,59 @@ func (c *Client) Add(ctx context.Context, addition Addition) error {
 		contentType: writer.FormDataContentType(),
 	})
 	if err != nil {
-		return err
+		return "", err
 	}
 	defer closeBody(resp)
 
 	switch resp.StatusCode {
 	case http.StatusConflict:
-		return &Error{Reason: Rejected, Err: ErrUnconfirmedAdd}
+		return "", &Error{Reason: Rejected, Err: ErrUnconfirmedAdd}
 	case http.StatusUnsupportedMediaType:
-		return &Error{Reason: Rejected, Err: fmt.Errorf("torrent refused with status %d", resp.StatusCode)}
-	case http.StatusOK:
+		return "", &Error{Reason: Rejected, Err: fmt.Errorf("torrent refused with status %d", resp.StatusCode)}
+	case http.StatusOK, http.StatusAccepted:
 		// Before WebAPI 2.14.0 a refusal is a 200 whose body is "Fails.".
-		b, err := io.ReadAll(io.LimitReader(resp.Body, maxDrainBytes))
+		body, err := io.ReadAll(io.LimitReader(resp.Body, maxDrainBytes+1))
 		if err != nil {
-			return &Error{Reason: Unreachable, Err: unwrapURL(err)}
+			return "", &Error{Reason: Unreachable, Err: unwrapURL(err)}
 		}
-
-		if strings.TrimSpace(string(b)) == "Fails." {
-			return &Error{Reason: Rejected, Err: ErrUnconfirmedAdd}
+		text := strings.TrimSpace(string(body))
+		if text == "Fails." {
+			return "", &Error{Reason: Rejected, Err: ErrUnconfirmedAdd}
 		}
-
-		return nil
-	case http.StatusAccepted:
-		return nil
+		if !identified || resp.StatusCode == http.StatusOK && text == "Ok." {
+			return "", nil
+		}
+		var receipt struct {
+			IDs []string `json:"added_torrent_ids"`
+		}
+		if len(body) > maxDrainBytes || json.Unmarshal(body, &receipt) != nil || len(receipt.IDs) != 1 || len(receipt.IDs[0]) != 40 {
+			return "", &Error{Reason: Rejected, Err: ErrUnconfirmedAdd}
+		}
+		if _, err := hex.DecodeString(receipt.IDs[0]); err != nil {
+			return "", &Error{Reason: Rejected, Err: ErrUnconfirmedAdd}
+		}
+		return strings.ToLower(receipt.IDs[0]), nil
 	default:
-		return unexpectedStatus(resp)
+		return "", unexpectedStatus(resp)
 	}
+}
+
+// LibtorrentMajor resolves the address convention of a legacy hybrid add.
+func (c *Client) LibtorrentMajor(ctx context.Context) (int, error) {
+	text, err := c.text(ctx, request{method: http.MethodGet, path: "app/buildInfo"})
+	if err != nil {
+		return 0, err
+	}
+	var build struct {
+		Libtorrent string `json:"libtorrent"`
+	}
+	if json.Unmarshal([]byte(text), &build) == nil {
+		version, err := parseVersion(build.Libtorrent)
+		if err == nil && (version.major == 1 || version.major == 2) {
+			return version.major, nil
+		}
+	}
+	return 0, &Error{Reason: InvalidResponse, Err: errors.New("unknown libtorrent build")}
 }
 
 // Categories returns the category names, sorted.

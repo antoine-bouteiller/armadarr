@@ -101,14 +101,16 @@ searchMissing(ctx)
     submit(winners)
     uncovered -= coverage(winners)        # even if submit failed: no escalation on submit errors
 
-query(t) = {catalog ids, title, alternate titles, year, season | episode}
+query(t) = {catalog ids, title, alternate titles, year, HasSeason, season, episode}
 ```
 
 | Condition                                 | Effect                                                      |
 | ----------------------------------------- | ----------------------------------------------------------- |
 | Eligible regular winner covers the target | No last-resort query for it. Regular S01E01 covers E01 only |
 | Empty tier, source in backoff             | Contributes no candidate                                    |
-| Local read error, cancellation            | Stop the search; do not escalate                            |
+| Local read error (including during `Fetch`), cancellation | Stop the search; do not escalate |
+
+A season or episode query has `HasSeason=true`, including season `0` for specials (`S00`).
 
 Wiring: register the job with the task manager (`docs/tasks.spec.md` `[CT-1.1]`) and pass the
 production evaluator to `rss.New` before the manager starts.
@@ -299,8 +301,10 @@ sequenceDiagram
   G->>I: Fetch(release)
   I-->>G: magnet or torrent file, max 8 MiB
   G->>G: resolve torrent identity
+  G->>DB: lock routing and verify the default again
   G->>Q: Add(source, category for media kind)
   Q-->>G: accepted
+  G->>DB: unlock routing
   G->>DB: one tx, grabbed row per movie or covered episode
 ```
 
@@ -314,7 +318,11 @@ Every other outcome stops at one step:
 | Identity | No listing hash, magnet or bencoded `info` to derive it from                                | No `Add`                                                                                  |
 | Identity | Resolved hash is blocklisted, or already present on that client (`[CT-6]`)                  | No `Add`                                                                                  |
 | Add      | Definite refusal                                                                            | No history, coverage or blocklist. No retry this run; a later run or RSS replay may retry |
-| Add      | Timeout, generic duplicate error                                                            | Not proof of a grab. Reconcile with a fresh successful poll before retrying (`[C-4]`)     |
+| Add      | Unconfirmed outcome (e.g. timeout or generic duplicate error)                               | Fence both hashes and overlapping coverage across defaults; automatic skips, manual errors |
+
+The final default check and `Add` are atomic with respect to routing changes; `Fetch` never holds
+that lock. An unresolved attempt is cleared only after a successful reconciliation of its own
+client or deletion of that client's configuration.
 
 An accepted add changes no file, season selection or availability. The operator may confirm a
 _different_ torrent with overlapping coverage; it never cancels the first, and a conflicting link
@@ -376,8 +384,9 @@ stateDiagram-v2
   keeps its session-ID check.
 - A `[CT-6]`-linked torrent blocklists for its matched title without a `grabbed` row. An unlinked
   torrent has no title to blocklist.
-- Blocklist match: torrent hash across indexers within the title. Hashless listing: exact source
-  title + indexer first, resolved hash before `Add`.
+- Blocklist match: either known hash of the torrent across indexers within the title. Keep the
+  client's queue ID for activity correlation. Hashless listing: SHA-256 of the exact listing
+  title + indexer first, then resolved hashes before `Add`. The title stored for display may be redacted.
 - Removing a seeding torrent never removes an imported file from the catalog.
 
 ### [CT-6] Reconcile a live queue item
@@ -488,6 +497,8 @@ unique and complete :=
   submit hashless listing → 2-episode torrent file → B, tv; 2 grabbed rows with its queue ID
   B refuses definitively         → no grabbed row, no fallback to A
   B accepts again                → a later run can submit the refused release
+  switch while Add is in flight   → routing waits for Add to finish
+  unconfirmed Add on B, switch A  → no overlapping Add until B reconciles or is removed
   ```
 
 - `[VC-9]` Unimported tracked torrent for a Missing movie. — demonstrates `[SO-4]`

@@ -48,8 +48,8 @@ func TestList(t *testing.T) {
 		golden       []byte
 	}{
 		{"movie", "apikey=fixture-key&cat=2000&q=Sample+Film+2026&t=search", indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Sample Film", "Ignored"}, Year: 2026, TMDBID: 42}, recordedList, recordedGolden},
-		{"series episode", "apikey=fixture-key&cat=5000&q=Sample+Series+S02E03&t=search", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample Series"}, Season: 2, Episode: 3}, recordedList, recordedGolden},
-		{"series season", "apikey=fixture-key&cat=5000&q=Sample+Series+S02&t=search", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample Series"}, Season: 2}, syntheticList, syntheticGolden},
+		{"series episode", "apikey=fixture-key&cat=5000&q=Sample+Series+S02E03&t=search", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample Series"}, HasSeason: true, Season: 2, Episode: 3}, recordedList, recordedGolden},
+		{"series season", "apikey=fixture-key&cat=5000&q=Sample+Series+S02&t=search", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Sample Series"}, HasSeason: true, Season: 2}, syntheticList, syntheticGolden},
 		{"recent", "apikey=fixture-key&cat=2000%2C5000&t=search", indexers.Query{}, recordedList, recordedGolden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

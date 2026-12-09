@@ -50,7 +50,7 @@ func New(store *Store, drivers []Driver, clients Clients, issues *tasks.Reporter
 	return &Indexers{store: store, drivers: byKind, clients: clients, issues: issues, states: make(map[int32]*indexerState)}
 }
 
-// List returns saved configurations with their current in-memory backoff deadlines.
+// List returns saved configurations with driver media kinds and current in-memory backoff deadlines.
 func (x *Indexers) List(ctx context.Context) ([]Config, error) {
 	configs, err := x.store.List(ctx)
 	if err != nil {
@@ -60,6 +60,9 @@ func (x *Indexers) List(ctx context.Context) ([]Config, error) {
 	defer x.mu.Unlock()
 	now := time.Now()
 	for i := range configs {
+		if driver := x.drivers[configs[i].Kind]; driver != nil {
+			configs[i].AdmittedMediaKinds = driver.MediaKinds()
+		}
 		if state := x.states[configs[i].ID]; configs[i].Enabled && state != nil && state.backoffUntil.After(now) {
 			configs[i].BackoffUntil = state.backoffUntil
 		}

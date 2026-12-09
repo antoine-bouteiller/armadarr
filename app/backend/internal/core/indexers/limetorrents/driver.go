@@ -70,7 +70,7 @@ func (s session) Search(ctx context.Context, query indexers.Query) ([]indexers.R
 		switch {
 		case query.MediaKind == indexers.Movie && query.Year > 0:
 			terms += fmt.Sprintf(" %d", query.Year)
-		case query.MediaKind == indexers.Series && query.Season > 0 && query.Episode > 0:
+		case query.MediaKind == indexers.Series && query.HasSeason && query.Episode > 0:
 			terms += fmt.Sprintf(" S%02dE%02d", query.Season, query.Episode)
 		}
 	}

@@ -163,7 +163,7 @@ func addIdentifiers(params url.Values, mode torznab.SearchMode, query indexers.Q
 		return false
 	}
 	if query.MediaKind == indexers.Series {
-		if query.Season > 0 && supported["season"] {
+		if query.HasSeason && supported["season"] {
 			params.Set("season", strconv.Itoa(query.Season))
 		}
 		if query.Episode > 0 && supported["ep"] {

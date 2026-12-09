@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -94,6 +95,30 @@ func (s *Store) Default(ctx context.Context) (Client, error) {
 		return Client{}, storeError("get default download client", err)
 	}
 	return clientFromRow(row), nil
+}
+
+// WithDefault holds the routing configuration stable during dispatch. Do not fetch or record a grab here.
+func (s *Store) WithDefault(ctx context.Context, use func(Client)) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		// This transaction holds a lock, not writes. Release it even if Add was acknowledged after cancellation.
+		releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		_ = tx.Rollback(releaseCtx)
+	}()
+	// SHARE conflicts with the lock taken by mutate, but permits other readers.
+	if _, err := tx.Exec(ctx, `LOCK TABLE download_clients IN SHARE MODE`); err != nil {
+		return err
+	}
+	row, err := s.q.WithTx(tx).GetDefaultClient(ctx)
+	if err != nil {
+		return storeError("get default download client", err)
+	}
+	use(clientFromRow(row))
+	return nil
 }
 
 // OpenSecrets opens credentials from a stored client snapshot, or returns nil if unset.

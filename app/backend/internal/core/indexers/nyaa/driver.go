@@ -118,7 +118,7 @@ func (s *session) Search(ctx context.Context, query indexers.Query) ([]indexers.
 		if query.MediaKind == indexers.Movie && query.Year > 0 {
 			terms += fmt.Sprintf(" %d", query.Year)
 		}
-		if query.MediaKind == indexers.Series && query.Season > 0 {
+		if query.MediaKind == indexers.Series && query.HasSeason {
 			terms += fmt.Sprintf(" S%02d", query.Season)
 			if query.Episode > 0 {
 				terms += fmt.Sprintf("E%02d", query.Episode)

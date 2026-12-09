@@ -25,8 +25,8 @@ func TestList(t *testing.T) {
 		query        indexers.Query
 		body, golden []byte
 	}{
-		{"episode", "/search/ShowCase-TV-S02E03", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Show-Case &TV", "Ignored"}, Season: 2, Episode: 3}, recorded, recordedGolden},
-		{"season", "/search/Show-Case", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Show Case"}, Season: 2}, synthetic, syntheticGolden},
+		{"episode", "/search/ShowCase-TV-S02E03", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Show-Case &TV", "Ignored"}, HasSeason: true, Season: 2, Episode: 3}, recorded, recordedGolden},
+		{"season", "/search/Show-Case", indexers.Query{MediaKind: indexers.Series, Titles: []string{"Show Case"}, HasSeason: true, Season: 2}, synthetic, syntheticGolden},
 		{"recent", "/home", indexers.Query{}, recorded, recordedGolden},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

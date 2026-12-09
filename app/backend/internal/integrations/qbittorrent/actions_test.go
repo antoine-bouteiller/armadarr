@@ -1,6 +1,8 @@
 package qbittorrent_test
 
 import (
+	"errors"
+	"io"
 	"net/http"
 	"slices"
 	"sync/atomic"
@@ -294,4 +296,29 @@ func TestCategoriesRejectsNonObjectBody(t *testing.T) {
 
 	_, err := newClient(t, srv.URL, "", "").Categories(t.Context())
 	wantReason(t, err, qbittorrent.InvalidResponse)
+}
+
+func TestUnconfirmedAddReceiptIsNotEvidenceOfOwnership(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		status int
+		body   string
+	}{
+		{"empty 200", http.StatusOK, ""},
+		{"asynchronous 202", http.StatusAccepted, ""},
+		{"explicitly no new torrents", http.StatusOK, `{"added_torrent_ids":[]}`},
+		{"not a torrent ID", http.StatusOK, `{"added_torrent_ids":["not-a-hash"]}`},
+		{"multiple IDs for one submitted torrent", http.StatusOK, `{"added_torrent_ids":["` + hashA + `","` + hashB + `"]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server, _ := newStub(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.WriteHeader(tc.status)
+				_, _ = io.WriteString(w, tc.body)
+			}))
+			id, err := newClient(t, server.URL, "", "").AddIdentified(t.Context(), qbittorrent.Addition{Magnet: "magnet:?xt=urn:btih:" + hashA})
+			if !errors.Is(err, qbittorrent.ErrUnconfirmedAdd) || id != "" {
+				t.Fatalf("unconfirmed response gave id=%q err=%v", id, err)
+			}
+		})
+	}
 }

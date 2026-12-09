@@ -26,6 +26,7 @@ type Config struct {
 	Priority                 int32
 	Settings                 json.RawMessage
 	BackoffUntil             time.Time
+	AdmittedMediaKinds       []MediaKind // populated by Indexers.List from registered driver metadata
 }
 
 // Change replaces only the supplied fields. Omitted credentials are retained.

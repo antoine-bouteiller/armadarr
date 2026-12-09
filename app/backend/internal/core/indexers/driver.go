@@ -67,6 +67,7 @@ type Query struct {
 	TMDBID, TVDBID  int32
 	IMDbID          string
 	Season, Episode int
+	HasSeason       bool // Season 0 is the specials season.
 }
 
 // Torrent contains a magnet or a downloaded torrent file.
