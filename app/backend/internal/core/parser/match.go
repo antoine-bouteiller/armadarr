@@ -22,7 +22,7 @@ const airDateShift = 36 * time.Hour
 
 // MatchEpisodes returns the ids of every episode e names, or ErrNoMatch. It tries the absolute
 // numbers of an anime series, then the air date of a daily series, then season and episode
-// numbers, and keeps the first that finds every number the name lists.
+// numbers of a name listing one season, and keeps the first that finds every number the name lists.
 func MatchEpisodes(seriesType string, episode Episode, catalog []CatalogEpisode) ([]int32, error) {
 	if seriesType == "anime" {
 		if ids, ok := matchAll(episode.Absolutes, catalog, func(c CatalogEpisode, n int) bool { return c.Absolute != 0 && c.Absolute == n }); ok {
@@ -34,10 +34,12 @@ func MatchEpisodes(seriesType string, episode Episode, catalog []CatalogEpisode)
 			return []int32{id}, nil
 		}
 	}
-	if ids, ok := matchAll(episode.Episodes, catalog, func(c CatalogEpisode, n int) bool {
-		return c.Season == episode.Season && c.Number == n
-	}); ok {
-		return ids, nil
+	if len(episode.Seasons) == 1 {
+		if ids, ok := matchAll(episode.Episodes, catalog, func(c CatalogEpisode, n int) bool {
+			return c.Season == episode.Seasons[0] && c.Number == n
+		}); ok {
+			return ids, nil
+		}
 	}
 	return nil, ErrNoMatch
 }

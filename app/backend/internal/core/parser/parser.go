@@ -40,7 +40,7 @@ type Movie struct {
 // Episode is a parsed episode name.
 type Episode struct {
 	SeriesTitle  string
-	Season       int
+	Seasons      []int // every season the name lists, in order
 	Episodes     []int
 	Absolutes    []int
 	AirDate      string // "2026-01-05", or ""
@@ -102,7 +102,7 @@ func episode(session *rx.Session, info series.Info, ok bool) (Episode, bool) {
 	queue := info.Quality
 	return Episode{
 		SeriesTitle: info.SeriesTitle,
-		Season:      info.SeasonNumber,
+		Seasons:     info.SeasonNumbers,
 		Episodes:    info.EpisodeNumbers,
 		Absolutes:   info.AbsoluteEpisodeNumbers,
 		AirDate:     info.AirDate,

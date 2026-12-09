@@ -2,7 +2,7 @@
 title: Release Parsing and Episode Matching
 status: amended
 author: Antoine Bouteiller
-date: 2026-12-03
+date: 2026-12-09
 module:
   - app/backend/internal/core/parser
 related:
@@ -50,15 +50,17 @@ that turns parsed episode numbers into catalog episodes.
 ## Outcome
 
 - `[SO-1]` Movie and episode names parse as in Sonarr and Radarr, including the names in the
-  current library. — demonstrated by `[VC-1]`, `[VC-2]`
+  current library. — demonstrated by `[VC-1]`, `[VC-2]`, `[VC-5]`
 - `[SO-2]` A parsed episode name maps to exactly the catalog episodes it names, or to none. —
-  demonstrated by `[VC-3]`
+  demonstrated by `[VC-3]`, `[VC-5]`
 - `[SO-3]` No name makes a parse run much longer than its 250 ms budget, and a parse reports every
   pattern that timed out. — demonstrated by `[VC-4.1]`
 
 ## Contracts
 
-### [CT-1] Parsing
+### [CT-1.1] Parsing
+
+~~`[CT-1]` exposed only the first season of an episode name, as `Season int`.~~
 
 Kind: api · Anchor: `app/backend/internal/core/parser/parser.go#ParseMovie`, `app/backend/internal/core/parser/parser.go#ParseEpisode`, `app/backend/internal/core/parser/parser.go#ParseEpisodePath`, `app/backend/internal/core/parser/parser.go#CleanTitle`, `app/backend/internal/core/parser/parser.go#Qualities`
 
@@ -87,7 +89,7 @@ type Movie struct {
 
 type Episode struct {
 	SeriesTitle     string
-	Season          int
+	Seasons         []int // every season the name lists, in order
 	Episodes        []int
 	Absolutes       []int
 	AirDate         string // "2026-01-05", or ""
@@ -114,7 +116,9 @@ movie name that does not parse (`docs/library/scan.spec.md` `[CT-4]`).
 
 ~~`[CT-2]` used UUIDs for catalog episode ids.~~
 
-### [CT-2.1] Episode matching
+### [CT-2.2] Episode matching
+
+~~`[CT-2.1]` matched episode numbers against the first season of a multi-season name.~~
 
 Kind: api · Anchor: `app/backend/internal/core/parser/match.go#MatchEpisodes`
 
@@ -134,7 +138,8 @@ func MatchEpisodes(seriesType string, e Episode, catalog []CatalogEpisode) ([]in
 var ErrNoMatch = errors.New("episodes not in the catalog")
 ```
 
-The library scan reports `ErrNoMatch` as `unmatched_file` (`docs/library/scan.spec.md` `[CT-1]`).
+Season and episode numbers match only when the name lists exactly one season. The library scan
+reports `ErrNoMatch` as `unmatched_file` (`docs/library/scan.spec.md` `[CT-1]`).
 
 ### [CT-3] Pattern compilation
 
@@ -188,6 +193,9 @@ to the parser only. A custom format evaluation is bounded by `MatchTimeout` per 
   `TimedOut`. Sonarr rejects a name that starts with 24 or more letters and digits as a hashed
   release before trying any title pattern, so the 41-character prefix of `[VC-4]` never reaches
   the test pattern; 23 characters still backtrack for about 100 ms. — demonstrates `[SO-3]`
+- `[VC-5]` `ParseEpisode` of `Show.S01-S03.1080p.BluRay.x264-GRP` returns a full season with
+  `Seasons` 1, 2 and 3. `MatchEpisodes` of a name listing seasons 1 and 2 with episode 1 returns
+  `ErrNoMatch`. — demonstrates `[SO-1]`, `[SO-2]`
 
 ## Caveats
 
@@ -216,5 +224,5 @@ to the parser only. A custom format evaluation is bounded by `MatchTimeout` per 
   match; a match that reports a timeout before 10 ms have passed runs again, up to three times.
 - `[C-7]` Radarr formats a reversed name's `char[]` into the title, so Radarr fails to parse a
   name written backwards. The port reverses it as Sonarr does, and parses it.
-- `[C-8]` `Episode.Season` holds only the first season of a multi-season pack, although the port
-  parses them all (`docs/grabbing.spec.md` `[C-1]`).
+- ~~`[C-8]` `Episode.Season` holds only the first season of a multi-season pack, although the port
+  parses them all (`docs/grabbing.spec.md` `[C-1]`).~~

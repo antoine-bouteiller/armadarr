@@ -45,15 +45,22 @@ func TestParsesLibraryMovieNames(t *testing.T) {
 
 func TestParsesLibraryEpisodeName(t *testing.T) {
 	got, ok := ParseEpisode("Show.S01E01.1080p.WEB-DL.DDP5.1.H.264-GRP.mkv")
-	if !ok || got.Season != 1 || !slices.Equal(got.Episodes, []int{1}) ||
+	if !ok || !slices.Equal(got.Seasons, []int{1}) || !slices.Equal(got.Episodes, []int{1}) ||
 		got.Quality.Name != "WEBDL-1080p" || got.Quality.Source != 3 || got.SeriesTitle != "Show" {
+		t.Fatalf("got %+v, %v", got, ok)
+	}
+}
+
+func TestMultiSeasonPackListsEverySeason(t *testing.T) {
+	got, ok := ParseEpisode("Show.S01-S03.1080p.BluRay.x264-GRP")
+	if !ok || !got.FullSeason || !slices.Equal(got.Seasons, []int{1, 2, 3}) {
 		t.Fatalf("got %+v, %v", got, ok)
 	}
 }
 
 func TestParsesEpisodeFileInSeasonFolder(t *testing.T) {
 	got, ok := ParseEpisodePath("Show (2020)/Season 01/E02.mkv")
-	if !ok || got.Season != 1 || !slices.Equal(got.Episodes, []int{2}) {
+	if !ok || !slices.Equal(got.Seasons, []int{1}) || !slices.Equal(got.Episodes, []int{2}) {
 		t.Fatalf("got %+v, %v", got, ok)
 	}
 }
@@ -120,7 +127,7 @@ func TestTimedOutPatternIsSkippedAndReported(t *testing.T) {
 	if d := time.Since(start); d > 100*time.Millisecond {
 		t.Errorf("parse took %v", d)
 	}
-	if !ok || got.Season != 1 || !slices.Equal(got.Episodes, []int{1}) {
+	if !ok || !slices.Equal(got.Seasons, []int{1}) || !slices.Equal(got.Episodes, []int{1}) {
 		t.Fatalf("got %+v, %v", got, ok)
 	}
 	if !slices.Equal(got.TimedOut, []string{pattern}) {
