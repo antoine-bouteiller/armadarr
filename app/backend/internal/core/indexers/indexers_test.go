@@ -99,7 +99,8 @@ func (fixture indexersFixture) config(t *testing.T, domain *indexers.Indexers, i
 func (fixture indexersFixture) warmPool(t *testing.T, count int) {
 	t.Helper()
 	// pgx must not create new pool connections inside and outside a synctest bubble.
-	for range count {
+	// MaxConns defaults to max(4, NumCPU), so a larger count would block forever on small runners.
+	for range min(count, int(fixture.pool.Config().MaxConns)) {
 		conn, err := fixture.pool.Acquire(t.Context())
 		must(t, err)
 		defer conn.Release()
