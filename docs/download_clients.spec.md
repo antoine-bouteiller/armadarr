@@ -702,9 +702,10 @@ does not clear issues.
   closes the stream, and the client reconnects and receives a new snapshot.
 - `[C-6]` An action takes effect on the client at once, but the page shows it only after the next
   poll, up to 2 s later (`[KD-4]`).
-- `[C-7]` Deleting a torrent from the page writes no history and blocklists nothing
-  (`docs/database_schema.spec.md` `[KD-8]`). When grabbing lands, its spec decides how a grab
-  whose download disappeared is treated.
+- `[C-7]` The standalone queue writes no history or blocklist on delete. Once grabbing tracks
+  library downloads, deleting a tracked grab through Armadarr will blocklist that release.
+  Removing it directly in qBittorrent will not (`docs/grabbing.spec.md` `[CT-5]`). An untracked
+  torrent still has no library title to blocklist.
 - `[C-8]` The endpoint names and response codes in `[CT-4]` come from the qBittorrent 5.0 WebAPI
   wiki and `WebAPI_Changelog.md`, read, not checked against the host's qBittorrent.
 - ~~`[C-9]` Removing qui is a plex-nix change: drop `services.qui`, its secret and its exposure.

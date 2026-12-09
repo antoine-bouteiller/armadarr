@@ -240,6 +240,12 @@ func (x *Indexers) Stats(ctx context.Context, since time.Time) ([]Stats, error)
 ```
 
 - `Search` returns an error when the store cannot read configuration or credentials, no eligible indexer exists, or `ctx` ends. A local read failure is not an indexer failure. Site failures are outcomes (`[PI-2]`).
+
+| `SearchKind`  | Indexers queried (enabled, carrying `q.MediaKind`) | In backoff (`[KD-6]`)         |
+| ------------- | -------------------------------------------------- | ----------------------------- |
+| `Automatic`   | The requested tier only (`[KD-3]`)                 | Not called, outcome `Skipped` |
+| `Interactive` | Both tiers                                         | Called anyway                 |
+
 - `Recent` skips an indexer that is no longer RSS-eligible or is in backoff (`[KD-6]`). It returns
   a non-nil error for a skip, without opening a session or recording a call. Actual polls write an
   `rss` row. A successful response with no releases is not a skip.
@@ -417,8 +423,8 @@ Criteria use stub drivers registered by the test unless they name a v1 driver.
 
 ## Caveats
 
-- `[C-1]` `[KD-3]` needs grabbing to search tier by tier and to define what "accepts" means for an
-  item; `docs/grabbing.spec.md` does not say yet.
-- `[C-2]` Grabbing needs a way to grab from an interactive search without the browser holding the
-  torrent URL (`[CT-3]`), such as a server-side handle to the search result.
+- `[C-1]` Grabbing, not `Indexers.Search`, applies `[KD-3]` per uncovered target
+  (`docs/grabbing.spec.md` `[CT-1]`).
+- `[C-2]` Grabbing keeps interactive results server-side behind handles so the browser never
+  holds the torrent URL (`[CT-3]`, `docs/grabbing.spec.md` `[CT-4]`).
 - `[C-3]` All six drivers replay sanitized recordings of real listings. These tests check request mapping and release parsing offline, not live site availability.

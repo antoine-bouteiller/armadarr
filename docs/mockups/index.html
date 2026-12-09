@@ -311,6 +311,9 @@ dialog::backdrop { background: var(--scrim); }
 .client-list .dot { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--c-soft); color: var(--c); }
 .client-list b { font: var(--t-subhead); font-weight: 600; margin-right: var(--s-2); }
 .client-list p { margin-top: 2px; color: var(--text-muted); }
+.client-list .tag.default { background: var(--accent-soft); color: var(--accent-text); margin-left: var(--s-1); }
+.client-list .btn.make-default { margin-top: var(--s-2); }
+.default-note { padding: var(--s-3) var(--s-5); border-bottom: 1px solid var(--line); }
 .dlg-foot .start { margin-right: auto; }
 
 /* ---------- Indexers ---------- */
@@ -455,6 +458,52 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
 .scores .zero { color: var(--text-faint); }
 
 /* ---------- Library pages ---------- */
+.release-trigger.icon-only { width: 44px; height: 44px; }
+.ep-search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-right: var(--s-3); }
+.ep-search-row .ep-row { padding-right: 0; }
+#release-dialog { width: min(820px, calc(100vw - 32px)); max-height: 90dvh; }
+#release-dialog .dlg-head { padding-bottom: var(--s-4); border-bottom: 1px solid var(--line); }
+.release-heading { flex: 1; min-width: 0; }
+.release-heading small { display: block; font: var(--t-caption); letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); margin-bottom: var(--s-1); }
+#release-target { font: var(--t-title2); letter-spacing: var(--t-title2-track); overflow-wrap: anywhere; }
+.release-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-1) var(--s-4); padding: var(--s-2) var(--s-5); background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.release-tools label { display: inline-flex; align-items: center; gap: var(--s-2); min-height: 36px; font: var(--t-subhead); cursor: pointer; }
+#release-results { padding: 0 var(--s-5) var(--s-2); }
+.release-group { --group-color: var(--ok); }
+.release-group[data-group='rejected'] { --group-color: var(--wait); }
+.release-group[data-group='unmatched'] { --group-color: var(--text-muted); }
+.release-group h3 { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-4) 0 var(--s-2); font: var(--t-subhead); font-weight: 650; }
+.release-group h3 .icon { color: var(--group-color); }
+.release-group h3 small { font: var(--t-caption); color: var(--text-muted); }
+.release-result { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); padding: var(--s-3) 0; border-top: 1px solid var(--line); }
+.release-score { display: grid; justify-items: center; align-content: center; padding: var(--s-2) var(--s-1); background: var(--surface-2); border-radius: var(--r-sm); }
+.release-score strong { font: var(--t-title3); font-variant-numeric: tabular-nums; }
+.release-score small { font: var(--t-caption); color: var(--text-muted); }
+.release-group[data-group='ready'] .release-score { background: var(--ok-soft); }
+.release-info { display: grid; justify-items: start; gap: var(--s-1); overflow-wrap: anywhere; }
+.release-info > b { font: var(--t-subhead); font-weight: 600; }
+.release-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); }
+.release-peers, .peer-count { display: inline-flex; align-items: center; gap: var(--s-1); }
+.release-peers { gap: var(--s-2); }
+.peer-count .icon { color: var(--fail); }
+.peer-count.seeders .icon { color: var(--ok); transform: rotate(180deg); }
+.release-reasons { font: var(--t-footnote); color: var(--text-muted); }
+.release-info .release-reasons { border-inline-start: 2px solid var(--group-color); padding-inline-start: var(--s-2); color: var(--text); }
+#release-error, #release-warning b { color: var(--fail); }
+#release-error { margin: var(--s-3) var(--s-5); }
+#release-empty { padding: var(--s-6) var(--s-5); text-align: center; }
+#release-dialog .dlg-body { overflow-wrap: anywhere; }
+#release-dialog .pick-list { padding: 2px; }
+#release-dialog .check-row input { flex: none; }
+@media (max-width: 640px) {
+  #release-dialog { width: 100%; }
+  .release-result { grid-template-columns: 48px minmax(0, 1fr) 44px; gap: var(--s-2); }
+  .release-result .btn { width: 44px; height: 44px; padding: 0; }
+  .release-result .btn span { display: none; }
+  .release-tools label { min-height: 44px; }
+  .season-row:has(.release-trigger) .season-actions { flex-wrap: wrap; justify-content: flex-end; gap: 0; }
+  .season-row:has(.release-trigger) .season-actions .status { flex-basis: 100%; justify-content: flex-end; }
+}
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); min-width: 0; padding-bottom: var(--s-12); }
 .back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: var(--s-4); font: var(--t-subhead); color: var(--text-muted); }
 .back:hover { color: var(--text); }
@@ -884,6 +933,7 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
         </nav>
         <section class="panel" aria-labelledby="dc-title" data-area="download-clients">
           <div class="panel-head"><h2 id="dc-title">Download clients</h2><span class="spacer"></span><button class="btn sm" id="btn-add-client"><svg class="icon sm"><use href="#i-add"/></svg>Add client</button></div>
+          <p class="hint default-note" id="default-note"></p>
           <ul class="client-list" id="client-list"></ul>
           <div class="empty" id="clients-empty" hidden><svg class="icon"><use href="#i-server"/></svg><b>No download client</b><p>Armadarr reads downloads from qBittorrent. Add its WebUI address to see and manage the queue.</p><button class="btn primary" data-add-client><svg class="icon sm"><use href="#i-add"/></svg>Add client</button></div>
         </section>
@@ -1059,7 +1109,13 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
         <label class="field"><span>Password</span><input class="input" type="password" id="c-pass" autocomplete="new-password" /></label>
       </div>
       <small class="hint">Leave the username empty when qBittorrent skips login for Armadarr's host.</small>
+      <div class="two">
+        <label class="field"><span>Movie category</span><select class="select" id="c-movie-cat"></select></label>
+        <label class="field"><span>Series category</span><select class="select" id="c-series-cat"></select></label>
+      </div>
+      <small class="hint">Categories reported by this client. Grabs are tagged with them.</small>
       <label class="check-row"><input type="checkbox" id="c-enabled" /><span><b>Enabled</b><span>Armadarr polls an enabled client every 2 s. A disabled client keeps its settings and shows no downloads.</span></span></label>
+      <label class="field" id="c-replace-field" hidden><span>New default client</span><select class="select" id="c-replace"></select><small class="hint">This is the default client. Choose which enabled client receives grabs instead.</small></label>
       <small class="hint error" id="c-error" role="alert" hidden></small>
     </div>
     <div class="dlg-foot"><button type="button" class="btn ghost start" id="c-delete"><svg class="icon sm"><use href="#i-trash"/></svg>Delete</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button type="button" class="btn primary" id="c-save">Add client</button></div>
@@ -1069,8 +1125,9 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
 <dialog id="delete-client-dialog" aria-labelledby="delc-title">
   <form method="dialog">
     <div class="dlg-head"><h2 id="delc-title">Delete client?</h2></div>
-    <div class="dlg-body"><p class="muted">Armadarr stops polling it and forgets its settings and password. Torrents and files on the client stay as they are.</p></div>
-    <div class="dlg-foot"><button class="btn ghost" value="cancel" autofocus>Cancel</button><button class="btn danger" value="delete">Delete</button></div>
+    <div class="dlg-body"><p class="muted">Armadarr stops polling it and forgets its settings and password. Torrents and files on the client stay as they are.</p>
+      <label class="field" id="d-replace-field" hidden><span>New default client</span><select class="select" id="d-replace"></select><small class="hint">This is the default client. Choose which enabled client receives grabs instead.</small></label></div>
+    <div class="dlg-foot"><button class="btn ghost" value="cancel" autofocus>Cancel</button><button class="btn danger" value="delete" id="d-confirm">Delete</button></div>
   </form>
 </dialog>
 
@@ -1184,6 +1241,28 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
   </div>
 </dialog>
 
+<dialog id="grab-reconcile-dialog" aria-labelledby="grab-reconcile-title" aria-describedby="grab-reconcile-text">
+  <form method="dialog" id="grab-reconcile-form">
+    <div class="dlg-head"><h2 id="grab-reconcile-title"></h2></div>
+    <div class="dlg-body">
+      <p class="muted" id="grab-reconcile-text"></p>
+      <dl style="display:grid;gap:var(--s-2);overflow-wrap:anywhere">
+        <div><dt class="hint">Client</dt><dd id="grab-reconcile-client"></dd></div>
+        <div><dt class="hint">Torrent hash</dt><dd class="mono" id="grab-reconcile-hash"></dd></div>
+        <div><dt class="hint">Release</dt><dd class="mono" id="grab-reconcile-release"></dd></div>
+        <div><dt class="hint">Affected title</dt><dd id="grab-reconcile-coverage"></dd></div>
+      </dl>
+      <label class="issue-filter" id="grab-reconcile-block-option" hidden><input type="checkbox" id="grab-reconcile-block" />Blocklist this release for the title</label>
+      <p class="muted" id="grab-reconcile-error" role="alert" hidden></p>
+    </div>
+    <div class="dlg-foot" style="flex-wrap:wrap">
+      <button class="btn ghost" value="cancel" autofocus>Cancel</button>
+      <button class="btn" value="leave-untracked" id="grab-reconcile-leave">Leave untracked</button>
+      <button class="btn primary" value="confirm" id="grab-reconcile-confirm"></button>
+    </div>
+  </form>
+</dialog>
+
 <dialog id="confirm-dialog" aria-labelledby="confirm-title">
   <form method="dialog">
     <div class="dlg-head"><h2 id="confirm-title"></h2></div>
@@ -1194,6 +1273,33 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
     </div>
     <div class="dlg-foot"><button class="btn ghost" value="cancel" autofocus>Cancel</button><button class="btn danger" value="ok" id="confirm-ok"></button></div>
   </form>
+</dialog>
+
+<dialog id="release-dialog" aria-labelledby="release-title release-target">
+  <div class="dlg-head"><div class="release-heading"><small id="release-title">Interactive search</small><h2 id="release-target"></h2></div><button type="button" class="btn ghost icon-only" data-close-release aria-label="Close" autofocus><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>
+  <p id="release-error" role="alert" hidden></p>
+  <div id="release-search">
+    <div class="release-tools">
+      <span class="hint"><span id="release-count" role="status"></span> · Highest score first in each group</span>
+      <label><input type="checkbox" id="hide-invalid-quality" aria-controls="release-results" checked />Hide invalid quality</label>
+    </div>
+    <div id="release-results"></div>
+    <p class="hint" id="release-empty" hidden></p>
+  </div>
+  <div id="release-review" hidden>
+    <div class="dlg-body">
+      <h3 id="release-review-title" tabindex="-1"></h3>
+      <p class="mono" id="release-review-name"></p>
+      <p id="release-attribution"></p>
+      <p class="hint" id="release-destination"></p>
+      <div id="release-episode-picker" hidden>
+        <p class="hint" id="release-episode-hint">Choose the episodes this release contains.</p>
+        <div class="pick-list" id="release-episodes" role="group" aria-labelledby="release-episode-hint"></div>
+      </div>
+      <div id="release-warning" hidden><b>Rejection reasons</b><ul class="release-reasons" id="release-reasons"></ul></div>
+    </div>
+    <div class="dlg-foot"><button type="button" class="btn ghost" id="release-back">Back to results</button><button type="button" class="btn primary" id="release-confirm">Confirm grab</button></div>
+  </div>
 </dialog>
 
 <dialog id="season-dialog" aria-labelledby="season-title">
@@ -1298,10 +1404,12 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`
 
 /* ---------- Data ---------- */
 const clients = [
-  { id: 'qb', name: 'qBittorrent', url: 'http://localhost:8080', username: '', hasPassword: false, enabled: true, status: 'connected' },
-  { id: 'sb', name: 'Seedbox', url: 'http://10.0.0.12:8080', username: 'admin', hasPassword: true, enabled: true, status: 'unreachable' },
-  { id: 'nas', name: 'Old NAS', url: 'http://nas.local:8080', username: 'admin', hasPassword: true, enabled: false, status: 'disabled' },
+  { id: 'qb', name: 'qBittorrent', url: 'http://localhost:8080', username: '', hasPassword: false, enabled: true, status: 'connected', movieCategory: 'movies', seriesCategory: 'tv' },
+  { id: 'sb', name: 'Seedbox', url: 'http://10.0.0.12:8080', username: 'admin', hasPassword: true, enabled: true, status: 'unreachable', movieCategory: 'movies', seriesCategory: 'tv' },
+  { id: 'nas', name: 'Old NAS', url: 'http://nas.local:8080', username: 'admin', hasPassword: true, enabled: false, status: 'disabled', movieCategory: 'movies', seriesCategory: 'tv' },
 ]
+let defaultClientId = 'qb'
+const CLIENT_CATEGORIES = ['movies', 'tv', 'anime', '4k-movies', '4k-tv', 'armadarr']
 const CONN = { connected: ['Connected', 'st-completed'], connecting: ['Connecting', 'st-checking'], unreachable: ['Unreachable', 'st-stalled'], disabled: ['Disabled', 'st-paused'] }
 const STATUS = { downloading: 'Downloading', queued: 'Queued', stalled: 'Stalled', paused: 'Paused', checking: 'Checking', completed: 'Completed', failed: 'Failed' }
 const GB = 1e9, MB = 1e6
@@ -1320,6 +1428,42 @@ let items = [
   ['sb', 'Perfect.Days.2023.1080p.MUBI.WEB-DL.AAC2.0', 'movies', 'downloading', .55, 4.4 * GB, 3.3 * MB, 61],
   ['sb', 'Fallout.S01E05.The.Past.1080p.AMZN.WEB-DL.DDP5.1', 'tv', 'completed', 1, 3.1 * GB, 0, 1800],
 ].map(([client, name, category, status, progress, size, speed, added, message = '']) => ({ id: hash(name), client, name, category, status, progress, size, speed, added, message }))
+
+Object.assign(items.find((it) => it.name.startsWith('Dune.Part.Two.')), { trackedTitleId: 'dune-part-two', coverage: [] })
+Object.assign(items.find((it) => it.name.startsWith('Severance.S02E07.')), { trackedTitleId: 'severance', coverage: ['S02E07'] })
+
+const blocklistedReleases = new Set()
+const releaseKey = (titleId, name) => `${titleId}:${hash(name)}`
+function blockMockRelease(titleId, name) { blocklistedReleases.add(releaseKey(titleId, name)) }
+function grabRejections(titleId, name, coverage) {
+  const reasons = []
+  if (blocklistedReleases.has(releaseKey(titleId, name))) reasons.push('This release is blocklisted for this title.')
+  if (items.some((it) => it.id === hash(name) && !it.trackedTitleId)) reasons.push('This torrent is already in the queue without a confirmed library match.')
+  if (grabHeld(titleId, coverage)) reasons.push('Automatic grabs for this target are on hold. Review the open issue.')
+  if (items.some((it) => it.trackedTitleId === titleId && (!it.coverage.length || it.coverage.some((id) => coverage.includes(id))))) reasons.push('A download already covers this target.')
+  return reasons
+}
+function submitMockGrab(titleId, name, coverage, size) {
+  const t = [...movies, ...series].find((title) => title.id === titleId)
+  if (!t) return 'The library title no longer exists.'
+  if (t.kind === 'series') {
+    const episodes = t.seasons.flatMap((s) => s.eps.map((e) => episodeCode(s, e)))
+    if (!coverage.length || !coverage.every((id) => episodes.includes(id))) return 'The episodes have changed. Search again.'
+  }
+  const client = defaultGrabClient()
+  if (!client) return 'Enable a default download client in Settings first.'
+  if (client.status !== 'connected') return 'The default download client is unavailable. Nothing was added.'
+  const id = hash(name)
+  const existing = items.find((it) => it.id === id)
+  if (existing) {
+    if (existing.trackedTitleId === titleId && existing.coverage.length === coverage.length && coverage.every((ep) => existing.coverage.includes(ep))) return ''
+    return 'This torrent is already in the queue with different or unknown attribution. Nothing was added.'
+  }
+  items.unshift({ id, client: client.id, name, trackedTitleId: titleId, coverage: [...coverage],
+    category: t.kind === 'movie' ? client.movieCategory : client.seriesCategory, status: 'queued', progress: 0, size, speed: 0, added: 0, message: '' })
+  render()
+  return ''
+}
 
 const clientOf = (it) => clients.find((c) => c.id === it.client)
 const stale = (it) => clientOf(it).status !== 'connected'
@@ -1421,10 +1565,11 @@ function row(it) {
   const sub = it.message
     ? `<span class="err">${it.message}</span>`
     : `<span class="tag">${it.category || 'no category'}</span><span class="mono ellipsis">${it.id.slice(0, 12)}…</span>`
+  const attribution = it.trackedTitleId ? `<span class="tag accent">Tracked grab${it.coverage.length === 1 ? ' · ' + it.coverage[0] : it.coverage.length ? ' · ' + plural(it.coverage.length, 'episode') : ''}</span>` : ''
   const note = stale(it) ? '<small>Last known state</small>' : ''
   return `<tr data-id="${it.id}" aria-selected="${selected.has(it.id)}" class="${stale(it) ? 'stale' : ''}">
     <td class="c-check"><input type="checkbox" ${selected.has(it.id) ? 'checked' : ''} ${stale(it) ? 'disabled' : ''} aria-label="Select ${it.name}" /></td>
-    <td class="c-name"><div class="title" title="${it.name}">${it.name}</div><div class="sub">${sub}</div></td>
+    <td class="c-name"><div class="title" title="${it.name}">${it.name}</div><div class="sub">${attribution}${sub}</div></td>
     <td class="muted c-client">${clientOf(it).name}</td>
     <td class="c-progress st-${it.status}"><div class="row"><div class="bar" style="--p:${pct}%"><i></i></div><span class="pct">${pct}%</span></div></td>
     <td class="status-cell"><span class="status st-${it.status}">${STATUS[it.status]}</span>${note}</td>
@@ -1554,19 +1699,29 @@ function act(verb, apply) {
 }
 $('#btn-pause').addEventListener('click', () => act('Paused', (i) => { if (!['completed', 'failed'].includes(i.status)) { i.status = 'paused'; i.speed = 0 } }))
 $('#btn-resume').addEventListener('click', () => act('Resumed', (i) => { if (i.status === 'paused') { i.status = 'downloading'; i.speed = 6 * MB } }))
+let deletingItems = []
 $('#btn-delete').addEventListener('click', () => {
-  const n = selected.size
-  $('#del-title').textContent = `Delete ${plural(n, 'torrent')}?`
-  $('#del-text').textContent = `${n === 1 ? 'It is' : 'They are'} removed from the download client. Nothing is blocklisted.`
+  deletingItems = items.filter((it) => selected.has(it.id) && !stale(it))
+  if (!deletingItems.length) return
+  const tracked = deletingItems.filter((it) => it.trackedTitleId).length
+  const untracked = deletingItems.length - tracked
+  $('#del-title').textContent = `Delete ${plural(deletingItems.length, 'torrent')}?`
+  $('#del-text').textContent = [tracked && `Armadarr will blocklist ${plural(tracked, 'tracked release')} for ${tracked === 1 ? 'its library title' : 'their library titles'}. Other releases remain eligible.`,
+    untracked && `Armadarr will remove ${plural(untracked, 'untracked torrent')} without blocklisting.`].filter(Boolean).join(' ')
   $('#del-files').checked = false
+  $('#delete-dialog').returnValue = ''
   $('#delete-dialog').showModal()
 })
 $('#delete-dialog').addEventListener('close', () => {
   if ($('#delete-dialog').returnValue !== 'delete') return
-  const files = $('#del-files').checked
-  const n = selected.size
-  toast(`Deleted ${plural(n, 'torrent')}${files ? ' and their files' : ''}`)
-  setTimeout(() => { items = items.filter((i) => !selected.has(i.id)); selected.clear(); render() }, 1200)
+  if (deletingItems.some((it) => !items.includes(it) || stale(it))) { toast('The queue changed. Reselect the torrents to delete.', 'error'); return }
+  for (const it of deletingItems) {
+    if (it.trackedTitleId) blockMockRelease(it.trackedTitleId, it.name)
+    selected.delete(it.id)
+  }
+  items = items.filter((it) => !deletingItems.includes(it))
+  toast(`Deleted ${plural(deletingItems.length, 'torrent')}${$('#del-files').checked ? ' and their files' : ''}`)
+  render()
 })
 
 /* ---------- Add dialog ---------- */
@@ -1623,12 +1778,22 @@ $('#add-dialog').addEventListener('close', () => {
 /* ---------- Settings: download clients ---------- */
 let editing = null
 const parked = {}
+const defaultGrabClient = () => clients.find((c) => c.id === defaultClientId && c.enabled)
+function syncDefault() {
+  if (!defaultGrabClient()) defaultClientId = clients.find((c) => c.enabled)?.id ?? null
+}
+const catOptions = (cur) => (CLIENT_CATEGORIES.includes(cur) ? CLIENT_CATEGORIES : [...CLIENT_CATEGORIES, cur]).map((n) => `<option${n === cur ? ' selected' : ''}>${n}</option>`).join('')
+const replaceOptions = (except) => `<option value="" selected disabled>Choose a client…</option>` + clients.filter((c) => c !== except && c.enabled).map((c) => `<option value="${c.id}">${c.name}</option>`).join('')
+const needsReplacement = (c) => !!c && c.id === defaultClientId && clients.some((o) => o !== c && o.enabled)
 function renderSettings() {
+  const def = defaultGrabClient()
+  $('#default-note').hidden = clients.length === 0
+  $('#default-note').textContent = def ? `Grabs go to ${def.name}. Movies: ${def.movieCategory}. Series: ${def.seriesCategory}.` : 'No default client: grabs are unavailable. Enable a client to make it the default.'
   $('#client-list').innerHTML = [...clients].sort((a, b) => a.name.localeCompare(b.name)).map((c) => {
     const [label, tone] = CONN[c.status]
     const login = c.username ? `${c.username}${c.hasPassword ? ' · password stored' : ''}` : 'no login'
     const issue = issues.find((i) => i.source === POLLER_SOURCE && i.scope === c.id)
-    return `<li class="${tone}"><span class="dot"><svg class="icon sm"><use href="#i-server"/></svg></span><div><b>${c.name}</b><span class="tag">qBittorrent</span><p class="mono ellipsis">${c.url} · ${login}</p></div><span class="status ${tone}">${label}</span><button class="btn sm" data-edit="${c.id}">Edit</button>${issue ? issueNote(issue, 'settings/download-clients') : ''}</li>`
+    return `<li class="${tone}"><span class="dot"><svg class="icon sm"><use href="#i-server"/></svg></span><div><b>${c.name}</b><span class="tag">qBittorrent</span>${c.id === defaultClientId ? '<span class="tag default">Default</span>' : ''}<p class="mono ellipsis">${c.url} · ${login}</p>${c.enabled && c.id !== defaultClientId ? `<button class="btn sm ghost make-default" data-default="${c.id}">Make default</button>` : ''}</div><span class="status ${tone}">${label}</span><button class="btn sm" data-edit="${c.id}">Edit</button>${issue ? issueNote(issue, 'settings/download-clients') : ''}</li>`
   }).join('')
   $('#client-list').hidden = clients.length === 0
   $('#clients-empty').hidden = clients.length > 0
@@ -1642,7 +1807,11 @@ function clientError(text, field) {
   $('#c-error').textContent = text
   $$('#client-form .input').forEach((i) => i.setAttribute('aria-invalid', String(i === field)))
 }
-const validateClient = () => { $('#c-save').disabled = !$('#c-name').value.trim() || !/^https?:\/\/\S+$/.test($('#c-url').value.trim()) }
+const validateClient = () => {
+  const replace = needsReplacement(editing) && !$('#c-enabled').checked
+  $('#c-replace-field').hidden = !replace
+  $('#c-save').disabled = !$('#c-name').value.trim() || !/^https?:\/\/\S+$/.test($('#c-url').value.trim()) || (replace && !$('#c-replace').value)
+}
 function openClient(c) {
   editing = c
   $('#client-form').reset()
@@ -1652,6 +1821,9 @@ function openClient(c) {
   $('#c-user').value = c?.username ?? ''
   // Write-only: the stored password is never sent back (download_clients.spec.md [KD-10]).
   $('#c-pass').placeholder = c?.hasPassword ? 'Stored · leave empty to keep it' : ''
+  $('#c-movie-cat').innerHTML = catOptions(c?.movieCategory ?? 'movies')
+  $('#c-series-cat').innerHTML = catOptions(c?.seriesCategory ?? 'tv')
+  $('#c-replace').innerHTML = replaceOptions(c)
   $('#c-enabled').checked = c ? c.enabled : true
   $('#c-delete').hidden = !c
   $('#c-save').textContent = c ? 'Save' : 'Add client'
@@ -1686,9 +1858,11 @@ $('#c-save').addEventListener('click', () => {
   const name = $('#c-name').value.trim()
   if (clients.some((c) => c !== editing && c.name === name)) { clientError(`A download client named “${name}” already exists.`, $('#c-name')); return }
   const c = editing ?? { id: hash(name + Date.now()).slice(0, 8), hasPassword: false }
-  Object.assign(c, { name, url: $('#c-url').value.trim(), username: $('#c-user').value.trim(), enabled: $('#c-enabled').checked })
-  if ($('#c-pass').value) c.hasPassword = true
+  Object.assign(c, { name, url: $('#c-url').value.trim(), username: $('#c-user').value.trim(), enabled: $('#c-enabled').checked, movieCategory: $('#c-movie-cat').value, seriesCategory: $('#c-series-cat').value })
   if (!editing) clients.push(c)
+  if (!c.enabled && c.id === defaultClientId && $('#c-replace').value) defaultClientId = $('#c-replace').value
+  syncDefault()
+  if ($('#c-pass').value) c.hasPassword = true
   $('#client-dialog').close()
   toast(`${editing ? 'Saved' : 'Added'} ${name}`)
   restart(c)
@@ -1696,11 +1870,26 @@ $('#c-save').addEventListener('click', () => {
 $('#c-delete').addEventListener('click', () => {
   $('#client-dialog').close()
   $('#delc-title').textContent = `Delete ${editing.name}?`
+  const replace = needsReplacement(editing)
+  $('#d-replace').innerHTML = replaceOptions(editing)
+  $('#d-replace-field').hidden = !replace
+  $('#d-confirm').disabled = replace
+  $('#delete-client-dialog').returnValue = ''
   $('#delete-client-dialog').showModal()
+})
+$('#d-replace').addEventListener('change', () => { $('#d-confirm').disabled = !$('#d-replace').value })
+$('#client-list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-default]'); const c = b && clients.find((x) => x.id === b.dataset.default)
+  if (!c || !c.enabled) return
+  defaultClientId = c.id
+  toast(`${c.name} is now the default client`)
+  refresh()
 })
 $('#delete-client-dialog').addEventListener('close', () => {
   if ($('#delete-client-dialog').returnValue !== 'delete') return
+  if (needsReplacement(editing)) defaultClientId = $('#d-replace').value
   clients.splice(clients.indexOf(editing), 1)
+  syncDefault()
   items = items.filter((i) => i.client !== editing.id)
   delete parked[editing.id]
   clearIssues(POLLER_SOURCE, editing.id)
@@ -1809,6 +1998,12 @@ const canon = (v) => JSON.stringify(v, (k, x) => {
 })
 const changedKinds = () => Object.keys(KIND).filter((k) => canon(draft[k]) !== canon(saved[k]))
 const profileOf = (k, id) => GUIDE[k].profiles.find((p) => p.name === id)
+function profileScores(k, id) {
+  const s = applied[k]
+  const scores = new Map(profileOf(k, id).formats)
+  for (const g of groupsFor(k, s)) if (g.include.includes(id)) for (const f of g.formats) if (synced(s, g, f)) scores.set(f.name, f.score)
+  return scores
+}
 const selects = (s, name) => s.profiles.some((e) => e.id === name)
 const groupsFor = (k, s) => GUIDE[k].groups.filter((g) => g.include.some((p) => selects(s, p)))
 const entryOf = (s, g) => s.add.find((a) => a.id === g.name)
@@ -1834,6 +2029,13 @@ function took(ms) {
   const s = Math.round(ms / 1000)
   return [s >= 60 && `${Math.floor(s / 60)} min`, `${s % 60} s`].filter(Boolean).join(' ')
 }
+function dailySix(at, next) {
+  const d = new Date(at)
+  d.setHours(6, 0, 0, 0)
+  if (next && d <= at) d.setDate(d.getDate() + 1)
+  if (!next && d > at) d.setDate(d.getDate() - 1)
+  return +d
+}
 const guide = { ready: false, commit: '' }
 const TASKS = [
   { name: 'profiles.sync', label: 'TRaSH guide sync', every: 24, backoff: (n) => Math.min(24, 2 ** (n - 1)), ms: 1800,
@@ -1843,11 +2045,13 @@ const TASKS = [
   { name: 'library.refresh', label: 'Metadata refresh', every: 24, ms: 3000, last: { at: Date.now() - 20 * HOUR, took: 95000, failures: 0 } },
   { name: 'rss.sync', label: 'RSS sync', every: .25, backoff: (n) => Math.min(1, 2 ** (n - 1) / 12), ms: 1500,
     last: { at: Date.now() - 4 * 60000, took: 1500, failures: 0 }, run: runRssMock },
+  { name: 'grabbing.search_missing', label: 'Search Missing movies and episodes', schedule: 'Daily at 06:00 · server time', ms: 1200,
+    last: { at: dailySix(Date.now(), false), took: 63000, failures: 0 }, next: (at) => dailySix(at, true), run: runMissingSearch },
   { name: 'indexers.prune', label: 'Prune indexer statistics', every: 24, ms: 700,
     last: { at: Date.now() - 8 * HOUR, took: 700, failures: 0 }, run() { indexerCalls = indexerCalls.filter((c) => c.at >= Date.now() - 90 * DAY) } },
 ]
 let current = null
-const nextAt = (t) => t.last.at + (t.last.failures ? t.backoff(t.last.failures) : t.every) * HOUR
+const nextAt = (t) => t.next ? t.next(t.last.at) : t.last.at + (t.last.failures ? t.backoff(t.last.failures) : t.every) * HOUR
 function pump() {
   if (!current) {
     const due = TASKS.filter((t) => t.requested || nextAt(t) <= Date.now())
@@ -1857,9 +2061,14 @@ function pump() {
       t.requested = false
       const start = Date.now()
       setTimeout(() => {
-        t.run?.()
-        t.last = { at: Date.now(), took: Date.now() - start, failures: 0 }
-        clearIssues(t.name, 'run')
+        const problem = t.run?.()
+        t.last = { at: Date.now(), took: Date.now() - start, failures: problem ? t.last.failures + 1 : 0 }
+        if (problem) {
+          const issue = runIssue(t)
+          if (issue) issue.message = problem
+          else issues.push({ id: `${t.name}-run`, source: t.name, scope: 'run', subject: 'Default download client', firstSeenAt: Date.now(), message: problem })
+          issuesChanged()
+        } else clearIssues(t.name, 'run')
         current = null
         // Requests during a run add exactly one more.
         if (t.queued) { t.queued = false; t.requested = true }
@@ -1884,7 +2093,7 @@ function requestWithToast(t) {
 
 /* Settings: tasks */
 $('#task-list').innerHTML = TASKS.map((t) => `<li>
-  <div class="task-name"><b>${t.label}</b><span class="status"></span></div>
+  <div class="task-name"><b>${t.label}</b>${t.schedule ? `<small class="hint">${t.schedule}</small>` : ''}<span class="status"></span></div>
   <dl class="task-times">
     <div><dt>Last run</dt><dd><time></time><small></small></dd></div>
     <div><dt>Next run</dt><dd class="task-next"></dd></div>
@@ -1920,15 +2129,37 @@ $('#task-list').addEventListener('click', (e) => {
   if (b) requestWithToast(TASKS.find((t) => t.name === b.dataset.run))
 })
 
+/* Issues */
 const POLLER_SOURCE = 'downloads.poller'
 const INDEXER_SOURCE = 'indexers.calls'
+const GRAB_SOURCE = 'grabbing.reconcile'
+
+function mockGrabIssue(state, titleId, title, year, releaseName = `${title.replaceAll(' ', '.')}.${year}.1080p.WEB-DL-GROUP`) {
+  const torrentHash = hash(releaseName)
+  return {
+    id: `grab-${state}`, source: GRAB_SOURCE, scope: `movie/${titleId}`, subject: `${title} (${year})`, reason: `grab_${state}`,
+    firstSeenAt: Date.now() - (state === 'present' ? 2 : 5) * 60000,
+    message: state === 'present' ? 'Torrent is present but untracked' : 'Tracked torrent disappeared',
+    grab: { state, titleId, coverage: [], client: 'qb', hash: torrentHash, releaseName },
+  }
+}
+
 // The only issue state: every screen below reads it, as the client reads ListIssues (tasks.spec.md [KD-16]).
 let issues = [
   { id: 'guide-sync', source: 'profiles.sync', scope: 'run', subject: 'guide', reason: 'guide_unavailable', firstSeenAt: TASKS[0].last.at,
     message: 'GET https://codeload.github.com/TRaSH-Guides/Guides/tar.gz/refs/heads/master: 503 Service Unavailable' },
   { id: 'client-sb', source: POLLER_SOURCE, scope: 'sb', subject: 'sb', reason: 'client_unreachable', firstSeenAt: Date.now() - 12 * 60000,
     message: 'Seedbox is unreachable: dial tcp 10.0.0.12:8080: connection refused' },
+  mockGrabIssue('present', 'oppenheimer', 'Oppenheimer', 2023, 'Oppenheimer.2023.1080p.BluRay.DTS-HD.MA.5.1.x264'),
+  mockGrabIssue('missing', 'killers-of-the-flower-moon', 'Killers of the Flower Moon', 2023),
 ]
+const grabClientName = (i) => clients.find((c) => c.id === i.grab.client)?.name ?? i.grab.client
+const grabCoverageLabel = (i) => [i.subject, ...i.grab.coverage].join(' · ')
+function grabHeld(titleId, coverage = []) {
+  return issues.some(({ grab }) => grab?.titleId === titleId && (!grab.coverage.length || grab.coverage.some((episode) => coverage.includes(episode))))
+}
+const grabReconciliationActivity = []
+
 // Fix links are derived by the client, never stored (tasks.spec.md [KD-15], [CT-5.1]).
 const FIX_LINKS = {
   'downloads.poller/client_unreachable': (i) => ({ href: `#settings/download-clients?edit=${i.scope}`, label: 'Edit client' }),
@@ -1939,7 +2170,7 @@ const linkOf = (i) => (FIX_LINKS[`${i.source}/${i.reason}`] ?? FIX_LINKS[i.sourc
 const TODAY_ISSUES = 3
 const newestFirst = (a, b) => b.firstSeenAt - a.firstSeenAt
 const runIssue = (t) => issues.find((i) => i.source === t.name && i.scope === 'run')
-const sourceLabel = (s) => (s === POLLER_SOURCE ? 'Download clients' : s === INDEXER_SOURCE ? 'Indexers' : TASKS.find((t) => t.name === s)?.label ?? s)
+const sourceLabel = (s) => (s === POLLER_SOURCE ? 'Download clients' : s === INDEXER_SOURCE ? 'Indexers' : s === GRAB_SOURCE ? 'Grabbing' : TASKS.find((t) => t.name === s)?.label ?? s)
 const chevron = '<svg class="icon sm" aria-hidden="true"><use href="#i-chevron"/></svg>'
 // A fix link is left out on the screen it points to.
 function fixLink(i, here, cls) {
@@ -1951,7 +2182,8 @@ function issueItem(i, here, actions = '') {
   return `<li class="${i.dismissed ? 'st-paused' : 'st-failed'}" data-issue-row="${i.id}">
     <span class="dot"><svg class="icon sm" aria-hidden="true"><use href="#i-${i.source === POLLER_SOURCE ? 'server' : 'alert'}"/></svg></span>
     <div><b>${i.message}</b>${i.dismissed ? '<span class="tag">Dismissed</span>' : ''}
-      <p class="mono">${i.subject}</p><p>${sourceLabel(i.source)} · ${ago(Math.round((Date.now() - i.firstSeenAt) / 60000))}</p>
+      ${i.grab ? `<p>${`${grabCoverageLabel(i)} · ${grabClientName(i)}`.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</p><p class="mono" style="overflow-wrap:anywhere">${i.grab.hash}</p><p>Automatic grabs are on hold.</p>` : `<p class="mono">${i.subject}</p>`}
+      <p>${sourceLabel(i.source)} · ${ago(Math.round((Date.now() - i.firstSeenAt) / 60000))}</p>
     </div>
     <div class="issue-actions">${fixLink(i, here, 'btn sm')}${actions}</div>
   </li>`
@@ -1977,7 +2209,9 @@ function renderIssues() {
   const showDismissed = $('#show-dismissed').checked
   const visible = issues.filter((i) => showDismissed || !i.dismissed).sort(newestFirst)
   const list = $('#issue-list')
-  list.innerHTML = visible.map((i) => issueItem(i, 'issues', `<button class="btn sm" data-issue="${i.id}">${i.dismissed ? 'Restore' : 'Dismiss'}</button>`)).join('')
+  list.innerHTML = visible.map((i) => issueItem(i, 'issues', `
+    ${i.grab ? `<button class="btn sm" data-reconcile="${i.id}">Reconcile</button>` : ''}
+    <button class="btn sm" data-issue="${i.id}">${i.dismissed ? 'Restore' : 'Dismiss'}</button>`)).join('')
   list.hidden = !visible.length
   $('#issues-empty').hidden = !!visible.length
   const row = target && $(`[data-issue-row="${target.id}"]`, list)
@@ -1985,14 +2219,67 @@ function renderIssues() {
 }
 $('#show-dismissed').addEventListener('change', renderIssues)
 $('#issue-list').addEventListener('click', (e) => {
-  const b = e.target.closest('[data-issue]')
+  const b = e.target.closest('[data-issue], [data-reconcile]')
   if (!b) return
-  const issue = issues.find((i) => i.id === b.dataset.issue)
+  const issue = issues.find((i) => i.id === (b.dataset.reconcile ?? b.dataset.issue))
   if (!issue) return renderIssues()
+  if (b.dataset.reconcile) return openGrabReconciliation(issue)
   issue.dismissed = !issue.dismissed
   issuesChanged()
   const next = $(`[data-issue="${b.dataset.issue}"]`) ?? $('#show-dismissed')
   next.focus()
+})
+
+const grabReconcileDialog = $('#grab-reconcile-dialog')
+const grabReconcileForm = $('#grab-reconcile-form')
+function openGrabReconciliation(i) {
+  const present = i.grab.state === 'present'
+  grabReconcileForm.reset()
+  grabReconcileDialog.dataset.issue = i.id
+  $('#grab-reconcile-title').textContent = i.message
+  $('#grab-reconcile-text').textContent = present
+    ? 'This torrent is in the client, but Armadarr has no record of a grab. Confirm the title below or leave the torrent in the client without tracking it.'
+    : 'A tracked torrent is no longer in the client. Confirm its removal and choose whether to blocklist this release.'
+  $('#grab-reconcile-client').textContent = grabClientName(i)
+  $('#grab-reconcile-hash').textContent = i.grab.hash
+  $('#grab-reconcile-release').textContent = i.grab.releaseName
+  $('#grab-reconcile-coverage').textContent = grabCoverageLabel(i)
+  $('#grab-reconcile-block-option').hidden = present
+  $('#grab-reconcile-leave').hidden = !present
+  $('#grab-reconcile-error').hidden = true
+  $('#grab-reconcile-confirm').textContent = present ? 'Confirm attribution' : 'Confirm removal'
+  grabReconcileDialog.showModal()
+}
+
+grabReconcileForm.addEventListener('submit', (e) => {
+  const action = e.submitter?.value
+  if (action !== 'confirm' && action !== 'leave-untracked') return
+  e.preventDefault()
+  const i = issues.find((i) => i.id === grabReconcileDialog.dataset.issue)
+  if (!i) return grabReconcileDialog.close()
+  const { state, titleId, coverage, client, hash, releaseName } = i.grab
+  const present = state === 'present'
+  const leave = action === 'leave-untracked'
+  const item = items.find((item) => item.client === client && item.id === hash)
+  if (leave && !present) return
+  if ((!leave && present && (!item || (item.trackedTitleId && item.trackedTitleId !== titleId))) || (!present && item)) {
+    const error = $('#grab-reconcile-error')
+    error.textContent = 'The client queue no longer matches this issue. No decision was recorded.'
+    error.hidden = false
+    return
+  }
+  const blocklisted = !present && $('#grab-reconcile-block').checked
+  if (present && !leave) Object.assign(item, { trackedTitleId: titleId, coverage: [...coverage] })
+  if (blocklisted) blockMockRelease(titleId, releaseName)
+  grabReconciliationActivity.push({
+    kind: leave ? 'left_untracked' : present ? 'grabbed' : 'download_failed',
+    origin: 'operator_reconciliation', titleId, coverage: [...coverage], client, hash, releaseName, blocklisted, at: Date.now(),
+  })
+  issues = issues.filter((issue) => issue !== i)
+  grabReconcileDialog.close()
+  issuesChanged()
+  $('#show-dismissed').focus()
+  toast(leave ? 'Torrent left untracked' : present ? 'Torrent attribution confirmed' : blocklisted ? 'Removal confirmed and release blocklisted' : 'Removal confirmed without blocklisting')
 })
 
 /* Profiles: the guide sync is the job profiles.sync (profiles.spec.md [KD-9], [KD-10]) */
@@ -2138,9 +2425,7 @@ function openView(i) {
     const ok = p.allowed.includes(name)
     return `<li class="${ok ? '' : 'no'}"><svg class="icon sm"><use href="#i-${ok ? 'check' : 'x'}"/></svg><span class="sr-only">${ok ? 'Allowed' : 'Not allowed'}</span><span>${name}${members ? ` <small>${members.join(' · ')}</small>` : ''}</span>${name === p.cutoff ? '<span class="tag accent">Cutoff</span>' : ''}</li>`
   }).join('')
-  const scores = new Map(p.formats)
-  for (const g of groupsFor(kind, s)) if (g.include.includes(id)) for (const f of g.formats) if (synced(s, g, f)) scores.set(f.name, f.score)
-  $('#pv-scores').innerHTML = [...scores].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  $('#pv-scores').innerHTML = [...profileScores(kind, id)].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
     .map(([name, score]) => `<li><span>${name}</span><span class="${score < 0 ? 'neg' : score === 0 ? 'zero' : ''}">${score > 0 ? '+' : ''}${score}</span></li>`).join('')
   $('#profile-view').showModal()
 }
@@ -2649,9 +2934,12 @@ function episodeRow(t, s, e) {
   const aired = e.airedAt !== null && e.airedAt <= NOW
   const state = e.file ? e.file.quality : e.airedAt === null ? 'No air date' : !aired ? `Airs ${fmtDate(e.airedAt)}` : s.selected ? 'Missing' : 'No file'
   const cells = `<span class="ep-n">S${pad(s.n)}E${pad(e.n)}</span><span>${e.title}${aired ? `<span class="faint"> · ${fmtDate(e.airedAt)}</span>` : ''}</span><span class="ep-state ${!e.file && aired && s.selected ? 'miss' : ''}">${state}</span>`
-  if (!e.file) return `<li><div class="ep-row">${cells}<span></span></div></li>`
+  const search = releaseSearchButton(`${s.n}/${e.n}`, episodeCode(s, e))
   const open = openEpisodes.has(`${t.id}/${s.n}/${e.n}`)
-  return `<li><button class="ep-row" data-episode="${s.n}/${e.n}" aria-expanded="${open}">${cells}<svg class="icon sm chev" aria-hidden="true"><use href="#i-chevron"/></svg></button>${open ? `<div class="ep-detail" data-file-episode="${s.n}/${e.n}">${fileDetailCard(t, e.file)}</div>` : ''}</li>`
+  const row = e.file
+    ? `<button class="ep-row" data-episode="${s.n}/${e.n}" aria-expanded="${open}">${cells}<svg class="icon sm chev" aria-hidden="true"><use href="#i-chevron"/></svg></button>`
+    : `<div class="ep-row">${cells}<span></span></div>`
+  return `<li><div class="ep-search-row">${row}${search}</div>${e.file && open ? `<div class="ep-detail" data-file-episode="${s.n}/${e.n}">${fileDetailCard(t, e.file)}</div>` : ''}</li>`
 }
 const SEASON_STATUS = { have: ['Available', 'st-completed'], part: ['Partial', 'st-stalled'], miss: ['Missing', 'st-failed'], wait: ['Upcoming', 'st-queued'] }
 const seasonStatus = (s) => { const [label, tone] = SEASON_STATUS[availability(s.eps)]; return `<span class="status ${tone}">${label}</span>` }
@@ -2668,7 +2956,8 @@ function seasonRow(t, s) {
     <div class="season-row">
       <button class="season-toggle" data-expand="${s.n}" aria-expanded="${open}" ${s.eps.length ? '' : 'disabled'}><svg class="icon sm chev" aria-hidden="true"><use href="#i-chevron"/></svg><span><b>${name}</b><p>${sub}</p></span></button>
       <div class="season-actions">
-        ${s.selected ? `${seasonStatus(s)}<button class="btn sm ghost" data-remove-season="${s.n}" aria-label="Remove ${name}">Remove</button>` : '<span class="faint">Not requested</span>'}
+        ${s.selected ? `${seasonStatus(s)}<button class="btn sm ghost" data-remove-season="${s.n}" aria-label="Remove ${name}">Remove</button>` : '<span class="status faint">Not requested</span>'}
+        ${releaseSearchButton(s.n, name)}
       </div>
     </div>
     ${open ? `<ul class="episodes">${s.eps.map((e) => episodeRow(t, s, e)).join('')}</ul>` : ''}
@@ -2698,6 +2987,216 @@ const seasonName = (s) => (s.n ? `Season ${s.n}` : 'Specials')
 function requestButton(t) {
   if (t.kind === 'movie' || t.seasons.every((s) => s.selected)) return ''
   return `<button class="btn sm primary" data-request-seasons><svg class="icon sm"><use href="#i-add"/></svg>${t.seasons.some((s) => s.selected) ? 'Request more' : 'Request'}</button>`
+}
+const episodeCode = (s, e) => `S${pad(s.n)}E${pad(e.n)}`
+function releaseSearchButton(target, label) {
+  return `<button type="button" class="btn ${label ? 'ghost icon-only' : 'sm'} release-trigger" data-search-releases="${target}"${label ? ` aria-label="Interactive search for ${label}" title="Interactive search for ${label}"` : ''}><svg class="icon sm" aria-hidden="true"><use href="#i-search"/></svg>${label ? '' : 'Interactive search'}</button>`
+}
+function releaseReasons(t, row, coverage) {
+  const reasons = [...row.fixtureReasons, ...grabRejections(t.id, row.name, coverage)]
+  if (t.kind === 'movie' && t.state === 'wait') reasons.push('The movie has not reached its minimum availability.')
+  for (const s of t.seasons ?? []) {
+    const episodes = s.eps.filter((e) => coverage.includes(episodeCode(s, e)))
+    if (episodes.length && !s.selected) reasons.push('The season is not requested.')
+    if (episodes.some((e) => e.airedAt === null || e.airedAt > Date.now())) reasons.push('Not every episode in this release has aired.')
+  }
+  return [...new Set(reasons)]
+}
+
+function mockReleaseRows(t, s, e) {
+  if (s && !s.eps.length) return []
+  const rows = []
+  const indexer = 'Knaben'
+  const stem = t.title.replaceAll(' ', '.')
+  const single = e ?? s?.eps.find(isMissing) ?? s?.eps[0]
+  const coverage = s ? [episodeCode(s, single)] : []
+  const base = `${stem}.${s ? coverage[0] : t.year}`
+  const existing = (s ? single.file : t.file)?.quality
+  const profile = profileOf(t.kind, t.profile)
+  const scores = profileScores(t.kind, t.profile)
+  const floor = applied[t.kind].profiles.find((p) => p.id === t.profile)?.min_format_score ?? profile.min
+  const tier = t.profile.startsWith('[Anime]') ? 'Anime Web Tier 01' : 'WEB Tier 01'
+  function add(name, quality, sizeGB, seeders, leechers, formats, options = {}) {
+    const row = { name, quality, size: Math.round(sizeGB * GB), seeders, leechers, indexer, formats, coverage, fixtureReasons: [], unmatched: false, ...options }
+    row.formats = row.formats.filter((f) => scores.has(f))
+    row.score = row.unmatched && s && !e ? null : row.formats.reduce((sum, f) => sum + scores.get(f), 0)
+    const ladder = LADDER[t.kind].find(([q, members]) => q === quality || members?.includes(quality))
+    row.qualityAllowed = profile.allowed.includes(ladder?.[0])
+    if (!row.qualityAllowed) row.fixtureReasons.push(`${quality} is not allowed by ${profile.name}.`)
+    if (row.score !== null && row.score < floor) row.fixtureReasons.push(`Score is below the profile minimum of ${floor}.`)
+    row.reasons = releaseReasons(t, row, row.unmatched && e ? coverage : row.coverage)
+    rows.push(row)
+  }
+  if (t.id === 'dune-part-two') add('Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.HDR.H.265', 'WEBDL-2160p', 24.1, 128, 19, ['HDR10+'])
+  if (t.id === 'oppenheimer') add('Oppenheimer.2023.1080p.BluRay.DTS-HD.MA.5.1.x264', 'Bluray-1080p', 21.3, 61, 8, [])
+  add(`${base}.1080p.WEB-DL-GROUP`, 'WEBDL-1080p', s ? 3.2 : t.runtime * .040, 74, 12, [tier], {
+    fixtureReasons: existing ? ['Existing file has equal or better quality.'] : [],
+  })
+  add(`${base}.1080p.WEBRip-STREAM`, 'WEBRip-1080p', s ? 2.1 : t.runtime * .026, 33, 0, ['WEB Tier 02'], {
+    indexer: t.type === 'anime' ? 'Nyaa.si' : indexer, fixtureReasons: existing ? ['Existing file has equal or better quality.'] : [],
+  })
+  const dub = t.lang === 'fr' ? 'ENGLISH' : 'FRENCH'
+  add(`${base}.${dub}.1080p.WEB-DL-DUB`, 'WEBDL-1080p', s ? 2.8 : t.runtime * .035, 58, 6, ['WEB Tier 03'], {
+    fixtureReasons: [`Original ${LANG[t.lang][1]} audio is not listed.`],
+  })
+  add(`${base}.720p.HDTV.REPACK-SAMPLE`, 'HDTV-720p', s ? .86 : 2.5, 2, 9, [tier, 'Repack/Proper'])
+  if (s && !e && s.eps.length > 1 && s.eps.every((ep) => ep.airedAt !== null && ep.airedAt <= NOW && !ep.file)) {
+    add(`${stem}.S${pad(s.n)}.1080p.WEB-DL-PACK`, 'WEBDL-1080p', 3.2 * s.eps.length, 42, 14, [tier, 'Season Pack'], {
+      coverage: s.eps.map((ep) => episodeCode(s, ep)),
+    })
+  }
+  add(`${stem}.${s ? (e ? 'S99E01' : `S${pad(s.n)}.Unnumbered`) : t.year - 1}.1080p.WEB-DL-UNKNOWN`, 'WEBDL-1080p', s ? 5.2 : t.runtime * .039, 16, -1, [tier, 'Repack/Proper'], {
+    coverage: [], unmatched: true, fixtureReasons: [!s ? 'Release year does not match the searched movie.' : e ? 'Release does not match the searched episode.' : 'Could not match this release to episodes in the searched season.'],
+  })
+  return rows.sort((a, b) => Number(!!a.reasons.length) - Number(!!b.reasons.length) || (b.score ?? -Infinity) - (a.score ?? -Infinity))
+}
+
+const releaseDialog = $('#release-dialog')
+let releaseSearch
+function releaseCoverageLabel(coverage) {
+  return coverage.length > 2 ? `${coverage[0]}–${coverage.at(-1)} (${plural(coverage.length, 'episode')})` : coverage.join(', ')
+}
+function releaseSourceAvailable(row) {
+  const source = indexers.find((source) => source.name === row.indexer)
+  return source?.enabled
+}
+const releaseGroups = [
+  ['ready', 'Ready to grab', 'check'],
+  ['rejected', 'Matched but rejected', 'alert'],
+  ['unmatched', 'Wrong or unmatched', 'search'],
+]
+function peerCount(label, count) {
+  const description = `${label}: ${count < 0 ? 'unknown' : count}`
+  return `<span class="peer-count ${label.toLowerCase()}" role="img" aria-label="${description}" title="${description}"><svg class="icon sm" aria-hidden="true"><use href="#i-down"/></svg>${count < 0 ? '—' : count}</span>`
+}
+function releaseResult(row, index) {
+  const esc = escapeIndexerName
+  const coverage = row.coverage.length ? releaseCoverageLabel(row.coverage) : ''
+  const action = row.unmatched ? 'Review match' : row.reasons.length ? 'Grab anyway' : 'Grab'
+  return `<li class="release-result">
+    <div class="release-score"><strong>${row.score ?? '—'}</strong><small>${row.score === null ? 'Unscored' : 'Score'}</small></div>
+    <div class="release-info"><b id="release-name-${index}">${esc(row.name)}</b>
+      <p class="release-meta hint"><span class="tag">${esc(row.quality)}</span><span>${bytes(row.size)}</span><span class="release-peers">${peerCount('Seeders', row.seeders)}${peerCount('Leechers', row.leechers)}</span><span>${esc(row.indexer)}</span>${coverage ? `<span>${esc(coverage)}</span>` : ''}</p>
+      ${row.reasons.length ? `<ul class="release-reasons" id="release-reasons-${index}">${row.reasons.map((r) => `<li>${esc(r)}</li>`).join('')}</ul>` : ''}
+    </div>
+    <button type="button" class="btn sm" data-review-release="${index}" aria-label="${action}: ${esc(row.name)}" title="${action}" ${row.reasons.length ? `aria-describedby="release-reasons-${index}"` : ''}><svg class="icon sm" aria-hidden="true"><use href="#i-${row.unmatched ? 'chevron' : 'download'}"/></svg><span>${action}</span></button>
+  </li>`
+}
+function renderReleaseResults() {
+  $('#release-error').hidden = true
+  const { t, s, e, rows } = releaseSearch
+  const groups = releaseGroups.map(() => [])
+  let hidden = 0
+  rows.forEach((row, index) => {
+    if (!releaseSourceAvailable(row)) return
+    if ($('#hide-invalid-quality').checked && !row.qualityAllowed) { hidden++; return }
+    row.reasons = releaseReasons(t, row, row.unmatched && e ? [episodeCode(s, e)] : row.coverage)
+    groups[row.unmatched ? 2 : row.reasons.length ? 1 : 0].push(index)
+  })
+  const shown = groups.reduce((sum, group) => sum + group.length, 0)
+  $('#release-count').textContent = `${plural(shown, 'release')} shown · ${hidden} hidden by quality`
+  $('#release-results').innerHTML = groups.map((indices, group) => {
+    if (!indices.length) return ''
+    const [key, label, icon] = releaseGroups[group]
+    indices.sort((a, b) => (rows[b].score ?? -Infinity) - (rows[a].score ?? -Infinity))
+    return `<section class="release-group" data-group="${key}" aria-labelledby="release-group-${key}"><h3 id="release-group-${key}"><svg class="icon sm" aria-hidden="true"><use href="#i-${icon}"/></svg>${label}<small>${indices.length}</small></h3><ul>${indices.map((i) => releaseResult(rows[i], i)).join('')}</ul></section>`
+  }).join('')
+  $('#release-results').hidden = !shown
+  const empty = $('#release-empty')
+  empty.textContent = hidden ? 'All results have a disallowed quality. Turn off “Hide invalid quality” to see them.' : s && !s.eps.length ? 'No searchable episodes are listed for this season yet.' : 'No releases found from available indexers.'
+  empty.hidden = !!shown
+  $('#release-search').hidden = false
+  $('#release-review').hidden = true
+}
+$('#hide-invalid-quality').addEventListener('change', renderReleaseResults)
+function openReleaseDialog(t, s, e) {
+  releaseSearch = { t, s, e, rows: mockReleaseRows(t, s, e).filter(releaseSourceAvailable), expires: Date.now() + 30 * 60000 }
+  $('#release-target').textContent = [t.title, e ? `${episodeCode(s, e)} · ${e.title}` : s ? seasonName(s) : t.year].join(' · ')
+  $('#hide-invalid-quality').checked = true
+  renderReleaseResults()
+  releaseDialog.showModal()
+  releaseDialog.scrollTop = 0
+}
+function showReleaseReasons(reasons) {
+  $('#release-warning').hidden = !reasons.length
+  $('#release-reasons').innerHTML = reasons.map((reason) => `<li>${escapeIndexerName(reason)}</li>`).join('')
+}
+function updateReleaseReview() {
+  const { t, s, row, chooseEpisodes } = releaseSearch
+  const coverage = chooseEpisodes ? $$('#release-episodes input:checked').map((input) => input.value) : releaseSearch.coverage
+  releaseSearch.coverage = coverage
+  releaseSearch.reviewedReasons = releaseReasons(t, row, coverage)
+  const target = s ? (chooseEpisodes ? coverage.join(', ') : releaseCoverageLabel(coverage)) : `(${t.year})`
+  $('#release-attribution').textContent = s && !coverage.length ? `No episodes of ${t.title} selected.` : `${t.title} ${target}`
+  const client = defaultGrabClient()
+  $('#release-destination').textContent = client ? `Download to ${client.name} · ${t.kind === 'movie' ? client.movieCategory : client.seriesCategory}` : 'No default download client is enabled.'
+  showReleaseReasons(releaseSearch.reviewedReasons)
+  $('#release-error').hidden = true
+  $('#release-confirm').disabled = chooseEpisodes && !coverage.length
+}
+releaseDialog.addEventListener('click', (event) => {
+  if (event.target.closest('[data-close-release]')) { releaseDialog.close(); return }
+  const button = event.target.closest('[data-review-release]')
+  if (!button || !releaseDialog.open || $('#release-search').hidden) return
+  const { s, e, rows } = releaseSearch
+  const row = rows[+button.dataset.reviewRelease]
+  if (!row.unmatched) { grabFromSearch(row, row.coverage, row.reasons); return }
+  const chooseEpisodes = s && !e
+  Object.assign(releaseSearch, { row, chooseEpisodes, coverage: e ? [episodeCode(s, e)] : [] })
+  $('#release-review-title').textContent = chooseEpisodes ? 'Which episodes does this release contain?' : e ? 'Use the searched episode?' : 'Use the searched movie?'
+  $('#release-review-name').textContent = row.name
+  $('#release-episode-picker').hidden = !chooseEpisodes
+  $('#release-episodes').innerHTML = chooseEpisodes ? s.eps.map((ep) => {
+    const code = episodeCode(s, ep)
+    return `<label class="check-row"><input type="checkbox" value="${code}" /> <span>${code} · ${escapeIndexerName(ep.title)}</span></label>`
+  }).join('') : ''
+  updateReleaseReview()
+  $('#release-search').hidden = true
+  $('#release-review').hidden = false
+  releaseDialog.scrollTop = 0
+  $('#release-review-title').focus({ preventScroll: true })
+})
+$('#release-episodes').addEventListener('change', updateReleaseReview)
+$('#release-back').addEventListener('click', () => {
+  const { row } = releaseSearch
+  renderReleaseResults()
+  const index = releaseSearch.rows.findIndex(({ name }) => name === row.name)
+  const focus = $(`[data-review-release="${index}"]`, releaseDialog) ?? $('[data-close-release]', releaseDialog)
+  focus.focus()
+})
+$('#release-confirm').addEventListener('click', () => {
+  if (!releaseDialog.open || $('#release-review').hidden) return
+  const { row, coverage, chooseEpisodes, reviewedReasons } = releaseSearch
+  if (!chooseEpisodes || coverage.length) grabFromSearch(row, coverage, reviewedReasons)
+})
+function grabFromSearch(row, coverage, shownReasons) {
+  const { t } = releaseSearch
+  const reasons = releaseReasons(t, row, coverage)
+  let error
+  if (Date.now() >= releaseSearch.expires) {
+    error = 'These results have expired. Close this dialog and search again.'
+  } else if (!releaseSourceAvailable(row)) {
+    error = 'The indexer is no longer available. Search again. Nothing was added.'
+  } else if (reasons.some((reason) => !shownReasons.includes(reason))) {
+    if (row.unmatched) {
+      updateReleaseReview()
+    } else {
+      renderReleaseResults()
+      $(`[data-review-release="${releaseSearch.rows.indexOf(row)}"]`, releaseDialog)?.focus()
+    }
+    error = `Nothing was added. Review the new rejection for ${row.name} before grabbing it.`
+  } else {
+    error = submitMockGrab(t.id, row.name, coverage, row.size)
+  }
+  if (error) {
+    const message = $('#release-error')
+    message.textContent = error
+    message.hidden = false
+    message.scrollIntoView({ block: 'nearest' })
+    return
+  }
+  releaseDialog.close()
+  toast('Grab confirmed. See Downloads.')
 }
 function openSeasonDialog(t) {
   const ordered = [...t.seasons].sort((a, b) => (a.n || 1e9) - (b.n || 1e9))
@@ -2741,6 +3240,7 @@ function renderTitle(section) {
         ${t.overview ? `<p class="overview">${t.overview}</p>` : ''}
         <div class="actions">
           ${requestButton(t)}
+          ${t.kind === 'movie' ? releaseSearchButton('movie') : ''}
           <button class="btn sm" data-refresh><svg class="icon sm"><use href="#i-refresh"/></svg>Refresh metadata</button>
           <button class="btn sm" data-delete-title><svg class="icon sm"><use href="#i-trash"/></svg>Delete</button>
         </div>
@@ -2763,6 +3263,11 @@ $('#title-page').addEventListener('click', (e) => {
   const toggle = (set, key) => { set.has(key) ? set.delete(key) : set.add(key); renderTitle(section) }
   if (b.dataset.expand !== undefined) toggle(openSeasons, `${t.id}/${b.dataset.expand}`)
   if (b.dataset.episode) toggle(openEpisodes, `${t.id}/${b.dataset.episode}`)
+  if (b.dataset.searchReleases !== undefined) {
+    const [season, episode] = b.dataset.searchReleases.split('/').map(Number)
+    const s = t.seasons?.find((s) => s.n === season)
+    openReleaseDialog(t, s, s?.eps.find((e) => e.n === episode))
+  }
   if (b.dataset.searchSubtitle) toast(`Search requested for ${LANG[b.dataset.searchSubtitle][1]} subtitles`)
   if (b.dataset.validateSubtitle !== undefined || b.dataset.deleteSubtitle !== undefined) {
     const scope = b.closest('.ep-detail')
@@ -3139,6 +3644,33 @@ function recordIndexerCall(i, kind) {
     issuesChanged()
   } else if (!failed && issue) clearIssues(INDEXER_SOURCE, String(i.id))
   return { failed, message, ms }
+}
+function runMissingSearch() {
+  const sources = indexers.filter((i) => i.enabled && !(i.backoffUntil > Date.now()))
+  let added = 0
+  let error = ''
+  function search(t, s, e) {
+    if (error) return
+    const wanted = e ? [episodeCode(s, e)] : s ? s.eps.filter(isMissing).map((ep) => episodeCode(s, ep)) : []
+    const candidates = mockReleaseRows(t, s, e).filter((r) => !r.reasons.length &&
+      (!s || r.coverage.some((id) => wanted.includes(id))) && !grabHeld(t.id, r.coverage) &&
+      !items.some((it) => it.id === hash(r.name)))
+    for (const lastResort of [false, true]) {
+      const pool = candidates.filter((r) => sources.some((i) => i.name === r.indexer && i.lastResort === lastResort))
+      const row = pool.find((r) => r.coverage.length > 1) ?? pool[0]
+      if (!row) continue
+      error = submitMockGrab(t.id, row.name, row.coverage, row.size)
+      if (!error) added++
+      return
+    }
+  }
+  for (const t of movies.filter((m) => m.state === 'miss')) search(t)
+  for (const t of series) for (const s of t.seasons.filter((s) => s.selected && s.eps.some(isMissing))) {
+    search(t, s)
+    for (const e of s.eps.filter(isMissing)) search(t, s, e)
+  }
+  if (!error) toast(`Missing search finished · ${plural(added, 'release')} added to Downloads`)
+  return error
 }
 function runRssMock() {
   const now = Date.now()

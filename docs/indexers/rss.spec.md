@@ -15,8 +15,8 @@ related:
 
 ## Why
 
-Sonarr and Radarr poll each indexer's latest releases every 15 minutes and grab what matches a
-wanted item, so a new episode is taken within minutes of its upload without a search. Prowlarr
+Sonarr and Radarr poll each indexer's latest releases and grab what matches a wanted item,
+so a new episode can be taken within minutes of its upload without a backlog search. Prowlarr
 serves those feeds today. Armadarr reads the recent releases from its own indexers and hands the
 new ones to grabbing, which decides.
 
@@ -85,6 +85,19 @@ Kind: boundary · Anchor: `app/backend/internal/core/rss/sync.go#run`
    on a successful run. A failed or cancelled run does not change any snapshot. The next run
    polls again rather than replaying a saved batch.
 
+```mermaid
+flowchart TD
+    L["List RSS sources"] -- "error" --> FJ
+    L --> P["Recent per source, concurrently"]
+    P --> W["Wait for every poll to finish or be skipped"]
+    W --> M["Batch: merged deltas of successful feeds"]
+    M --> NE{"Batch empty?"}
+    NE -- "yes" --> AD["Replace snapshots of successful feeds"]
+    NE -- "no" --> EV["Evaluate(batch)"]
+    EV -- "nil" --> AD
+    EV -- "error or cancel" --> FJ["Job fails, no snapshot changes"]
+```
+
 ### [CT-3] Task persistence
 
 Kind: schema · Anchor: `app/backend/internal/database/migrations/00010_rss.sql`
@@ -112,4 +125,4 @@ poll uses the `rss` call kind even when it returns no new releases. There is no 
 - `[C-1]` This is not exactly-once delivery. A restart forgets all snapshots. A release can also
   be evaluated again if it leaves and re-enters a feed or appears on another feed in a later run.
 - `[C-2]` A release that rolls out of a feed before a successful handoff may never be evaluated
-  by RSS. Grabbing's scheduled search is the backstop.
+  by RSS. Grabbing's daily Missing search is the backstop (`docs/grabbing.spec.md` `[CT-1]`).
