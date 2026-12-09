@@ -93,6 +93,19 @@ reads the body to detect a challenge, it preserves those bytes in an ordinary re
 closes a challenged response before calling Byparr. The solver call uses `base`, not the wrapper,
 so it cannot invoke itself.
 
+```text
+RoundTrip(req):
+  resp, err := base.RoundTrip(clone(req) + cached cookies, user agent)
+  if err ≠ nil or ¬challenge(resp)            → resp, err unchanged
+  close(resp)
+  if req.Method ≠ GET or no BYPARR_API_URL     → ErrBlocked
+  sol, err := POST <BYPARR_API_URL>/v1 via base ([CT-3])
+  if ctx cancelled or past deadline            → ctx error
+  if err ≠ nil or ¬usable(sol)                 → ErrBlocked   # [CT-3]
+  keep sol.cookies, sol.userAgent in memory
+  return response built from sol
+```
+
 When a challenge has no usable solver response, the transport returns an error matching
 `ErrBlocked` via `errors.Is`. The error keeps the challenged response's `Retry-After`, and
 drivers map it to `blocked` with that delay. Caller cancellation and

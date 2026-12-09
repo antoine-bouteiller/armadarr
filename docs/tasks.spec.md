@@ -165,6 +165,16 @@ func (h *Handle) Status(ctx context.Context) (Status, error)
 func (h *Handle) Clear(ctx context.Context, scope string) error
 ```
 
+```mermaid
+stateDiagram-v2
+  [*] --> Pending : never ran, or due
+  [*] --> Idle : not due
+  Idle --> Pending : due, or Request
+  Pending --> Running : slot frees, in KD-3 order
+  Running --> Idle : run ends, no Request during it
+  Running --> Pending : run ends, Request during it (Queued)
+```
+
 - Call `Run` once per manager. It reads every registered job's `task_runs` row, then runs due jobs
   in the order of `[KD-3]` until `ctx` ends. It returns an error only when that first read fails,
   before any run.

@@ -294,6 +294,26 @@ Kind: invariant · Anchor: `app/backend/internal/core/library/catalog_read.go`, 
 
 Kind: invariant · Anchor: `app/backend/internal/core/library/remove_season.go`
 
+```mermaid
+sequenceDiagram
+    participant UI as Series page
+    participant L as Library (lock)
+    participant D as Disk
+    UI->>L: PreviewRemoveSeason
+    L->>D: read file inventory
+    L-->>UI: paths and preview token
+    Note over UI: operator confirms
+    UI->>L: RemoveSeason with token
+    L->>D: rebuild the preview from disk and episode links
+    alt different preview
+        L-->>UI: FailedPrecondition, nothing changes
+    else matching preview
+        L->>L: deselect the season
+        L->>D: attempt every previewed deletion
+        L-->>UI: ok, or Internal if a deletion failed, without rollback
+    end
+```
+
 - `PreviewRemoveSeason` takes the library lock and reads the current file inventory for a
   selected season. It lists the present videos linked to its episodes and their present
   sidecars, even when a linked video is absent. Include catalogued sidecars and discover

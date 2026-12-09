@@ -50,6 +50,22 @@ rule makes Plex agree with Armadarr.
 | `[KD-7]` Drift backstop | `plex.verify` runs every 7 days. It reads every Plex item that has a keyed row, and deletes the row of an item that Plex no longer knows or whose override differs from `[KD-1]`. It never writes to Plex. The next `plex.sync` run finds those titles pending.                                                                                 | Catches overrides edited in Plex, re-matched items and a changed section language (`[G-2]`). Deleting the row reuses the sync path instead of a second writer.                                                                         |
 | `[KD-8]` Unlinked Plex  | Without a `plex.link` setting, both jobs succeed without a Plex call or a row change.                                                                                                                                                                                                                                                           | Plex is optional, and an unlinked server is not a fault.                                                                                                                                                                               |
 
+```mermaid
+flowchart TD
+  P["Pending title, plex.link set"] --> K{"Stored key?"}
+  K -- yes --> I["Read the item"]
+  K -- no --> G["Look up by guid in the section listing"]
+  I -- "key unknown to Plex" --> G
+  G -- "not found" --> NK["Upsert row without key"]
+  G -- found --> I
+  I --> D{"Override differs from KD-1?"}
+  D -- no --> U["Upsert row with key and applied language"]
+  D -- yes --> W["Write override, refresh item"]
+  W -- ok --> U
+  I -- "read fails" --> X["Row unchanged"]
+  W -- "write or refresh fails" --> X
+```
+
 ## Outcome
 
 - `[SO-1]` A native title shows its native title and summary in Plex, and a foreign title keeps
