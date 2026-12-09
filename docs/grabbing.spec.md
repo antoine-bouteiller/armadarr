@@ -256,7 +256,8 @@ within a group: score desc, unscored last; no row preselected; show score, not m
 | Leechers | red ↓ + count, labeled   | `—`     | `0`  |
 
 Handles are opaque, search-bound, held ≤ 30 min in a bounded server cache. The browser cannot
-submit a URL or magnet instead. Searching, sorting and filtering never fetch or submit.
+submit a URL or magnet instead. Searching, sorting and filtering never fetch or submit. An
+in-flight handle returns `Unavailable`; a stale correction returns `Aborted`.
 
 ```mermaid
 flowchart TD

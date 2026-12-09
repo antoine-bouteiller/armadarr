@@ -39,17 +39,14 @@ func TestPrivateServerReportsChallengedTorznabFeed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	prune := false
+	scheduled := make(map[string]bool)
 	for _, task := range taskList.GetTasks() {
-		switch task.GetName() {
-		case "indexers.prune":
-			prune = true
-		case "rss.sync":
-			t.Fatal("RSS scheduled without a production evaluator")
-		}
+		scheduled[task.GetName()] = true
 	}
-	if !prune {
-		t.Fatal("indexer history retention not scheduled")
+	for _, name := range []string{"indexers.prune", "rss.sync", "grabbing.search_missing"} {
+		if !scheduled[name] {
+			t.Fatalf("%s not scheduled", name)
+		}
 	}
 }
 

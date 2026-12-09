@@ -1,0 +1,136 @@
+// Package grabbing serves the private interactive release search and submission RPCs.
+package grabbing
+
+import (
+	"context"
+	"errors"
+
+	"connectrpc.com/connect/v2"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity"
+	core "github.com/antoine-bouteiller/armadarr/app/backend/internal/core/grabbing"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers"
+	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+)
+
+type interactiveDomain interface {
+	Interactive(context.Context, core.Target) ([]core.Offer, error)
+	SubmitManual(context.Context, core.Target, indexers.Release, []string, *activity.Media) (string, *core.Offer, error)
+}
+
+var _ interactiveDomain = (*core.Domain)(nil)
+
+// Service holds search-bound handles for one private listener.
+type Service struct {
+	domain interactiveDomain
+	cache  offerCache
+}
+
+// New builds the private grabbing service for the interactive domain.
+func New(domain interactiveDomain) *Service {
+	return &Service{domain: domain, cache: offerCache{byToken: make(map[string]*cachedOffer)}}
+}
+
+// Register mounts both RPCs. Only call it on the private server.
+func (s *Service) Register(server *connect.Server) {
+	armadarrv1connect.RegisterGrabbingServiceHandler(server, s)
+}
+
+// Search scores offers without fetching any torrent and publishes only display fields.
+func (s *Service) Search(ctx context.Context, req *pb.SearchRequest) (*pb.SearchResponse, error) {
+	target, err := decodeTarget(req)
+	if err != nil {
+		return nil, err
+	}
+	offers, err := s.domain.Interactive(ctx, target)
+	if err != nil || ctx.Err() != nil {
+		return nil, rpcError(ctx, err, "Could not search for releases. Check Issues and try again.")
+	}
+	response := &pb.SearchResponse{Truncated: len(offers) > maxHandles}
+	offers = offers[:min(len(offers), maxHandles)]
+	handles := s.cache.add(target, offers)
+	response.Offers = make([]*pb.GrabOffer, len(offers))
+	for i := range offers {
+		response.Offers[i] = encodeOffer(handles[i], &offers[i])
+	}
+	return response, nil
+}
+
+// Grab re-evaluates and submits the cached release, never a source supplied by the caller.
+func (s *Service) Grab(ctx context.Context, req *pb.GrabRequest) (*pb.GrabResponse, error) {
+	entry, busy := s.cache.acquire(req.GetHandle())
+	if busy {
+		return nil, connect.NewError(connect.CodeUnavailable, "This release is already being checked.")
+	}
+	if entry == nil {
+		return nil, staleHandle()
+	}
+	correction, err := decodeCorrection(entry, req)
+	if err != nil {
+		s.cache.finish(entry, false, nil)
+		return nil, err
+	}
+	itemID, updated, err := s.domain.SubmitManual(ctx, entry.target, entry.release, acknowledged(entry.reasons, req.GetAcknowledgedReasons()), correction)
+	if err == nil && updated != nil {
+		// A re-evaluation of a corrected target is still a correction, never an implicit match.
+		next := *updated
+		next.Release = entry.release
+		if correction != nil {
+			next.MatchesTarget = false
+		}
+		handle := s.cache.finish(entry, false, &next)
+		if handle == "" {
+			return nil, staleHandle()
+		}
+		return &pb.GrabResponse{Result: &pb.GrabResponse_UpdatedOffer{UpdatedOffer: encodeOffer(handle, &next)}}, nil
+	}
+	ok := err == nil && itemID != ""
+	s.cache.finish(entry, ok, nil)
+	if !ok {
+		return nil, rpcError(ctx, err, "Could not grab this release. Check the default download client and Issues.")
+	}
+	return &pb.GrabResponse{Result: &pb.GrabResponse_DownloadId{DownloadId: itemID}}, nil
+}
+
+func acknowledged(shown, received []string) []string {
+	allowed := make(map[string]struct{}, len(shown))
+	for _, reason := range shown {
+		allowed[reason] = struct{}{}
+	}
+	var result []string
+	for _, reason := range received {
+		if _, ok := allowed[reason]; ok {
+			result = append(result, reason)
+			delete(allowed, reason)
+		}
+	}
+	return result
+}
+
+func staleHandle() error {
+	return connect.NewError(connect.CodeNotFound, "This release is no longer available from these results. Search again.")
+}
+
+// Never send downstream errors or details: an indexer or client error can contain a source.
+func rpcError(ctx context.Context, err error, fallback string) error {
+	if ctx.Err() != nil {
+		err = ctx.Err()
+	}
+	switch {
+	case errors.Is(err, context.Canceled):
+		return connect.NewError(connect.CodeCanceled, "Request cancelled.")
+	case errors.Is(err, context.DeadlineExceeded):
+		return connect.NewError(connect.CodeDeadlineExceeded, "Request timed out.")
+	case errors.Is(err, core.ErrSearchFailed):
+		return connect.NewError(connect.CodeUnavailable, "No indexer completed the search. Try again or check your indexers in Settings.")
+	case errors.Is(err, core.ErrTarget):
+		return connect.NewError(connect.CodeFailedPrecondition, "The library target is no longer available.")
+	case errors.Is(err, core.ErrCorrectionRequired):
+		return connect.NewError(connect.CodeAborted, "Search again to confirm the current library match.")
+	case errors.Is(err, core.ErrUnavailable):
+		return connect.NewError(connect.CodeFailedPrecondition, "The download destination or release is unavailable. Check the default download client and Issues.")
+	default:
+		return connect.NewError(connect.CodeInternal, fallback)
+	}
+}

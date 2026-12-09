@@ -3,8 +3,9 @@
 
   import Button from '@/components/ui/actions/button/button.svelte'
   import ChevronRight from '@/components/ui/data-display/icons/chevron-right.svelte'
+  import Search from '@/components/ui/data-display/icons/search.svelte'
   import Status from '@/components/ui/data-display/status/status.svelte'
-  import type { LibraryMediaFile, SeriesSeason } from '@/gen/armadarr/v1/library_pb'
+  import type { LibraryMediaFile, SeriesEpisode, SeriesSeason } from '@/gen/armadarr/v1/library_pb'
 
   import { availability } from './availability'
   import EpisodeRow from './episode-row.svelte'
@@ -17,13 +18,15 @@
     onToggleEpisode: (key: string) => void
     onToggleSeason: () => void
     onRemove: () => void
+    onSearch: () => void
+    onSearchEpisode: (episode: SeriesEpisode) => void
     open: boolean
     /** The preview of this season's removal is being read. */
     previewing: boolean
     season: SeriesSeason
   }
 
-  const { files, onRemove, onToggleEpisode, onToggleSeason, open, openEpisodes, previewing, season }: Props = $props()
+  const { files, onRemove, onSearch, onSearchEpisode, onToggleEpisode, onToggleSeason, open, openEpisodes, previewing, season }: Props = $props()
 
   const name = $derived(seasonName(season.number))
   const withFile = $derived(season.episodes.filter((episode) => files.has(episode.fileId)).length)
@@ -61,6 +64,9 @@
       {:else}
         <span class="faint">Not wanted</span>
       {/if}
+      <Button aria-label="Interactive search for {name}" onclick={onSearch} size="icon" title="Interactive search for {name}" variant="ghost"
+        ><Search /></Button
+      >
     </div>
   </div>
   {#if open}
@@ -70,6 +76,7 @@
         <EpisodeRow
           {episode}
           file={files.get(episode.fileId)}
+          onSearch={() => onSearchEpisode(episode)}
           onToggle={() => onToggleEpisode(key)}
           open={openEpisodes.has(key)}
           season={season.number}

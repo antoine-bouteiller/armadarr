@@ -18,8 +18,10 @@ import (
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/auth"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/config"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients/qbittorrent"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/grabbing"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/eztv"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/knaben"
@@ -29,6 +31,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/yggreborn"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/profiles"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/rss"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/byparr"
@@ -39,6 +42,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/secrets"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/server"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/downloads"
+	grabbingservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/grabbing"
 	indexerservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/indexers"
 	issueservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/issues"
 	libraryservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/library"
@@ -127,8 +131,14 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		RemoveSeasonReporter: taskStore.Reporter("library.remove_season"),
 	})
 	catalog.RegisterJobs(manager)
+	tracker := activity.NewStore(pool)
+	grabber := grabbing.New(pool, indexerDomain, store, queue, tracker)
+	queue.SetActivity(tracker, grabber.IdentifyPoll)
+	grabber.Register(manager)
+	rss.New(indexerDomain, grabber, manager)
 	services := []server.Service{
-		server.HealthService(), server.SessionService(), downloadsService.Register,
+		server.HealthService(), server.SessionService(), downloadsService.Register, downloadsService.RegisterActivity,
+		grabbingservice.New(grabber).Register,
 		indexerservice.New(indexerDomain, indexerStore, sources).Register,
 		taskservice.New(manager).Register, issueservice.New(taskStore).Register,
 		profileservice.New(profileStore, profileSync).Register, libraryservice.New(catalog).Register,

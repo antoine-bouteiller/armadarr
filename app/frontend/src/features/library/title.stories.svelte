@@ -675,9 +675,8 @@
     await toastOf(canvas, 'Removed Season 2 from Severance')
     await expect(requests(removal.removeSeason)).toMatchObject([{ previewToken: 'first', seasonNumber: 2, seriesId: 1 }])
     // The series is read again, so the season is no longer wanted.
-    await waitFor(() =>
-      expect(within(seasonOf(canvas, 'Season 2').getByText('Not wanted').parentElement as HTMLElement).queryByRole('button')).toBeNull()
-    )
+    await expect(await seasonOf(canvas, 'Season 2').findByText('Not wanted')).toBeVisible()
+    await expect(seasonOf(canvas, 'Season 2').queryByRole('button', { name: 'Remove Season 2' })).toBeNull()
     await expect(canvas.queryByRole('dialog')).toBeNull()
     await expect(seasonOf(canvas, 'Season 1').getByRole('button', { name: 'Remove Season 1' })).toBeVisible()
   }}

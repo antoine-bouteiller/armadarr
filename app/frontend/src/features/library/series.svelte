@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Code, ConnectError } from '@connectrpc/connect'
   import type { Client } from '@connectrpc/connect'
+  import type { ComponentProps } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
 
   import Button from '@/components/ui/actions/button/button.svelte'
@@ -8,16 +9,19 @@
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
+  import type { GrabbingService } from '@/gen/armadarr/v1/grabbing_pb'
   import { LibraryAvailability, LibraryMediaKind, SeriesStatus, SeriesType } from '@/gen/armadarr/v1/library_pb'
   import type { LibraryMediaFile, LibraryService, PreviewRemoveSeasonResponse, Series } from '@/gen/armadarr/v1/library_pb'
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import type { ProfileService, QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
+  import { grabbingClient } from '@/lib/client/grabbing-api'
 
   import { availability, seriesStatusLabel, seriesTypeOptions } from './availability'
   import { connectMessage } from './connect-message'
   import DeleteTitleDialog from './delete-title-dialog.svelte'
-  import { seasonName } from './format'
+  import { episodeCode, seasonName } from './format'
   import { languageName } from './media-format'
+  import ReleaseSearch from './release-search.svelte'
   import RemoveSeasonDialog from './remove-season-dialog.svelte'
   import SeasonRow from './season-row.svelte'
   import TitleFrame from './title-frame.svelte'
@@ -27,6 +31,7 @@
 
   interface Props {
     client: Client<typeof LibraryService>
+    grabbing?: Client<typeof GrabbingService>
     id: number
     /** Called once the series was deleted, to leave its page. */
     ondeleted: () => void
@@ -40,7 +45,7 @@
     season: number
   }
 
-  const { client, id, ondeleted, profiles }: Props = $props()
+  const { client, grabbing = grabbingClient, id, ondeleted, profiles }: Props = $props()
 
   let series = $state.raw<Series>()
   let gone = $state(false)
@@ -53,17 +58,18 @@
   let deleting = $state(false)
   let previewing = $state<number>()
   let removal = $state.raw<Removal>()
+  let search = $state.raw<Pick<ComponentProps<typeof ReleaseSearch>, 'label' | 'target'>>()
   const openSeasons = new SvelteSet<number>()
   const openEpisodes = new SvelteSet<string>()
 
   let latest = 0
   // An older read must not undo a newer one on screen.
-  const load = async () => {
+  const load = async (signal?: AbortSignal) => {
     latest += 1
     const mine = latest
     try {
-      const response = await client.getSeries({ id })
-      if (mine === latest) {
+      const response = await client.getSeries({ id }, { signal })
+      if (mine === latest && !signal?.aborted) {
         const { series: loaded } = response
         series = loaded
         gone = loaded === undefined
@@ -72,6 +78,10 @@
         seriesType = String(loaded?.seriesType ?? SeriesType.UNSPECIFIED)
       }
     } catch (error) {
+      // A read during search recovery reports its failure in the dialog, so the operator can retry it there.
+      if (signal !== undefined) {
+        throw error
+      }
       if (mine === latest) {
         gone = ConnectError.from(error).code === Code.NotFound
         failure = gone ? undefined : connectMessage(error)
@@ -215,7 +225,7 @@
 
 <svelte:head><title>{title === '' ? 'Series' : title} · Armadarr</title></svelte:head>
 
-<TitleFrame back={{ href: '/series', label: 'Series' }} {failure} {gone} loading={series === undefined} onretry={load}>
+<TitleFrame back={{ href: '/series', label: 'Series' }} {failure} {gone} loading={series === undefined} onretry={() => load()}>
   {#if series !== undefined && summary !== undefined}
     <TitleHeader {facts} folder={series.path} overview={series.overview} posterPath={summary.posterPath} rating={series.tmdbRating} {status} {title}>
       {#snippet actions()}
@@ -231,6 +241,16 @@
           <SeasonRow
             {files}
             onRemove={() => startRemoval(season.number)}
+            onSearch={() =>
+              (search = {
+                label: `${title} · ${seasonName(season.number)}`,
+                target: { case: 'season', value: { seasonNumber: season.number, seriesId: id } },
+              })}
+            onSearchEpisode={(episode) =>
+              (search = {
+                label: `${title} · ${episodeCode(season.number, episode.number)} · ${episode.title}`,
+                target: { case: 'episodeId', value: episode.id },
+              })}
             onToggleEpisode={(key) => toggle(openEpisodes, key)}
             onToggleSeason={() => toggle(openSeasons, season.number)}
             open={openSeasons.has(season.number)}
@@ -255,6 +275,16 @@
         {/snippet}
       </TitleSettings>
     </div>
+    {#if search !== undefined}
+      <ReleaseSearch
+        client={grabbing}
+        label={search.label}
+        onclose={() => (search = undefined)}
+        onreloadseasons={load}
+        {seasons}
+        target={search.target}
+      />
+    {/if}
     {#if removal !== undefined}
       <RemoveSeasonDialog
         notice={removal.notice}

@@ -4,20 +4,24 @@
 
   import Button from '@/components/ui/actions/button/button.svelte'
   import File from '@/components/ui/data-display/icons/file.svelte'
+  import Search from '@/components/ui/data-display/icons/search.svelte'
   import Trash from '@/components/ui/data-display/icons/trash.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
+  import type { GrabbingService } from '@/gen/armadarr/v1/grabbing_pb'
   import { LibraryMediaKind, MinimumAvailability } from '@/gen/armadarr/v1/library_pb'
   import type { LibraryService, Movie } from '@/gen/armadarr/v1/library_pb'
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import type { ProfileService, QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
+  import { grabbingClient } from '@/lib/client/grabbing-api'
 
   import { minimumAvailabilityOptions } from './availability'
   import { connectMessage } from './connect-message'
   import DeleteTitleDialog from './delete-title-dialog.svelte'
   import MediaFileCard from './media-file-card.svelte'
   import { languageName } from './media-format'
+  import ReleaseSearch from './release-search.svelte'
   import TitleFrame from './title-frame.svelte'
   import TitleHeader from './title-header.svelte'
   import TitleIssues from './title-issues.svelte'
@@ -25,13 +29,14 @@
 
   interface Props {
     client: Client<typeof LibraryService>
+    grabbing?: Client<typeof GrabbingService>
     id: number
     /** Called once the movie was deleted, to leave its page. */
     ondeleted: () => void
     profiles: Client<typeof ProfileService>
   }
 
-  const { client, id, ondeleted, profiles }: Props = $props()
+  const { client, grabbing = grabbingClient, id, ondeleted, profiles }: Props = $props()
 
   let movie = $state.raw<Movie>()
   let gone = $state(false)
@@ -42,6 +47,7 @@
   let minimum = $state('')
   let refreshing = $state(false)
   let deleting = $state(false)
+  let searching = $state(false)
 
   let latest = 0
   // An older read must not undo a newer one on screen.
@@ -158,6 +164,7 @@
   {#if movie !== undefined && summary !== undefined}
     <TitleHeader {facts} folder={movie.path} overview={movie.overview} posterPath={summary.posterPath} rating={movie.tmdbRating} {status} {title}>
       {#snippet actions()}
+        <Button onclick={() => (searching = true)} size="sm"><Search size="sm" />Interactive search</Button>
         <Button disabled={refreshing} onclick={refresh} size="sm">Refresh metadata</Button>
         <Button onclick={() => (deleting = true)} size="sm"><Trash size="sm" />Delete</Button>
       {/snippet}
@@ -188,6 +195,14 @@
         {/snippet}
       </TitleSettings>
     </div>
+    {#if searching}
+      <ReleaseSearch
+        client={grabbing}
+        label={summary.year ? `${title} · ${summary.year}` : title}
+        onclose={() => (searching = false)}
+        target={{ case: 'movieId', value: id }}
+      />
+    {/if}
     {#if deleting}
       <DeleteTitleDialog onclose={() => (deleting = false)} onconfirm={confirmDelete} path={movie.path} {title} />
     {/if}

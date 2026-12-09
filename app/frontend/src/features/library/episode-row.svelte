@@ -1,7 +1,9 @@
 <script lang="ts">
   import { timestampDate } from '@bufbuild/protobuf/wkt'
 
+  import Button from '@/components/ui/actions/button/button.svelte'
   import ChevronRight from '@/components/ui/data-display/icons/chevron-right.svelte'
+  import Search from '@/components/ui/data-display/icons/search.svelte'
   import type { LibraryMediaFile, SeriesEpisode } from '@/gen/armadarr/v1/library_pb'
 
   import { episodeCode, formatDate } from './format'
@@ -11,12 +13,13 @@
     episode: SeriesEpisode
     /** The file the episode is linked to, if it has one. */
     file?: LibraryMediaFile
+    onSearch: () => void
     onToggle: () => void
     open: boolean
     season: number
   }
 
-  const { episode, file, onToggle, open, season }: Props = $props()
+  const { episode, file, onSearch, onToggle, open, season }: Props = $props()
 
   const code = $derived(episodeCode(season, episode.number))
   const aired = $derived(episode.airedAt === undefined ? undefined : timestampDate(episode.airedAt))
@@ -46,25 +49,39 @@
 {/snippet}
 
 <li>
-  {#if file === undefined}
-    <div class="row">
-      {@render cells()}
-      <span></span>
-    </div>
-  {:else}
-    <button aria-expanded={open} class="row" onclick={onToggle} type="button">
-      {@render cells()}
-      <span class="chev"><ChevronRight size="sm" /></span>
-    </button>
-    {#if open}
-      <div class="detail"><MediaFileCard {file} variant="inset" /></div>
+  <div class="head">
+    {#if file === undefined}
+      <div class="row">
+        {@render cells()}
+        <span></span>
+      </div>
+    {:else}
+      <button aria-expanded={open} class="row" onclick={onToggle} type="button">
+        {@render cells()}
+        <span class="chev"><ChevronRight size="sm" /></span>
+      </button>
     {/if}
+    {#if episode.id > 0}
+      <Button aria-label="Interactive search for {code}" onclick={onSearch} size="icon" title="Interactive search for {code}" variant="ghost"
+        ><Search /></Button
+      >
+    {/if}
+  </div>
+  {#if file !== undefined && open}
+    <div class="detail"><MediaFileCard {file} variant="inset" /></div>
   {/if}
 </li>
 
 <style>
   li {
     border-top: 1px solid var(--line);
+  }
+
+  .head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    padding-right: var(--s-5);
   }
 
   .row {
@@ -74,7 +91,7 @@
     align-items: center;
     width: 100%;
     min-height: 44px;
-    padding: var(--s-2) var(--s-5) var(--s-2) calc(var(--s-5) + 15px + var(--s-3));
+    padding: var(--s-2) var(--s-2) var(--s-2) calc(var(--s-5) + 15px + var(--s-3));
     text-align: left;
     font: var(--t-subhead);
     font-weight: 400;

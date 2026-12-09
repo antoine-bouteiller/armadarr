@@ -108,6 +108,8 @@ func TestSurfacesMountSelectedServices(t *testing.T) {
 		"/" + armadarrv1connect.HealthServiceName + "Admin/Read",
 		armadarrv1connect.DownloadClientServiceListClientsProcedure,
 		armadarrv1connect.DownloadQueueServiceDeleteDownloadsProcedure,
+		armadarrv1connect.DownloadActivityServiceResolveRemovalProcedure,
+		armadarrv1connect.GrabbingServiceGrabProcedure,
 		armadarrv1connect.ProfileServiceListQualityProfilesProcedure,
 		armadarrv1connect.ProfileSyncServiceUpdateSyncSettingsProcedure,
 		armadarrv1connect.LibraryServiceGetMovieProcedure,

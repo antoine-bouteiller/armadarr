@@ -12,7 +12,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
 )
 
-func TestStartsPrivateTaskAndIssueServices(t *testing.T) {
+func TestStartsPrivateServices(t *testing.T) {
 	app := start(t, dbtest.NewUnmigrated(t))
 	waitHealthy(t, app.health, app.done)
 	client := connect.NewClient(connecthttp.NewTransport(http.DefaultClient, "http://"+app.listeners[0]+"/api"))
@@ -21,6 +21,18 @@ func TestStartsPrivateTaskAndIssueServices(t *testing.T) {
 		api := armadarrv1connect.NewTaskServiceClient(client)
 		if _, err := api.ListTasks(t.Context(), &pb.ListTasksRequest{}); err != nil {
 			t.Fatal(err)
+		}
+	})
+	t.Run("grabbing", func(t *testing.T) {
+		api := armadarrv1connect.NewGrabbingServiceClient(client)
+		if _, err := api.Search(t.Context(), &pb.SearchRequest{}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("Search without a target: got %v, want InvalidArgument", err)
+		}
+	})
+	t.Run("download activity", func(t *testing.T) {
+		api := armadarrv1connect.NewDownloadActivityServiceClient(client)
+		if _, err := api.ResolveRemoval(t.Context(), &pb.ResolveRemovalRequest{}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("ResolveRemoval without an issue: got %v, want InvalidArgument", err)
 		}
 	})
 	t.Run("issues", func(t *testing.T) {

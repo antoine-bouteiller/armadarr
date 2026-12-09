@@ -59,7 +59,7 @@ type Evaluator interface {
 func New(x *indexers.Indexers, e Evaluator, m *tasks.Manager) *Sync
 ```
 
-`New` registers the job before the task manager starts. Until grabbing supplies a production evaluator, `main` does not register the job. There is no discard evaluator.
+`New` registers the job before the task manager starts. `main` passes the grabbing domain as the evaluator. There is no discard evaluator.
 A nil return from `Evaluate` means the batch was handled, even if grabbing rejected every
 release. RSS does not inspect grab outcomes. An error does not imply that grabbing rolled back
 any downloads it already submitted. Grabbing must treat a repeated release as a retry, not

@@ -1,0 +1,79 @@
+syntax = "proto3";
+
+package armadarr.v1;
+
+// Private interactive search and manual submission. No torrent source is accepted or returned.
+service GrabbingService {
+  rpc Search(SearchRequest) returns (SearchResponse);
+  rpc Grab(GrabRequest) returns (GrabResponse);
+}
+
+message SearchRequest {
+  oneof target {
+    int32 movie_id = 1;
+    GrabSeasonTarget season = 2;
+    int32 episode_id = 3;
+  }
+}
+
+message GrabSeasonTarget {
+  int32 series_id = 1;
+  int32 season_number = 2;
+}
+
+message SearchResponse {
+  repeated GrabOffer offers = 1;
+  bool truncated = 2;
+}
+
+message GrabOffer {
+  string handle = 1;
+  string release_title = 2;
+  string indexer_name = 3;
+  string quality = 4;
+  optional int64 size_bytes = 5;
+  optional int64 seeders = 6;
+  optional int64 leechers = 7;
+  // Unset when the score cannot be fully evaluated.
+  optional int64 score = 8;
+  repeated GrabMatchedFormat matched_formats = 9;
+  oneof matched_media {
+    int32 movie_id = 10;
+    GrabMatchedEpisodes episodes = 11;
+  }
+  bool matches_target = 12;
+  bool quality_allowed = 13;
+  repeated string reasons = 14;
+  repeated int32 suggested_episode_ids = 15;
+}
+
+message GrabMatchedFormat {
+  string name = 1;
+  int32 value = 2;
+}
+
+message GrabMatchedEpisodes {
+  int32 series_id = 1;
+  repeated int32 episode_ids = 2;
+}
+
+message GrabEpisodeCorrection {
+  repeated int32 episode_ids = 1;
+}
+
+message GrabRequest {
+  string handle = 1;
+  repeated string acknowledged_reasons = 2;
+  oneof correction {
+    int32 movie_id = 3;
+    GrabEpisodeCorrection episodes = 4;
+  }
+}
+
+message GrabResponse {
+  oneof result {
+    string download_id = 1;
+    // Nothing was submitted. Review this row, then use its replacement handle on a fresh click.
+    GrabOffer updated_offer = 2;
+  }
+}
