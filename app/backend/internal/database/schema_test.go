@@ -35,6 +35,24 @@ func TestDownloadClientIDsAreAssignedByDatabase(t *testing.T) {
 	}
 }
 
+func TestGrabDestinationMigrationElectsTheOldestEnabledClient(t *testing.T) {
+	pool := open(t, dbtest.NewUnmigrated(t))
+	migrateThrough(t, pool, "0000[1-9]_*.sql")
+	migrateThrough(t, pool, "00010_*.sql")
+	if _, err := pool.Exec(t.Context(), `INSERT INTO download_clients (name, kind, enabled, settings) VALUES
+		('Disabled', 'qbittorrent', false, '{}'),
+		('Zebra', 'qbittorrent', true, '{}'),
+		('Alpha', 'qbittorrent', true, '{}')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(t.Context(), pool); err != nil {
+		t.Fatal(err)
+	}
+	if got := scalar[string](t, pool, `SELECT string_agg(name, ',') FROM download_clients WHERE is_default`); got != "Zebra" {
+		t.Fatalf("default after upgrading = %q, want Zebra", got)
+	}
+}
+
 func TestSharedTypes(t *testing.T) {
 	pool := open(t, dbtest.New(t))
 

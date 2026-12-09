@@ -81,6 +81,8 @@
         case: 'qbittorrent',
         value: create(QbittorrentSettingsSchema, {
           hasPassword: settings?.password !== undefined || kept,
+          movieCategory: settings?.movieCategory,
+          seriesCategory: settings?.seriesCategory,
           url: settings?.url ?? '',
           username: settings?.username ?? '',
         }),
@@ -131,11 +133,16 @@
       return {}
     })
 
+    const setDefaultClient = fn(async ({ clientId }: { clientId: number }) => {
+      stored = stored.map((client) => create(DownloadClientSchema, { ...client, isDefault: client.id === clientId }))
+      return {}
+    })
+
     const transport = createRouterTransport(({ service }) => {
       service(IssueService, {
         listIssues: ({ includeDismissed }) => ({ issues: includeDismissed ? reported : reported.filter((issue) => !issue.dismissedAt) }),
       })
-      service(DownloadClientService, { createClient: createClientRpc, deleteClient, listClients, updateClient })
+      service(DownloadClientService, { createClient: createClientRpc, deleteClient, listClients, setDefaultClient, updateClient })
       service(DownloadQueueService, {
         async *watchQueue(_request, { signal }) {
           yield { event: { case: 'snapshot', value: { queues: [...queues] } } }
@@ -178,7 +185,7 @@
         stored = [...initial]
         reported = [...initialIssues]
         created = lastID
-        for (const mock of [listClients, createClientRpc, updateClient, deleteClient]) {
+        for (const mock of [listClients, createClientRpc, updateClient, deleteClient, setDefaultClient]) {
           mock.mockClear()
         }
       },
@@ -220,6 +227,7 @@
   const invalidLink = seeded()
   const retyped = seeded()
   const added = stubDownloads({ clients: [seedbox] })
+  const destination = stubDownloads({ clients: [create(DownloadClientSchema, { ...seedbox, isDefault: true }), localhost, nas] })
   const taken = seeded()
   const removal = seeded()
   const removalFailure = seeded()
@@ -461,6 +469,8 @@
     await expect(dialog.getByRole('checkbox', { name: /^Enabled/ })).toBeChecked()
     await expect(dialog.queryByRole('button', { name: 'Delete' })).toBeNull()
     await expect(dialog.getByLabelText('Password')).toHaveAttribute('placeholder', '')
+    await expect(dialog.getByRole('textbox', { name: 'Movie category' })).toHaveValue('movies')
+    await expect(dialog.getByRole('textbox', { name: 'Series category' })).toHaveValue('tv')
     await expect(save).toBeDisabled()
 
     const username = dialog.getByRole('textbox', { name: 'Username' }).getBoundingClientRect()
@@ -496,6 +506,36 @@
   }}
 >
   <DownloadClientsPanel clients={added.clients} issues={added.issues} queue={added.queue} />
+</Story>
+
+<Story
+  name="Grab destination"
+  asChild
+  tags={['!dev']}
+  beforeEach={() => destination.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByText('Grabs go to Seedbox. Movies: movies. Series: tv.')).toBeVisible()
+    await expect(rowOf(canvas, 'Seedbox').getByText('Default')).toBeVisible()
+    await expect(rowOf(canvas, 'NAS').queryByRole('button', { name: 'Make default' })).toBeNull()
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Edit Localhost' }))
+    const dialog = within(await openedDialog(canvas, 'Edit Localhost'))
+    const category = dialog.getByRole('textbox', { name: 'Movie category' })
+    await userEvent.clear(category)
+    await userEvent.type(category, '  films  ')
+    await userEvent.click(dialog.getByRole('button', { name: 'Save' }))
+    await closed(canvas)
+    const [saved] = destination.updateClient.mock.calls.at(-1) ?? []
+    await expect(saved?.client?.settings.value).toMatchObject({ movieCategory: 'films', seriesCategory: 'tv' })
+
+    await userEvent.click(rowOf(canvas, 'Localhost').getByRole('button', { name: 'Make default' }))
+    await expect(await canvas.findByText('Grabs go to Localhost. Movies: films. Series: tv.')).toBeVisible()
+    await expect(rowOf(canvas, 'Localhost').getByText('Default')).toBeVisible()
+    await expect(rowOf(canvas, 'Seedbox').queryByText('Default')).toBeNull()
+  }}
+>
+  <DownloadClientsPanel clients={destination.clients} issues={destination.issues} queue={destination.queue} />
 </Story>
 
 <Story

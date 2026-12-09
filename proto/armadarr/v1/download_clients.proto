@@ -13,6 +13,7 @@ service DownloadClientService {
   rpc CreateClient(CreateClientRequest) returns (CreateClientResponse);
   rpc UpdateClient(UpdateClientRequest) returns (UpdateClientResponse);
   rpc DeleteClient(DeleteClientRequest) returns (DeleteClientResponse);
+  rpc SetDefaultClient(SetDefaultClientRequest) returns (SetDefaultClientResponse);
 }
 
 // Reads and acts on the downloads of the configured clients.
@@ -34,6 +35,7 @@ message DownloadClient {
   int32 id = 1;
   string name = 2;
   bool enabled = 3;
+  bool is_default = 4; // read-only: use SetDefaultClient to switch
   oneof settings {
     QbittorrentSettings qbittorrent = 10;
   }
@@ -44,6 +46,9 @@ message QbittorrentSettings {
   string username = 2;
   optional string password = 3; // write-only: never set in responses
   bool has_password = 4; // read-only: ignored in requests
+  // Omitted on update retains the stored value. Empty explicitly means no category.
+  optional string movie_category = 5;
+  optional string series_category = 6;
 }
 
 enum DownloadStatus {
@@ -140,6 +145,12 @@ message DeleteClientRequest {
 }
 
 message DeleteClientResponse {}
+
+message SetDefaultClientRequest {
+  int32 client_id = 1;
+}
+
+message SetDefaultClientResponse {}
 
 message GetQueueRequest {}
 

@@ -16,10 +16,12 @@
     client: DownloadClient
     issue?: Issue
     onedit: () => void
+    ondefault: () => void
+    switching: boolean
     state: ClientRowState
   }
 
-  const { client, issue, onedit, state }: Props = $props()
+  const { client, issue, ondefault, onedit, state, switching }: Props = $props()
 
   const settings = $derived(client.settings.case === 'qbittorrent' ? client.settings.value : undefined)
   const login = $derived([settings?.username || 'no login', settings?.hasPassword ? 'password stored' : undefined].filter(Boolean).join(' · '))
@@ -29,9 +31,12 @@
   <span class="icon"><Monitor size="sm" /></span>
   <div class="identity">
     <p class="name">
-      <b>{client.name}</b>{#if settings}<Tag>qBittorrent</Tag>{/if}
+      <b>{client.name}</b>{#if settings}<Tag>qBittorrent</Tag>{/if}{#if client.isDefault}<Tag>Default</Tag>{/if}
     </p>
     {#if settings}<p class="detail"><span class="url" title={settings.url}>{settings.url}</span><span class="login">{login}</span></p>{/if}
+    {#if client.enabled && !client.isDefault}
+      <span class="default-action"><Button disabled={switching} onclick={ondefault} size="sm" variant="ghost">Make default</Button></span>
+    {/if}
     {#if issue}<IssueDisplay {issue} here="/settings/download-clients" />{/if}
   </div>
   <span class="state"><Status label={state.label} tone={state.tone} /></span>
@@ -99,6 +104,11 @@
     column-gap: var(--s-2);
     margin-top: 2px;
     color: var(--text-muted);
+  }
+
+  .default-action {
+    display: inline-block;
+    margin-top: var(--s-2);
   }
 
   .url {

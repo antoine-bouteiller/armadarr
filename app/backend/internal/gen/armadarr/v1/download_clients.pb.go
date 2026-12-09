@@ -143,10 +143,11 @@ func (ConnectionStatus) EnumDescriptor() ([]byte, []int) {
 }
 
 type DownloadClient struct {
-	state   protoimpl.MessageState `protogen:"open.v1"`
-	Id      int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name    string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Enabled bool                   `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Id        int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name      string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Enabled   bool                   `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	IsDefault bool                   `protobuf:"varint,4,opt,name=is_default,json=isDefault,proto3" json:"is_default,omitempty"` // read-only: use SetDefaultClient to switch
 	// Types that are valid to be assigned to Settings:
 	//
 	//	*DownloadClient_Qbittorrent
@@ -206,6 +207,13 @@ func (x *DownloadClient) GetEnabled() bool {
 	return false
 }
 
+func (x *DownloadClient) GetIsDefault() bool {
+	if x != nil {
+		return x.IsDefault
+	}
+	return false
+}
+
 func (x *DownloadClient) GetSettings() isDownloadClient_Settings {
 	if x != nil {
 		return x.Settings
@@ -233,13 +241,16 @@ type DownloadClient_Qbittorrent struct {
 func (*DownloadClient_Qbittorrent) isDownloadClient_Settings() {}
 
 type QbittorrentSettings struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Url           string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
-	Username      string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
-	Password      *string                `protobuf:"bytes,3,opt,name=password,proto3,oneof" json:"password,omitempty"`                     // write-only: never set in responses
-	HasPassword   bool                   `protobuf:"varint,4,opt,name=has_password,json=hasPassword,proto3" json:"has_password,omitempty"` // read-only: ignored in requests
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Url         string                 `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	Username    string                 `protobuf:"bytes,2,opt,name=username,proto3" json:"username,omitempty"`
+	Password    *string                `protobuf:"bytes,3,opt,name=password,proto3,oneof" json:"password,omitempty"`                     // write-only: never set in responses
+	HasPassword bool                   `protobuf:"varint,4,opt,name=has_password,json=hasPassword,proto3" json:"has_password,omitempty"` // read-only: ignored in requests
+	// Omitted on update retains the stored value. Empty explicitly means no category.
+	MovieCategory  *string `protobuf:"bytes,5,opt,name=movie_category,json=movieCategory,proto3,oneof" json:"movie_category,omitempty"`
+	SeriesCategory *string `protobuf:"bytes,6,opt,name=series_category,json=seriesCategory,proto3,oneof" json:"series_category,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *QbittorrentSettings) Reset() {
@@ -298,6 +309,20 @@ func (x *QbittorrentSettings) GetHasPassword() bool {
 		return x.HasPassword
 	}
 	return false
+}
+
+func (x *QbittorrentSettings) GetMovieCategory() string {
+	if x != nil && x.MovieCategory != nil {
+		return *x.MovieCategory
+	}
+	return ""
+}
+
+func (x *QbittorrentSettings) GetSeriesCategory() string {
+	if x != nil && x.SeriesCategory != nil {
+		return *x.SeriesCategory
+	}
+	return ""
 }
 
 type DownloadItem struct {
@@ -1124,6 +1149,86 @@ func (*DeleteClientResponse) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{17}
 }
 
+type SetDefaultClientRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ClientId      int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetDefaultClientRequest) Reset() {
+	*x = SetDefaultClientRequest{}
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[18]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetDefaultClientRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetDefaultClientRequest) ProtoMessage() {}
+
+func (x *SetDefaultClientRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[18]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetDefaultClientRequest.ProtoReflect.Descriptor instead.
+func (*SetDefaultClientRequest) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{18}
+}
+
+func (x *SetDefaultClientRequest) GetClientId() int32 {
+	if x != nil {
+		return x.ClientId
+	}
+	return 0
+}
+
+type SetDefaultClientResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetDefaultClientResponse) Reset() {
+	*x = SetDefaultClientResponse{}
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[19]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetDefaultClientResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetDefaultClientResponse) ProtoMessage() {}
+
+func (x *SetDefaultClientResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[19]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetDefaultClientResponse.ProtoReflect.Descriptor instead.
+func (*SetDefaultClientResponse) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{19}
+}
+
 type GetQueueRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1132,7 +1237,7 @@ type GetQueueRequest struct {
 
 func (x *GetQueueRequest) Reset() {
 	*x = GetQueueRequest{}
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[18]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1144,7 +1249,7 @@ func (x *GetQueueRequest) String() string {
 func (*GetQueueRequest) ProtoMessage() {}
 
 func (x *GetQueueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[18]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1157,7 +1262,7 @@ func (x *GetQueueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetQueueRequest.ProtoReflect.Descriptor instead.
 func (*GetQueueRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{18}
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{20}
 }
 
 type GetQueueResponse struct {
@@ -1169,7 +1274,7 @@ type GetQueueResponse struct {
 
 func (x *GetQueueResponse) Reset() {
 	*x = GetQueueResponse{}
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[19]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1181,7 +1286,7 @@ func (x *GetQueueResponse) String() string {
 func (*GetQueueResponse) ProtoMessage() {}
 
 func (x *GetQueueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[19]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1194,7 +1299,7 @@ func (x *GetQueueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetQueueResponse.ProtoReflect.Descriptor instead.
 func (*GetQueueResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{19}
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *GetQueueResponse) GetQueues() []*ClientQueue {
@@ -1212,7 +1317,7 @@ type WatchQueueRequest struct {
 
 func (x *WatchQueueRequest) Reset() {
 	*x = WatchQueueRequest{}
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[20]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1224,7 +1329,7 @@ func (x *WatchQueueRequest) String() string {
 func (*WatchQueueRequest) ProtoMessage() {}
 
 func (x *WatchQueueRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[20]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1237,7 +1342,7 @@ func (x *WatchQueueRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchQueueRequest.ProtoReflect.Descriptor instead.
 func (*WatchQueueRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{20}
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{22}
 }
 
 type WatchQueueResponse struct {
@@ -1256,7 +1361,7 @@ type WatchQueueResponse struct {
 
 func (x *WatchQueueResponse) Reset() {
 	*x = WatchQueueResponse{}
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[21]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1268,7 +1373,7 @@ func (x *WatchQueueResponse) String() string {
 func (*WatchQueueResponse) ProtoMessage() {}
 
 func (x *WatchQueueResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[21]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1281,7 +1386,7 @@ func (x *WatchQueueResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchQueueResponse.ProtoReflect.Descriptor instead.
 func (*WatchQueueResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{21}
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *WatchQueueResponse) GetEvent() isWatchQueueResponse_Event {
@@ -1379,7 +1484,7 @@ type ListCategoriesRequest struct {
 
 func (x *ListCategoriesRequest) Reset() {
 	*x = ListCategoriesRequest{}
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[22]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1391,7 +1496,7 @@ func (x *ListCategoriesRequest) String() string {
 func (*ListCategoriesRequest) ProtoMessage() {}
 
 func (x *ListCategoriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[22]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1404,7 +1509,7 @@ func (x *ListCategoriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCategoriesRequest.ProtoReflect.Descriptor instead.
 func (*ListCategoriesRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{22}
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *ListCategoriesRequest) GetClientId() int32 {
@@ -1423,7 +1528,7 @@ type ListCategoriesResponse struct {
 
 func (x *ListCategoriesResponse) Reset() {
 	*x = ListCategoriesResponse{}
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[23]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1435,7 +1540,7 @@ func (x *ListCategoriesResponse) String() string {
 func (*ListCategoriesResponse) ProtoMessage() {}
 
 func (x *ListCategoriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[23]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1448,7 +1553,7 @@ func (x *ListCategoriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListCategoriesResponse.ProtoReflect.Descriptor instead.
 func (*ListCategoriesResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{23}
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *ListCategoriesResponse) GetCategories() []string {
@@ -1468,7 +1573,7 @@ type PauseDownloadsRequest struct {
 
 func (x *PauseDownloadsRequest) Reset() {
 	*x = PauseDownloadsRequest{}
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[24]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1480,7 +1585,7 @@ func (x *PauseDownloadsRequest) String() string {
 func (*PauseDownloadsRequest) ProtoMessage() {}
 
 func (x *PauseDownloadsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[24]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1493,7 +1598,7 @@ func (x *PauseDownloadsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseDownloadsRequest.ProtoReflect.Descriptor instead.
 func (*PauseDownloadsRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{24}
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *PauseDownloadsRequest) GetClientId() int32 {
@@ -1518,7 +1623,7 @@ type PauseDownloadsResponse struct {
 
 func (x *PauseDownloadsResponse) Reset() {
 	*x = PauseDownloadsResponse{}
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[25]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1530,7 +1635,7 @@ func (x *PauseDownloadsResponse) String() string {
 func (*PauseDownloadsResponse) ProtoMessage() {}
 
 func (x *PauseDownloadsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[25]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1543,7 +1648,7 @@ func (x *PauseDownloadsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PauseDownloadsResponse.ProtoReflect.Descriptor instead.
 func (*PauseDownloadsResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{25}
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{27}
 }
 
 type ResumeDownloadsRequest struct {
@@ -1556,7 +1661,7 @@ type ResumeDownloadsRequest struct {
 
 func (x *ResumeDownloadsRequest) Reset() {
 	*x = ResumeDownloadsRequest{}
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[26]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1568,7 +1673,7 @@ func (x *ResumeDownloadsRequest) String() string {
 func (*ResumeDownloadsRequest) ProtoMessage() {}
 
 func (x *ResumeDownloadsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[26]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1581,7 +1686,7 @@ func (x *ResumeDownloadsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeDownloadsRequest.ProtoReflect.Descriptor instead.
 func (*ResumeDownloadsRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{26}
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *ResumeDownloadsRequest) GetClientId() int32 {
@@ -1606,7 +1711,7 @@ type ResumeDownloadsResponse struct {
 
 func (x *ResumeDownloadsResponse) Reset() {
 	*x = ResumeDownloadsResponse{}
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[27]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1618,7 +1723,7 @@ func (x *ResumeDownloadsResponse) String() string {
 func (*ResumeDownloadsResponse) ProtoMessage() {}
 
 func (x *ResumeDownloadsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[27]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1631,7 +1736,7 @@ func (x *ResumeDownloadsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResumeDownloadsResponse.ProtoReflect.Descriptor instead.
 func (*ResumeDownloadsResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{27}
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{29}
 }
 
 type DeleteDownloadsRequest struct {
@@ -1646,7 +1751,7 @@ type DeleteDownloadsRequest struct {
 
 func (x *DeleteDownloadsRequest) Reset() {
 	*x = DeleteDownloadsRequest{}
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[28]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1658,7 +1763,7 @@ func (x *DeleteDownloadsRequest) String() string {
 func (*DeleteDownloadsRequest) ProtoMessage() {}
 
 func (x *DeleteDownloadsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[28]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1671,7 +1776,7 @@ func (x *DeleteDownloadsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteDownloadsRequest.ProtoReflect.Descriptor instead.
 func (*DeleteDownloadsRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{28}
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *DeleteDownloadsRequest) GetClientId() int32 {
@@ -1710,7 +1815,7 @@ type DeleteDownloadsResponse struct {
 
 func (x *DeleteDownloadsResponse) Reset() {
 	*x = DeleteDownloadsResponse{}
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[29]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1722,7 +1827,7 @@ func (x *DeleteDownloadsResponse) String() string {
 func (*DeleteDownloadsResponse) ProtoMessage() {}
 
 func (x *DeleteDownloadsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[29]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1735,7 +1840,7 @@ func (x *DeleteDownloadsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteDownloadsResponse.ProtoReflect.Descriptor instead.
 func (*DeleteDownloadsResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{29}
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{31}
 }
 
 type AddDownloadRequest struct {
@@ -1753,7 +1858,7 @@ type AddDownloadRequest struct {
 
 func (x *AddDownloadRequest) Reset() {
 	*x = AddDownloadRequest{}
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[30]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1765,7 +1870,7 @@ func (x *AddDownloadRequest) String() string {
 func (*AddDownloadRequest) ProtoMessage() {}
 
 func (x *AddDownloadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[30]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1778,7 +1883,7 @@ func (x *AddDownloadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddDownloadRequest.ProtoReflect.Descriptor instead.
 func (*AddDownloadRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{30}
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *AddDownloadRequest) GetClientId() int32 {
@@ -1844,7 +1949,7 @@ type AddDownloadResponse struct {
 
 func (x *AddDownloadResponse) Reset() {
 	*x = AddDownloadResponse{}
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[31]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1856,7 +1961,7 @@ func (x *AddDownloadResponse) String() string {
 func (*AddDownloadResponse) ProtoMessage() {}
 
 func (x *AddDownloadResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_download_clients_proto_msgTypes[31]
+	mi := &file_armadarr_v1_download_clients_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1869,28 +1974,34 @@ func (x *AddDownloadResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddDownloadResponse.ProtoReflect.Descriptor instead.
 func (*AddDownloadResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{31}
+	return file_armadarr_v1_download_clients_proto_rawDescGZIP(), []int{33}
 }
 
 var File_armadarr_v1_download_clients_proto protoreflect.FileDescriptor
 
 const file_armadarr_v1_download_clients_proto_rawDesc = "" +
 	"\n" +
-	"\"armadarr/v1/download_clients.proto\x12\varmadarr.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa0\x01\n" +
+	"\"armadarr/v1/download_clients.proto\x12\varmadarr.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbf\x01\n" +
 	"\x0eDownloadClient\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
-	"\aenabled\x18\x03 \x01(\bR\aenabled\x12D\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabled\x12\x1d\n" +
+	"\n" +
+	"is_default\x18\x04 \x01(\bR\tisDefault\x12D\n" +
 	"\vqbittorrent\x18\n" +
 	" \x01(\v2 .armadarr.v1.QbittorrentSettingsH\x00R\vqbittorrentB\n" +
 	"\n" +
-	"\bsettings\"\x94\x01\n" +
+	"\bsettings\"\x95\x02\n" +
 	"\x13QbittorrentSettings\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x1f\n" +
 	"\bpassword\x18\x03 \x01(\tH\x00R\bpassword\x88\x01\x01\x12!\n" +
-	"\fhas_password\x18\x04 \x01(\bR\vhasPasswordB\v\n" +
-	"\t_password\"\xaf\x03\n" +
+	"\fhas_password\x18\x04 \x01(\bR\vhasPassword\x12*\n" +
+	"\x0emovie_category\x18\x05 \x01(\tH\x01R\rmovieCategory\x88\x01\x01\x12,\n" +
+	"\x0fseries_category\x18\x06 \x01(\tH\x02R\x0eseriesCategory\x88\x01\x01B\v\n" +
+	"\t_passwordB\x11\n" +
+	"\x0f_movie_categoryB\x12\n" +
+	"\x10_series_category\"\xaf\x03\n" +
 	"\fDownloadItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -1940,7 +2051,10 @@ const file_armadarr_v1_download_clients_proto_rawDesc = "" +
 	"\x06client\x18\x01 \x01(\v2\x1b.armadarr.v1.DownloadClientR\x06client\"2\n" +
 	"\x13DeleteClientRequest\x12\x1b\n" +
 	"\tclient_id\x18\x01 \x01(\x05R\bclientId\"\x16\n" +
-	"\x14DeleteClientResponse\"\x11\n" +
+	"\x14DeleteClientResponse\"6\n" +
+	"\x17SetDefaultClientRequest\x12\x1b\n" +
+	"\tclient_id\x18\x01 \x01(\x05R\bclientId\"\x1a\n" +
+	"\x18SetDefaultClientResponse\"\x11\n" +
 	"\x0fGetQueueRequest\"D\n" +
 	"\x10GetQueueResponse\x120\n" +
 	"\x06queues\x18\x01 \x03(\v2\x18.armadarr.v1.ClientQueueR\x06queues\"\x13\n" +
@@ -1995,12 +2109,13 @@ const file_armadarr_v1_download_clients_proto_rawDesc = "" +
 	"\x1dCONNECTION_STATUS_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cCONNECTION_STATUS_CONNECTING\x10\x01\x12\x1f\n" +
 	"\x1bCONNECTION_STATUS_CONNECTED\x10\x02\x12!\n" +
-	"\x1dCONNECTION_STATUS_UNREACHABLE\x10\x032\xed\x02\n" +
+	"\x1dCONNECTION_STATUS_UNREACHABLE\x10\x032\xce\x03\n" +
 	"\x15DownloadClientService\x12U\n" +
 	"\vListClients\x12\x1f.armadarr.v1.ListClientsRequest\x1a .armadarr.v1.ListClientsResponse\"\x03\x90\x02\x01\x12S\n" +
 	"\fCreateClient\x12 .armadarr.v1.CreateClientRequest\x1a!.armadarr.v1.CreateClientResponse\x12S\n" +
 	"\fUpdateClient\x12 .armadarr.v1.UpdateClientRequest\x1a!.armadarr.v1.UpdateClientResponse\x12S\n" +
-	"\fDeleteClient\x12 .armadarr.v1.DeleteClientRequest\x1a!.armadarr.v1.DeleteClientResponse2\xfe\x04\n" +
+	"\fDeleteClient\x12 .armadarr.v1.DeleteClientRequest\x1a!.armadarr.v1.DeleteClientResponse\x12_\n" +
+	"\x10SetDefaultClient\x12$.armadarr.v1.SetDefaultClientRequest\x1a%.armadarr.v1.SetDefaultClientResponse2\xfe\x04\n" +
 	"\x14DownloadQueueService\x12L\n" +
 	"\bGetQueue\x12\x1c.armadarr.v1.GetQueueRequest\x1a\x1d.armadarr.v1.GetQueueResponse\"\x03\x90\x02\x01\x12O\n" +
 	"\n" +
@@ -2025,50 +2140,52 @@ func file_armadarr_v1_download_clients_proto_rawDescGZIP() []byte {
 }
 
 var file_armadarr_v1_download_clients_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_armadarr_v1_download_clients_proto_msgTypes = make([]protoimpl.MessageInfo, 32)
+var file_armadarr_v1_download_clients_proto_msgTypes = make([]protoimpl.MessageInfo, 34)
 var file_armadarr_v1_download_clients_proto_goTypes = []any{
-	(DownloadStatus)(0),             // 0: armadarr.v1.DownloadStatus
-	(ConnectionStatus)(0),           // 1: armadarr.v1.ConnectionStatus
-	(*DownloadClient)(nil),          // 2: armadarr.v1.DownloadClient
-	(*QbittorrentSettings)(nil),     // 3: armadarr.v1.QbittorrentSettings
-	(*DownloadItem)(nil),            // 4: armadarr.v1.DownloadItem
-	(*ClientState)(nil),             // 5: armadarr.v1.ClientState
-	(*ClientQueue)(nil),             // 6: armadarr.v1.ClientQueue
-	(*QueueSnapshot)(nil),           // 7: armadarr.v1.QueueSnapshot
-	(*ItemsChanged)(nil),            // 8: armadarr.v1.ItemsChanged
-	(*ClientStateChanged)(nil),      // 9: armadarr.v1.ClientStateChanged
-	(*ClientRemoved)(nil),           // 10: armadarr.v1.ClientRemoved
-	(*Resync)(nil),                  // 11: armadarr.v1.Resync
-	(*ListClientsRequest)(nil),      // 12: armadarr.v1.ListClientsRequest
-	(*ListClientsResponse)(nil),     // 13: armadarr.v1.ListClientsResponse
-	(*CreateClientRequest)(nil),     // 14: armadarr.v1.CreateClientRequest
-	(*CreateClientResponse)(nil),    // 15: armadarr.v1.CreateClientResponse
-	(*UpdateClientRequest)(nil),     // 16: armadarr.v1.UpdateClientRequest
-	(*UpdateClientResponse)(nil),    // 17: armadarr.v1.UpdateClientResponse
-	(*DeleteClientRequest)(nil),     // 18: armadarr.v1.DeleteClientRequest
-	(*DeleteClientResponse)(nil),    // 19: armadarr.v1.DeleteClientResponse
-	(*GetQueueRequest)(nil),         // 20: armadarr.v1.GetQueueRequest
-	(*GetQueueResponse)(nil),        // 21: armadarr.v1.GetQueueResponse
-	(*WatchQueueRequest)(nil),       // 22: armadarr.v1.WatchQueueRequest
-	(*WatchQueueResponse)(nil),      // 23: armadarr.v1.WatchQueueResponse
-	(*ListCategoriesRequest)(nil),   // 24: armadarr.v1.ListCategoriesRequest
-	(*ListCategoriesResponse)(nil),  // 25: armadarr.v1.ListCategoriesResponse
-	(*PauseDownloadsRequest)(nil),   // 26: armadarr.v1.PauseDownloadsRequest
-	(*PauseDownloadsResponse)(nil),  // 27: armadarr.v1.PauseDownloadsResponse
-	(*ResumeDownloadsRequest)(nil),  // 28: armadarr.v1.ResumeDownloadsRequest
-	(*ResumeDownloadsResponse)(nil), // 29: armadarr.v1.ResumeDownloadsResponse
-	(*DeleteDownloadsRequest)(nil),  // 30: armadarr.v1.DeleteDownloadsRequest
-	(*DeleteDownloadsResponse)(nil), // 31: armadarr.v1.DeleteDownloadsResponse
-	(*AddDownloadRequest)(nil),      // 32: armadarr.v1.AddDownloadRequest
-	(*AddDownloadResponse)(nil),     // 33: armadarr.v1.AddDownloadResponse
-	(*durationpb.Duration)(nil),     // 34: google.protobuf.Duration
-	(*timestamppb.Timestamp)(nil),   // 35: google.protobuf.Timestamp
+	(DownloadStatus)(0),              // 0: armadarr.v1.DownloadStatus
+	(ConnectionStatus)(0),            // 1: armadarr.v1.ConnectionStatus
+	(*DownloadClient)(nil),           // 2: armadarr.v1.DownloadClient
+	(*QbittorrentSettings)(nil),      // 3: armadarr.v1.QbittorrentSettings
+	(*DownloadItem)(nil),             // 4: armadarr.v1.DownloadItem
+	(*ClientState)(nil),              // 5: armadarr.v1.ClientState
+	(*ClientQueue)(nil),              // 6: armadarr.v1.ClientQueue
+	(*QueueSnapshot)(nil),            // 7: armadarr.v1.QueueSnapshot
+	(*ItemsChanged)(nil),             // 8: armadarr.v1.ItemsChanged
+	(*ClientStateChanged)(nil),       // 9: armadarr.v1.ClientStateChanged
+	(*ClientRemoved)(nil),            // 10: armadarr.v1.ClientRemoved
+	(*Resync)(nil),                   // 11: armadarr.v1.Resync
+	(*ListClientsRequest)(nil),       // 12: armadarr.v1.ListClientsRequest
+	(*ListClientsResponse)(nil),      // 13: armadarr.v1.ListClientsResponse
+	(*CreateClientRequest)(nil),      // 14: armadarr.v1.CreateClientRequest
+	(*CreateClientResponse)(nil),     // 15: armadarr.v1.CreateClientResponse
+	(*UpdateClientRequest)(nil),      // 16: armadarr.v1.UpdateClientRequest
+	(*UpdateClientResponse)(nil),     // 17: armadarr.v1.UpdateClientResponse
+	(*DeleteClientRequest)(nil),      // 18: armadarr.v1.DeleteClientRequest
+	(*DeleteClientResponse)(nil),     // 19: armadarr.v1.DeleteClientResponse
+	(*SetDefaultClientRequest)(nil),  // 20: armadarr.v1.SetDefaultClientRequest
+	(*SetDefaultClientResponse)(nil), // 21: armadarr.v1.SetDefaultClientResponse
+	(*GetQueueRequest)(nil),          // 22: armadarr.v1.GetQueueRequest
+	(*GetQueueResponse)(nil),         // 23: armadarr.v1.GetQueueResponse
+	(*WatchQueueRequest)(nil),        // 24: armadarr.v1.WatchQueueRequest
+	(*WatchQueueResponse)(nil),       // 25: armadarr.v1.WatchQueueResponse
+	(*ListCategoriesRequest)(nil),    // 26: armadarr.v1.ListCategoriesRequest
+	(*ListCategoriesResponse)(nil),   // 27: armadarr.v1.ListCategoriesResponse
+	(*PauseDownloadsRequest)(nil),    // 28: armadarr.v1.PauseDownloadsRequest
+	(*PauseDownloadsResponse)(nil),   // 29: armadarr.v1.PauseDownloadsResponse
+	(*ResumeDownloadsRequest)(nil),   // 30: armadarr.v1.ResumeDownloadsRequest
+	(*ResumeDownloadsResponse)(nil),  // 31: armadarr.v1.ResumeDownloadsResponse
+	(*DeleteDownloadsRequest)(nil),   // 32: armadarr.v1.DeleteDownloadsRequest
+	(*DeleteDownloadsResponse)(nil),  // 33: armadarr.v1.DeleteDownloadsResponse
+	(*AddDownloadRequest)(nil),       // 34: armadarr.v1.AddDownloadRequest
+	(*AddDownloadResponse)(nil),      // 35: armadarr.v1.AddDownloadResponse
+	(*durationpb.Duration)(nil),      // 36: google.protobuf.Duration
+	(*timestamppb.Timestamp)(nil),    // 37: google.protobuf.Timestamp
 }
 var file_armadarr_v1_download_clients_proto_depIdxs = []int32{
 	3,  // 0: armadarr.v1.DownloadClient.qbittorrent:type_name -> armadarr.v1.QbittorrentSettings
 	0,  // 1: armadarr.v1.DownloadItem.status:type_name -> armadarr.v1.DownloadStatus
-	34, // 2: armadarr.v1.DownloadItem.eta:type_name -> google.protobuf.Duration
-	35, // 3: armadarr.v1.DownloadItem.added_at:type_name -> google.protobuf.Timestamp
+	36, // 2: armadarr.v1.DownloadItem.eta:type_name -> google.protobuf.Duration
+	37, // 3: armadarr.v1.DownloadItem.added_at:type_name -> google.protobuf.Timestamp
 	1,  // 4: armadarr.v1.ClientState.status:type_name -> armadarr.v1.ConnectionStatus
 	5,  // 5: armadarr.v1.ClientQueue.state:type_name -> armadarr.v1.ClientState
 	4,  // 6: armadarr.v1.ClientQueue.items:type_name -> armadarr.v1.DownloadItem
@@ -2090,26 +2207,28 @@ var file_armadarr_v1_download_clients_proto_depIdxs = []int32{
 	14, // 22: armadarr.v1.DownloadClientService.CreateClient:input_type -> armadarr.v1.CreateClientRequest
 	16, // 23: armadarr.v1.DownloadClientService.UpdateClient:input_type -> armadarr.v1.UpdateClientRequest
 	18, // 24: armadarr.v1.DownloadClientService.DeleteClient:input_type -> armadarr.v1.DeleteClientRequest
-	20, // 25: armadarr.v1.DownloadQueueService.GetQueue:input_type -> armadarr.v1.GetQueueRequest
-	22, // 26: armadarr.v1.DownloadQueueService.WatchQueue:input_type -> armadarr.v1.WatchQueueRequest
-	24, // 27: armadarr.v1.DownloadQueueService.ListCategories:input_type -> armadarr.v1.ListCategoriesRequest
-	26, // 28: armadarr.v1.DownloadQueueService.PauseDownloads:input_type -> armadarr.v1.PauseDownloadsRequest
-	28, // 29: armadarr.v1.DownloadQueueService.ResumeDownloads:input_type -> armadarr.v1.ResumeDownloadsRequest
-	30, // 30: armadarr.v1.DownloadQueueService.DeleteDownloads:input_type -> armadarr.v1.DeleteDownloadsRequest
-	32, // 31: armadarr.v1.DownloadQueueService.AddDownload:input_type -> armadarr.v1.AddDownloadRequest
-	13, // 32: armadarr.v1.DownloadClientService.ListClients:output_type -> armadarr.v1.ListClientsResponse
-	15, // 33: armadarr.v1.DownloadClientService.CreateClient:output_type -> armadarr.v1.CreateClientResponse
-	17, // 34: armadarr.v1.DownloadClientService.UpdateClient:output_type -> armadarr.v1.UpdateClientResponse
-	19, // 35: armadarr.v1.DownloadClientService.DeleteClient:output_type -> armadarr.v1.DeleteClientResponse
-	21, // 36: armadarr.v1.DownloadQueueService.GetQueue:output_type -> armadarr.v1.GetQueueResponse
-	23, // 37: armadarr.v1.DownloadQueueService.WatchQueue:output_type -> armadarr.v1.WatchQueueResponse
-	25, // 38: armadarr.v1.DownloadQueueService.ListCategories:output_type -> armadarr.v1.ListCategoriesResponse
-	27, // 39: armadarr.v1.DownloadQueueService.PauseDownloads:output_type -> armadarr.v1.PauseDownloadsResponse
-	29, // 40: armadarr.v1.DownloadQueueService.ResumeDownloads:output_type -> armadarr.v1.ResumeDownloadsResponse
-	31, // 41: armadarr.v1.DownloadQueueService.DeleteDownloads:output_type -> armadarr.v1.DeleteDownloadsResponse
-	33, // 42: armadarr.v1.DownloadQueueService.AddDownload:output_type -> armadarr.v1.AddDownloadResponse
-	32, // [32:43] is the sub-list for method output_type
-	21, // [21:32] is the sub-list for method input_type
+	20, // 25: armadarr.v1.DownloadClientService.SetDefaultClient:input_type -> armadarr.v1.SetDefaultClientRequest
+	22, // 26: armadarr.v1.DownloadQueueService.GetQueue:input_type -> armadarr.v1.GetQueueRequest
+	24, // 27: armadarr.v1.DownloadQueueService.WatchQueue:input_type -> armadarr.v1.WatchQueueRequest
+	26, // 28: armadarr.v1.DownloadQueueService.ListCategories:input_type -> armadarr.v1.ListCategoriesRequest
+	28, // 29: armadarr.v1.DownloadQueueService.PauseDownloads:input_type -> armadarr.v1.PauseDownloadsRequest
+	30, // 30: armadarr.v1.DownloadQueueService.ResumeDownloads:input_type -> armadarr.v1.ResumeDownloadsRequest
+	32, // 31: armadarr.v1.DownloadQueueService.DeleteDownloads:input_type -> armadarr.v1.DeleteDownloadsRequest
+	34, // 32: armadarr.v1.DownloadQueueService.AddDownload:input_type -> armadarr.v1.AddDownloadRequest
+	13, // 33: armadarr.v1.DownloadClientService.ListClients:output_type -> armadarr.v1.ListClientsResponse
+	15, // 34: armadarr.v1.DownloadClientService.CreateClient:output_type -> armadarr.v1.CreateClientResponse
+	17, // 35: armadarr.v1.DownloadClientService.UpdateClient:output_type -> armadarr.v1.UpdateClientResponse
+	19, // 36: armadarr.v1.DownloadClientService.DeleteClient:output_type -> armadarr.v1.DeleteClientResponse
+	21, // 37: armadarr.v1.DownloadClientService.SetDefaultClient:output_type -> armadarr.v1.SetDefaultClientResponse
+	23, // 38: armadarr.v1.DownloadQueueService.GetQueue:output_type -> armadarr.v1.GetQueueResponse
+	25, // 39: armadarr.v1.DownloadQueueService.WatchQueue:output_type -> armadarr.v1.WatchQueueResponse
+	27, // 40: armadarr.v1.DownloadQueueService.ListCategories:output_type -> armadarr.v1.ListCategoriesResponse
+	29, // 41: armadarr.v1.DownloadQueueService.PauseDownloads:output_type -> armadarr.v1.PauseDownloadsResponse
+	31, // 42: armadarr.v1.DownloadQueueService.ResumeDownloads:output_type -> armadarr.v1.ResumeDownloadsResponse
+	33, // 43: armadarr.v1.DownloadQueueService.DeleteDownloads:output_type -> armadarr.v1.DeleteDownloadsResponse
+	35, // 44: armadarr.v1.DownloadQueueService.AddDownload:output_type -> armadarr.v1.AddDownloadResponse
+	33, // [33:45] is the sub-list for method output_type
+	21, // [21:33] is the sub-list for method input_type
 	21, // [21:21] is the sub-list for extension type_name
 	21, // [21:21] is the sub-list for extension extendee
 	0,  // [0:21] is the sub-list for field type_name
@@ -2124,14 +2243,14 @@ func file_armadarr_v1_download_clients_proto_init() {
 		(*DownloadClient_Qbittorrent)(nil),
 	}
 	file_armadarr_v1_download_clients_proto_msgTypes[1].OneofWrappers = []any{}
-	file_armadarr_v1_download_clients_proto_msgTypes[21].OneofWrappers = []any{
+	file_armadarr_v1_download_clients_proto_msgTypes[23].OneofWrappers = []any{
 		(*WatchQueueResponse_Snapshot)(nil),
 		(*WatchQueueResponse_ItemsChanged)(nil),
 		(*WatchQueueResponse_ClientStateChanged)(nil),
 		(*WatchQueueResponse_ClientRemoved)(nil),
 		(*WatchQueueResponse_Resync)(nil),
 	}
-	file_armadarr_v1_download_clients_proto_msgTypes[30].OneofWrappers = []any{
+	file_armadarr_v1_download_clients_proto_msgTypes[32].OneofWrappers = []any{
 		(*AddDownloadRequest_MagnetUri)(nil),
 		(*AddDownloadRequest_TorrentFile)(nil),
 	}
@@ -2141,7 +2260,7 @@ func file_armadarr_v1_download_clients_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_armadarr_v1_download_clients_proto_rawDesc), len(file_armadarr_v1_download_clients_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   32,
+			NumMessages:   34,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

@@ -882,12 +882,13 @@ type CustomFormat struct {
 }
 
 type DownloadClient struct {
-	ID       int32
-	Name     string
-	Kind     string
-	Enabled  bool
-	Settings string
-	Secrets  pgtype.Text
+	ID        int32
+	Name      string
+	Kind      string
+	Enabled   bool
+	Settings  string
+	Secrets   pgtype.Text
+	IsDefault bool
 }
 
 type Episode struct {

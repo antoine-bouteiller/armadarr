@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -61,6 +62,123 @@ func createClient(t *testing.T, store *downloadclients.Store, name string, crede
 		t.Fatal(err)
 	}
 	return client
+}
+
+func TestStoreKeepsOneDefaultAcrossConcurrentMutations(t *testing.T) {
+	pool := openPool(t)
+	store := downloadclients.NewStore(pool, nil)
+	ctx := t.Context()
+	start := make(chan struct{})
+	const clients = 12
+	results := make(chan error, clients)
+	for i := range clients {
+		go func() {
+			<-start
+			other := downloadclients.NewStore(pool, nil)
+			_, err := other.Create(ctx, downloadclients.Client{
+				Name: fmt.Sprintf("box-%d", i), Kind: downloadclients.KindQbittorrent, Enabled: true,
+				Settings: json.RawMessage(`{"url":"http://seedbox.example"}`),
+			}, nil)
+			results <- err
+		}()
+	}
+	close(start)
+	for range clients {
+		if err := <-results; err != nil {
+			t.Error(err)
+		}
+	}
+	rows, err := store.List(ctx)
+	if err != nil || len(rows) != clients {
+		t.Fatalf("list after concurrent creates: %d clients, %v", len(rows), err)
+	}
+	var defaults int
+	var original downloadclients.Client
+	var alternatives []downloadclients.Client
+	for _, row := range rows {
+		if row.IsDefault {
+			defaults++
+			original = row
+		} else {
+			alternatives = append(alternatives, row)
+		}
+	}
+	if defaults != 1 || !original.Enabled {
+		t.Fatalf("created %d defaults, want one enabled default", defaults)
+	}
+
+	selected, disabled := alternatives[0], alternatives[1]
+	disabled.Enabled = false
+	mutate := make(chan struct{})
+	for _, operation := range []func(*downloadclients.Store) error{
+		func(s *downloadclients.Store) error { return s.SetDefault(ctx, selected.ID) },
+		func(s *downloadclients.Store) error { return s.Delete(ctx, original.ID) },
+		func(s *downloadclients.Store) error { _, err := s.Update(ctx, disabled, nil); return err },
+	} {
+		go func() {
+			<-mutate
+			results <- operation(downloadclients.NewStore(pool, nil))
+		}()
+	}
+	close(mutate)
+	for range 3 {
+		if err := <-results; err != nil {
+			t.Error(err)
+		}
+	}
+	if got, err := store.Default(ctx); err != nil || got.ID != selected.ID || !got.Enabled {
+		t.Fatalf("default after concurrent switch, delete and disable = %q, %v; want %q", got.Name, err, selected.Name)
+	}
+}
+
+func TestStoreReplacesADefaultWhenItIsDisabledOrDeleted(t *testing.T) {
+	store := downloadclients.NewStore(openPool(t), nil)
+	ctx := t.Context()
+	assertDefault := func(want string) {
+		t.Helper()
+		got, err := store.Default(ctx)
+		if want == "" {
+			if !errors.Is(err, downloadclients.ErrClientNotFound) {
+				t.Fatalf("default = %q, %v; want no default", got.Name, err)
+			}
+			return
+		}
+		if err != nil || got.Name != want || !got.Enabled || !got.IsDefault {
+			t.Fatalf("default = %q, %v; want enabled %q", got.Name, err, want)
+		}
+	}
+	assertDefault("")
+	first := createClient(t, store, "Seedbox", nil)
+	if !first.IsDefault {
+		t.Fatal("create response didn't mark the first enabled client as default")
+	}
+	second := createClient(t, store, "NAS", nil)
+	third := createClient(t, store, "Local", nil)
+	assertDefault(first.Name)
+
+	first.Enabled = false
+	if _, err := store.Update(ctx, first, nil); err != nil {
+		t.Fatal(err)
+	}
+	assertDefault(second.Name)
+	if err := store.SetDefault(ctx, first.ID); !errors.Is(err, downloadclients.ErrClientDisabled) {
+		t.Fatalf("set disabled client as default: %v", err)
+	}
+	assertDefault(second.Name)
+	if err := store.Delete(ctx, second.ID); err != nil {
+		t.Fatal(err)
+	}
+	assertDefault(third.Name)
+	if err := store.Delete(ctx, third.ID); err != nil {
+		t.Fatal(err)
+	}
+	assertDefault("")
+
+	first.Enabled = true
+	if reenabled, err := store.Update(ctx, first, nil); err != nil || !reenabled.IsDefault {
+		t.Fatalf("re-enabled sole client with default = %t, %v", reenabled.IsDefault, err)
+	}
+	assertDefault(first.Name)
 }
 
 func TestStoreCreatesClientsWithPublicSettingsAndSealedCredentials(t *testing.T) {

@@ -38,6 +38,9 @@ const (
 	// DownloadClientServiceDeleteClientProcedure is the procedure name of the DownloadClientService's
 	// DeleteClient RPC.
 	DownloadClientServiceDeleteClientProcedure = "/armadarr.v1.DownloadClientService/DeleteClient"
+	// DownloadClientServiceSetDefaultClientProcedure is the procedure name of the
+	// DownloadClientService's SetDefaultClient RPC.
+	DownloadClientServiceSetDefaultClientProcedure = "/armadarr.v1.DownloadClientService/SetDefaultClient"
 	// DownloadQueueServiceGetQueueProcedure is the procedure name of the DownloadQueueService's
 	// GetQueue RPC.
 	DownloadQueueServiceGetQueueProcedure = "/armadarr.v1.DownloadQueueService/GetQueue"
@@ -91,6 +94,13 @@ var (
 			Procedure:  DownloadClientServiceDeleteClientProcedure,
 		}
 	})
+	downloadClientServiceSetDefaultClientSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_armadarr_v1_download_clients_proto.Services().ByName("DownloadClientService").Methods().ByName("SetDefaultClient"),
+			Procedure:  DownloadClientServiceSetDefaultClientProcedure,
+		}
+	})
 )
 
 // DownloadClientServiceClient is a client for the armadarr.v1.DownloadClientService service.
@@ -99,6 +109,7 @@ type DownloadClientServiceClient interface {
 	CreateClient(context.Context, *v1.CreateClientRequest) (*v1.CreateClientResponse, error)
 	UpdateClient(context.Context, *v1.UpdateClientRequest) (*v1.UpdateClientResponse, error)
 	DeleteClient(context.Context, *v1.DeleteClientRequest) (*v1.DeleteClientResponse, error)
+	SetDefaultClient(context.Context, *v1.SetDefaultClientRequest) (*v1.SetDefaultClientResponse, error)
 }
 
 // NewDownloadClientServiceClient constructs a client for the armadarr.v1.DownloadClientService
@@ -114,6 +125,7 @@ type DownloadClientServiceHandler interface {
 	CreateClient(context.Context, *v1.CreateClientRequest) (*v1.CreateClientResponse, error)
 	UpdateClient(context.Context, *v1.UpdateClientRequest) (*v1.UpdateClientResponse, error)
 	DeleteClient(context.Context, *v1.DeleteClientRequest) (*v1.DeleteClientResponse, error)
+	SetDefaultClient(context.Context, *v1.SetDefaultClientRequest) (*v1.SetDefaultClientResponse, error)
 }
 
 // RegisterDownloadClientServiceHandler registers svc as the armadarr.v1.DownloadClientService
@@ -125,6 +137,7 @@ func RegisterDownloadClientServiceHandler(server *connect.Server, svc DownloadCl
 		connect.Method{Spec: downloadClientServiceCreateClientSpec(), Handler: adapter.createClient},
 		connect.Method{Spec: downloadClientServiceUpdateClientSpec(), Handler: adapter.updateClient},
 		connect.Method{Spec: downloadClientServiceDeleteClientSpec(), Handler: adapter.deleteClient},
+		connect.Method{Spec: downloadClientServiceSetDefaultClientSpec(), Handler: adapter.setDefaultClient},
 	)
 }
 
@@ -145,6 +158,10 @@ func (UnimplementedDownloadClientServiceHandler) UpdateClient(context.Context, *
 
 func (UnimplementedDownloadClientServiceHandler) DeleteClient(context.Context, *v1.DeleteClientRequest) (*v1.DeleteClientResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.DownloadClientService.DeleteClient is not implemented")
+}
+
+func (UnimplementedDownloadClientServiceHandler) SetDefaultClient(context.Context, *v1.SetDefaultClientRequest) (*v1.SetDefaultClientResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.DownloadClientService.SetDefaultClient is not implemented")
 }
 
 type downloadClientServiceClient struct {
@@ -178,6 +195,14 @@ func (c *downloadClientServiceClient) UpdateClient(ctx context.Context, req *v1.
 func (c *downloadClientServiceClient) DeleteClient(ctx context.Context, req *v1.DeleteClientRequest) (*v1.DeleteClientResponse, error) {
 	var res v1.DeleteClientResponse
 	if err := c.client.CallUnary(ctx, downloadClientServiceDeleteClientSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *downloadClientServiceClient) SetDefaultClient(ctx context.Context, req *v1.SetDefaultClientRequest) (*v1.SetDefaultClientResponse, error) {
+	var res v1.SetDefaultClientResponse
+	if err := c.client.CallUnary(ctx, downloadClientServiceSetDefaultClientSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -227,6 +252,18 @@ func (h downloadClientServiceHandler) deleteClient(ctx context.Context, _ connec
 		return err
 	}
 	res, err := h.svc.DeleteClient(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h downloadClientServiceHandler) setDefaultClient(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.SetDefaultClientRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.SetDefaultClient(ctx, &req)
 	if err != nil {
 		return err
 	}

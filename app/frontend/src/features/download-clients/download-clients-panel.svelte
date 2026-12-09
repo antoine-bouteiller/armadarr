@@ -37,6 +37,12 @@
 
   let listed = $state.raw<readonly DownloadClient[]>()
   let listFailure = $state<string>()
+  let defaultFailure = $state<string>()
+  let switching = $state(false)
+  const destination = $derived(listed?.find((client) => client.isDefault))
+  const categories = $derived(destination?.settings.case === 'qbittorrent' ? destination.settings.value : undefined)
+  const movieCategory = $derived((categories?.movieCategory ?? 'movies') || 'none')
+  const seriesCategory = $derived((categories?.seriesCategory ?? 'tv') || 'none')
   let editing = $state.raw<DownloadClient>()
   let dialogOpen = $state(false)
 
@@ -47,6 +53,19 @@
       listFailure = undefined
     } catch (error) {
       listFailure = connectMessage(error)
+    }
+  }
+
+  const makeDefault = async (clientId: number) => {
+    switching = true
+    defaultFailure = undefined
+    try {
+      await clients.setDefaultClient({ clientId })
+      await load()
+    } catch (error) {
+      defaultFailure = connectMessage(error)
+    } finally {
+      switching = false
     }
   }
 
@@ -128,9 +147,26 @@
       {#snippet action()}<Button onclick={() => openDialog()} variant="primary"><Add size="sm" />Add client</Button>{/snippet}
     </EmptyState>
   {:else}
+    <div class="destination">
+      <p aria-live="polite">
+        {#if destination}
+          Grabs go to {destination.name}. Movies: {movieCategory}. Series: {seriesCategory}.
+        {:else}
+          Grabs are unavailable. Enable a client to make it the default.
+        {/if}
+      </p>
+      {#if defaultFailure !== undefined}<p class="default-failure" role="alert">{defaultFailure}</p>{/if}
+    </div>
     <ul class="list">
       {#each listed as client (client.id)}
-        <ClientRow {client} issue={reported().get(client.id)} onedit={() => openDialog(client)} state={stateOf(client)} />
+        <ClientRow
+          {client}
+          issue={reported().get(client.id)}
+          ondefault={() => makeDefault(client.id)}
+          onedit={() => openDialog(client)}
+          state={stateOf(client)}
+          {switching}
+        />
       {/each}
     </ul>
   {/if}
@@ -141,6 +177,17 @@
 <style>
   .list {
     container-type: inline-size;
+  }
+
+  .destination {
+    padding: var(--s-3) var(--s-5);
+    border-bottom: 1px solid var(--line);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .default-failure {
+    color: var(--fail);
   }
 
   .failure,

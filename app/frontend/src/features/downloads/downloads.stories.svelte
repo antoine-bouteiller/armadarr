@@ -52,6 +52,7 @@
     $typeName: 'armadarr.v1.DownloadClient',
     enabled,
     id,
+    isDefault: false,
     name,
     settings: {
       case: 'qbittorrent',

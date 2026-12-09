@@ -166,6 +166,7 @@ type Secrets struct {
 Without a username, the session sends no login, which matches qBittorrent's `LocalHostAuth =
 false` on the current server.
 
+- Settings writes trim leading and trailing whitespace from movie and series categories.
 - `Open` rejects a `URL` that is not an absolute `http` or `https` URL with a host.
 - `Store.Create` inserts the row with `secrets` `NULL` and reads back the assigned id. In the same
   transaction, it seals any credentials with aad `download_clients.secrets:<id>` using the

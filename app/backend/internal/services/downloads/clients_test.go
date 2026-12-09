@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -46,6 +47,98 @@ func TestUpdateClientExplicitEmptyPasswordClearsIt(t *testing.T) {
 	got, err := store.OpenSecrets(persisted)
 	if err != nil || len(got) != 0 {
 		t.Fatalf("cleared credentials: opened %d bytes, err %v", len(got), err)
+	}
+}
+
+func TestClientSettingsRPCPreservesOmittedCategoriesAndClearsExplicitEmpty(t *testing.T) {
+	t.Parallel()
+	store := testStore(t)
+	api := armadarrv1connect.NewDownloadClientServiceClient(serveDownloads(t, store, qbittorrent.Driver{}))
+	ctx := t.Context()
+	settings := &pb.QbittorrentSettings{Url: "http://seedbox.test", Username: "admin"}
+	client := &pb.DownloadClient{
+		Name: "Seedbox", Enabled: true,
+		Settings: &pb.DownloadClient_Qbittorrent{Qbittorrent: settings},
+	}
+	created, err := api.CreateClient(ctx, &pb.CreateClientRequest{Client: client})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg := created.GetClient().GetQbittorrent(); cfg.GetMovieCategory() != "movies" || cfg.GetSeriesCategory() != "tv" {
+		t.Fatalf("categories on create = %q / %q, want movies / tv", cfg.GetMovieCategory(), cfg.GetSeriesCategory())
+	}
+	client.Id = created.GetClient().GetId()
+	films, uncategorized := " films\t", "  "
+	settings.MovieCategory, settings.SeriesCategory = &films, &uncategorized
+	if _, err := api.UpdateClient(ctx, &pb.UpdateClientRequest{Client: client}); err != nil {
+		t.Fatal(err)
+	}
+
+	// An older caller changes connection settings without sending categories.
+	settings.MovieCategory, settings.SeriesCategory = nil, nil
+	settings.Url = "http://new-seedbox.test"
+	if _, err := api.UpdateClient(ctx, &pb.UpdateClientRequest{Client: client}); err != nil {
+		t.Fatal(err)
+	}
+	listed, err := api.ListClients(ctx, &pb.ListClientsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := listed.GetClients()[0].GetQbittorrent()
+	if cfg.GetMovieCategory() != "films" || cfg.SeriesCategory == nil || cfg.GetSeriesCategory() != "" || cfg.GetUrl() != settings.GetUrl() {
+		t.Fatalf("unexpected settings after legacy update: %v", cfg)
+	}
+	stored, err := store.Default(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var public map[string]string
+	if err := json.Unmarshal(stored.Settings, &public); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"movie_category": "films", "series_category": "", "url": settings.GetUrl(), "username": settings.GetUsername()}
+	for key, value := range want {
+		if got, present := public[key]; !present || got != value {
+			t.Errorf("stored setting %q = %q (present: %t), want %q", key, got, present, value)
+		}
+	}
+}
+
+func TestSetDefaultClientRPCDoesNotRestartThePoller(t *testing.T) {
+	t.Parallel()
+	store := testStore(t)
+	ctx := t.Context()
+	configured := downloadclients.Client{Kind: downloadclients.KindQbittorrent, Enabled: true, Settings: json.RawMessage(`{"url":"http://seedbox.test"}`)}
+	configured.Name = "Seedbox"
+	first, err := store.Create(ctx, configured, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	configured.Name = "NAS"
+	second, err := store.Create(ctx, configured, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var opens atomic.Int32
+	api := armadarrv1connect.NewDownloadClientServiceClient(serveDownloads(t, store, openDriver{open: func() downloadclients.Session {
+		opens.Add(1)
+		return actionSession{}
+	}}))
+	originalOpens := opens.Load()
+	if _, err := api.SetDefaultClient(ctx, &pb.SetDefaultClientRequest{ClientId: second.ID}); err != nil {
+		t.Fatal(err)
+	}
+	if got := opens.Load(); got != originalOpens {
+		t.Fatalf("switch opened %d additional sessions, want zero", got-originalOpens)
+	}
+	listed, err := api.ListClients(ctx, &pb.ListClientsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, client := range listed.GetClients() {
+		if want := client.GetId() == second.ID; client.GetIsDefault() != want {
+			t.Errorf("%s is_default = %t, want %t (previous default: %s)", client.GetName(), client.GetIsDefault(), want, first.Name)
+		}
 	}
 }
 

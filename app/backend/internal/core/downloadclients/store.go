@@ -22,6 +22,7 @@ type Client struct {
 	Name        string
 	Kind        Kind
 	Enabled     bool
+	IsDefault   bool
 	Settings    json.RawMessage
 	HasPassword bool
 
@@ -80,6 +81,15 @@ func (s *Store) Get(ctx context.Context, id int32) (Client, error) {
 	return clientFromRow(row), nil
 }
 
+// Default returns the enabled grab destination, or ErrClientNotFound if none exists.
+func (s *Store) Default(ctx context.Context) (Client, error) {
+	row, err := s.q.GetDefaultClient(ctx)
+	if err != nil {
+		return Client{}, storeError("get default download client", err)
+	}
+	return clientFromRow(row), nil
+}
+
 // OpenSecrets opens credentials from a stored client snapshot, or returns nil if unset.
 func (s *Store) OpenSecrets(client Client) (json.RawMessage, error) {
 	if !client.sealedSecrets.Valid {
@@ -95,16 +105,22 @@ func (s *Store) OpenSecrets(client Client) (json.RawMessage, error) {
 // Create inserts a client and seals credentials to the assigned ID. Empty credentials mean no credentials are stored.
 func (s *Store) Create(ctx context.Context, client Client, credentials json.RawMessage) (Client, error) {
 	var row sqlc.DownloadClient
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		queries := s.q.WithTx(tx)
-		var err error
-		row, err = queries.CreateClient(ctx, sqlc.CreateClientParams{
+	err := s.mutate(ctx, func(queries *sqlc.Queries) error {
+		id, err := queries.CreateClient(ctx, sqlc.CreateClientParams{
 			Name: client.Name, Kind: string(client.Kind), Enabled: client.Enabled, Settings: string(client.Settings),
 		})
-		if err != nil || len(credentials) == 0 {
+		if err != nil {
 			return err
 		}
-		row, err = queries.SetClientSecrets(ctx, sqlc.SetClientSecretsParams{ID: row.ID, Secrets: s.seal(row.ID, credentials)})
+		if len(credentials) > 0 {
+			if err := queries.SetClientSecrets(ctx, sqlc.SetClientSecretsParams{ID: id, Secrets: s.seal(id, credentials)}); err != nil {
+				return err
+			}
+		}
+		if err := queries.EnsureDefaultClient(ctx); err != nil {
+			return err
+		}
+		row, err = queries.GetClient(ctx, id)
 		return err
 	})
 	if err != nil {
@@ -124,16 +140,21 @@ func (s *Store) Update(ctx context.Context, client Client, credentials *json.Raw
 		args.NewSecrets = s.seal(client.ID, *credentials)
 	}
 	var row sqlc.DownloadClient
-	err := pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		queries := s.q.WithTx(tx)
-		kind, err := queries.LockClientKind(ctx, client.ID)
+	err := s.mutate(ctx, func(queries *sqlc.Queries) error {
+		previous, err := queries.GetClient(ctx, client.ID)
 		if err != nil {
 			return err
 		}
-		if Kind(kind) != client.Kind {
+		if Kind(previous.Kind) != client.Kind {
 			return ErrKindChanged
 		}
-		row, err = queries.UpdateClient(ctx, args)
+		if err := queries.UpdateClient(ctx, args); err != nil {
+			return err
+		}
+		if err := queries.EnsureDefaultClient(ctx); err != nil {
+			return err
+		}
+		row, err = queries.GetClient(ctx, client.ID)
 		return err
 	})
 	if err != nil {
@@ -142,21 +163,63 @@ func (s *Store) Update(ctx context.Context, client Client, credentials *json.Raw
 	return clientFromRow(row), nil
 }
 
-// Delete removes a client, reporting ErrNotFound if it does not exist.
+// Delete removes a client, reporting ErrClientNotFound if it does not exist.
 func (s *Store) Delete(ctx context.Context, id int32) error {
-	count, err := s.q.DeleteClient(ctx, id)
+	err := s.mutate(ctx, func(queries *sqlc.Queries) error {
+		count, err := queries.DeleteClient(ctx, id)
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return pgx.ErrNoRows
+		}
+		return queries.EnsureDefaultClient(ctx)
+	})
 	if err != nil {
 		return storeError("delete download client", err)
-	}
-	if count == 0 {
-		return ErrClientNotFound
 	}
 	return nil
 }
 
+// SetDefault switches the grab destination to an enabled client.
+func (s *Store) SetDefault(ctx context.Context, id int32) error {
+	err := s.mutate(ctx, func(queries *sqlc.Queries) error {
+		client, err := queries.GetClient(ctx, id)
+		if err != nil {
+			return err
+		}
+		if !client.Enabled {
+			return ErrClientDisabled
+		}
+		if client.IsDefault {
+			return nil
+		}
+		if err := queries.ClearDefaultClient(ctx); err != nil {
+			return err
+		}
+		return queries.SetDefaultClient(ctx, id)
+	})
+	if err != nil {
+		return storeError("set default download client", err)
+	}
+	return nil
+}
+
+// Serialize configuration writes before looking at any rows, including the first create in an
+// empty table. Readers still see the previous committed destination until the mutation commits.
+func (s *Store) mutate(ctx context.Context, change func(*sqlc.Queries) error) error {
+	return pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
+		queries := s.q.WithTx(tx)
+		if err := queries.LockClients(ctx); err != nil {
+			return err
+		}
+		return change(queries)
+	})
+}
+
 func clientFromRow(row sqlc.DownloadClient) Client {
 	return Client{
-		ID: row.ID, Name: row.Name, Kind: Kind(row.Kind), Enabled: row.Enabled,
+		ID: row.ID, Name: row.Name, Kind: Kind(row.Kind), Enabled: row.Enabled, IsDefault: row.IsDefault,
 		Settings: json.RawMessage(row.Settings), HasPassword: row.Secrets.Valid,
 		sealedSecrets: row.Secrets,
 	}

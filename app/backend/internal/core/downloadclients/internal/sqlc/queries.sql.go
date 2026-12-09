@@ -11,10 +11,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const clearDefaultClient = `-- name: ClearDefaultClient :exec
+UPDATE download_clients SET is_default = false WHERE is_default
+`
+
+func (q *Queries) ClearDefaultClient(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, clearDefaultClient)
+	return err
+}
+
 const createClient = `-- name: CreateClient :one
 INSERT INTO download_clients (name, kind, enabled, settings)
 VALUES ($1, $2, $3, $4)
-RETURNING id, name, kind, enabled, settings, secrets
+RETURNING id
 `
 
 type CreateClientParams struct {
@@ -24,23 +33,16 @@ type CreateClientParams struct {
 	Settings string
 }
 
-func (q *Queries) CreateClient(ctx context.Context, arg CreateClientParams) (DownloadClient, error) {
+func (q *Queries) CreateClient(ctx context.Context, arg CreateClientParams) (int32, error) {
 	row := q.db.QueryRow(ctx, createClient,
 		arg.Name,
 		arg.Kind,
 		arg.Enabled,
 		arg.Settings,
 	)
-	var i DownloadClient
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.Kind,
-		&i.Enabled,
-		&i.Settings,
-		&i.Secrets,
-	)
-	return i, err
+	var id int32
+	err := row.Scan(&id)
+	return id, err
 }
 
 const deleteClient = `-- name: DeleteClient :execrows
@@ -55,9 +57,19 @@ func (q *Queries) DeleteClient(ctx context.Context, id int32) (int64, error) {
 	return result.RowsAffected(), nil
 }
 
+const ensureDefaultClient = `-- name: EnsureDefaultClient :exec
+UPDATE download_clients SET is_default = true
+WHERE NOT EXISTS (SELECT 1 FROM download_clients WHERE is_default)
+  AND id = (SELECT id FROM download_clients WHERE enabled ORDER BY id LIMIT 1)
+`
+
+func (q *Queries) EnsureDefaultClient(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, ensureDefaultClient)
+	return err
+}
+
 const getClient = `-- name: GetClient :one
-SELECT id, name, kind, enabled, settings, secrets
-FROM download_clients WHERE id = $1
+SELECT id, name, kind, enabled, settings, secrets, is_default FROM download_clients WHERE id = $1
 `
 
 func (q *Queries) GetClient(ctx context.Context, id int32) (DownloadClient, error) {
@@ -70,13 +82,32 @@ func (q *Queries) GetClient(ctx context.Context, id int32) (DownloadClient, erro
 		&i.Enabled,
 		&i.Settings,
 		&i.Secrets,
+		&i.IsDefault,
+	)
+	return i, err
+}
+
+const getDefaultClient = `-- name: GetDefaultClient :one
+SELECT id, name, kind, enabled, settings, secrets, is_default FROM download_clients WHERE is_default
+`
+
+func (q *Queries) GetDefaultClient(ctx context.Context) (DownloadClient, error) {
+	row := q.db.QueryRow(ctx, getDefaultClient)
+	var i DownloadClient
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Kind,
+		&i.Enabled,
+		&i.Settings,
+		&i.Secrets,
+		&i.IsDefault,
 	)
 	return i, err
 }
 
 const listClients = `-- name: ListClients :many
-SELECT id, name, kind, enabled, settings, secrets
-FROM download_clients ORDER BY name
+SELECT id, name, kind, enabled, settings, secrets, is_default FROM download_clients ORDER BY name
 `
 
 func (q *Queries) ListClients(ctx context.Context) ([]DownloadClient, error) {
@@ -95,6 +126,7 @@ func (q *Queries) ListClients(ctx context.Context) ([]DownloadClient, error) {
 			&i.Enabled,
 			&i.Settings,
 			&i.Secrets,
+			&i.IsDefault,
 		); err != nil {
 			return nil, err
 		}
@@ -106,20 +138,17 @@ func (q *Queries) ListClients(ctx context.Context) ([]DownloadClient, error) {
 	return items, nil
 }
 
-const lockClientKind = `-- name: LockClientKind :one
-SELECT kind FROM download_clients WHERE id = $1 FOR UPDATE
+const lockClients = `-- name: LockClients :exec
+LOCK TABLE download_clients IN SHARE ROW EXCLUSIVE MODE
 `
 
-func (q *Queries) LockClientKind(ctx context.Context, id int32) (string, error) {
-	row := q.db.QueryRow(ctx, lockClientKind, id)
-	var kind string
-	err := row.Scan(&kind)
-	return kind, err
+func (q *Queries) LockClients(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockClients)
+	return err
 }
 
-const setClientSecrets = `-- name: SetClientSecrets :one
+const setClientSecrets = `-- name: SetClientSecrets :exec
 UPDATE download_clients SET secrets = $2 WHERE id = $1
-RETURNING id, name, kind, enabled, settings, secrets
 `
 
 type SetClientSecretsParams struct {
@@ -127,26 +156,25 @@ type SetClientSecretsParams struct {
 	Secrets pgtype.Text
 }
 
-func (q *Queries) SetClientSecrets(ctx context.Context, arg SetClientSecretsParams) (DownloadClient, error) {
-	row := q.db.QueryRow(ctx, setClientSecrets, arg.ID, arg.Secrets)
-	var i DownloadClient
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.Kind,
-		&i.Enabled,
-		&i.Settings,
-		&i.Secrets,
-	)
-	return i, err
+func (q *Queries) SetClientSecrets(ctx context.Context, arg SetClientSecretsParams) error {
+	_, err := q.db.Exec(ctx, setClientSecrets, arg.ID, arg.Secrets)
+	return err
 }
 
-const updateClient = `-- name: UpdateClient :one
+const setDefaultClient = `-- name: SetDefaultClient :exec
+UPDATE download_clients SET is_default = true WHERE id = $1
+`
+
+func (q *Queries) SetDefaultClient(ctx context.Context, id int32) error {
+	_, err := q.db.Exec(ctx, setDefaultClient, id)
+	return err
+}
+
+const updateClient = `-- name: UpdateClient :exec
 UPDATE download_clients
-SET name = $2, enabled = $3, settings = $4,
+SET name = $2, enabled = $3, settings = $4, is_default = is_default AND $3,
     secrets = CASE WHEN $5::boolean THEN $6 ELSE secrets END
 WHERE id = $1
-RETURNING id, name, kind, enabled, settings, secrets
 `
 
 type UpdateClientParams struct {
@@ -158,8 +186,8 @@ type UpdateClientParams struct {
 	NewSecrets     pgtype.Text
 }
 
-func (q *Queries) UpdateClient(ctx context.Context, arg UpdateClientParams) (DownloadClient, error) {
-	row := q.db.QueryRow(ctx, updateClient,
+func (q *Queries) UpdateClient(ctx context.Context, arg UpdateClientParams) error {
+	_, err := q.db.Exec(ctx, updateClient,
 		arg.ID,
 		arg.Name,
 		arg.Enabled,
@@ -167,14 +195,5 @@ func (q *Queries) UpdateClient(ctx context.Context, arg UpdateClientParams) (Dow
 		arg.ReplaceSecrets,
 		arg.NewSecrets,
 	)
-	var i DownloadClient
-	err := row.Scan(
-		&i.ID,
-		&i.Name,
-		&i.Kind,
-		&i.Enabled,
-		&i.Settings,
-		&i.Secrets,
-	)
-	return i, err
+	return err
 }

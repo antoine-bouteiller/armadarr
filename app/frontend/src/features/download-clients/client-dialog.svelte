@@ -27,6 +27,8 @@
   let url = $state('')
   let username = $state('')
   let password = $state('')
+  let movieCategory = $state('')
+  let seriesCategory = $state('')
   let enabled = $state(true)
   let failure = $state<string>()
   let saving = $state(false)
@@ -55,6 +57,8 @@
     url = stored?.url ?? ''
     username = stored?.username ?? ''
     password = ''
+    movieCategory = stored?.movieCategory ?? 'movies'
+    seriesCategory = stored?.seriesCategory ?? 'tv'
     enabled = client?.enabled ?? true
     failure = undefined
   })
@@ -65,7 +69,9 @@
     failure = undefined
     // A password left empty is omitted, so the server keeps the stored one.
     const settings = create(QbittorrentSettingsSchema, {
+      movieCategory: movieCategory.trim(),
       password: password === '' ? undefined : password,
+      seriesCategory: seriesCategory.trim(),
       url: url.trim(),
       username: username.trim(),
     })
@@ -134,7 +140,7 @@
     spellcheck={false}
     bind:value={url}
   />
-  <div class="credentials">
+  <div class="fields">
     <TextField autocomplete="off" label="Username" bind:value={username} />
     <!-- TextField has no `type` prop yet; the spread keeps the secret masked. -->
     <TextField
@@ -145,6 +151,11 @@
       bind:value={password}
     />
   </div>
+  <div class="fields">
+    <TextField label="Movie category" spellcheck={false} bind:value={movieCategory} />
+    <TextField label="Series category" spellcheck={false} bind:value={seriesCategory} />
+  </div>
+  <p class="note">Use your qBittorrent category names. Leave a category empty to send those grabs uncategorized.</p>
   <CheckRow title="Enabled" bind:checked={enabled} />
   {#if failure}<p class="failure" role="alert">{failure}</p>{/if}
   {#snippet footer()}
@@ -166,7 +177,7 @@
 </Dialog>
 
 <style>
-  .credentials {
+  .fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--s-3);
@@ -190,7 +201,7 @@
   }
 
   @media (max-width: 640px) {
-    .credentials {
+    .fields {
       grid-template-columns: 1fr;
     }
   }
