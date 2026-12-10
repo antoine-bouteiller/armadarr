@@ -33,8 +33,10 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/profiles"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/rss"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/transcoding"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/byparr"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/ffmpeg"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/ffprobe"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/tmdb"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/trash"
@@ -86,6 +88,10 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	if err != nil {
 		return fmt.Errorf("ffprobe is required: %w", err)
 	}
+	encoderPath, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		return fmt.Errorf("ffmpeg is required: %w", err)
+	}
 	client, err := frontend.Client()
 	if err != nil {
 		return err
@@ -123,10 +129,11 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	if err != nil {
 		return err
 	}
+	probe := ffprobe.New(probePath)
 	catalog := library.New(library.NewStore(pool), library.Dependencies{
 		Metadata:             library.NewTMDBMetadata(tmdb.New(cfg.TMDB.URL, cfg.TMDB.Token)),
 		Episodes:             library.NewTVDBEpisodeSource(tvdb.New(cfg.TVDB.URL, cfg.TVDB.APIKey, cfg.TVDB.PIN)),
-		Prober:               ffprobe.New(probePath),
+		Prober:               probe,
 		TaskStore:            taskStore,
 		RemoveSeasonReporter: taskStore.Reporter("library.remove_season"),
 	})
@@ -134,6 +141,12 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		return fmt.Errorf("recover library publications: %w", err)
 	}
 	catalog.RegisterJobs(manager)
+	workCtx, cancelWork := context.WithCancel(ctx)
+	defer cancelWork()
+	worker := transcoding.NewWorker(workCtx)
+	defer worker.Close()
+	preparer := transcoding.NewPreparer(probe, ffmpeg.New(encoderPath))
+	transcoding.NewLibraryJob(catalog, taskStore, worker, preparer).Register(manager)
 	tracker := activity.NewStore(pool)
 	grabber := grabbing.New(pool, indexerDomain, store, queue, tracker)
 	queue.SetActivity(tracker, grabber.IdentifyPoll)
@@ -170,8 +183,6 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		access := auth.NewAccess(cfg.Access, &http.Client{Transport: transport})
 		listeners = append(listeners, surfaceListener{"public", public, server.Public(client, access, services)})
 	}
-	workCtx, cancelWork := context.WithCancel(ctx)
-	defer cancelWork()
 	managerDone := make(chan error, 1)
 	go func() {
 		managerErr := manager.Run(workCtx)

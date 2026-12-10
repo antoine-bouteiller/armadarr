@@ -78,11 +78,4 @@ Before enabling the service:
 
 The socket is `root:caddy` with mode `0660`. If Caddy runs under another group, set `admin.socketGroup` to a group only Caddy uses.
 
-Give the service user write access to the registered media directories, for example with `users.users.armadarr.extraGroups`. Deployments outside the NixOS module must provide `ffprobe` on `PATH`.
-
-## Layout
-
-- `app/backend/`: Go server
-- `app/frontend/`: SvelteKit client. Components live in `src/components/ui/`, styled from `src/styles/theme/tokens.css` ([styling spec](docs/styling.spec.md)). `docs/mockups/index.html` is the visual reference.
-- `proto/`: the Connect RPC contract
-- `docs/`: design specs
+Give the service user write access to the registered media directories, for example with `users.users.armadarr.extraGroups`. Deployments outside the NixOS module must provide `ffprobe` and `ffmpeg` on `PATH`.

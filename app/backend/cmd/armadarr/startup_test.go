@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -169,6 +170,22 @@ func TestStartupRequiresFFprobeBeforeOpeningDatabase(t *testing.T) {
 	s := start(t, missing)
 	if err := s.exitError(t); !strings.Contains(err.Error(), "ffprobe") {
 		t.Fatalf("run error = %v, want it to name ffprobe", err)
+	}
+}
+
+func TestStartupRequiresFFmpegBeforeOpeningDatabase(t *testing.T) {
+	bin := t.TempDir()
+	probe, err := exec.LookPath("ffprobe")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(probe, filepath.Join(bin, "ffprobe")); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin)
+	missing := config.Postgres{SocketDir: t.TempDir(), Port: 5432, Database: "armadarr", Username: "armadarr"}
+	if err := start(t, missing).exitError(t); !strings.Contains(err.Error(), "ffmpeg") {
+		t.Fatalf("startup error = %v, want missing ffmpeg", err)
 	}
 }
 

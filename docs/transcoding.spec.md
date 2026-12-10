@@ -1,6 +1,6 @@
 ---
 title: Transcoding downloads and library files
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-09
 module:
@@ -47,9 +47,9 @@ library files need the same rules, but the library scan has already inspected th
 
 ### [CT-1] Prepare one matched video
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/transcoding/prepare.go#Prepare`, `app/backend/internal/core/transcoding/worker.go#Submit`
 
-Proposed `transcoding` API. An error returns no publishable result.
+`transcoding` API. An error returns no publishable result.
 
 ```go
 type Sidecar struct {
@@ -63,7 +63,7 @@ type Prepared struct {
 	Sidecars  []Sidecar
 }
 
-func Prepare(ctx context.Context, src *os.File, snapshot ffprobe.Snapshot, plan StreamPlan, stage *os.Root) (Prepared, error)
+func (p *Preparer) Prepare(ctx context.Context, src *os.File, snapshot ffprobe.Snapshot, plan StreamPlan, stage *os.Root) (Prepared, error)
 ```
 
 ```text
@@ -87,7 +87,7 @@ Imports use `docs/importing.spec.md` `[CT-2]`. Library rewrites use `[CT-3]`. Bo
 
 ### [CT-2] Stream selection and FFmpeg mapping
 
-Kind: type · Anchor: null
+Kind: type · Anchor: `app/backend/internal/core/transcoding/select.go#Select`, `app/backend/internal/integrations/ffmpeg/ffmpeg.go#Write`
 
 ```go
 type AudioMap struct {
@@ -152,7 +152,7 @@ output   H.264 (copy) | a:0 Japanese AAC | a:1 German AC-3 (copy) | separate Ger
 
 ### [CT-3] Daily library task
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/transcoding/library.go#discover`, `app/backend/internal/core/library/transcode_publish.go#FinishTranscode`
 
 ```sql
 ALTER TYPE task_name ADD VALUE IF NOT EXISTS 'transcoding.library';
