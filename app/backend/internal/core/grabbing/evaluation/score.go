@@ -33,8 +33,9 @@ type Score struct {
 
 // MatchedFormat is one scored format that matched the release.
 type MatchedFormat struct {
-	Name  string
-	Value int32
+	Name            string
+	Value           int32
+	IncludeInRename bool
 }
 
 // Issue identifies a bounded regex match that failed. FileID is zero for the offered release.
@@ -55,10 +56,11 @@ const (
 )
 
 type format struct {
-	name      string
-	value     int32
-	groups    [][]condition
-	supported bool
+	name            string
+	value           int32
+	groups          [][]condition
+	supported       bool
+	includeInRename bool
 }
 
 type condition struct {
@@ -155,7 +157,7 @@ func (p *Profile) Score(facts Facts, originalLanguage string) Score {
 		}
 		if allGroups {
 			score.Value += int64(compiled.value)
-			score.MatchedFormats = append(score.MatchedFormats, MatchedFormat{Name: compiled.name, Value: compiled.value})
+			score.MatchedFormats = append(score.MatchedFormats, MatchedFormat{Name: compiled.name, Value: compiled.value, IncludeInRename: compiled.includeInRename})
 		}
 	}
 	return score

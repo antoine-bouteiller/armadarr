@@ -22,6 +22,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients/qbittorrent"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/grabbing"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/importing"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/eztv"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/knaben"
@@ -148,6 +149,7 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	preparer := transcoding.NewPreparer(probe, ffmpeg.New(encoderPath))
 	transcoding.NewLibraryJob(catalog, taskStore, worker, preparer).Register(manager)
 	tracker := activity.NewStore(pool)
+	importer := importing.New(cfg.DownloadRoot, pool, catalog, tracker, queue, profileStore, worker, preparer)
 	grabber := grabbing.New(pool, indexerDomain, store, queue, tracker)
 	queue.SetActivity(tracker, grabber.IdentifyPoll)
 	grabber.Register(manager)
@@ -200,6 +202,9 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		return errors.Join(err, <-managerDone)
 	case <-queue.Ready():
 	}
+	importsDone := make(chan struct{})
+	go func() { defer close(importsDone); importer.Run(workCtx) }()
+	defer func() { cancelWork(); <-importsDone }()
 	if err := notifyReady(cfg.NotifySocket); err != nil {
 		cancelWork()
 		return errors.Join(err, <-queueDone, <-managerDone)

@@ -1,0 +1,163 @@
+{
+  "guideCommit": "1a8f42d7ebc5e6e11a6fd0fb60470bb7bcf78906",
+  "media": {
+    "source": {
+      "container": "mkv",
+      "audioCodec": "DTS",
+      "audioChannels": 5.1
+    },
+    "output": {
+      "container": "mp4",
+      "audioCodec": "AAC",
+      "audioChannels": 5.1,
+      "audioLanguages": ["eng"],
+      "videoCodec": "H.264",
+      "videoBitDepth": 8,
+      "width": 1920,
+      "height": 1080,
+      "videoDynamicRange": "SDR",
+      "is3D": false
+    }
+  },
+  "movie": {
+    "catalog": {
+      "title": "Reference Feature",
+      "year": 2020,
+      "imdbId": "tt9900001",
+      "tmdbId": 990001,
+      "path": "/data/movies/Reference Feature (2020)"
+    },
+    "release": {
+      "sourceFileName": "Reference.Feature.2020.Directors.Cut.PROPER.1080p.BluRay.DTS.x264-FixtureGrp.mkv",
+      "incomingFileName": "Reference.Feature.2020.Directors.Cut.PROPER.1080p.BluRay.DTS.x264-FixtureGrp.mp4",
+      "quality": "Bluray-1080p",
+      "revision": 2,
+      "releaseGroup": "FixtureGrp",
+      "edition": "Directors Cut",
+      "customFormats": [
+        {
+          "name": "Fixture Match",
+          "includeInRename": true,
+          "releaseTitleRegex": "\\bDTS\\b"
+        },
+        {
+          "name": "Fixture Hidden",
+          "includeInRename": false,
+          "releaseTitleRegex": "\\bDTS\\b"
+        }
+      ]
+    },
+    "fileNames": {
+      "standard": "Reference Feature (2020) - {Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264]-FixtureGrp.mp4",
+      "plex-imdb": "Reference Feature (2020) {imdb-tt9900001} - {edition-Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264]-FixtureGrp.mp4",
+      "plex-tmdb": "Reference Feature (2020) {tmdb-990001} - {edition-Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264]-FixtureGrp.mp4",
+      "plex-anime-imdb": "Reference Feature (2020) {imdb-tt9900001} - {edition-Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264 8bit]-FixtureGrp.mp4",
+      "plex-anime-tmdb": "Reference Feature (2020) {tmdb-990001} - {edition-Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264 8bit]-FixtureGrp.mp4",
+      "plex-edition-alt-imdb": "Reference Feature (2020) {imdb-tt9900001} - {Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264]-FixtureGrp.mp4",
+      "plex-edition-alt-tmdb": "Reference Feature (2020) {tmdb-990001} - {Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264]-FixtureGrp.mp4",
+      "emby-imdb": "Reference Feature (2020) [imdb-tt9900001] - {edition-Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264]-FixtureGrp.mp4",
+      "emby-tmdb": "Reference Feature (2020) [tmdb-990001] - {edition-Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264]-FixtureGrp.mp4",
+      "emby-anime-imdb": "Reference Feature (2020) [imdb-tt9900001] - {edition-Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264 8bit]-FixtureGrp.mp4",
+      "emby-anime-tmdb": "Reference Feature (2020) [tmdb-990001] - {edition-Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264 8bit]-FixtureGrp.mp4",
+      "jellyfin-imdb": "Reference Feature (2020) [imdbid-tt9900001] - {Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264]-FixtureGrp.mp4",
+      "jellyfin-tmdb": "Reference Feature (2020) [tmdbid-990001] - {Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264]-FixtureGrp.mp4",
+      "jellyfin-anime-imdb": "Reference Feature (2020) [imdbid-tt9900001] - {Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264 8bit]-FixtureGrp.mp4",
+      "jellyfin-anime-tmdb": "Reference Feature (2020) [tmdbid-990001] - {Directors Cut} [Fixture Match][Bluray-1080p Proper][AAC 5.1][x264 8bit]-FixtureGrp.mp4",
+      "original": "Reference.Feature.2020.Directors.Cut.PROPER.1080p.BluRay.DTS.x264-FixtureGrp.mp4",
+      "p2p-scene": "Reference.Feature.2020.Directors.Cut.Fixture.Match.Bluray-1080p.Proper.AAC.5.1.x264-FixtureGrp.mp4"
+    }
+  },
+  "season": {
+    "default": {
+      "standard": "Season 02",
+      "daily": "Season 2024",
+      "anime": "Season 01"
+    }
+  },
+  "episodes": {
+    "standard": {
+      "catalog": {
+        "title": "Reference Station",
+        "year": 2021,
+        "imdbId": "tt9900002",
+        "tvdbId": 990002,
+        "path": "/data/series/Reference Station (2021)",
+        "seasonFolder": true
+      },
+      "episode": {
+        "title": "Signal: The Last Relay",
+        "seasonNumber": 2,
+        "episodeNumber": 3,
+        "absoluteEpisodeNumber": null,
+        "airDate": "2022-02-03"
+      },
+      "release": {
+        "sourceFileName": "Reference.Station.S02E03.1080p.WEB-DL.DTS.H264-FixtureGrp.mkv",
+        "incomingFileName": "Reference.Station.S02E03.1080p.WEB-DL.DTS.H264-FixtureGrp.mp4",
+        "quality": "WEBDL-1080p",
+        "revision": 1,
+        "releaseGroup": "FixtureGrp"
+      },
+      "relativePaths": {
+        "default": "Season 02/Reference Station (2021) - S02E03 - Signal The Last Relay [WEBDL-1080p][AAC 5.1][x264]-FixtureGrp.mp4",
+        "original": "Season 02/Reference.Station.S02E03.1080p.WEB-DL.DTS.H264-FixtureGrp.mp4",
+        "p2p-scene": "Season 02/Reference.Station.2021.S02E03.Signal.The.Last.Relay.WEBDL-1080p.AAC.5.1.x264-FixtureGrp.mp4"
+      }
+    },
+    "daily": {
+      "catalog": {
+        "title": "Reference Desk",
+        "year": 2022,
+        "imdbId": "tt9900003",
+        "tvdbId": 990003,
+        "path": "/data/series/Reference Desk (2022)",
+        "seasonFolder": true
+      },
+      "episode": {
+        "title": "Morning Brief",
+        "seasonNumber": 2024,
+        "episodeNumber": 21,
+        "absoluteEpisodeNumber": null,
+        "airDate": "2024-03-14"
+      },
+      "release": {
+        "sourceFileName": "Reference.Desk.2024.03.14.1080p.WEB-DL.DTS.H264-FixtureGrp.mkv",
+        "incomingFileName": "Reference.Desk.2024.03.14.1080p.WEB-DL.DTS.H264-FixtureGrp.mp4",
+        "quality": "WEBDL-1080p",
+        "revision": 1,
+        "releaseGroup": "FixtureGrp"
+      },
+      "relativePaths": {
+        "default": "Season 2024/Reference Desk (2022) - 2024-03-14 - Morning Brief [WEBDL-1080p][AAC 5.1][x264]-FixtureGrp.mp4",
+        "original": "Season 2024/Reference.Desk.2024.03.14.1080p.WEB-DL.DTS.H264-FixtureGrp.mp4"
+      }
+    },
+    "anime": {
+      "catalog": {
+        "title": "Reference Orbit",
+        "year": 2023,
+        "imdbId": "tt9900004",
+        "tvdbId": 990004,
+        "path": "/data/series/Reference Orbit (2023)",
+        "seasonFolder": true
+      },
+      "episode": {
+        "title": "A Place Among Stars",
+        "seasonNumber": 1,
+        "episodeNumber": 7,
+        "absoluteEpisodeNumber": 27,
+        "airDate": "2023-05-07"
+      },
+      "release": {
+        "sourceFileName": "Reference.Orbit.S01E07.1080p.WEB-DL.DTS.H264-FixtureGrp.mkv",
+        "incomingFileName": "Reference.Orbit.S01E07.1080p.WEB-DL.DTS.H264-FixtureGrp.mp4",
+        "quality": "WEBDL-1080p",
+        "revision": 1,
+        "releaseGroup": "FixtureGrp"
+      },
+      "relativePaths": {
+        "default": "Season 01/Reference Orbit (2023) - S01E07 - 027 - A Place Among Stars [WEBDL-1080p][AAC 5.1][x264 8bit]-FixtureGrp.mp4"
+      }
+    }
+  }
+}

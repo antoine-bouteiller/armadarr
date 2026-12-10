@@ -29,7 +29,7 @@ func TestLoadProfileReadsCurrentSyncedInputs(t *testing.T) {
 		       ('movie', 'Other profile', true, '[{"name":"WEBDL-1080p","allowed":true}]', 'WEBDL-1080p', 0, 0, 1, 'other-web'),
 	       ('series', 'Streaming', true, '[{"name":"WEBDL-1080p","allowed":true}]', 'WEBDL-1080p', 0, 0, 1, 'series-web');
 		INSERT INTO custom_formats (media_kind, name, include_in_rename, specifications, trash_id)
-		VALUES ('movie', 'Good streaming', false, '[{"implementation":"ReleaseTitleSpecification","required":true,"fields":{"value":"atmos"}},
+		VALUES ('movie', 'Good streaming', true, '[{"implementation":"ReleaseTitleSpecification","required":true,"fields":{"value":"atmos"}},
 		                                           {"implementation":"SourceSpecification","required":true,"fields":{"value":7}}]', 'streaming'),
 		       ('movie', 'Bad group', false, '[{"implementation":"ReleaseGroupSpecification","fields":{"value":"^bad$"}}]', 'group'),
 		       ('movie', 'Not scored here', false, '[{"implementation":"ReleaseTitleSpecification","fields":{"value":"atmos"}}]', 'other'),
@@ -60,7 +60,7 @@ func TestLoadProfileReadsCurrentSyncedInputs(t *testing.T) {
 	}
 	profile := load()
 	score := profile.Score(facts, "en")
-	want := []MatchedFormat{{Name: "Bad group", Value: -25}, {Name: "Good streaming", Value: 30}}
+	want := []MatchedFormat{{Name: "Bad group", Value: -25}, {Name: "Good streaming", Value: 30, IncludeInRename: true}}
 	if !score.Known || score.Value != 5 || !slices.Equal(score.MatchedFormats, want) {
 		t.Fatalf("score = %+v, want known 5 with %+v", score, want)
 	}

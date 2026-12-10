@@ -93,7 +93,7 @@ func (p *Profile) loadLadder(raw, cutoff string) error {
 }
 
 func (p *Profile) readFormats(ctx context.Context, tx pgx.Tx, profileID int32) error {
-	rows, err := tx.Query(ctx, `SELECT f.name, s.score, f.specifications
+	rows, err := tx.Query(ctx, `SELECT f.name, s.score, f.specifications, f.include_in_rename
 		FROM quality_profile_scores s
 		JOIN custom_formats f ON f.id = s.custom_format_id
 		WHERE s.quality_profile_id = $1 ORDER BY f.name, f.trash_id`, profileID)
@@ -104,13 +104,15 @@ func (p *Profile) readFormats(ctx context.Context, tx pgx.Tx, profileID int32) e
 	for rows.Next() {
 		var name, raw string
 		var value int32
-		if err := rows.Scan(&name, &value, &raw); err != nil {
+		var includeInRename bool
+		if err := rows.Scan(&name, &value, &raw, &includeInRename); err != nil {
 			return err
 		}
 		f, err := decodeFormat(p.kind, name, value, raw)
 		if err != nil {
 			return fmt.Errorf("decode format %q: %w", name, err)
 		}
+		f.includeInRename = includeInRename
 		p.formats = append(p.formats, f)
 	}
 	return rows.Err()

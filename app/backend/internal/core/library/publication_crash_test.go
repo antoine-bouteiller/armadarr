@@ -1,0 +1,368 @@
+package library
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	osexec "os/exec"
+	"path/filepath"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+func TestPublicationSurvivesProcessDeath(t *testing.T) {
+	if point := os.Getenv("ARMADARR_TEST_PUBLICATION_CRASH"); point != "" {
+		crashPublisher(t, point)
+		return
+	}
+	for _, point := range []string{"staging", "prepared", "first-install", "committed", "rollback"} {
+		t.Run(point, func(t *testing.T) {
+			fixture := newEpisodePublicationFixture(t)
+			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+			defer cancel()
+			cmd := osexec.CommandContext(ctx, os.Args[0], "-test.run=^TestPublicationSurvivesProcessDeath$") //nolint:gosec // re-execute this test binary, not a user-supplied command.
+			cmd.Env = append(os.Environ(), "ARMADARR_TEST_PUBLICATION_CRASH="+point, "ARMADARR_TEST_PUBLICATION_DB="+fixture.lib.store.pool.Config().ConnString())
+			out, err := cmd.CombinedOutput()
+			var killed *osexec.ExitError
+			if ctx.Err() != nil || !errors.As(err, &killed) || killed.ProcessState.Sys().(syscall.WaitStatus).Signal() != syscall.SIGKILL {
+				t.Fatalf("publisher did not reach %s: %v\n%s", point, err, out)
+			}
+			var phase string
+			var id int32
+			if err := fixture.lib.store.pool.QueryRow(ctx, `SELECT id,phase FROM file_publications`).Scan(&id, &phase); err != nil {
+				t.Fatal(err)
+			}
+			wantPhase := "prepared"
+			if point == "committed" || point == "staging" {
+				wantPhase = point
+			}
+			if phase != wantPhase {
+				t.Fatalf("crash at %s left %q", point, phase)
+			}
+			if err := fixture.lib.RecoverPublications(ctx); err != nil {
+				t.Fatal(err)
+			}
+			fixture.assertRelease(t, point == "committed")
+			if _, err = os.Stat(filepath.Join(fixture.root.Path, publicationDir(id))); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("orphaned work: %v", err)
+			}
+			manager := startScanManager(t, fixture.lib.store.pool, fixture.lib)
+			requestScan(t, manager, fixture.lib.scanJob)
+			fixture.assertRelease(t, point == "committed")
+		})
+	}
+}
+
+func crashPublisher(t *testing.T, point string) {
+	pool, err := pgxpool.New(t.Context(), os.Getenv("ARMADARR_TEST_PUBLICATION_DB"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	fixture := loadEpisodePublicationFixture(t, pool)
+	disk := nativeDisk()
+	disk.rename = func(from *os.File, src string, destination *os.File, dst string) error {
+		if point == "prepared" {
+			killPublisher(t)
+		}
+		err := renameExclusive(from, src, destination, dst)
+		if err != nil {
+			return err
+		}
+		if point == "first-install" && dst == episodeVideo && filepath.Base(filepath.Clean(from.Name())) == "stage" || point == "rollback" && dst == episodeSub && filepath.Base(filepath.Clean(destination.Name())) == "stage" {
+			killPublisher(t)
+		}
+		return nil
+	}
+	err = fixture.publish(t, point, disk, func(transaction pgx.Tx, ctx context.Context) error {
+		err := transaction.Commit(ctx)
+		if err == nil && point == "committed" {
+			killPublisher(t)
+		}
+		return err
+	})
+	t.Fatalf("did not interrupt %s: %v", point, err)
+}
+
+func killPublisher(t *testing.T) {
+	t.Helper()
+	if err := syscall.Kill(os.Getpid(), syscall.SIGKILL); err != nil {
+		t.Fatal(err)
+	}
+	select {}
+}
+
+func TestPublicationResolvesLostCommitAcknowledgement(t *testing.T) {
+	for _, readable := range []bool{true, false} {
+		t.Run(fmt.Sprint("journal-readable=", readable), func(t *testing.T) {
+			fixture := newEpisodePublicationFixture(t)
+			err := fixture.publish(t, "", nativeDisk(), func(transaction pgx.Tx, ctx context.Context) error {
+				if err := transaction.Commit(ctx); err != nil {
+					return err
+				}
+				if !readable {
+					exec(t, fixture.lib.store.pool, `ALTER TABLE file_publications RENAME TO offline_journal`)
+				}
+				return io.ErrUnexpectedEOF
+			})
+			if !readable {
+				if err == nil {
+					t.Fatal("unreadable phase treated as success")
+				}
+				exec(t, fixture.lib.store.pool, `ALTER TABLE offline_journal RENAME TO file_publications`)
+				assertJournalCount(t, fixture.lib, 1)
+				err = fixture.lib.RecoverPublications(t.Context())
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			fixture.assertRelease(t, true)
+		})
+	}
+}
+
+func TestPublicationRollsBackFailedDirectorySync(t *testing.T) {
+	fixture := newEpisodePublicationFixture(t)
+	disk := nativeDisk()
+	syncFailed := false
+	disk.sync = func(file *os.File) error {
+		if !syncFailed {
+			contents, _ := fs.ReadFile(os.DirFS(fixture.root.Path), "Show/"+episodeVideo)
+			if string(contents) == "upgraded "+episodeVideo {
+				syncFailed = true
+				return syscall.EIO
+			}
+		}
+		return file.Sync()
+	}
+	err := fixture.publish(t, "", disk, pgx.Tx.Commit)
+	if !syncFailed || !errors.Is(err, syscall.EIO) {
+		t.Fatalf("expected install fsync error: %v", err)
+	}
+	fixture.assertRelease(t, false)
+}
+
+func TestPublicationReturnsRacingReplacementWithoutOverwritingAnOccupant(t *testing.T) {
+	for _, occupied := range []bool{false, true} {
+		t.Run(fmt.Sprint("original-name-occupied=", occupied), func(t *testing.T) {
+			fixture := newPubFixture(t)
+			file := filepath.Join(fixture.root.Path, "Film/film.mp4")
+			info, err := os.Stat(file)
+			if err != nil {
+				t.Fatal(err)
+			}
+			alternate := filepath.Join(fixture.root.Path, "swapped.mp4")
+			if err = os.WriteFile(alternate, []byte("alt film.mp4"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err = os.Chtimes(alternate, info.ModTime(), info.ModTime()); err != nil {
+				t.Fatal(err)
+			}
+			replacement, err := os.Stat(alternate)
+			if err != nil || IdentifyFile(replacement) == IdentifyFile(info) || !replacement.ModTime().Equal(info.ModTime()) || replacement.Size() != info.Size() {
+				t.Fatalf("bad replacement fixture: %v", err)
+			}
+			disk := nativeDisk()
+			disk.rename = func(from *os.File, src string, destination *os.File, dst string) error {
+				swapping := src == "film.mp4" && dst == "backup-0"
+				if swapping {
+					if err := os.Rename(alternate, file); err != nil {
+						return err
+					}
+				}
+				err := renameExclusive(from, src, destination, dst)
+				if err == nil && swapping && occupied {
+					err = os.WriteFile(file, []byte("untouched occupant"), 0o600)
+				}
+				return err
+			}
+			err = fixture.operation.finish(t.Context(), fixture.recheck, func(pgx.Tx) error { t.Fatal("catalog callback ran for replaced inode"); return nil }, disk, pgx.Tx.Commit)
+			if err == nil {
+				t.Fatal("accepted a different inode")
+			}
+			if occupied {
+				b, err := fs.ReadFile(os.DirFS(fixture.root.Path), "Film/film.mp4")
+				if err != nil || string(b) != "untouched occupant" {
+					t.Fatalf("overwrote occupant: %q %v", b, err)
+				}
+				assertJournalCount(t, fixture.lib, 1)
+				if err = os.Remove(file); err != nil {
+					t.Fatal(err)
+				}
+				if err = fixture.lib.RecoverPublications(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			actual, err := os.Stat(file)
+			if err != nil || !os.SameFile(actual, replacement) {
+				t.Fatalf("lost replacement %v: %v", actual, err)
+			}
+			assertJournalCount(t, fixture.lib, 0)
+		})
+	}
+}
+
+func TestPublicationRecheckCanReadCatalogBeforeTheWriteTransaction(t *testing.T) {
+	fixture := newPubFixture(t)
+	config := fixture.lib.store.pool.Config()
+	config.MaxConns = 1
+	pool, err := pgxpool.NewWithConfig(t.Context(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	fixture.operation.library = New(NewStore(pool), Dependencies{})
+	err = fixture.operation.Finish(t.Context(), func() (PublicationPlan, error) {
+		ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+		defer cancel()
+		var present bool
+		err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM media_files WHERE movie_id=$1)`, fixture.movie).Scan(&present)
+		if !present && err == nil {
+			return PublicationPlan{}, errors.New("old catalog entry missing")
+		}
+		return fixture.plan, err
+	}, func(transaction pgx.Tx) error { return fixture.catalog(t, transaction) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	fixture.assertRelease(t, true)
+}
+
+func TestPublicationNeverReplacesAnUnplannedDestination(t *testing.T) {
+	fixture := newPubFixture(t)
+	fixture.plan.Backups = fixture.plan.Backups[:1]
+	err := fixture.operation.Finish(t.Context(), fixture.recheck, func(pgx.Tx) error { t.Fatal("catalog callback despite an occupied destination"); return nil })
+	if !errors.Is(err, os.ErrExist) {
+		t.Fatalf("occupied subtitle: %v", err)
+	}
+	fixture.assertRelease(t, false)
+}
+
+func TestPublicationRollsBackCommitRejectedByPostgres(t *testing.T) {
+	fixture := newPubFixture(t)
+	exec(t, fixture.lib.store.pool, `CREATE TABLE deferred_catalog_write (movie_id integer REFERENCES movies DEFERRABLE INITIALLY DEFERRED)`)
+	err := fixture.operation.Finish(t.Context(), fixture.recheck, func(transaction pgx.Tx) error {
+		if err := fixture.catalog(t, transaction); err != nil {
+			return err
+		}
+		if _, err := transaction.Exec(t.Context(), `INSERT INTO deferred_catalog_write VALUES(-1)`); err != nil {
+			t.Fatalf("fixture did not defer validation: %v", err)
+		}
+		return nil
+	})
+	checkState(t, err, "23503")
+	fixture.assertRelease(t, false)
+}
+
+func TestPublicationRecoveryRefusesUnidentifiedInstalledFile(t *testing.T) {
+	fixture := newUnstagedFixture(t)
+	notes := writeScanFile(t, fixture.root.Path, "Film/notes.txt")
+	manager := startScanManager(t, fixture.lib.store.pool, fixture.lib)
+	requestScan(t, manager, fixture.lib.scanJob)
+	issue := scanIssueForSubject(t, fixture.lib.taskStore, scanTaskName, notes)
+	fixture.stageFiles(t)
+	installed := filepath.Join(fixture.root.Path, "Film/film.mp4")
+	saved := filepath.Join(fixture.root.Path, ".saved-install")
+	err := fixture.operation.Finish(t.Context(), fixture.recheck, func(pgx.Tx) error {
+		if err := os.Rename(installed, saved); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(installed, []byte("unrelated file"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return errors.New("rollback after external change")
+	})
+	if err == nil {
+		t.Fatal("expected retained journal")
+	}
+	assertJournalCount(t, fixture.lib, 1)
+	if err = fixture.lib.RecoverPublications(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	assertJournalCount(t, fixture.lib, 1)
+	// A later scan must not clear the recovery warning or the title's prior
+	// issues, and their normal delete action must not mutate a guarded title.
+	requestScan(t, manager, fixture.lib.scanJob)
+	checkScanIssues(t, fixture.lib.taskStore, fixture.root, map[string]string{"Film": "folder_unreadable", "Film/notes.txt": "unexpected_file"})
+	if err = fixture.lib.DeleteIssueFile(t.Context(), issue.ID); !errors.Is(err, ErrFailedPrecondition) {
+		t.Fatalf("delete issue file while recovery is blocked: %v", err)
+	}
+	if b, err := fs.ReadFile(os.DirFS(fixture.root.Path), "Film/notes.txt"); err != nil || string(b) != "fixture" {
+		t.Fatalf("guarded issue file: %q, %v", b, err)
+	}
+	data, err := fs.ReadFile(os.DirFS(fixture.root.Path), "Film/film.mp4")
+	if err != nil || string(data) != "unrelated file" {
+		t.Fatalf("unrelated file = %q: %v", data, err)
+	}
+	if err = os.Remove(installed); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Rename(saved, installed); err != nil {
+		t.Fatal(err)
+	}
+	if err = fixture.lib.RecoverPublications(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	fixture.assertRelease(t, false)
+}
+
+func TestPublicationReturnsSymlinkSwappedInDuringBackupWithoutFollowingIt(t *testing.T) {
+	fixture := newPubFixture(t)
+	path := filepath.Join(fixture.root.Path, "Film/film.mp4")
+	target := writeScanFile(t, t.TempDir(), "outside.mkv")
+	disk := nativeDisk()
+	disk.rename = func(from *os.File, src string, destination *os.File, dst string) error {
+		if dst == "backup-0" {
+			if err := os.Remove(path); err != nil {
+				return err
+			}
+			if err := os.Symlink(target, path); err != nil {
+				return err
+			}
+		}
+		return renameExclusive(from, src, destination, dst)
+	}
+	err := fixture.operation.finish(t.Context(), fixture.recheck, func(pgx.Tx) error { t.Fatal("symlink accepted for publication"); return nil }, disk, pgx.Tx.Commit)
+	if err == nil {
+		t.Fatal("accepted changed source")
+	}
+	link, err := os.Readlink(path)
+	if err != nil || link != target {
+		t.Fatalf("symlink at original name = %q, %v", link, err)
+	}
+	assertJournalCount(t, fixture.lib, 0)
+}
+
+func TestPublicationLeavesAnInstallDestinationChangedBeforeVerification(t *testing.T) {
+	fixture := newPubFixture(t)
+	path := filepath.Join(fixture.root.Path, "Film/film.mp4")
+	disk := nativeDisk()
+	disk.rename = func(source *os.File, src string, destination *os.File, dst string) error {
+		if err := renameExclusive(source, src, destination, dst); err != nil {
+			return err
+		}
+		if dst == "film.mp4" && filepath.Base(filepath.Clean(source.Name())) == "stage" {
+			if err := os.Rename(path, filepath.Join(fixture.root.Path, "moved-output")); err != nil {
+				return err
+			}
+			return os.WriteFile(path, []byte("operator replacement"), 0o600)
+		}
+		return nil
+	}
+	err := fixture.operation.finish(t.Context(), fixture.recheck, func(pgx.Tx) error { t.Fatal("committed against a changed destination"); return nil }, disk, pgx.Tx.Commit)
+	if err == nil {
+		t.Fatal("accepted changed destination")
+	}
+	data, err := fs.ReadFile(os.DirFS(fixture.root.Path), "Film/film.mp4")
+	if err != nil || string(data) != "operator replacement" {
+		t.Fatalf("unrelated destination = %q, %v", data, err)
+	}
+	assertJournalCount(t, fixture.lib, 1)
+}

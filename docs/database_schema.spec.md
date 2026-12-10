@@ -188,14 +188,14 @@ CREATE TABLE settings (
 );
 ```
 
-| Key                        | Owner    | Holds                                                                                                                            |
-| -------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `library.naming`           | library  | folder and file name templates for movies, series, seasons and episodes                                                          |
-| `library.media_management` | library  | import mode (hardlink or copy) and empty-folder cleanup                                                                          |
-| `library.add_defaults`     | library  | per media kind: root folder and quality profile defaults for new titles, including those added from an approved request          |
-| `library.languages`        | library  | the native and foreign languages of the title languages rule (`docs/library/catalog.spec.md` `[CT-10]`)                          |
-| `profiles.trash_sync`      | profiles | per media kind: the TRaSH guide profiles, custom-format groups and quality-definition preset to sync (Recyclarr's configuration) |
-| `plex.link`                | plex     | `{"auth_token", "client_identifier", "linked_at"}`, Autoscan's single `plex_tokens` row                                          |
+| Key                        | Owner    | Holds                                                                                                                                      |
+| -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `library.naming`           | library  | reserved, unused; guide naming selections belong to `profiles.trash_sync`                                                                  |
+| `library.media_management` | library  | `import_mode` only: `hardlink` (default) or `copy`                                                                                         |
+| `library.add_defaults`     | library  | per media kind: root folder and quality profile defaults for new titles, including those added from an approved request                    |
+| `library.languages`        | library  | the native and foreign languages of the title languages rule (`docs/library/catalog.spec.md` `[CT-10]`)                                    |
+| `profiles.trash_sync`      | profiles | per media kind: the TRaSH guide profiles, custom-format groups and quality-definition preset to sync, and the selected `media_naming` keys |
+| `plex.link`                | plex     | `{"auth_token", "client_identifier", "linked_at"}`, Autoscan's single `plex_tokens` row                                                    |
 
 The `settings` domain owns the table and gives typed access per key. Only the owner writes a key.
 A key added later arrives as a `setting_key` value in its owner's migration.
