@@ -451,21 +451,25 @@ func (x *SeriesSummary) GetAvailability() LibraryAvailability {
 }
 
 type Movie struct {
-	state               protoimpl.MessageState `protogen:"open.v1"`
-	Summary             *MovieSummary          `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
-	TmdbId              int32                  `protobuf:"varint,2,opt,name=tmdb_id,json=tmdbId,proto3" json:"tmdb_id,omitempty"`
-	Overview            string                 `protobuf:"bytes,3,opt,name=overview,proto3" json:"overview,omitempty"`
-	RuntimeMinutes      int32                  `protobuf:"varint,4,opt,name=runtime_minutes,json=runtimeMinutes,proto3" json:"runtime_minutes,omitempty"`
-	OriginalLanguage    string                 `protobuf:"bytes,5,opt,name=original_language,json=originalLanguage,proto3" json:"original_language,omitempty"`
-	Path                string                 `protobuf:"bytes,6,opt,name=path,proto3" json:"path,omitempty"`
-	QualityProfileId    int32                  `protobuf:"varint,7,opt,name=quality_profile_id,json=qualityProfileId,proto3" json:"quality_profile_id,omitempty"`
-	MinimumAvailability MinimumAvailability    `protobuf:"varint,8,opt,name=minimum_availability,json=minimumAvailability,proto3,enum=armadarr.v1.MinimumAvailability" json:"minimum_availability,omitempty"`
-	File                *LibraryMediaFile      `protobuf:"bytes,9,opt,name=file,proto3" json:"file,omitempty"`
-	Issues              []*Issue               `protobuf:"bytes,10,rep,name=issues,proto3" json:"issues,omitempty"`
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Summary        *MovieSummary          `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
+	TmdbId         int32                  `protobuf:"varint,2,opt,name=tmdb_id,json=tmdbId,proto3" json:"tmdb_id,omitempty"`
+	Overview       string                 `protobuf:"bytes,3,opt,name=overview,proto3" json:"overview,omitempty"`
+	RuntimeMinutes int32                  `protobuf:"varint,4,opt,name=runtime_minutes,json=runtimeMinutes,proto3" json:"runtime_minutes,omitempty"`
+	// The effective original language: the override when set, TMDB's otherwise.
+	OriginalLanguage    string              `protobuf:"bytes,5,opt,name=original_language,json=originalLanguage,proto3" json:"original_language,omitempty"`
+	Path                string              `protobuf:"bytes,6,opt,name=path,proto3" json:"path,omitempty"`
+	QualityProfileId    int32               `protobuf:"varint,7,opt,name=quality_profile_id,json=qualityProfileId,proto3" json:"quality_profile_id,omitempty"`
+	MinimumAvailability MinimumAvailability `protobuf:"varint,8,opt,name=minimum_availability,json=minimumAvailability,proto3,enum=armadarr.v1.MinimumAvailability" json:"minimum_availability,omitempty"`
+	File                *LibraryMediaFile   `protobuf:"bytes,9,opt,name=file,proto3" json:"file,omitempty"`
+	Issues              []*Issue            `protobuf:"bytes,10,rep,name=issues,proto3" json:"issues,omitempty"`
 	// Unset when TMDB has no votes for the title.
-	TmdbRating    *TitleRating `protobuf:"bytes,11,opt,name=tmdb_rating,json=tmdbRating,proto3" json:"tmdb_rating,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	TmdbRating           *TitleRating `protobuf:"bytes,11,opt,name=tmdb_rating,json=tmdbRating,proto3" json:"tmdb_rating,omitempty"`
+	TmdbOriginalLanguage string       `protobuf:"bytes,12,opt,name=tmdb_original_language,json=tmdbOriginalLanguage,proto3" json:"tmdb_original_language,omitempty"`
+	// Empty when the movie follows TMDB.
+	OriginalLanguageOverride string `protobuf:"bytes,13,opt,name=original_language_override,json=originalLanguageOverride,proto3" json:"original_language_override,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *Movie) Reset() {
@@ -575,24 +579,42 @@ func (x *Movie) GetTmdbRating() *TitleRating {
 	return nil
 }
 
+func (x *Movie) GetTmdbOriginalLanguage() string {
+	if x != nil {
+		return x.TmdbOriginalLanguage
+	}
+	return ""
+}
+
+func (x *Movie) GetOriginalLanguageOverride() string {
+	if x != nil {
+		return x.OriginalLanguageOverride
+	}
+	return ""
+}
+
 type Series struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Summary          *SeriesSummary         `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
-	TmdbId           int32                  `protobuf:"varint,2,opt,name=tmdb_id,json=tmdbId,proto3" json:"tmdb_id,omitempty"`
-	TvdbId           int32                  `protobuf:"varint,3,opt,name=tvdb_id,json=tvdbId,proto3" json:"tvdb_id,omitempty"`
-	Overview         string                 `protobuf:"bytes,4,opt,name=overview,proto3" json:"overview,omitempty"`
-	RuntimeMinutes   int32                  `protobuf:"varint,5,opt,name=runtime_minutes,json=runtimeMinutes,proto3" json:"runtime_minutes,omitempty"`
-	OriginalLanguage string                 `protobuf:"bytes,6,opt,name=original_language,json=originalLanguage,proto3" json:"original_language,omitempty"`
-	Path             string                 `protobuf:"bytes,7,opt,name=path,proto3" json:"path,omitempty"`
-	QualityProfileId int32                  `protobuf:"varint,8,opt,name=quality_profile_id,json=qualityProfileId,proto3" json:"quality_profile_id,omitempty"`
-	SeriesType       SeriesType             `protobuf:"varint,9,opt,name=series_type,json=seriesType,proto3,enum=armadarr.v1.SeriesType" json:"series_type,omitempty"`
-	Seasons          []*SeriesSeason        `protobuf:"bytes,10,rep,name=seasons,proto3" json:"seasons,omitempty"`
-	Files            []*LibraryMediaFile    `protobuf:"bytes,11,rep,name=files,proto3" json:"files,omitempty"`
-	Issues           []*Issue               `protobuf:"bytes,12,rep,name=issues,proto3" json:"issues,omitempty"`
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Summary        *SeriesSummary         `protobuf:"bytes,1,opt,name=summary,proto3" json:"summary,omitempty"`
+	TmdbId         int32                  `protobuf:"varint,2,opt,name=tmdb_id,json=tmdbId,proto3" json:"tmdb_id,omitempty"`
+	TvdbId         int32                  `protobuf:"varint,3,opt,name=tvdb_id,json=tvdbId,proto3" json:"tvdb_id,omitempty"`
+	Overview       string                 `protobuf:"bytes,4,opt,name=overview,proto3" json:"overview,omitempty"`
+	RuntimeMinutes int32                  `protobuf:"varint,5,opt,name=runtime_minutes,json=runtimeMinutes,proto3" json:"runtime_minutes,omitempty"`
+	// The effective original language: the override when set, TMDB's otherwise.
+	OriginalLanguage string              `protobuf:"bytes,6,opt,name=original_language,json=originalLanguage,proto3" json:"original_language,omitempty"`
+	Path             string              `protobuf:"bytes,7,opt,name=path,proto3" json:"path,omitempty"`
+	QualityProfileId int32               `protobuf:"varint,8,opt,name=quality_profile_id,json=qualityProfileId,proto3" json:"quality_profile_id,omitempty"`
+	SeriesType       SeriesType          `protobuf:"varint,9,opt,name=series_type,json=seriesType,proto3,enum=armadarr.v1.SeriesType" json:"series_type,omitempty"`
+	Seasons          []*SeriesSeason     `protobuf:"bytes,10,rep,name=seasons,proto3" json:"seasons,omitempty"`
+	Files            []*LibraryMediaFile `protobuf:"bytes,11,rep,name=files,proto3" json:"files,omitempty"`
+	Issues           []*Issue            `protobuf:"bytes,12,rep,name=issues,proto3" json:"issues,omitempty"`
 	// Unset when TMDB has no votes for the title.
-	TmdbRating    *TitleRating `protobuf:"bytes,13,opt,name=tmdb_rating,json=tmdbRating,proto3" json:"tmdb_rating,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	TmdbRating           *TitleRating `protobuf:"bytes,13,opt,name=tmdb_rating,json=tmdbRating,proto3" json:"tmdb_rating,omitempty"`
+	TmdbOriginalLanguage string       `protobuf:"bytes,14,opt,name=tmdb_original_language,json=tmdbOriginalLanguage,proto3" json:"tmdb_original_language,omitempty"`
+	// Empty when the series follows TMDB.
+	OriginalLanguageOverride string `protobuf:"bytes,15,opt,name=original_language_override,json=originalLanguageOverride,proto3" json:"original_language_override,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *Series) Reset() {
@@ -714,6 +736,20 @@ func (x *Series) GetTmdbRating() *TitleRating {
 		return x.TmdbRating
 	}
 	return nil
+}
+
+func (x *Series) GetTmdbOriginalLanguage() string {
+	if x != nil {
+		return x.TmdbOriginalLanguage
+	}
+	return ""
+}
+
+func (x *Series) GetOriginalLanguageOverride() string {
+	if x != nil {
+		return x.OriginalLanguageOverride
+	}
+	return ""
 }
 
 type TitleRating struct {
@@ -1994,8 +2030,10 @@ type UpdateMovieRequest struct {
 	Id                  int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	QualityProfileId    int32                  `protobuf:"varint,2,opt,name=quality_profile_id,json=qualityProfileId,proto3" json:"quality_profile_id,omitempty"`
 	MinimumAvailability MinimumAvailability    `protobuf:"varint,3,opt,name=minimum_availability,json=minimumAvailability,proto3,enum=armadarr.v1.MinimumAvailability" json:"minimum_availability,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Replaces the stored override. Empty follows TMDB.
+	OriginalLanguageOverride string `protobuf:"bytes,4,opt,name=original_language_override,json=originalLanguageOverride,proto3" json:"original_language_override,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *UpdateMovieRequest) Reset() {
@@ -2049,6 +2087,13 @@ func (x *UpdateMovieRequest) GetMinimumAvailability() MinimumAvailability {
 	return MinimumAvailability_MINIMUM_AVAILABILITY_UNSPECIFIED
 }
 
+func (x *UpdateMovieRequest) GetOriginalLanguageOverride() string {
+	if x != nil {
+		return x.OriginalLanguageOverride
+	}
+	return ""
+}
+
 type UpdateMovieResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -2090,8 +2135,10 @@ type UpdateSeriesRequest struct {
 	Id               int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
 	QualityProfileId int32                  `protobuf:"varint,2,opt,name=quality_profile_id,json=qualityProfileId,proto3" json:"quality_profile_id,omitempty"`
 	SeriesType       SeriesType             `protobuf:"varint,3,opt,name=series_type,json=seriesType,proto3,enum=armadarr.v1.SeriesType" json:"series_type,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	// Replaces the stored override. Empty follows TMDB.
+	OriginalLanguageOverride string `protobuf:"bytes,4,opt,name=original_language_override,json=originalLanguageOverride,proto3" json:"original_language_override,omitempty"`
+	unknownFields            protoimpl.UnknownFields
+	sizeCache                protoimpl.SizeCache
 }
 
 func (x *UpdateSeriesRequest) Reset() {
@@ -2143,6 +2190,13 @@ func (x *UpdateSeriesRequest) GetSeriesType() SeriesType {
 		return x.SeriesType
 	}
 	return SeriesType_SERIES_TYPE_UNSPECIFIED
+}
+
+func (x *UpdateSeriesRequest) GetOriginalLanguageOverride() string {
+	if x != nil {
+		return x.OriginalLanguageOverride
+	}
+	return ""
 }
 
 type UpdateSeriesResponse struct {
@@ -3765,7 +3819,7 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\vposter_path\x18\x04 \x01(\tR\n" +
 	"posterPath\x121\n" +
 	"\x06status\x18\x05 \x01(\x0e2\x19.armadarr.v1.SeriesStatusR\x06status\x12D\n" +
-	"\favailability\x18\x06 \x01(\x0e2 .armadarr.v1.LibraryAvailabilityR\favailability\"\xf8\x03\n" +
+	"\favailability\x18\x06 \x01(\x0e2 .armadarr.v1.LibraryAvailabilityR\favailability\"\xec\x04\n" +
 	"\x05Movie\x123\n" +
 	"\asummary\x18\x01 \x01(\v2\x19.armadarr.v1.MovieSummaryR\asummary\x12\x17\n" +
 	"\atmdb_id\x18\x02 \x01(\x05R\x06tmdbId\x12\x1a\n" +
@@ -3779,7 +3833,9 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\x06issues\x18\n" +
 	" \x03(\v2\x12.armadarr.v1.IssueR\x06issues\x129\n" +
 	"\vtmdb_rating\x18\v \x01(\v2\x18.armadarr.v1.TitleRatingR\n" +
-	"tmdbRating\"\xaf\x04\n" +
+	"tmdbRating\x124\n" +
+	"\x16tmdb_original_language\x18\f \x01(\tR\x14tmdbOriginalLanguage\x12<\n" +
+	"\x1aoriginal_language_override\x18\r \x01(\tR\x18originalLanguageOverride\"\xa3\x05\n" +
 	"\x06Series\x124\n" +
 	"\asummary\x18\x01 \x01(\v2\x1a.armadarr.v1.SeriesSummaryR\asummary\x12\x17\n" +
 	"\atmdb_id\x18\x02 \x01(\x05R\x06tmdbId\x12\x17\n" +
@@ -3796,7 +3852,9 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\x05files\x18\v \x03(\v2\x1d.armadarr.v1.LibraryMediaFileR\x05files\x12*\n" +
 	"\x06issues\x18\f \x03(\v2\x12.armadarr.v1.IssueR\x06issues\x129\n" +
 	"\vtmdb_rating\x18\r \x01(\v2\x18.armadarr.v1.TitleRatingR\n" +
-	"tmdbRating\"9\n" +
+	"tmdbRating\x124\n" +
+	"\x16tmdb_original_language\x18\x0e \x01(\tR\x14tmdbOriginalLanguage\x12<\n" +
+	"\x1aoriginal_language_override\x18\x0f \x01(\tR\x18originalLanguageOverride\"9\n" +
 	"\vTitleRating\x12\x14\n" +
 	"\x05score\x18\x01 \x01(\x02R\x05score\x12\x14\n" +
 	"\x05votes\x18\x02 \x01(\x05R\x05votes\"\xc0\x01\n" +
@@ -3894,17 +3952,19 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\atmdb_id\x18\x03 \x01(\x05R\x06tmdbId\x12,\n" +
 	"\x12quality_profile_id\x18\x04 \x01(\x05R\x10qualityProfileId\"%\n" +
 	"\x13MatchFolderResponse\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x05R\x02id\"\xa7\x01\n" +
+	"\x02id\x18\x01 \x01(\x05R\x02id\"\xe5\x01\n" +
 	"\x12UpdateMovieRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12,\n" +
 	"\x12quality_profile_id\x18\x02 \x01(\x05R\x10qualityProfileId\x12S\n" +
-	"\x14minimum_availability\x18\x03 \x01(\x0e2 .armadarr.v1.MinimumAvailabilityR\x13minimumAvailability\"\x15\n" +
-	"\x13UpdateMovieResponse\"\x8d\x01\n" +
+	"\x14minimum_availability\x18\x03 \x01(\x0e2 .armadarr.v1.MinimumAvailabilityR\x13minimumAvailability\x12<\n" +
+	"\x1aoriginal_language_override\x18\x04 \x01(\tR\x18originalLanguageOverride\"\x15\n" +
+	"\x13UpdateMovieResponse\"\xcb\x01\n" +
 	"\x13UpdateSeriesRequest\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12,\n" +
 	"\x12quality_profile_id\x18\x02 \x01(\x05R\x10qualityProfileId\x128\n" +
 	"\vseries_type\x18\x03 \x01(\x0e2\x17.armadarr.v1.SeriesTypeR\n" +
-	"seriesType\"\x16\n" +
+	"seriesType\x12<\n" +
+	"\x1aoriginal_language_override\x18\x04 \x01(\tR\x18originalLanguageOverride\"\x16\n" +
 	"\x14UpdateSeriesResponse\"^\n" +
 	"\x1aPreviewRemoveSeasonRequest\x12\x1b\n" +
 	"\tseries_id\x18\x01 \x01(\x05R\bseriesId\x12#\n" +

@@ -324,7 +324,7 @@ func (s *Store) refreshState(ctx context.Context, title refreshTitleID, now time
 		state = refreshState{
 			tmdbID: int(row.TmdbID), refreshedAt: nullableTime(row.RefreshedAt.Time, row.RefreshedAt.Valid),
 			digital: nullableTime(row.DigitalReleaseOn.Time, row.DigitalReleaseOn.Valid), physical: nullableTime(row.PhysicalReleaseOn.Time, row.PhysicalReleaseOn.Valid),
-			originalLanguage: string(row.OriginalLanguage), metadataLanguage: string(row.MetadataLanguage),
+			originalLanguage: string(row.OriginalLanguage), metadataLanguage: string(row.MetadataLanguage), languageOverride: languageCode(row.OriginalLanguageOverride),
 		}
 	case MediaSeries:
 		var row sqlc.ReadSeriesForRefreshRow
@@ -332,7 +332,7 @@ func (s *Store) refreshState(ctx context.Context, title refreshTitleID, now time
 		state = refreshState{
 			tmdbID: int(row.TmdbID), tvdbID: int(row.TvdbID), refreshedAt: nullableTime(row.RefreshedAt.Time, row.RefreshedAt.Valid),
 			status: SeriesStatus(row.Status), lastAiredAt: nullableTime(row.LastAiredAt.Time, row.LastAiredAt.Valid),
-			originalLanguage: string(row.OriginalLanguage), metadataLanguage: string(row.MetadataLanguage),
+			originalLanguage: string(row.OriginalLanguage), metadataLanguage: string(row.MetadataLanguage), languageOverride: languageCode(row.OriginalLanguageOverride),
 		}
 	default:
 		return refreshState{}, fmt.Errorf("%w: unknown media kind %q", ErrInvalidArgument, title.kind)
@@ -344,6 +344,13 @@ func (s *Store) refreshState(ctx context.Context, title refreshTitleID, now time
 		return refreshState{}, fmt.Errorf("read %s for refresh: %w", title.scope(), err)
 	}
 	return state, nil
+}
+
+func languageCode(language *sqlc.Language) string {
+	if language == nil {
+		return ""
+	}
+	return string(*language)
 }
 
 func nullableTime(value time.Time, present bool) *time.Time {

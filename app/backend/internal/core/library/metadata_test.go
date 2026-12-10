@@ -42,10 +42,10 @@ func TestMovieMetadataPersistsEarliestReleasesAndSupportsCatalogSearch(t *testin
 	})
 	catalog := New(NewStore(pool), Dependencies{Metadata: NewTMDBMetadata(tmdb.New(tmdbURL, "token"))})
 	ctx := t.Context()
-	if _, err := catalog.prepareMovie(ctx, 18, ""); !errors.Is(err, ErrUnsupportedLanguage) {
+	if _, err := catalog.prepareMovie(ctx, 18, "", false); !errors.Is(err, ErrUnsupportedLanguage) {
 		t.Fatalf("unsupported language: %v", err)
 	}
-	movie, err := catalog.prepareMovie(ctx, 17, "")
+	movie, err := catalog.prepareMovie(ctx, 17, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func TestSeriesMetadataUsesOfficialSeasonsAndDetectsTypeOnInsert(t *testing.T) {
 			})
 			catalog := New(NewStore(pool), Dependencies{Metadata: NewTMDBMetadata(tmdb.New(tmdbURL, "token")), Episodes: NewTVDBEpisodeSource(tvdb.New(tvdbURL, "key", ""))})
 			ctx := t.Context()
-			series, err := catalog.prepareSeries(ctx, 25, 53, "")
+			series, err := catalog.prepareSeries(ctx, 25, 53, "", false)
 			if err != nil {
 				t.Fatal(err)
 			}

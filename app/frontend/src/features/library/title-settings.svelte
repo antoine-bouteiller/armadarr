@@ -5,10 +5,15 @@
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import type { QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
 
+  import { languageName } from './media-format'
+  import { originalLanguageCodes } from './original-languages'
+
   interface Props {
     /** The field that differs by kind: minimum availability or series type. */
     extra: Snippet
     folder: string
+    /** The operator's original language, or empty to follow TMDB. */
+    languageOverride: string
     /** Called after the operator changed a field. */
     onchange: () => void
     /** The stored profile id. It stays selectable when the list lacks it. */
@@ -18,20 +23,40 @@
     profilesFailure?: string
     /** Identifiers at the metadata providers. */
     providers: readonly { href?: string; label: string; value: number }[]
+    tmdbLanguage: string
   }
 
-  let { extra, folder, onchange, profile = $bindable(), profiles, profilesFailure, providers }: Props = $props()
+  let {
+    extra,
+    folder,
+    languageOverride = $bindable(),
+    onchange,
+    profile = $bindable(),
+    profiles,
+    profilesFailure,
+    providers,
+    tmdbLanguage,
+  }: Props = $props()
 
   const options = $derived([
     ...profiles.map((candidate) => ({ label: candidate.name, value: String(candidate.id) })),
     ...(profiles.some((candidate) => String(candidate.id) === profile) ? [] : [{ label: `Profile ${profile}`, value: profile }]),
   ])
+
+  const languageOptions = originalLanguageCodes
+    .map((code) => ({ label: languageName(code), value: code }))
+    .toSorted((left, right) => left.label.localeCompare(right.label))
 </script>
 
 <Panel title="Settings">
   <form class="fields" {onchange} onsubmit={(event) => event.preventDefault()}>
     <SelectField label="Quality profile" {options} bind:value={profile} />
     {@render extra()}
+    <SelectField
+      label="Original language"
+      options={[{ label: `As on TMDB (${languageName(tmdbLanguage)})`, value: '' }, ...languageOptions]}
+      bind:value={languageOverride}
+    />
     {#if profilesFailure !== undefined}<p class="error" role="alert">Profiles could not be listed: {profilesFailure}</p>{/if}
   </form>
   <dl class="kv">

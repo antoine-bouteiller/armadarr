@@ -96,17 +96,17 @@ func (s *Service) MatchFolder(ctx context.Context, req *pb.MatchFolderRequest) (
 	return &pb.MatchFolderResponse{Id: id}, nil
 }
 
-// UpdateMovie sets the movie's quality profile and release threshold.
+// UpdateMovie sets the movie's quality profile, release threshold and original language override.
 func (s *Service) UpdateMovie(ctx context.Context, req *pb.UpdateMovieRequest) (*pb.UpdateMovieResponse, error) {
-	if err := s.catalog.UpdateMovie(ctx, req.GetId(), req.GetQualityProfileId(), decodeMinimumAvailability(req.GetMinimumAvailability())); err != nil {
+	if err := s.catalog.UpdateMovie(ctx, req.GetId(), req.GetQualityProfileId(), decodeMinimumAvailability(req.GetMinimumAvailability()), req.GetOriginalLanguageOverride()); err != nil {
 		return nil, rpcError(err, "could not update movie")
 	}
 	return &pb.UpdateMovieResponse{}, nil
 }
 
-// UpdateSeries sets the series' quality profile and episode matching type.
+// UpdateSeries sets the series' quality profile, episode matching type and original language override.
 func (s *Service) UpdateSeries(ctx context.Context, req *pb.UpdateSeriesRequest) (*pb.UpdateSeriesResponse, error) {
-	if err := s.catalog.UpdateSeries(ctx, req.GetId(), req.GetQualityProfileId(), decodeSeriesType(req.GetSeriesType())); err != nil {
+	if err := s.catalog.UpdateSeries(ctx, req.GetId(), req.GetQualityProfileId(), decodeSeriesType(req.GetSeriesType()), req.GetOriginalLanguageOverride()); err != nil {
 		return nil, rpcError(err, "could not update series")
 	}
 	return &pb.UpdateSeriesResponse{}, nil

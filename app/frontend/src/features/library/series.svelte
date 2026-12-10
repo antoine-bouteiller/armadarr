@@ -54,6 +54,7 @@
   let profilesFailure = $state<string>()
   let profile = $state('')
   let seriesType = $state('')
+  let languageOverride = $state('')
   let refreshing = $state(false)
   let deleting = $state(false)
   let previewing = $state<number>()
@@ -76,6 +77,7 @@
         failure = undefined
         profile = String(loaded?.qualityProfileId ?? '')
         seriesType = String(loaded?.seriesType ?? SeriesType.UNSPECIFIED)
+        languageOverride = loaded?.originalLanguageOverride ?? ''
       }
     } catch (error) {
       // A read during search recovery reports its failure in the dialog, so the operator can retry it there.
@@ -122,7 +124,7 @@
       return
     }
     try {
-      await client.updateSeries({ id, qualityProfileId: Number(profile), seriesType: Number(seriesType) })
+      await client.updateSeries({ id, originalLanguageOverride: languageOverride, qualityProfileId: Number(profile), seriesType: Number(seriesType) })
       showToast('Saved')
     } catch (error) {
       showToast(`Not saved: ${connectMessage(error)}`, 'error')
@@ -269,6 +271,7 @@
       </Panel>
       <TitleSettings
         folder={series.path}
+        bind:languageOverride
         onchange={save}
         {profilesFailure}
         providers={[
@@ -277,6 +280,7 @@
         ]}
         bind:profile
         profiles={qualityProfiles}
+        tmdbLanguage={series.tmdbOriginalLanguage}
       >
         {#snippet extra()}
           <SelectField label="Series type" options={seriesTypeOptions} bind:value={seriesType} />

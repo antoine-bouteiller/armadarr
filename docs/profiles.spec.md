@@ -43,7 +43,7 @@ made on a settings screen.
   owns it.
 - ~~`[NG-3]` Language profiles. The table lands in this spec's migration; the subtitles spec writes it.~~
   The library's `languages` migration drops the table: one rule replaces language profiles
-  (`docs/library/catalog.spec.md` `[KD-9]`).
+  (`docs/library/catalog.spec.md` `[KD-9.1]`).
 - ~~`[NG-4]` Naming templates. Recyclarr's `media_naming` sync belongs to the import spec.~~
 - `[G-4]` Select the naming scheme of imported files per media kind from the guide, as Recyclarr's
   `media_naming` does. Rendering names belongs to `docs/importing.spec.md` `[CT-5]`.

@@ -39,12 +39,20 @@ type refreshState struct {
 	status                             SeriesStatus
 	lastAiredAt                        *time.Time
 	originalLanguage, metadataLanguage string
+	languageOverride                   string
+}
+
+func (state refreshState) effectiveLanguage() string {
+	if state.languageOverride != "" {
+		return state.languageOverride
+	}
+	return state.originalLanguage
 }
 
 func (state refreshState) eligible(kind MediaKind, languages Languages, now time.Time) bool {
 	const recent = 12 * time.Hour
 	const stale = 30 * 24 * time.Hour
-	if state.refreshedAt == nil || state.metadataLanguage != languages.MetadataLanguage(state.originalLanguage) {
+	if state.refreshedAt == nil || state.metadataLanguage != languages.MetadataLanguage(state.effectiveLanguage()) {
 		return true
 	}
 	age := now.Sub(*state.refreshedAt)
@@ -142,13 +150,13 @@ func (l *Library) refreshScheduledTitle(ctx context.Context, report *tasks.Repor
 
 func (l *Library) updateMetadata(ctx context.Context, title refreshTitleID, state refreshState, now time.Time) error {
 	if title.kind == MediaMovie {
-		movie, err := l.prepareMovie(ctx, state.tmdbID, state.originalLanguage)
+		movie, err := l.prepareMovie(ctx, state.tmdbID, state.effectiveLanguage(), state.languageOverride != "")
 		if err != nil {
 			return err
 		}
 		return l.store.refreshMovie(ctx, title.id, movie, now)
 	}
-	series, err := l.prepareSeries(ctx, state.tmdbID, state.tvdbID, state.originalLanguage)
+	series, err := l.prepareSeries(ctx, state.tmdbID, state.tvdbID, state.effectiveLanguage(), state.languageOverride != "")
 	if err != nil {
 		return err
 	}

@@ -111,6 +111,7 @@ message Movie {
   int32 tmdb_id = 2;
   string overview = 3;
   int32 runtime_minutes = 4;
+  // The effective original language: the override when set, TMDB's otherwise.
   string original_language = 5;
   string path = 6;
   int32 quality_profile_id = 7;
@@ -119,6 +120,9 @@ message Movie {
   repeated Issue issues = 10;
   // Unset when TMDB has no votes for the title.
   TitleRating tmdb_rating = 11;
+  string tmdb_original_language = 12;
+  // Empty when the movie follows TMDB.
+  string original_language_override = 13;
 }
 
 message Series {
@@ -127,6 +131,7 @@ message Series {
   int32 tvdb_id = 3;
   string overview = 4;
   int32 runtime_minutes = 5;
+  // The effective original language: the override when set, TMDB's otherwise.
   string original_language = 6;
   string path = 7;
   int32 quality_profile_id = 8;
@@ -136,6 +141,9 @@ message Series {
   repeated Issue issues = 12;
   // Unset when TMDB has no votes for the title.
   TitleRating tmdb_rating = 13;
+  string tmdb_original_language = 14;
+  // Empty when the series follows TMDB.
+  string original_language_override = 15;
 }
 
 message TitleRating {
@@ -258,12 +266,16 @@ message UpdateMovieRequest {
   int32 id = 1;
   int32 quality_profile_id = 2;
   MinimumAvailability minimum_availability = 3;
+  // Replaces the stored override. Empty follows TMDB.
+  string original_language_override = 4;
 }
 message UpdateMovieResponse {}
 message UpdateSeriesRequest {
   int32 id = 1;
   int32 quality_profile_id = 2;
   SeriesType series_type = 3;
+  // Replaces the stored override. Empty follows TMDB.
+  string original_language_override = 4;
 }
 message UpdateSeriesResponse {}
 message PreviewRemoveSeasonRequest {

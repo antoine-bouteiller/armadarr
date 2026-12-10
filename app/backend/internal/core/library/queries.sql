@@ -86,11 +86,12 @@ SELECT 'series'::media_kind AS kind, id FROM series
 ORDER BY kind, id;
 
 -- name: ReadMovieForRefresh :one
-SELECT tmdb_id, refreshed_at, digital_release_on, physical_release_on, original_language, metadata_language
+SELECT tmdb_id, refreshed_at, digital_release_on, physical_release_on, original_language, original_language_override,
+  metadata_language
 FROM movies WHERE id = $1;
 
 -- name: ReadSeriesForRefresh :one
-SELECT tmdb_id, tvdb_id, refreshed_at, status, original_language, metadata_language,
+SELECT tmdb_id, tvdb_id, refreshed_at, status, original_language, original_language_override, metadata_language,
   (SELECT max(aired_at) FROM episodes WHERE series_id = s.id AND aired_at <= sqlc.arg(as_of)::timestamptz)::timestamptz AS last_aired_at
 FROM series s WHERE s.id = sqlc.arg(id);
 
@@ -261,8 +262,12 @@ ORDER BY first_seen_at DESC, id DESC;
 -- name: ReadQualityProfileKind :one
 SELECT media_kind FROM quality_profiles WHERE id = $1;
 
--- name: UpdateCatalogMovie :execrows
-UPDATE movies SET quality_profile_id = $2, minimum_availability = $3 WHERE id = $1;
+-- name: UpdateCatalogMovie :one
+UPDATE movies m SET quality_profile_id = $2, minimum_availability = $3, original_language_override = sqlc.narg(original_language_override)
+FROM movies old WHERE m.id = $1 AND old.id = m.id
+RETURNING (COALESCE(old.original_language_override, old.original_language) <> COALESCE(m.original_language_override, m.original_language))::boolean AS language_changed;
 
--- name: UpdateCatalogSeries :execrows
-UPDATE series SET quality_profile_id = $2, series_type = $3 WHERE id = $1;
+-- name: UpdateCatalogSeries :one
+UPDATE series s SET quality_profile_id = $2, series_type = $3, original_language_override = sqlc.narg(original_language_override)
+FROM series old WHERE s.id = $1 AND old.id = s.id
+RETURNING (COALESCE(old.original_language_override, old.original_language) <> COALESCE(s.original_language_override, s.original_language))::boolean AS language_changed;

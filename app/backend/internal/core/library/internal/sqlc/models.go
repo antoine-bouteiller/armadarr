@@ -50,6 +50,11 @@ const (
 	IssueReasonAmbiguousDownload         IssueReason = "ambiguous_download"
 	IssueReasonPendingRemoval            IssueReason = "pending_removal"
 	IssueReasonReleasePatternTimeout     IssueReason = "release_pattern_timeout"
+	IssueReasonNamingKeyMissing          IssueReason = "naming_key_missing"
+	IssueReasonTranscodeFailed           IssueReason = "transcode_failed"
+	IssueReasonImportFailed              IssueReason = "import_failed"
+	IssueReasonNotAnUpgrade              IssueReason = "not_an_upgrade"
+	IssueReasonMultiEpisodeFile          IssueReason = "multi_episode_file"
 )
 
 func (e *IssueReason) Scan(src interface{}) error {
@@ -100,6 +105,8 @@ const (
 	IssueSourceRsssync               IssueSource = "rss.sync"
 	IssueSourceDownloadsactivity     IssueSource = "downloads.activity"
 	IssueSourceGrabbingsearchMissing IssueSource = "grabbing.search_missing"
+	IssueSourceTranscodinglibrary    IssueSource = "transcoding.library"
+	IssueSourceDownloadsimport       IssueSource = "downloads.import"
 )
 
 func (e *IssueSource) Scan(src interface{}) error {
@@ -694,27 +701,28 @@ type MediaFile struct {
 }
 
 type Movie struct {
-	ID                  int32
-	TmdbID              int32
-	ImdbID              *string
-	Title               string
-	CleanTitle          string
-	Year                *int32
-	Overview            string
-	PosterPath          *string
-	RuntimeMinutes      *int32
-	TmdbRating          *float32
-	TmdbVotes           *int32
-	OriginalLanguage    Language
-	InCinemasOn         pgtype.Date
-	DigitalReleaseOn    pgtype.Date
-	PhysicalReleaseOn   pgtype.Date
-	Path                string
-	MinimumAvailability MinimumAvailability
-	QualityProfileID    int32
-	AddedAt             pgtype.Timestamptz
-	RefreshedAt         pgtype.Timestamptz
-	MetadataLanguage    Language
+	ID                       int32
+	TmdbID                   int32
+	ImdbID                   *string
+	Title                    string
+	CleanTitle               string
+	Year                     *int32
+	Overview                 string
+	PosterPath               *string
+	RuntimeMinutes           *int32
+	TmdbRating               *float32
+	TmdbVotes                *int32
+	OriginalLanguage         Language
+	InCinemasOn              pgtype.Date
+	DigitalReleaseOn         pgtype.Date
+	PhysicalReleaseOn        pgtype.Date
+	Path                     string
+	MinimumAvailability      MinimumAvailability
+	QualityProfileID         int32
+	AddedAt                  pgtype.Timestamptz
+	RefreshedAt              pgtype.Timestamptz
+	MetadataLanguage         Language
+	OriginalLanguageOverride *Language
 }
 
 type RootFolder struct {
@@ -724,27 +732,28 @@ type RootFolder struct {
 }
 
 type Series struct {
-	ID               int32
-	TmdbID           int32
-	TvdbID           int32
-	ImdbID           *string
-	Title            string
-	CleanTitle       string
-	Year             *int32
-	Overview         string
-	PosterPath       *string
-	RuntimeMinutes   *int32
-	TmdbRating       *float32
-	TmdbVotes        *int32
-	OriginalLanguage Language
-	Status           SeriesStatus
-	SeriesType       SeriesType
-	Path             string
-	SeasonFolder     bool
-	QualityProfileID int32
-	AddedAt          pgtype.Timestamptz
-	RefreshedAt      pgtype.Timestamptz
-	MetadataLanguage Language
+	ID                       int32
+	TmdbID                   int32
+	TvdbID                   int32
+	ImdbID                   *string
+	Title                    string
+	CleanTitle               string
+	Year                     *int32
+	Overview                 string
+	PosterPath               *string
+	RuntimeMinutes           *int32
+	TmdbRating               *float32
+	TmdbVotes                *int32
+	OriginalLanguage         Language
+	Status                   SeriesStatus
+	SeriesType               SeriesType
+	Path                     string
+	SeasonFolder             bool
+	QualityProfileID         int32
+	AddedAt                  pgtype.Timestamptz
+	RefreshedAt              pgtype.Timestamptz
+	MetadataLanguage         Language
+	OriginalLanguageOverride *Language
 }
 
 type SubtitleFile struct {

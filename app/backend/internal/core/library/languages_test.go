@@ -228,3 +228,121 @@ func waitForRefreshAfter(t *testing.T, handle *tasks.Handle, finished time.Time)
 		}
 	}
 }
+
+func TestOriginalLanguageOverrideDrivesTitleLanguagesAndSurvivesRefresh(t *testing.T) {
+	pool := newPool(t)
+	ctx := t.Context()
+	var mu sync.Mutex
+	var calls []string
+	tmdbLanguage := "fr"
+	tmdbURL := metadataServer(t, func(r *http.Request) string {
+		mu.Lock()
+		defer mu.Unlock()
+		calls = append(calls, r.URL.Path+" "+r.URL.Query().Get("language"))
+		if r.URL.Path != "/movie/974950" {
+			return ""
+		}
+		return `{"title":"Emilia Pérez","original_language":"` + tmdbLanguage + `","release_date":"2024-08-21"}`
+	})
+	takeCalls := func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		taken := calls
+		calls = nil
+		return taken
+	}
+	catalog := refreshCatalog(pool, tmdbURL, "")
+	_, handle, _ := startRefreshManager(t, pool, catalog)
+	if err := catalog.UpdateLanguages(ctx, Languages{Native: "fr", Foreign: "en"}); err != nil {
+		t.Fatal(err)
+	}
+	waitForRefreshAfter(t, handle, time.Time{})
+	root, err := catalog.AddRootFolder(ctx, MediaMovie, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	profile := insertProfile(t, pool, "movie", "Movie")
+	id, err := catalog.Add(ctx, AddRequest{Kind: MediaMovie, TMDBID: 974950, RootFolderID: root.ID, QualityProfileID: profile})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkTitleLanguage(t, pool, "movies", id, "Emilia Pérez", "fr", nil)
+	checkOriginal := func(effective, tmdb, override string) {
+		t.Helper()
+		movie, err := catalog.GetMovie(ctx, id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if movie.OriginalLanguage != effective || movie.TMDBOriginalLanguage != tmdb || movie.OriginalLanguageOverride != override {
+			t.Fatalf("original languages = %q, TMDB %q, override %q; want %q, %q, %q",
+				movie.OriginalLanguage, movie.TMDBOriginalLanguage, movie.OriginalLanguageOverride, effective, tmdb, override)
+		}
+	}
+
+	previous := refreshStatus(t, handle)
+	takeCalls()
+	if err := catalog.UpdateMovie(ctx, id, profile, AvailabilityReleased, "es"); err != nil {
+		t.Fatal(err)
+	}
+	waitForRefreshAfter(t, handle, previous.FinishedAt)
+	checkOriginal("es", "fr", "es")
+	checkTitleLanguage(t, pool, "movies", id, "Emilia Pérez", "en", nil)
+	if got := takeCalls(); !slices.Equal(got, []string{"/movie/974950 en-US"}) {
+		t.Fatalf("refresh of the overridden movie asked TMDB %q", got)
+	}
+
+	video := writeScanFile(t, filepath.Join(root.Path, "Emilia Perez (2024) {tmdb-974950}"), "movie.mkv")
+	stamp := time.Unix(1700000000, 0)
+	if err := os.Chtimes(video, stamp, stamp); err != nil {
+		t.Fatal(err)
+	}
+	exec(t, pool, `INSERT INTO media_files(movie_id,path,size_bytes,modified_at,quality,quality_revision,added_at,media_info)
+		VALUES($1,$2,7,$3,'Unknown',1,now(),'{"container":"matroska","tracks":[]}')`, id, video, stamp)
+	candidates, err := catalog.TranscodeCandidates(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(candidates) != 1 || candidates[0].Original != "es" {
+		t.Fatalf("transcode candidates = %+v", candidates)
+	}
+
+	mu.Lock()
+	tmdbLanguage = "it"
+	mu.Unlock()
+	if err := catalog.RefreshTitle(ctx, MediaMovie, id); err != nil {
+		t.Fatal(err)
+	}
+	checkOriginal("es", "it", "es")
+
+	previous = refreshStatus(t, handle)
+	if err := catalog.UpdateMovie(ctx, id, profile, AvailabilityReleased, "es"); err != nil {
+		t.Fatal(err)
+	}
+	if status := refreshStatus(t, handle); status.State != tasks.Idle || !status.FinishedAt.Equal(previous.FinishedAt) {
+		t.Fatalf("saving the same override requested a refresh: %+v", status)
+	}
+	if err := catalog.UpdateMovie(ctx, id, profile, AvailabilityReleased, "xx"); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("unknown override: %v", err)
+	}
+	checkOriginal("es", "it", "es")
+	if err := catalog.UpdateMovie(ctx, id, profile, AvailabilityReleased, ""); err != nil {
+		t.Fatal(err)
+	}
+	checkOriginal("it", "it", "")
+
+	seriesProfile := insertProfile(t, pool, "series", "Series")
+	show := insertSeries(t, pool, seriesProfile, 1, "/series/show")
+	if err := catalog.UpdateSeries(ctx, show, seriesProfile, SeriesStandard, "es"); err != nil {
+		t.Fatal(err)
+	}
+	series, err := catalog.GetSeries(ctx, show)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if series.OriginalLanguage != "es" || series.OriginalLanguageOverride != "es" || series.TMDBOriginalLanguage == "es" {
+		t.Fatalf("series original languages = %q, TMDB %q, override %q", series.OriginalLanguage, series.TMDBOriginalLanguage, series.OriginalLanguageOverride)
+	}
+	if err := catalog.UpdateSeries(ctx, show, seriesProfile, SeriesStandard, "xx"); !errors.Is(err, ErrInvalidArgument) {
+		t.Fatalf("unknown series override: %v", err)
+	}
+}

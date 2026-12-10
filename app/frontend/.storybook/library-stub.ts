@@ -77,12 +77,16 @@ export const stubLibrary = ({ movies: movieSeed = [], overrides = {}, series: se
     const movie = found(movies, request.id)
     movie.qualityProfileId = request.qualityProfileId
     movie.minimumAvailability = request.minimumAvailability
+    movie.originalLanguageOverride = request.originalLanguageOverride
+    movie.originalLanguage = request.originalLanguageOverride || movie.tmdbOriginalLanguage
     return {}
   })
   const updateSeries = fn(async (request: UpdateSeriesRequest) => {
     const title = found(series, request.id)
     title.qualityProfileId = request.qualityProfileId
     title.seriesType = request.seriesType
+    title.originalLanguageOverride = request.originalLanguageOverride
+    title.originalLanguage = request.originalLanguageOverride || title.tmdbOriginalLanguage
     return {}
   })
   const previewRemoveSeason = fn(async (request: PreviewRemoveSeasonRequest) => {

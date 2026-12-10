@@ -34,8 +34,8 @@ func TestLoadsCatalogForSearchAndCoverage(t *testing.T) {
 		       (102, NULL, 'Upcoming', 'upcoming', 2026, '', NULL, 'ja', 'en', '/movies/Upcoming', 'released', '2026-07-13', 1, now()),
 		       (103, NULL, 'Owned', 'owned', 2026, '', NULL, 'en', 'en', '/movies/Owned', 'announced', NULL, 1, now());
 		INSERT INTO movie_alternate_titles (movie_id, clean_title, title) VALUES (1, 'leroikong', 'Le Roi Kong');
-		INSERT INTO series (tmdb_id, tvdb_id, imdb_id, title, clean_title, year, overview, runtime_minutes, original_language, metadata_language, status, series_type, path, season_folder, quality_profile_id, added_at)
-		VALUES (201, 301, 'tt7654321', 'Show', 'show', 2020, '', 45, 'ja', 'en', 'continuing', 'standard', '/series/Show', true, 2, now());
+		INSERT INTO series (tmdb_id, tvdb_id, imdb_id, title, clean_title, year, overview, runtime_minutes, original_language, original_language_override, metadata_language, status, series_type, path, season_folder, quality_profile_id, added_at)
+		VALUES (201, 301, 'tt7654321', 'Show', 'show', 2020, '', 45, 'ja', 'ko', 'en', 'continuing', 'standard', '/series/Show', true, 2, now());
 		INSERT INTO series_alternate_titles (series_id, clean_title, title) VALUES (1, 'anothershow', 'Another Show');
 		INSERT INTO seasons (series_id, season_number, selected) VALUES (1, 1, true), (1, 2, true), (1, 3, false);
 		INSERT INTO media_files (movie_id, series_id, path, size_bytes, modified_at, quality, quality_revision, scene_name, added_at)
@@ -71,6 +71,7 @@ func TestLoadsCatalogForSearchAndCoverage(t *testing.T) {
 
 	show := catalog.SeriesByID(1)
 	if show == nil || show.TMDBID != 201 || show.TVDBID != 301 || show.Year == nil || *show.Year != 2020 || show.IMDbID == nil || *show.IMDbID != "tt7654321" ||
+		show.OriginalLanguage != "ko" || show.TMDBOriginalLanguage != "ja" || show.OriginalLanguageOverride != "ko" ||
 		show.QualityProfileID != 2 || show.RuntimeMinutes == nil || *show.RuntimeMinutes != 45 || show.Availability != library.Partial ||
 		!slices.Equal(show.AlternateTitles, []string{"Another Show"}) || len(show.Seasons) != 3 || show.Seasons[1].Availability != library.Upcoming {
 		t.Fatalf("series snapshot = %+v", show)

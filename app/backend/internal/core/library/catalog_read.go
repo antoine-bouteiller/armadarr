@@ -65,18 +65,26 @@ func readMovies(ctx context.Context, queries *sqlc.Queries, now time.Time, id *i
 			Title: Title{
 				ID: stored.ID, TMDBID: stored.TmdbID, IMDbID: stored.ImdbID, Title: stored.Title, Year: stored.Year, Overview: stored.Overview,
 				PosterPath: stored.PosterPath, RuntimeMinutes: stored.RuntimeMinutes, TMDBRating: stored.TmdbRating, TMDBVotes: stored.TmdbVotes,
-				OriginalLanguage: string(stored.OriginalLanguage), Path: stored.Path,
+				Path:             stored.Path,
 				QualityProfileID: stored.QualityProfileID, AddedAt: stored.AddedAt.Time, RefreshedAt: nullableTime(stored.RefreshedAt.Time, stored.RefreshedAt.Valid),
 			},
 			MinimumAvailability: MinimumAvailability(stored.MinimumAvailability), HasFile: row.HasFile,
 			InCinemasOn: nullableTime(stored.InCinemasOn.Time, stored.InCinemasOn.Valid), DigitalReleaseOn: nullableTime(stored.DigitalReleaseOn.Time, stored.DigitalReleaseOn.Valid),
 			PhysicalReleaseOn: nullableTime(stored.PhysicalReleaseOn.Time, stored.PhysicalReleaseOn.Valid),
 		}
+		movie.setOriginalLanguage(stored.OriginalLanguage, stored.OriginalLanguageOverride)
 		movie.Available = movie.availableOn(today)
 		movie.Missing = movie.Available && !movie.HasFile
 		movies = append(movies, movie)
 	}
 	return movies, nil
+}
+
+func (title *Title) setOriginalLanguage(tmdb sqlc.Language, override *sqlc.Language) {
+	title.TMDBOriginalLanguage, title.OriginalLanguage = string(tmdb), string(tmdb)
+	if override != nil {
+		title.OriginalLanguageOverride, title.OriginalLanguage = string(*override), string(*override)
+	}
 }
 
 func (movie Movie) availableOn(today time.Time) bool {
@@ -136,16 +144,18 @@ func readSeries(ctx context.Context, queries *sqlc.Queries, now time.Time, id *i
 		if availability == Upcoming && SeriesStatus(stored.Status) == SeriesEnded {
 			availability = Available
 		}
-		series = append(series, Series{
+		show := Series{
 			Title: Title{
 				ID: stored.ID, TMDBID: stored.TmdbID, IMDbID: stored.ImdbID, Title: stored.Title, Year: stored.Year, Overview: stored.Overview,
 				PosterPath: stored.PosterPath, RuntimeMinutes: stored.RuntimeMinutes, TMDBRating: stored.TmdbRating, TMDBVotes: stored.TmdbVotes,
-				OriginalLanguage: string(stored.OriginalLanguage), Path: stored.Path,
+				Path:             stored.Path,
 				QualityProfileID: stored.QualityProfileID, AddedAt: stored.AddedAt.Time, RefreshedAt: nullableTime(stored.RefreshedAt.Time, stored.RefreshedAt.Valid),
 			},
 			TVDBID: stored.TvdbID, Status: SeriesStatus(stored.Status), SeriesType: SeriesType(stored.SeriesType), SeasonFolder: stored.SeasonFolder,
 			Availability: availability,
-		})
+		}
+		show.setOriginalLanguage(stored.OriginalLanguage, stored.OriginalLanguageOverride)
+		series = append(series, show)
 	}
 	return series, nil
 }
@@ -280,8 +290,9 @@ func (s *Store) readSnapshot(ctx context.Context, read func(*sqlc.Queries) error
 	})
 }
 
-// UpdateMovie changes a movie's quality profile and minimum availability.
-func (l *Library) UpdateMovie(ctx context.Context, id, qualityProfileID int32, minimumAvailability MinimumAvailability) error {
+// UpdateMovie changes a movie's quality profile, minimum availability and original language
+// override. An empty override follows TMDB.
+func (l *Library) UpdateMovie(ctx context.Context, id, qualityProfileID int32, minimumAvailability MinimumAvailability, languageOverride string) error {
 	switch minimumAvailability {
 	case AvailabilityAnnounced, AvailabilityInCinemas, AvailabilityReleased:
 	default:
@@ -292,14 +303,19 @@ func (l *Library) UpdateMovie(ctx context.Context, id, qualityProfileID int32, m
 	if err := l.store.validateProfileKind(ctx, qualityProfileID, MediaMovie); err != nil {
 		return err
 	}
-	count, err := l.store.queries.UpdateCatalogMovie(ctx, sqlc.UpdateCatalogMovieParams{
-		ID: id, QualityProfileID: qualityProfileID, MinimumAvailability: sqlc.MinimumAvailability(minimumAvailability),
+	override, err := l.store.languageOverride(ctx, languageOverride)
+	if err != nil {
+		return err
+	}
+	changed, err := l.store.queries.UpdateCatalogMovie(ctx, sqlc.UpdateCatalogMovieParams{
+		ID: id, QualityProfileID: qualityProfileID, MinimumAvailability: sqlc.MinimumAvailability(minimumAvailability), OriginalLanguageOverride: override,
 	})
-	return titleUpdateError(refreshTitleID{kind: MediaMovie, id: id}, count, err)
+	return l.titleUpdated(refreshTitleID{kind: MediaMovie, id: id}, changed, err)
 }
 
-// UpdateSeries changes a series' quality profile and operator-controlled series type.
-func (l *Library) UpdateSeries(ctx context.Context, id, qualityProfileID int32, seriesType SeriesType) error {
+// UpdateSeries changes a series' quality profile, operator-controlled series type and original
+// language override. An empty override follows TMDB.
+func (l *Library) UpdateSeries(ctx context.Context, id, qualityProfileID int32, seriesType SeriesType, languageOverride string) error {
 	switch seriesType {
 	case SeriesStandard, SeriesDaily, SeriesAnime:
 	default:
@@ -310,18 +326,42 @@ func (l *Library) UpdateSeries(ctx context.Context, id, qualityProfileID int32, 
 	if err := l.store.validateProfileKind(ctx, qualityProfileID, MediaSeries); err != nil {
 		return err
 	}
-	count, err := l.store.queries.UpdateCatalogSeries(ctx, sqlc.UpdateCatalogSeriesParams{
-		ID: id, QualityProfileID: qualityProfileID, SeriesType: sqlc.SeriesType(seriesType),
+	override, err := l.store.languageOverride(ctx, languageOverride)
+	if err != nil {
+		return err
+	}
+	changed, err := l.store.queries.UpdateCatalogSeries(ctx, sqlc.UpdateCatalogSeriesParams{
+		ID: id, QualityProfileID: qualityProfileID, SeriesType: sqlc.SeriesType(seriesType), OriginalLanguageOverride: override,
 	})
-	return titleUpdateError(refreshTitleID{kind: MediaSeries, id: id}, count, err)
+	return l.titleUpdated(refreshTitleID{kind: MediaSeries, id: id}, changed, err)
 }
 
-func titleUpdateError(title refreshTitleID, count int64, err error) error {
+func (s *Store) languageOverride(ctx context.Context, code string) (*sqlc.Language, error) {
+	if code == "" {
+		return nil, nil
+	}
+	supported, err := s.supportedLanguage(ctx, code)
+	if err != nil {
+		return nil, err
+	}
+	if !supported {
+		return nil, fmt.Errorf("%w: unknown language %q", ErrInvalidArgument, code)
+	}
+	language := sqlc.Language(code)
+	return &language, nil
+}
+
+// titleUpdated requests a refresh when the effective original language changed, so that the
+// metadata language follows it.
+func (l *Library) titleUpdated(title refreshTitleID, languageChanged bool, err error) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fmt.Errorf("%w: %s", ErrNotFound, title.scope())
+	}
 	if err != nil {
 		return fmt.Errorf("update %s: %w", title.scope(), err)
 	}
-	if count == 0 {
-		return fmt.Errorf("%w: %s", ErrNotFound, title.scope())
+	if languageChanged && l.refreshJob != nil {
+		l.refreshJob.Request()
 	}
 	return nil
 }

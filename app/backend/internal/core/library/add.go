@@ -72,7 +72,7 @@ func (l *Library) addNewTitle(ctx context.Context, req AddRequest) (int32, error
 		return 0, err
 	}
 	if req.Kind == MediaMovie {
-		movie, err := l.prepareMovie(ctx, req.TMDBID, "")
+		movie, err := l.prepareMovie(ctx, req.TMDBID, "", false)
 		if err != nil {
 			return 0, addMetadataError(err)
 		}
@@ -81,7 +81,7 @@ func (l *Library) addNewTitle(ctx context.Context, req AddRequest) (int32, error
 			return l.store.insertMovie(ctx, movie, path, defaults.Movie, l.now())
 		})
 	}
-	series, err := l.prepareSeries(ctx, req.TMDBID, 0, "")
+	series, err := l.prepareSeries(ctx, req.TMDBID, 0, "", false)
 	if err != nil {
 		return 0, addMetadataError(err)
 	}

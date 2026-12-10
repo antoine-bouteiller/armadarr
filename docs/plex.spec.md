@@ -18,7 +18,7 @@ related:
 ## Why
 
 Armadarr describes each title in its metadata language: the native language for a title
-originally in it, the foreign language otherwise (`docs/library/catalog.spec.md` `[KD-9]`,
+originally in it, the foreign language otherwise (`docs/library/catalog.spec.md` `[KD-9.1]`,
 `[CT-10]`). Plex fetches its own metadata, in the language of the library section, so a French
 film shows its English title and summary in Plex. Plex has a per-item `languageOverride`
 preference that makes it fetch one title's metadata in another language. Setting it from the same
@@ -30,7 +30,7 @@ rule makes Plex agree with Armadarr.
 - `[NG-1]` Sidecar metadata files such as NFO. Plex's current movie and TV agents do not read
   them (`[C-3]`).
 - `[NG-2]` Plex fields other than the metadata language, such as titles, posters or collections.
-- `[NG-3]` A per-title override of the rule (`docs/library/catalog.spec.md` `[KD-9]`).
+- `[NG-3]` A per-title override of the rule (`docs/library/catalog.spec.md` `[KD-9.1]`).
 
 ## Design
 

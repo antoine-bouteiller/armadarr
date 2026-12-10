@@ -448,14 +448,15 @@ type preparedEpisode struct {
 	AiredAt        *time.Time
 }
 
-// prepareMovie fetches a movie in its metadata language. knownOriginal is the catalogued original
-// language on refresh, and empty when the title is new.
-func (l *Library) prepareMovie(ctx context.Context, tmdbID int, knownOriginal string) (preparedMovie, error) {
+// prepareMovie fetches a movie in its metadata language. knownOriginal is the catalogued effective
+// original language on refresh, and empty when the title is new. pinned means the operator set it,
+// so TMDB's answer cannot change the metadata language.
+func (l *Library) prepareMovie(ctx context.Context, tmdbID int, knownOriginal string, pinned bool) (preparedMovie, error) {
 	id, err := tmdbCatalogID(tmdbID)
 	if err != nil {
 		return preparedMovie{}, err
 	}
-	data, language, err := fetchInMetadataLanguage(ctx, l, knownOriginal, func(language string) (MovieMetadata, error) {
+	data, language, err := fetchInMetadataLanguage(ctx, l, knownOriginal, pinned, func(language string) (MovieMetadata, error) {
 		data, err := l.metadata.Movie(ctx, tmdbID, language)
 		if err != nil {
 			return data, providerError("tmdb", err)
@@ -477,8 +478,8 @@ type titleLanguages struct {
 
 // fetchInMetadataLanguage asks in the language the known original language gives, or in the
 // foreign language for a new title, and asks again when the answer's original language gives
-// another metadata language.
-func fetchInMetadataLanguage[T any](ctx context.Context, l *Library, knownOriginal string, fetch func(string) (T, error), original func(T) string) (T, titleLanguages, error) {
+// another metadata language, unless the known original language is pinned.
+func fetchInMetadataLanguage[T any](ctx context.Context, l *Library, knownOriginal string, pinned bool, fetch func(string) (T, error), original func(T) string) (T, titleLanguages, error) {
 	languages, err := l.Languages(ctx)
 	if err != nil {
 		var zero T
@@ -492,7 +493,7 @@ func fetchInMetadataLanguage[T any](ctx context.Context, l *Library, knownOrigin
 	if err != nil {
 		return data, titleLanguages{}, err
 	}
-	if wanted := languages.MetadataLanguage(original(data)); wanted != asked {
+	if wanted := languages.MetadataLanguage(original(data)); !pinned && wanted != asked {
 		asked = wanted
 		if data, err = fetch(asked); err != nil {
 			return data, titleLanguages{}, err
@@ -514,13 +515,13 @@ func withTranslatedTitles(kind MediaKind, title TitleMetadata, languages titleLa
 }
 
 // prepareSeries fetches a series in its metadata language. tvdbOverride is the folder's TVDB
-// token on insert, or the catalogued ID on refresh. knownOriginal is as for prepareMovie.
-func (l *Library) prepareSeries(ctx context.Context, tmdbID, tvdbOverride int, knownOriginal string) (preparedSeries, error) {
+// token on insert, or the catalogued ID on refresh. knownOriginal and pinned are as for prepareMovie.
+func (l *Library) prepareSeries(ctx context.Context, tmdbID, tvdbOverride int, knownOriginal string, pinned bool) (preparedSeries, error) {
 	id, err := tmdbCatalogID(tmdbID)
 	if err != nil {
 		return preparedSeries{}, err
 	}
-	data, language, err := fetchInMetadataLanguage(ctx, l, knownOriginal, func(language string) (SeriesMetadata, error) {
+	data, language, err := fetchInMetadataLanguage(ctx, l, knownOriginal, pinned, func(language string) (SeriesMetadata, error) {
 		data, err := l.metadata.Series(ctx, tmdbID, language)
 		if err != nil {
 			return data, providerError("tmdb", err)

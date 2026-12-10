@@ -1,6 +1,6 @@
 ---
 title: Transcoding downloads and library files
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-09
 module:
@@ -168,7 +168,8 @@ Discovery query (no episode join, no input probes, no transcode-results table):
 
 ```sql
 SELECT f.id, f.path, f.size_bytes, f.modified_at, f.media_info,
-       COALESCE(m.original_language, s.original_language) AS original_language
+       COALESCE(m.original_language_override, m.original_language,
+                s.original_language_override, s.original_language) AS original_language
 FROM media_files AS f
 LEFT JOIN movies AS m ON m.id = f.movie_id
 LEFT JOIN series AS s ON s.id = f.series_id

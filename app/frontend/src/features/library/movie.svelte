@@ -46,6 +46,7 @@
   let profilesFailure = $state<string>()
   let profile = $state('')
   let minimum = $state('')
+  let languageOverride = $state('')
   let refreshing = $state(false)
   let deleting = $state(false)
   let searching = $state(false)
@@ -64,6 +65,7 @@
         failure = undefined
         profile = String(loaded?.qualityProfileId ?? '')
         minimum = String(loaded?.minimumAvailability ?? MinimumAvailability.UNSPECIFIED)
+        languageOverride = loaded?.originalLanguageOverride ?? ''
       }
     } catch (error) {
       if (mine === latest) {
@@ -98,7 +100,12 @@
       return
     }
     try {
-      await client.updateMovie({ id, minimumAvailability: Number(minimum), qualityProfileId: Number(profile) })
+      await client.updateMovie({
+        id,
+        minimumAvailability: Number(minimum),
+        originalLanguageOverride: languageOverride,
+        qualityProfileId: Number(profile),
+      })
       showToast('Saved')
     } catch (error) {
       showToast(`Not saved: ${connectMessage(error)}`, 'error')
@@ -192,11 +199,13 @@
       {/if}
       <TitleSettings
         folder={movie.path}
+        bind:languageOverride
         onchange={save}
         {profilesFailure}
         providers={[{ href: `https://www.themoviedb.org/movie/${movie.tmdbId}`, label: 'TMDB', value: movie.tmdbId }]}
         bind:profile
         profiles={qualityProfiles}
+        tmdbLanguage={movie.tmdbOriginalLanguage}
       >
         {#snippet extra()}
           <SelectField label="Minimum availability" options={minimumAvailabilityOptions} bind:value={minimum} />

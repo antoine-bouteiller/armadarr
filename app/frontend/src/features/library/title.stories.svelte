@@ -84,6 +84,7 @@
     runtimeMinutes: 167,
     summary: duneSummary,
     tmdbId: 693_134,
+    tmdbOriginalLanguage: 'en',
     tmdbRating: { score: 8.152, votes: 7311 },
   }
   const mickey: MovieInit = {
@@ -166,6 +167,7 @@
       year: 2022,
     },
     tmdbId: 95_396,
+    tmdbOriginalLanguage: 'en',
     tmdbRating: { score: 8.4, votes: 2174 },
     tvdbId: 371_980,
   }
@@ -186,6 +188,7 @@
 
   const duneStub = stubLibrary({ movies: [dune, mickey] })
   const editing = stubLibrary({ movies: [dune] })
+  const relabeling = stubLibrary({ movies: [dune] })
   const refreshing = stubLibrary({ movies: [dune] })
   const deleting = stubLibrary({ movies: [dune] })
   const moved = stubLibrary({ movies: [dune] })
@@ -430,6 +433,29 @@
   }}
 >
   {@render movieView(editing)}
+</Story>
+
+<Story
+  name="Movie original language"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  beforeEach={() => relabeling.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const language = await canvas.findByLabelText('Original language')
+    await expect(language).toHaveDisplayValue('As on TMDB (English)')
+    await userEvent.selectOptions(language, 'Spanish')
+    await waitFor(() => expect(requests(relabeling.updateMovie)).toHaveLength(1))
+    await expect(requests(relabeling.updateMovie)).toMatchObject([{ id: 1, originalLanguageOverride: 'es', qualityProfileId: 2 }])
+    // The header shows the effective language the server returns.
+    await waitFor(() => expect(canvas.getByText('Original language:').parentElement).toHaveTextContent('Original language: Spanish'))
+    await userEvent.selectOptions(language, 'As on TMDB (English)')
+    await waitFor(() => expect(requests(relabeling.updateMovie)).toHaveLength(2))
+    await expect(requests(relabeling.updateMovie)[1]).toMatchObject({ originalLanguageOverride: '' })
+  }}
+>
+  {@render movieView(relabeling)}
 </Story>
 
 <Story

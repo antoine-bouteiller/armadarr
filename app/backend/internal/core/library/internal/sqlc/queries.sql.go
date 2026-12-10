@@ -492,7 +492,7 @@ func (q *Queries) ListCatalogFiles(ctx context.Context, arg ListCatalogFilesPara
 }
 
 const listCatalogMovies = `-- name: ListCatalogMovies :many
-SELECT m.id, m.tmdb_id, m.imdb_id, m.title, m.clean_title, m.year, m.overview, m.poster_path, m.runtime_minutes, m.tmdb_rating, m.tmdb_votes, m.original_language, m.in_cinemas_on, m.digital_release_on, m.physical_release_on, m.path, m.minimum_availability, m.quality_profile_id, m.added_at, m.refreshed_at, m.metadata_language, (f.id IS NOT NULL)::boolean AS has_file
+SELECT m.id, m.tmdb_id, m.imdb_id, m.title, m.clean_title, m.year, m.overview, m.poster_path, m.runtime_minutes, m.tmdb_rating, m.tmdb_votes, m.original_language, m.in_cinemas_on, m.digital_release_on, m.physical_release_on, m.path, m.minimum_availability, m.quality_profile_id, m.added_at, m.refreshed_at, m.metadata_language, m.original_language_override, (f.id IS NOT NULL)::boolean AS has_file
 FROM movies m LEFT JOIN media_files f ON m.id = f.movie_id
 WHERE $1::integer IS NULL OR m.id = $1::integer
 ORDER BY m.title, m.id
@@ -534,6 +534,7 @@ func (q *Queries) ListCatalogMovies(ctx context.Context, titleID *int32) ([]List
 			&i.Movie.AddedAt,
 			&i.Movie.RefreshedAt,
 			&i.Movie.MetadataLanguage,
+			&i.Movie.OriginalLanguageOverride,
 			&i.HasFile,
 		); err != nil {
 			return nil, err
@@ -554,7 +555,7 @@ WITH coverage AS (
     AND ($1::integer IS NULL OR e.series_id = $1::integer)
   GROUP BY e.series_id
 )
-SELECT sh.id, sh.tmdb_id, sh.tvdb_id, sh.imdb_id, sh.title, sh.clean_title, sh.year, sh.overview, sh.poster_path, sh.runtime_minutes, sh.tmdb_rating, sh.tmdb_votes, sh.original_language, sh.status, sh.series_type, sh.path, sh.season_folder, sh.quality_profile_id, sh.added_at, sh.refreshed_at, sh.metadata_language, COALESCE(c.aired, 0)::bigint AS aired, COALESCE(c.with_file, 0)::bigint AS with_file
+SELECT sh.id, sh.tmdb_id, sh.tvdb_id, sh.imdb_id, sh.title, sh.clean_title, sh.year, sh.overview, sh.poster_path, sh.runtime_minutes, sh.tmdb_rating, sh.tmdb_votes, sh.original_language, sh.status, sh.series_type, sh.path, sh.season_folder, sh.quality_profile_id, sh.added_at, sh.refreshed_at, sh.metadata_language, sh.original_language_override, COALESCE(c.aired, 0)::bigint AS aired, COALESCE(c.with_file, 0)::bigint AS with_file
 FROM series sh LEFT JOIN coverage c ON sh.id = c.series_id
 WHERE $1::integer IS NULL OR sh.id = $1::integer
 ORDER BY sh.title, sh.id
@@ -602,6 +603,7 @@ func (q *Queries) ListCatalogSeries(ctx context.Context, arg ListCatalogSeriesPa
 			&i.Series.AddedAt,
 			&i.Series.RefreshedAt,
 			&i.Series.MetadataLanguage,
+			&i.Series.OriginalLanguageOverride,
 			&i.Aired,
 			&i.WithFile,
 		); err != nil {
@@ -1078,17 +1080,19 @@ func (q *Queries) QualityProfileExists(ctx context.Context, arg QualityProfileEx
 }
 
 const readMovieForRefresh = `-- name: ReadMovieForRefresh :one
-SELECT tmdb_id, refreshed_at, digital_release_on, physical_release_on, original_language, metadata_language
+SELECT tmdb_id, refreshed_at, digital_release_on, physical_release_on, original_language, original_language_override,
+  metadata_language
 FROM movies WHERE id = $1
 `
 
 type ReadMovieForRefreshRow struct {
-	TmdbID            int32
-	RefreshedAt       pgtype.Timestamptz
-	DigitalReleaseOn  pgtype.Date
-	PhysicalReleaseOn pgtype.Date
-	OriginalLanguage  Language
-	MetadataLanguage  Language
+	TmdbID                   int32
+	RefreshedAt              pgtype.Timestamptz
+	DigitalReleaseOn         pgtype.Date
+	PhysicalReleaseOn        pgtype.Date
+	OriginalLanguage         Language
+	OriginalLanguageOverride *Language
+	MetadataLanguage         Language
 }
 
 func (q *Queries) ReadMovieForRefresh(ctx context.Context, id int32) (ReadMovieForRefreshRow, error) {
@@ -1100,6 +1104,7 @@ func (q *Queries) ReadMovieForRefresh(ctx context.Context, id int32) (ReadMovieF
 		&i.DigitalReleaseOn,
 		&i.PhysicalReleaseOn,
 		&i.OriginalLanguage,
+		&i.OriginalLanguageOverride,
 		&i.MetadataLanguage,
 	)
 	return i, err
@@ -1128,7 +1133,7 @@ func (q *Queries) ReadRootFolder(ctx context.Context, id int32) (RootFolder, err
 }
 
 const readSeriesForRefresh = `-- name: ReadSeriesForRefresh :one
-SELECT tmdb_id, tvdb_id, refreshed_at, status, original_language, metadata_language,
+SELECT tmdb_id, tvdb_id, refreshed_at, status, original_language, original_language_override, metadata_language,
   (SELECT max(aired_at) FROM episodes WHERE series_id = s.id AND aired_at <= $1::timestamptz)::timestamptz AS last_aired_at
 FROM series s WHERE s.id = $2
 `
@@ -1139,13 +1144,14 @@ type ReadSeriesForRefreshParams struct {
 }
 
 type ReadSeriesForRefreshRow struct {
-	TmdbID           int32
-	TvdbID           int32
-	RefreshedAt      pgtype.Timestamptz
-	Status           SeriesStatus
-	OriginalLanguage Language
-	MetadataLanguage Language
-	LastAiredAt      pgtype.Timestamptz
+	TmdbID                   int32
+	TvdbID                   int32
+	RefreshedAt              pgtype.Timestamptz
+	Status                   SeriesStatus
+	OriginalLanguage         Language
+	OriginalLanguageOverride *Language
+	MetadataLanguage         Language
+	LastAiredAt              pgtype.Timestamptz
 }
 
 func (q *Queries) ReadSeriesForRefresh(ctx context.Context, arg ReadSeriesForRefreshParams) (ReadSeriesForRefreshRow, error) {
@@ -1157,6 +1163,7 @@ func (q *Queries) ReadSeriesForRefresh(ctx context.Context, arg ReadSeriesForRef
 		&i.RefreshedAt,
 		&i.Status,
 		&i.OriginalLanguage,
+		&i.OriginalLanguageOverride,
 		&i.MetadataLanguage,
 		&i.LastAiredAt,
 	)
@@ -1400,40 +1407,54 @@ func (q *Queries) TitleIDs(ctx context.Context, arg TitleIDsParams) ([]TitleIDsR
 	return items, nil
 }
 
-const updateCatalogMovie = `-- name: UpdateCatalogMovie :execrows
-UPDATE movies SET quality_profile_id = $2, minimum_availability = $3 WHERE id = $1
+const updateCatalogMovie = `-- name: UpdateCatalogMovie :one
+UPDATE movies m SET quality_profile_id = $2, minimum_availability = $3, original_language_override = $4
+FROM movies old WHERE m.id = $1 AND old.id = m.id
+RETURNING (COALESCE(old.original_language_override, old.original_language) <> COALESCE(m.original_language_override, m.original_language))::boolean AS language_changed
 `
 
 type UpdateCatalogMovieParams struct {
-	ID                  int32
-	QualityProfileID    int32
-	MinimumAvailability MinimumAvailability
+	ID                       int32
+	QualityProfileID         int32
+	MinimumAvailability      MinimumAvailability
+	OriginalLanguageOverride *Language
 }
 
-func (q *Queries) UpdateCatalogMovie(ctx context.Context, arg UpdateCatalogMovieParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateCatalogMovie, arg.ID, arg.QualityProfileID, arg.MinimumAvailability)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) UpdateCatalogMovie(ctx context.Context, arg UpdateCatalogMovieParams) (bool, error) {
+	row := q.db.QueryRow(ctx, updateCatalogMovie,
+		arg.ID,
+		arg.QualityProfileID,
+		arg.MinimumAvailability,
+		arg.OriginalLanguageOverride,
+	)
+	var language_changed bool
+	err := row.Scan(&language_changed)
+	return language_changed, err
 }
 
-const updateCatalogSeries = `-- name: UpdateCatalogSeries :execrows
-UPDATE series SET quality_profile_id = $2, series_type = $3 WHERE id = $1
+const updateCatalogSeries = `-- name: UpdateCatalogSeries :one
+UPDATE series s SET quality_profile_id = $2, series_type = $3, original_language_override = $4
+FROM series old WHERE s.id = $1 AND old.id = s.id
+RETURNING (COALESCE(old.original_language_override, old.original_language) <> COALESCE(s.original_language_override, s.original_language))::boolean AS language_changed
 `
 
 type UpdateCatalogSeriesParams struct {
-	ID               int32
-	QualityProfileID int32
-	SeriesType       SeriesType
+	ID                       int32
+	QualityProfileID         int32
+	SeriesType               SeriesType
+	OriginalLanguageOverride *Language
 }
 
-func (q *Queries) UpdateCatalogSeries(ctx context.Context, arg UpdateCatalogSeriesParams) (int64, error) {
-	result, err := q.db.Exec(ctx, updateCatalogSeries, arg.ID, arg.QualityProfileID, arg.SeriesType)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+func (q *Queries) UpdateCatalogSeries(ctx context.Context, arg UpdateCatalogSeriesParams) (bool, error) {
+	row := q.db.QueryRow(ctx, updateCatalogSeries,
+		arg.ID,
+		arg.QualityProfileID,
+		arg.SeriesType,
+		arg.OriginalLanguageOverride,
+	)
+	var language_changed bool
+	err := row.Scan(&language_changed)
+	return language_changed, err
 }
 
 const updateEpisodeMetadata = `-- name: UpdateEpisodeMetadata :exec

@@ -29,7 +29,7 @@ type TranscodeFile struct {
 func (f TranscodeFile) TitleDir() string { return filepath.Base(f.titlePath) }
 
 const transcodeFilesSQL = `SELECT f.id,f.path,f.size_bytes,f.modified_at,f.media_info,
- COALESCE(m.original_language,s.original_language), COALESCE(m.path,s.path),r.id,r.path
+ COALESCE(m.original_language_override,m.original_language,s.original_language_override,s.original_language), COALESCE(m.path,s.path),r.id,r.path
  FROM media_files f
  LEFT JOIN movies m ON m.id=f.movie_id LEFT JOIN series s ON s.id=f.series_id
  JOIN root_folders r ON regexp_replace(COALESCE(m.path,s.path), '/[^/]+$', '')=rtrim(r.path,'/')

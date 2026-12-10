@@ -156,7 +156,8 @@ func readCatalogMovies(ctx context.Context, tx pgx.Tx, files map[int32]*library.
 	// 90-day fallback only when neither digital nor physical release is known.
 	rows, err := tx.Query(ctx, `
 		SELECT m.id, m.tmdb_id, m.imdb_id, m.title, m.year, m.overview, m.poster_path, m.runtime_minutes,
-		       m.tmdb_rating, m.tmdb_votes, m.original_language, m.path, m.quality_profile_id, m.added_at, m.refreshed_at,
+		       m.tmdb_rating, m.tmdb_votes, COALESCE(m.original_language_override, m.original_language), m.original_language,
+		       COALESCE(m.original_language_override::text, ''), m.path, m.quality_profile_id, m.added_at, m.refreshed_at,
 		       m.minimum_availability, m.in_cinemas_on, m.digital_release_on, m.physical_release_on, f.id,
 		       COALESCE(m.minimum_availability = 'announced'
 		             OR (m.minimum_availability = 'in_cinemas' AND m.in_cinemas_on <= $1::date)
@@ -171,7 +172,7 @@ func readCatalogMovies(ctx context.Context, tx pgx.Tx, files map[int32]*library.
 		var movie CatalogMovie
 		var fileID *int32
 		err := row.Scan(&movie.ID, &movie.TMDBID, &movie.IMDbID, &movie.Title.Title, &movie.Year, &movie.Overview, &movie.PosterPath, &movie.RuntimeMinutes,
-			&movie.TMDBRating, &movie.TMDBVotes, &movie.OriginalLanguage, &movie.Path, &movie.QualityProfileID, &movie.AddedAt, &movie.RefreshedAt,
+			&movie.TMDBRating, &movie.TMDBVotes, &movie.OriginalLanguage, &movie.TMDBOriginalLanguage, &movie.OriginalLanguageOverride, &movie.Path, &movie.QualityProfileID, &movie.AddedAt, &movie.RefreshedAt,
 			&movie.MinimumAvailability, &movie.InCinemasOn, &movie.DigitalReleaseOn, &movie.PhysicalReleaseOn, &fileID, &movie.Available, &movie.AlternateTitles)
 		if fileID != nil {
 			movie.File = files[*fileID]
@@ -185,7 +186,8 @@ func readCatalogMovies(ctx context.Context, tx pgx.Tx, files map[int32]*library.
 func readCatalogSeries(ctx context.Context, tx pgx.Tx) ([]CatalogSeries, error) {
 	rows, err := tx.Query(ctx, `
 		SELECT s.id, s.tmdb_id, s.imdb_id, s.title, s.year, s.overview, s.poster_path, s.runtime_minutes,
-		       s.tmdb_rating, s.tmdb_votes, s.original_language, s.path, s.quality_profile_id, s.added_at, s.refreshed_at,
+		       s.tmdb_rating, s.tmdb_votes, COALESCE(s.original_language_override, s.original_language), s.original_language,
+		       COALESCE(s.original_language_override::text, ''), s.path, s.quality_profile_id, s.added_at, s.refreshed_at,
 		       s.tvdb_id, s.status, s.series_type, s.season_folder,
 		       ARRAY(SELECT a.title FROM series_alternate_titles a WHERE a.series_id = s.id ORDER BY a.clean_title)
 		FROM series s
@@ -196,7 +198,7 @@ func readCatalogSeries(ctx context.Context, tx pgx.Tx) ([]CatalogSeries, error) 
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (CatalogSeries, error) {
 		var s CatalogSeries
 		err := row.Scan(&s.ID, &s.TMDBID, &s.IMDbID, &s.Title.Title, &s.Year, &s.Overview, &s.PosterPath, &s.RuntimeMinutes,
-			&s.TMDBRating, &s.TMDBVotes, &s.OriginalLanguage, &s.Path, &s.QualityProfileID, &s.AddedAt, &s.RefreshedAt,
+			&s.TMDBRating, &s.TMDBVotes, &s.OriginalLanguage, &s.TMDBOriginalLanguage, &s.OriginalLanguageOverride, &s.Path, &s.QualityProfileID, &s.AddedAt, &s.RefreshedAt,
 			&s.TVDBID, &s.Status, &s.SeriesType, &s.SeasonFolder, &s.AlternateTitles)
 		return s, err
 	})

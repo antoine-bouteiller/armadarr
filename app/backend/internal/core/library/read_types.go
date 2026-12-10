@@ -7,23 +7,26 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/ffprobe"
 )
 
-// Title holds the catalog fields common to movies and series.
+// Title holds the catalog fields common to movies and series. OriginalLanguage is the effective
+// one: OriginalLanguageOverride when set, TMDBOriginalLanguage otherwise.
 type Title struct {
-	ID               int32
-	TMDBID           int32
-	IMDbID           *string
-	Title            string
-	Year             *int32
-	Overview         string
-	PosterPath       *string
-	RuntimeMinutes   *int32
-	TMDBRating       *float32 // Out of 10. Both TMDB fields are nil when TMDB has no votes.
-	TMDBVotes        *int32
-	OriginalLanguage string
-	Path             string
-	QualityProfileID int32
-	AddedAt          time.Time
-	RefreshedAt      *time.Time
+	ID                       int32
+	TMDBID                   int32
+	IMDbID                   *string
+	Title                    string
+	Year                     *int32
+	Overview                 string
+	PosterPath               *string
+	RuntimeMinutes           *int32
+	TMDBRating               *float32 // Out of 10. Both TMDB fields are nil when TMDB has no votes.
+	TMDBVotes                *int32
+	OriginalLanguage         string
+	TMDBOriginalLanguage     string
+	OriginalLanguageOverride string
+	Path                     string
+	QualityProfileID         int32
+	AddedAt                  time.Time
+	RefreshedAt              *time.Time
 }
 
 // Movie is a catalogued movie. File and Issues are populated by GetMovie only.

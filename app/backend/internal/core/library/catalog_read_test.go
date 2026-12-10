@@ -34,7 +34,7 @@ func TestMovieReadsUseUTCReleaseThresholdAndAllowKindCorrectProfileChanges(t *te
 	} {
 		id := insertMovie(t, pool, movieProfile, int32(i+1), fmt.Sprintf("/movies/%d", i+1))
 		exec(t, pool, `UPDATE movies SET title=$2,in_cinemas_on=$3,digital_release_on=$4,physical_release_on=$5 WHERE id=$1`, id, tc.name, tc.inCinemas, tc.digital, tc.physical)
-		if err := catalog.UpdateMovie(ctx, id, secondMovieProfile, tc.threshold); err != nil {
+		if err := catalog.UpdateMovie(ctx, id, secondMovieProfile, tc.threshold, ""); err != nil {
 			t.Fatal(err)
 		}
 		movie, err := catalog.GetMovie(ctx, id)
@@ -55,7 +55,7 @@ func TestMovieReadsUseUTCReleaseThresholdAndAllowKindCorrectProfileChanges(t *te
 	if missing != 5 {
 		t.Fatalf("missing movies = %d, want 5", missing)
 	}
-	if err := catalog.UpdateMovie(ctx, movies[0].ID, seriesProfile, AvailabilityReleased); !errors.Is(err, ErrInvalidArgument) {
+	if err := catalog.UpdateMovie(ctx, movies[0].ID, seriesProfile, AvailabilityReleased, ""); !errors.Is(err, ErrInvalidArgument) {
 		t.Fatalf("accepted series profile on movie: %v", err)
 	}
 	if _, err := catalog.GetMovie(ctx, -1); !errors.Is(err, ErrNotFound) {
@@ -94,10 +94,10 @@ func TestSeriesReadsFollowSelectionAndNewlyAiredEpisodes(t *testing.T) {
 	manager := startScanManager(t, pool, catalog)
 	requestScan(t, manager, catalog.scanJob)
 
-	if err := catalog.UpdateSeries(ctx, alpha, movieProfile, SeriesAnime); !errors.Is(err, ErrInvalidArgument) {
+	if err := catalog.UpdateSeries(ctx, alpha, movieProfile, SeriesAnime, ""); !errors.Is(err, ErrInvalidArgument) {
 		t.Fatalf("accepted movie profile on series: %v", err)
 	}
-	if err := catalog.UpdateSeries(ctx, alpha, newProfile, SeriesAnime); err != nil {
+	if err := catalog.UpdateSeries(ctx, alpha, newProfile, SeriesAnime, ""); err != nil {
 		t.Fatal(err)
 	}
 	refresh := func(id int32) {
