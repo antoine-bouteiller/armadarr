@@ -12,7 +12,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/trash"
 )
 
-// Selection is the profiles.trash_sync setting. Its zero value selects nothing.
+// Selection is the profiles.trash_sync setting. Its zero value uses defaults for naming only.
 type Selection struct {
 	Movie  KindSelection `json:"movie"`
 	Series KindSelection `json:"series"`
@@ -23,6 +23,7 @@ type KindSelection struct {
 	QualityProfiles    []SelectedProfile   `json:"quality_profiles"`
 	CustomFormatGroups SelectedGroups      `json:"custom_format_groups"`
 	QualityDefinition  *SelectedDefinition `json:"quality_definition,omitempty"`
+	MediaNaming        SelectedMediaNaming `json:"media_naming,omitzero"`
 }
 
 // SelectedProfile selects a whole guide profile with optional overrides.
@@ -106,7 +107,7 @@ var mediaKinds = [...]parser.MediaKind{parser.MediaMovie, parser.MediaSeries}
 
 func validateSelection(index GuideIndex, sel Selection) error {
 	type rule func(parser.MediaKind, KindIndex, KindSelection) *InvalidSelection
-	for _, check := range []rule{unknownReferences, duplicateEntries, conflictingGroupOptions, excludesRequired, invalidSizes, nonApplicableGroups} {
+	for _, check := range []rule{unknownReferences, validateNaming, duplicateEntries, conflictingGroupOptions, excludesRequired, invalidSizes, nonApplicableGroups} {
 		for _, part := range []struct {
 			kind  parser.MediaKind
 			index KindIndex

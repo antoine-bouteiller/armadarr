@@ -14,6 +14,8 @@ import (
 
 const syncName tasks.TaskName = "profiles.sync"
 
+const reasonNamingKeyMissing tasks.IssueReason = "naming_key_missing"
+
 // RegisterSync registers the daily sync before the manager runs. It requests an immediate run if
 // the current index is missing, without changing the task manager's stored status.
 func RegisterSync(ctx context.Context, manager *tasks.Manager, store *Store, download func(context.Context) (*trash.Guide, error)) (*tasks.Handle, error) {
@@ -72,8 +74,16 @@ func (s *Store) syncGuide(ctx context.Context, report *tasks.Report, guide *tras
 			reconcile(ctx, report, scope, []tasks.Issue{writeFailure(err)})
 			continue
 		}
+		for _, choice := range part.sel.MediaNaming.choices(part.kind) {
+			if part.index.Naming[choice.slot][choice.key] == "" {
+				plan.skipped = append(plan.skipped, tasks.Issue{
+					Subject: choice.slot, Reason: reasonNamingKeyMissing,
+					Message: fmt.Sprintf("guide no longer offers naming key %q for %s", choice.key, choice.slot),
+				})
+			}
+		}
 		reconcile(ctx, report, scope, nil)
-		reconcile(ctx, report, scope+"/skipped", plan.skipped)
+		reconcile(ctx, report, scope+"/skipped", uniqueIssues(plan.skipped))
 	}
 }
 

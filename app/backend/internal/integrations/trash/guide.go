@@ -14,13 +14,15 @@ type Guide struct {
 	Series Kind
 }
 
-// Kind is the guide of one media kind. Every map is keyed by the guide's trash_id, except Presets,
-// which is keyed by the preset's type (such as "sqp-streaming"), the name a selection uses.
+// Kind is the guide of one media kind. Profiles, Formats and Groups are keyed by TRaSH ID;
+// Presets are keyed by type (such as "sqp-streaming").
 type Kind struct {
 	Profiles map[string]Profile
 	Formats  map[string]Format
 	Groups   map[string]Group
 	Presets  map[string]Preset
+	// Naming holds the file, season and episode templates, indexed by slot and guide key.
+	Naming map[string]map[string]string
 }
 
 // Profile is a quality profile of docs/json/<app>/quality-profiles.

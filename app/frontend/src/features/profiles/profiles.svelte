@@ -25,6 +25,7 @@
   } from '@/gen/armadarr/v1/profiles_pb'
 
   import FormatGroups from './format-groups.svelte'
+  import MediaNaming from './media-naming.svelte'
   import ProfileList from './profile-list.svelte'
   import QualitySizes from './quality-sizes.svelte'
   import { kinds, normalized, putDefinition, selectionOf, withoutObsolete } from './selection'
@@ -263,6 +264,12 @@
             bind:invalid={invalid[each.value]}
           />
         {/key}
+        <MediaNaming
+          guide={guideKind}
+          kind={each.value}
+          onchange={(next) => edit(each, create(ProfileKindSelectionSchema, { ...current, mediaNaming: next }))}
+          selection={current.mediaNaming}
+        />
       </div>
     {/each}
   {/if}

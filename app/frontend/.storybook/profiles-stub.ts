@@ -61,6 +61,17 @@ export const guideFixture: GuideInit = {
         profileIds: ['movie-uhd'],
       },
     ],
+    naming: {
+      movie: {
+        templates: {
+          original: '{Original Title}',
+          'plex-tmdb':
+            '{Movie CleanTitle} {(Release Year)} {tmdb-{TmdbId}} - {edition-{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}',
+          standard:
+            '{Movie CleanTitle} {(Release Year)} - {{Edition Tags}} {[MediaInfo 3D]}{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}',
+        },
+      },
+    },
     presets: [
       {
         entry: guideEntry('preset-sqp', 'SQP Streaming'),
@@ -92,6 +103,31 @@ export const guideFixture: GuideInit = {
         profileIds: ['series-web', 'series-anime'],
       },
     ],
+    naming: {
+      'episodes.anime': {
+        templates: {
+          default:
+            '{Series CleanTitleWithoutYear} {(Series Year)} - S{season:00}E{episode:00} - {absolute:000} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{[MediaInfo VideoDynamicRangeType]}[{Mediainfo VideoCodec }{MediaInfo VideoBitDepth}bit]{-Release Group}',
+        },
+      },
+      'episodes.daily': {
+        templates: {
+          default:
+            '{Series CleanTitleWithoutYear} {(Series Year)} - {Air-Date} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}',
+          original: '{Original Title}',
+        },
+      },
+      'episodes.standard': {
+        templates: {
+          default:
+            '{Series CleanTitleWithoutYear} {(Series Year)} - S{season:00}E{episode:00} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}',
+          original: '{Original Title}',
+          'p2p-scene':
+            '{Series.CleanTitleYear}.S{season:00}E{episode:00}{.Episode.CleanTitle}{.Custom.Formats}{.Quality.Full}{.Mediainfo.AudioCodec}{.Mediainfo.AudioChannels}{.MediaInfo.VideoDynamicRangeType}{.Mediainfo.VideoCodec}{-Release Group}',
+        },
+      },
+      season: { templates: { default: 'Season {season:00}' } },
+    },
     presets: [
       {
         entry: guideEntry('preset-series', 'Series'),

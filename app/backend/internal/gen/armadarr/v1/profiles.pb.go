@@ -858,19 +858,64 @@ func (x *GuidePreset) GetQualities() []*GuideQualitySize {
 	return nil
 }
 
-type GuideKind struct {
+type GuideNamingSlot struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Profiles      []*GuideEntry          `protobuf:"bytes,1,rep,name=profiles,proto3" json:"profiles,omitempty"`
-	Formats       []*GuideEntry          `protobuf:"bytes,2,rep,name=formats,proto3" json:"formats,omitempty"`
-	Groups        []*GuideGroup          `protobuf:"bytes,3,rep,name=groups,proto3" json:"groups,omitempty"`
-	Presets       []*GuidePreset         `protobuf:"bytes,4,rep,name=presets,proto3" json:"presets,omitempty"`
+	Templates     map[string]string      `protobuf:"bytes,1,rep,name=templates,proto3" json:"templates,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GuideNamingSlot) Reset() {
+	*x = GuideNamingSlot{}
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GuideNamingSlot) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GuideNamingSlot) ProtoMessage() {}
+
+func (x *GuideNamingSlot) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GuideNamingSlot.ProtoReflect.Descriptor instead.
+func (*GuideNamingSlot) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *GuideNamingSlot) GetTemplates() map[string]string {
+	if x != nil {
+		return x.Templates
+	}
+	return nil
+}
+
+type GuideKind struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	Profiles      []*GuideEntry               `protobuf:"bytes,1,rep,name=profiles,proto3" json:"profiles,omitempty"`
+	Formats       []*GuideEntry               `protobuf:"bytes,2,rep,name=formats,proto3" json:"formats,omitempty"`
+	Groups        []*GuideGroup               `protobuf:"bytes,3,rep,name=groups,proto3" json:"groups,omitempty"`
+	Presets       []*GuidePreset              `protobuf:"bytes,4,rep,name=presets,proto3" json:"presets,omitempty"`
+	Naming        map[string]*GuideNamingSlot `protobuf:"bytes,5,rep,name=naming,proto3" json:"naming,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GuideKind) Reset() {
 	*x = GuideKind{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[13]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -882,7 +927,7 @@ func (x *GuideKind) String() string {
 func (*GuideKind) ProtoMessage() {}
 
 func (x *GuideKind) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[13]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -895,7 +940,7 @@ func (x *GuideKind) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GuideKind.ProtoReflect.Descriptor instead.
 func (*GuideKind) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{13}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GuideKind) GetProfiles() []*GuideEntry {
@@ -926,6 +971,13 @@ func (x *GuideKind) GetPresets() []*GuidePreset {
 	return nil
 }
 
+func (x *GuideKind) GetNaming() map[string]*GuideNamingSlot {
+	if x != nil {
+		return x.Naming
+	}
+	return nil
+}
+
 type GetGuideRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -934,7 +986,7 @@ type GetGuideRequest struct {
 
 func (x *GetGuideRequest) Reset() {
 	*x = GetGuideRequest{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[14]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -946,7 +998,7 @@ func (x *GetGuideRequest) String() string {
 func (*GetGuideRequest) ProtoMessage() {}
 
 func (x *GetGuideRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[14]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -959,7 +1011,7 @@ func (x *GetGuideRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGuideRequest.ProtoReflect.Descriptor instead.
 func (*GetGuideRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{14}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{15}
 }
 
 type GetGuideResponse struct {
@@ -973,7 +1025,7 @@ type GetGuideResponse struct {
 
 func (x *GetGuideResponse) Reset() {
 	*x = GetGuideResponse{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[15]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -985,7 +1037,7 @@ func (x *GetGuideResponse) String() string {
 func (*GetGuideResponse) ProtoMessage() {}
 
 func (x *GetGuideResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[15]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -998,7 +1050,7 @@ func (x *GetGuideResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetGuideResponse.ProtoReflect.Descriptor instead.
 func (*GetGuideResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{15}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *GetGuideResponse) GetMovie() *GuideKind {
@@ -1035,7 +1087,7 @@ type SelectedQualityProfile struct {
 
 func (x *SelectedQualityProfile) Reset() {
 	*x = SelectedQualityProfile{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[16]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1047,7 +1099,7 @@ func (x *SelectedQualityProfile) String() string {
 func (*SelectedQualityProfile) ProtoMessage() {}
 
 func (x *SelectedQualityProfile) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[16]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1060,7 +1112,7 @@ func (x *SelectedQualityProfile) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectedQualityProfile.ProtoReflect.Descriptor instead.
 func (*SelectedQualityProfile) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{16}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *SelectedQualityProfile) GetTrashId() string {
@@ -1110,7 +1162,7 @@ type AddedFormatGroup struct {
 
 func (x *AddedFormatGroup) Reset() {
 	*x = AddedFormatGroup{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[17]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1122,7 +1174,7 @@ func (x *AddedFormatGroup) String() string {
 func (*AddedFormatGroup) ProtoMessage() {}
 
 func (x *AddedFormatGroup) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[17]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1135,7 +1187,7 @@ func (x *AddedFormatGroup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddedFormatGroup.ProtoReflect.Descriptor instead.
 func (*AddedFormatGroup) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{17}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *AddedFormatGroup) GetTrashId() string {
@@ -1176,7 +1228,7 @@ type SelectedFormatGroups struct {
 
 func (x *SelectedFormatGroups) Reset() {
 	*x = SelectedFormatGroups{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[18]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1188,7 +1240,7 @@ func (x *SelectedFormatGroups) String() string {
 func (*SelectedFormatGroups) ProtoMessage() {}
 
 func (x *SelectedFormatGroups) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[18]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1201,7 +1253,7 @@ func (x *SelectedFormatGroups) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectedFormatGroups.ProtoReflect.Descriptor instead.
 func (*SelectedFormatGroups) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{18}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SelectedFormatGroups) GetSkip() []string {
@@ -1226,7 +1278,7 @@ type UnlimitedQualitySize struct {
 
 func (x *UnlimitedQualitySize) Reset() {
 	*x = UnlimitedQualitySize{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[19]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1238,7 +1290,7 @@ func (x *UnlimitedQualitySize) String() string {
 func (*UnlimitedQualitySize) ProtoMessage() {}
 
 func (x *UnlimitedQualitySize) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[19]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1251,7 +1303,7 @@ func (x *UnlimitedQualitySize) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UnlimitedQualitySize.ProtoReflect.Descriptor instead.
 func (*UnlimitedQualitySize) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{19}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{20}
 }
 
 type QualitySizeLimit struct {
@@ -1267,7 +1319,7 @@ type QualitySizeLimit struct {
 
 func (x *QualitySizeLimit) Reset() {
 	*x = QualitySizeLimit{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[20]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1279,7 +1331,7 @@ func (x *QualitySizeLimit) String() string {
 func (*QualitySizeLimit) ProtoMessage() {}
 
 func (x *QualitySizeLimit) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[20]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1292,7 +1344,7 @@ func (x *QualitySizeLimit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QualitySizeLimit.ProtoReflect.Descriptor instead.
 func (*QualitySizeLimit) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{20}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *QualitySizeLimit) GetLimit() isQualitySizeLimit_Limit {
@@ -1348,7 +1400,7 @@ type QualitySizeOverride struct {
 
 func (x *QualitySizeOverride) Reset() {
 	*x = QualitySizeOverride{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[21]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1360,7 +1412,7 @@ func (x *QualitySizeOverride) String() string {
 func (*QualitySizeOverride) ProtoMessage() {}
 
 func (x *QualitySizeOverride) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[21]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1373,7 +1425,7 @@ func (x *QualitySizeOverride) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use QualitySizeOverride.ProtoReflect.Descriptor instead.
 func (*QualitySizeOverride) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{21}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *QualitySizeOverride) GetName() string {
@@ -1415,7 +1467,7 @@ type SelectedQualityDefinition struct {
 
 func (x *SelectedQualityDefinition) Reset() {
 	*x = SelectedQualityDefinition{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[22]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1427,7 +1479,7 @@ func (x *SelectedQualityDefinition) String() string {
 func (*SelectedQualityDefinition) ProtoMessage() {}
 
 func (x *SelectedQualityDefinition) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[22]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1440,7 +1492,7 @@ func (x *SelectedQualityDefinition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SelectedQualityDefinition.ProtoReflect.Descriptor instead.
 func (*SelectedQualityDefinition) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{22}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *SelectedQualityDefinition) GetType() string {
@@ -1464,18 +1516,139 @@ func (x *SelectedQualityDefinition) GetQualities() []*QualitySizeOverride {
 	return nil
 }
 
+type SelectedEpisodeNaming struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Standard      string                 `protobuf:"bytes,1,opt,name=standard,proto3" json:"standard,omitempty"`
+	Daily         string                 `protobuf:"bytes,2,opt,name=daily,proto3" json:"daily,omitempty"`
+	Anime         string                 `protobuf:"bytes,3,opt,name=anime,proto3" json:"anime,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SelectedEpisodeNaming) Reset() {
+	*x = SelectedEpisodeNaming{}
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SelectedEpisodeNaming) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SelectedEpisodeNaming) ProtoMessage() {}
+
+func (x *SelectedEpisodeNaming) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SelectedEpisodeNaming.ProtoReflect.Descriptor instead.
+func (*SelectedEpisodeNaming) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *SelectedEpisodeNaming) GetStandard() string {
+	if x != nil {
+		return x.Standard
+	}
+	return ""
+}
+
+func (x *SelectedEpisodeNaming) GetDaily() string {
+	if x != nil {
+		return x.Daily
+	}
+	return ""
+}
+
+func (x *SelectedEpisodeNaming) GetAnime() string {
+	if x != nil {
+		return x.Anime
+	}
+	return ""
+}
+
+type SelectedMediaNaming struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Movie         string                 `protobuf:"bytes,1,opt,name=movie,proto3" json:"movie,omitempty"`
+	Season        string                 `protobuf:"bytes,2,opt,name=season,proto3" json:"season,omitempty"`
+	Episodes      *SelectedEpisodeNaming `protobuf:"bytes,3,opt,name=episodes,proto3" json:"episodes,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SelectedMediaNaming) Reset() {
+	*x = SelectedMediaNaming{}
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SelectedMediaNaming) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SelectedMediaNaming) ProtoMessage() {}
+
+func (x *SelectedMediaNaming) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SelectedMediaNaming.ProtoReflect.Descriptor instead.
+func (*SelectedMediaNaming) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{25}
+}
+
+func (x *SelectedMediaNaming) GetMovie() string {
+	if x != nil {
+		return x.Movie
+	}
+	return ""
+}
+
+func (x *SelectedMediaNaming) GetSeason() string {
+	if x != nil {
+		return x.Season
+	}
+	return ""
+}
+
+func (x *SelectedMediaNaming) GetEpisodes() *SelectedEpisodeNaming {
+	if x != nil {
+		return x.Episodes
+	}
+	return nil
+}
+
 type ProfileKindSelection struct {
 	state              protoimpl.MessageState     `protogen:"open.v1"`
 	QualityProfiles    []*SelectedQualityProfile  `protobuf:"bytes,1,rep,name=quality_profiles,json=qualityProfiles,proto3" json:"quality_profiles,omitempty"`
 	CustomFormatGroups *SelectedFormatGroups      `protobuf:"bytes,2,opt,name=custom_format_groups,json=customFormatGroups,proto3" json:"custom_format_groups,omitempty"`
 	QualityDefinition  *SelectedQualityDefinition `protobuf:"bytes,3,opt,name=quality_definition,json=qualityDefinition,proto3" json:"quality_definition,omitempty"`
+	MediaNaming        *SelectedMediaNaming       `protobuf:"bytes,4,opt,name=media_naming,json=mediaNaming,proto3" json:"media_naming,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ProfileKindSelection) Reset() {
 	*x = ProfileKindSelection{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[23]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1487,7 +1660,7 @@ func (x *ProfileKindSelection) String() string {
 func (*ProfileKindSelection) ProtoMessage() {}
 
 func (x *ProfileKindSelection) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[23]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1500,7 +1673,7 @@ func (x *ProfileKindSelection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProfileKindSelection.ProtoReflect.Descriptor instead.
 func (*ProfileKindSelection) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{23}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *ProfileKindSelection) GetQualityProfiles() []*SelectedQualityProfile {
@@ -1524,6 +1697,13 @@ func (x *ProfileKindSelection) GetQualityDefinition() *SelectedQualityDefinition
 	return nil
 }
 
+func (x *ProfileKindSelection) GetMediaNaming() *SelectedMediaNaming {
+	if x != nil {
+		return x.MediaNaming
+	}
+	return nil
+}
+
 type ProfileSyncSettings struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Movie         *ProfileKindSelection  `protobuf:"bytes,1,opt,name=movie,proto3" json:"movie,omitempty"`
@@ -1534,7 +1714,7 @@ type ProfileSyncSettings struct {
 
 func (x *ProfileSyncSettings) Reset() {
 	*x = ProfileSyncSettings{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[24]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1546,7 +1726,7 @@ func (x *ProfileSyncSettings) String() string {
 func (*ProfileSyncSettings) ProtoMessage() {}
 
 func (x *ProfileSyncSettings) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[24]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1559,7 +1739,7 @@ func (x *ProfileSyncSettings) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ProfileSyncSettings.ProtoReflect.Descriptor instead.
 func (*ProfileSyncSettings) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{24}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ProfileSyncSettings) GetMovie() *ProfileKindSelection {
@@ -1584,7 +1764,7 @@ type GetSyncSettingsRequest struct {
 
 func (x *GetSyncSettingsRequest) Reset() {
 	*x = GetSyncSettingsRequest{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[25]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1596,7 +1776,7 @@ func (x *GetSyncSettingsRequest) String() string {
 func (*GetSyncSettingsRequest) ProtoMessage() {}
 
 func (x *GetSyncSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[25]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1609,7 +1789,7 @@ func (x *GetSyncSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSyncSettingsRequest.ProtoReflect.Descriptor instead.
 func (*GetSyncSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{25}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{28}
 }
 
 type GetSyncSettingsResponse struct {
@@ -1621,7 +1801,7 @@ type GetSyncSettingsResponse struct {
 
 func (x *GetSyncSettingsResponse) Reset() {
 	*x = GetSyncSettingsResponse{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[26]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1633,7 +1813,7 @@ func (x *GetSyncSettingsResponse) String() string {
 func (*GetSyncSettingsResponse) ProtoMessage() {}
 
 func (x *GetSyncSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[26]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1646,7 +1826,7 @@ func (x *GetSyncSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSyncSettingsResponse.ProtoReflect.Descriptor instead.
 func (*GetSyncSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{26}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *GetSyncSettingsResponse) GetSettings() *ProfileSyncSettings {
@@ -1665,7 +1845,7 @@ type UpdateSyncSettingsRequest struct {
 
 func (x *UpdateSyncSettingsRequest) Reset() {
 	*x = UpdateSyncSettingsRequest{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[27]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1677,7 +1857,7 @@ func (x *UpdateSyncSettingsRequest) String() string {
 func (*UpdateSyncSettingsRequest) ProtoMessage() {}
 
 func (x *UpdateSyncSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[27]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1690,7 +1870,7 @@ func (x *UpdateSyncSettingsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSyncSettingsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSyncSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{27}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UpdateSyncSettingsRequest) GetSettings() *ProfileSyncSettings {
@@ -1708,7 +1888,7 @@ type UpdateSyncSettingsResponse struct {
 
 func (x *UpdateSyncSettingsResponse) Reset() {
 	*x = UpdateSyncSettingsResponse{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[28]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1720,7 +1900,7 @@ func (x *UpdateSyncSettingsResponse) String() string {
 func (*UpdateSyncSettingsResponse) ProtoMessage() {}
 
 func (x *UpdateSyncSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[28]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1733,7 +1913,7 @@ func (x *UpdateSyncSettingsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSyncSettingsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSyncSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{28}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{31}
 }
 
 type SyncNowRequest struct {
@@ -1744,7 +1924,7 @@ type SyncNowRequest struct {
 
 func (x *SyncNowRequest) Reset() {
 	*x = SyncNowRequest{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[29]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1756,7 +1936,7 @@ func (x *SyncNowRequest) String() string {
 func (*SyncNowRequest) ProtoMessage() {}
 
 func (x *SyncNowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[29]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1769,7 +1949,7 @@ func (x *SyncNowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncNowRequest.ProtoReflect.Descriptor instead.
 func (*SyncNowRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{29}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{32}
 }
 
 type SyncNowResponse struct {
@@ -1780,7 +1960,7 @@ type SyncNowResponse struct {
 
 func (x *SyncNowResponse) Reset() {
 	*x = SyncNowResponse{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[30]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1792,7 +1972,7 @@ func (x *SyncNowResponse) String() string {
 func (*SyncNowResponse) ProtoMessage() {}
 
 func (x *SyncNowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[30]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1805,7 +1985,7 @@ func (x *SyncNowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SyncNowResponse.ProtoReflect.Descriptor instead.
 func (*SyncNowResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{30}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{33}
 }
 
 type GetSyncStatusRequest struct {
@@ -1816,7 +1996,7 @@ type GetSyncStatusRequest struct {
 
 func (x *GetSyncStatusRequest) Reset() {
 	*x = GetSyncStatusRequest{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[31]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1828,7 +2008,7 @@ func (x *GetSyncStatusRequest) String() string {
 func (*GetSyncStatusRequest) ProtoMessage() {}
 
 func (x *GetSyncStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[31]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1841,7 +2021,7 @@ func (x *GetSyncStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSyncStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetSyncStatusRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{31}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{34}
 }
 
 type GetSyncStatusResponse struct {
@@ -1854,7 +2034,7 @@ type GetSyncStatusResponse struct {
 
 func (x *GetSyncStatusResponse) Reset() {
 	*x = GetSyncStatusResponse{}
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[32]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1866,7 +2046,7 @@ func (x *GetSyncStatusResponse) String() string {
 func (*GetSyncStatusResponse) ProtoMessage() {}
 
 func (x *GetSyncStatusResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_profiles_proto_msgTypes[32]
+	mi := &file_armadarr_v1_profiles_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1879,7 +2059,7 @@ func (x *GetSyncStatusResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSyncStatusResponse.ProtoReflect.Descriptor instead.
 func (*GetSyncStatusResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{32}
+	return file_armadarr_v1_profiles_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *GetSyncStatusResponse) GetTask() *Task {
@@ -1959,12 +2139,21 @@ const file_armadarr_v1_profiles_proto_rawDesc = "" +
 	"\vGuidePreset\x12-\n" +
 	"\x05entry\x18\x01 \x01(\v2\x17.armadarr.v1.GuideEntryR\x05entry\x12\x12\n" +
 	"\x04type\x18\x02 \x01(\tR\x04type\x12;\n" +
-	"\tqualities\x18\x03 \x03(\v2\x1d.armadarr.v1.GuideQualitySizeR\tqualities\"\xd8\x01\n" +
+	"\tqualities\x18\x03 \x03(\v2\x1d.armadarr.v1.GuideQualitySizeR\tqualities\"\x9a\x01\n" +
+	"\x0fGuideNamingSlot\x12I\n" +
+	"\ttemplates\x18\x01 \x03(\v2+.armadarr.v1.GuideNamingSlot.TemplatesEntryR\ttemplates\x1a<\n" +
+	"\x0eTemplatesEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01\"\xed\x02\n" +
 	"\tGuideKind\x123\n" +
 	"\bprofiles\x18\x01 \x03(\v2\x17.armadarr.v1.GuideEntryR\bprofiles\x121\n" +
 	"\aformats\x18\x02 \x03(\v2\x17.armadarr.v1.GuideEntryR\aformats\x12/\n" +
 	"\x06groups\x18\x03 \x03(\v2\x17.armadarr.v1.GuideGroupR\x06groups\x122\n" +
-	"\apresets\x18\x04 \x03(\v2\x18.armadarr.v1.GuidePresetR\apresets\"\x11\n" +
+	"\apresets\x18\x04 \x03(\v2\x18.armadarr.v1.GuidePresetR\apresets\x12:\n" +
+	"\x06naming\x18\x05 \x03(\v2\".armadarr.v1.GuideKind.NamingEntryR\x06naming\x1aW\n" +
+	"\vNamingEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x122\n" +
+	"\x05value\x18\x02 \x01(\v2\x1c.armadarr.v1.GuideNamingSlotR\x05value:\x028\x01\"\x11\n" +
 	"\x0fGetGuideRequest\"\x93\x01\n" +
 	"\x10GetGuideResponse\x12,\n" +
 	"\x05movie\x18\x01 \x01(\v2\x16.armadarr.v1.GuideKindR\x05movie\x12.\n" +
@@ -2004,11 +2193,20 @@ const file_armadarr_v1_profiles_proto_rawDesc = "" +
 	"\x04type\x18\x01 \x01(\tR\x04type\x12,\n" +
 	"\x0fpreferred_ratio\x18\x02 \x01(\x01H\x00R\x0epreferredRatio\x88\x01\x01\x12>\n" +
 	"\tqualities\x18\x03 \x03(\v2 .armadarr.v1.QualitySizeOverrideR\tqualitiesB\x12\n" +
-	"\x10_preferred_ratio\"\x92\x02\n" +
+	"\x10_preferred_ratio\"_\n" +
+	"\x15SelectedEpisodeNaming\x12\x1a\n" +
+	"\bstandard\x18\x01 \x01(\tR\bstandard\x12\x14\n" +
+	"\x05daily\x18\x02 \x01(\tR\x05daily\x12\x14\n" +
+	"\x05anime\x18\x03 \x01(\tR\x05anime\"\x83\x01\n" +
+	"\x13SelectedMediaNaming\x12\x14\n" +
+	"\x05movie\x18\x01 \x01(\tR\x05movie\x12\x16\n" +
+	"\x06season\x18\x02 \x01(\tR\x06season\x12>\n" +
+	"\bepisodes\x18\x03 \x01(\v2\".armadarr.v1.SelectedEpisodeNamingR\bepisodes\"\xd7\x02\n" +
 	"\x14ProfileKindSelection\x12N\n" +
 	"\x10quality_profiles\x18\x01 \x03(\v2#.armadarr.v1.SelectedQualityProfileR\x0fqualityProfiles\x12S\n" +
 	"\x14custom_format_groups\x18\x02 \x01(\v2!.armadarr.v1.SelectedFormatGroupsR\x12customFormatGroups\x12U\n" +
-	"\x12quality_definition\x18\x03 \x01(\v2&.armadarr.v1.SelectedQualityDefinitionR\x11qualityDefinition\"\x89\x01\n" +
+	"\x12quality_definition\x18\x03 \x01(\v2&.armadarr.v1.SelectedQualityDefinitionR\x11qualityDefinition\x12C\n" +
+	"\fmedia_naming\x18\x04 \x01(\v2 .armadarr.v1.SelectedMediaNamingR\vmediaNaming\"\x89\x01\n" +
 	"\x13ProfileSyncSettings\x127\n" +
 	"\x05movie\x18\x01 \x01(\v2!.armadarr.v1.ProfileKindSelectionR\x05movie\x129\n" +
 	"\x06series\x18\x02 \x01(\v2!.armadarr.v1.ProfileKindSelectionR\x06series\"\x18\n" +
@@ -2052,7 +2250,7 @@ func file_armadarr_v1_profiles_proto_rawDescGZIP() []byte {
 }
 
 var file_armadarr_v1_profiles_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_armadarr_v1_profiles_proto_msgTypes = make([]protoimpl.MessageInfo, 33)
+var file_armadarr_v1_profiles_proto_msgTypes = make([]protoimpl.MessageInfo, 38)
 var file_armadarr_v1_profiles_proto_goTypes = []any{
 	(ProfileMediaKind)(0),               // 0: armadarr.v1.ProfileMediaKind
 	(*QualityProfileSummary)(nil),       // 1: armadarr.v1.QualityProfileSummary
@@ -2068,27 +2266,32 @@ var file_armadarr_v1_profiles_proto_goTypes = []any{
 	(*GuideGroup)(nil),                  // 11: armadarr.v1.GuideGroup
 	(*GuideQualitySize)(nil),            // 12: armadarr.v1.GuideQualitySize
 	(*GuidePreset)(nil),                 // 13: armadarr.v1.GuidePreset
-	(*GuideKind)(nil),                   // 14: armadarr.v1.GuideKind
-	(*GetGuideRequest)(nil),             // 15: armadarr.v1.GetGuideRequest
-	(*GetGuideResponse)(nil),            // 16: armadarr.v1.GetGuideResponse
-	(*SelectedQualityProfile)(nil),      // 17: armadarr.v1.SelectedQualityProfile
-	(*AddedFormatGroup)(nil),            // 18: armadarr.v1.AddedFormatGroup
-	(*SelectedFormatGroups)(nil),        // 19: armadarr.v1.SelectedFormatGroups
-	(*UnlimitedQualitySize)(nil),        // 20: armadarr.v1.UnlimitedQualitySize
-	(*QualitySizeLimit)(nil),            // 21: armadarr.v1.QualitySizeLimit
-	(*QualitySizeOverride)(nil),         // 22: armadarr.v1.QualitySizeOverride
-	(*SelectedQualityDefinition)(nil),   // 23: armadarr.v1.SelectedQualityDefinition
-	(*ProfileKindSelection)(nil),        // 24: armadarr.v1.ProfileKindSelection
-	(*ProfileSyncSettings)(nil),         // 25: armadarr.v1.ProfileSyncSettings
-	(*GetSyncSettingsRequest)(nil),      // 26: armadarr.v1.GetSyncSettingsRequest
-	(*GetSyncSettingsResponse)(nil),     // 27: armadarr.v1.GetSyncSettingsResponse
-	(*UpdateSyncSettingsRequest)(nil),   // 28: armadarr.v1.UpdateSyncSettingsRequest
-	(*UpdateSyncSettingsResponse)(nil),  // 29: armadarr.v1.UpdateSyncSettingsResponse
-	(*SyncNowRequest)(nil),              // 30: armadarr.v1.SyncNowRequest
-	(*SyncNowResponse)(nil),             // 31: armadarr.v1.SyncNowResponse
-	(*GetSyncStatusRequest)(nil),        // 32: armadarr.v1.GetSyncStatusRequest
-	(*GetSyncStatusResponse)(nil),       // 33: armadarr.v1.GetSyncStatusResponse
-	(*Task)(nil),                        // 34: armadarr.v1.Task
+	(*GuideNamingSlot)(nil),             // 14: armadarr.v1.GuideNamingSlot
+	(*GuideKind)(nil),                   // 15: armadarr.v1.GuideKind
+	(*GetGuideRequest)(nil),             // 16: armadarr.v1.GetGuideRequest
+	(*GetGuideResponse)(nil),            // 17: armadarr.v1.GetGuideResponse
+	(*SelectedQualityProfile)(nil),      // 18: armadarr.v1.SelectedQualityProfile
+	(*AddedFormatGroup)(nil),            // 19: armadarr.v1.AddedFormatGroup
+	(*SelectedFormatGroups)(nil),        // 20: armadarr.v1.SelectedFormatGroups
+	(*UnlimitedQualitySize)(nil),        // 21: armadarr.v1.UnlimitedQualitySize
+	(*QualitySizeLimit)(nil),            // 22: armadarr.v1.QualitySizeLimit
+	(*QualitySizeOverride)(nil),         // 23: armadarr.v1.QualitySizeOverride
+	(*SelectedQualityDefinition)(nil),   // 24: armadarr.v1.SelectedQualityDefinition
+	(*SelectedEpisodeNaming)(nil),       // 25: armadarr.v1.SelectedEpisodeNaming
+	(*SelectedMediaNaming)(nil),         // 26: armadarr.v1.SelectedMediaNaming
+	(*ProfileKindSelection)(nil),        // 27: armadarr.v1.ProfileKindSelection
+	(*ProfileSyncSettings)(nil),         // 28: armadarr.v1.ProfileSyncSettings
+	(*GetSyncSettingsRequest)(nil),      // 29: armadarr.v1.GetSyncSettingsRequest
+	(*GetSyncSettingsResponse)(nil),     // 30: armadarr.v1.GetSyncSettingsResponse
+	(*UpdateSyncSettingsRequest)(nil),   // 31: armadarr.v1.UpdateSyncSettingsRequest
+	(*UpdateSyncSettingsResponse)(nil),  // 32: armadarr.v1.UpdateSyncSettingsResponse
+	(*SyncNowRequest)(nil),              // 33: armadarr.v1.SyncNowRequest
+	(*SyncNowResponse)(nil),             // 34: armadarr.v1.SyncNowResponse
+	(*GetSyncStatusRequest)(nil),        // 35: armadarr.v1.GetSyncStatusRequest
+	(*GetSyncStatusResponse)(nil),       // 36: armadarr.v1.GetSyncStatusResponse
+	nil,                                 // 37: armadarr.v1.GuideNamingSlot.TemplatesEntry
+	nil,                                 // 38: armadarr.v1.GuideKind.NamingEntry
+	(*Task)(nil),                        // 39: armadarr.v1.Task
 }
 var file_armadarr_v1_profiles_proto_depIdxs = []int32{
 	1,  // 0: armadarr.v1.QualityProfile.summary:type_name -> armadarr.v1.QualityProfileSummary
@@ -2102,44 +2305,49 @@ var file_armadarr_v1_profiles_proto_depIdxs = []int32{
 	10, // 8: armadarr.v1.GuideGroup.formats:type_name -> armadarr.v1.GuideGroupFormat
 	9,  // 9: armadarr.v1.GuidePreset.entry:type_name -> armadarr.v1.GuideEntry
 	12, // 10: armadarr.v1.GuidePreset.qualities:type_name -> armadarr.v1.GuideQualitySize
-	9,  // 11: armadarr.v1.GuideKind.profiles:type_name -> armadarr.v1.GuideEntry
-	9,  // 12: armadarr.v1.GuideKind.formats:type_name -> armadarr.v1.GuideEntry
-	11, // 13: armadarr.v1.GuideKind.groups:type_name -> armadarr.v1.GuideGroup
-	13, // 14: armadarr.v1.GuideKind.presets:type_name -> armadarr.v1.GuidePreset
-	14, // 15: armadarr.v1.GetGuideResponse.movie:type_name -> armadarr.v1.GuideKind
-	14, // 16: armadarr.v1.GetGuideResponse.series:type_name -> armadarr.v1.GuideKind
-	18, // 17: armadarr.v1.SelectedFormatGroups.add:type_name -> armadarr.v1.AddedFormatGroup
-	20, // 18: armadarr.v1.QualitySizeLimit.unlimited:type_name -> armadarr.v1.UnlimitedQualitySize
-	21, // 19: armadarr.v1.QualitySizeOverride.preferred:type_name -> armadarr.v1.QualitySizeLimit
-	21, // 20: armadarr.v1.QualitySizeOverride.max:type_name -> armadarr.v1.QualitySizeLimit
-	22, // 21: armadarr.v1.SelectedQualityDefinition.qualities:type_name -> armadarr.v1.QualitySizeOverride
-	17, // 22: armadarr.v1.ProfileKindSelection.quality_profiles:type_name -> armadarr.v1.SelectedQualityProfile
-	19, // 23: armadarr.v1.ProfileKindSelection.custom_format_groups:type_name -> armadarr.v1.SelectedFormatGroups
-	23, // 24: armadarr.v1.ProfileKindSelection.quality_definition:type_name -> armadarr.v1.SelectedQualityDefinition
-	24, // 25: armadarr.v1.ProfileSyncSettings.movie:type_name -> armadarr.v1.ProfileKindSelection
-	24, // 26: armadarr.v1.ProfileSyncSettings.series:type_name -> armadarr.v1.ProfileKindSelection
-	25, // 27: armadarr.v1.GetSyncSettingsResponse.settings:type_name -> armadarr.v1.ProfileSyncSettings
-	25, // 28: armadarr.v1.UpdateSyncSettingsRequest.settings:type_name -> armadarr.v1.ProfileSyncSettings
-	34, // 29: armadarr.v1.GetSyncStatusResponse.task:type_name -> armadarr.v1.Task
-	5,  // 30: armadarr.v1.ProfileService.ListQualityProfiles:input_type -> armadarr.v1.ListQualityProfilesRequest
-	7,  // 31: armadarr.v1.ProfileService.GetQualityProfile:input_type -> armadarr.v1.GetQualityProfileRequest
-	15, // 32: armadarr.v1.ProfileSyncService.GetGuide:input_type -> armadarr.v1.GetGuideRequest
-	26, // 33: armadarr.v1.ProfileSyncService.GetSyncSettings:input_type -> armadarr.v1.GetSyncSettingsRequest
-	28, // 34: armadarr.v1.ProfileSyncService.UpdateSyncSettings:input_type -> armadarr.v1.UpdateSyncSettingsRequest
-	30, // 35: armadarr.v1.ProfileSyncService.SyncNow:input_type -> armadarr.v1.SyncNowRequest
-	32, // 36: armadarr.v1.ProfileSyncService.GetSyncStatus:input_type -> armadarr.v1.GetSyncStatusRequest
-	6,  // 37: armadarr.v1.ProfileService.ListQualityProfiles:output_type -> armadarr.v1.ListQualityProfilesResponse
-	8,  // 38: armadarr.v1.ProfileService.GetQualityProfile:output_type -> armadarr.v1.GetQualityProfileResponse
-	16, // 39: armadarr.v1.ProfileSyncService.GetGuide:output_type -> armadarr.v1.GetGuideResponse
-	27, // 40: armadarr.v1.ProfileSyncService.GetSyncSettings:output_type -> armadarr.v1.GetSyncSettingsResponse
-	29, // 41: armadarr.v1.ProfileSyncService.UpdateSyncSettings:output_type -> armadarr.v1.UpdateSyncSettingsResponse
-	31, // 42: armadarr.v1.ProfileSyncService.SyncNow:output_type -> armadarr.v1.SyncNowResponse
-	33, // 43: armadarr.v1.ProfileSyncService.GetSyncStatus:output_type -> armadarr.v1.GetSyncStatusResponse
-	37, // [37:44] is the sub-list for method output_type
-	30, // [30:37] is the sub-list for method input_type
-	30, // [30:30] is the sub-list for extension type_name
-	30, // [30:30] is the sub-list for extension extendee
-	0,  // [0:30] is the sub-list for field type_name
+	37, // 11: armadarr.v1.GuideNamingSlot.templates:type_name -> armadarr.v1.GuideNamingSlot.TemplatesEntry
+	9,  // 12: armadarr.v1.GuideKind.profiles:type_name -> armadarr.v1.GuideEntry
+	9,  // 13: armadarr.v1.GuideKind.formats:type_name -> armadarr.v1.GuideEntry
+	11, // 14: armadarr.v1.GuideKind.groups:type_name -> armadarr.v1.GuideGroup
+	13, // 15: armadarr.v1.GuideKind.presets:type_name -> armadarr.v1.GuidePreset
+	38, // 16: armadarr.v1.GuideKind.naming:type_name -> armadarr.v1.GuideKind.NamingEntry
+	15, // 17: armadarr.v1.GetGuideResponse.movie:type_name -> armadarr.v1.GuideKind
+	15, // 18: armadarr.v1.GetGuideResponse.series:type_name -> armadarr.v1.GuideKind
+	19, // 19: armadarr.v1.SelectedFormatGroups.add:type_name -> armadarr.v1.AddedFormatGroup
+	21, // 20: armadarr.v1.QualitySizeLimit.unlimited:type_name -> armadarr.v1.UnlimitedQualitySize
+	22, // 21: armadarr.v1.QualitySizeOverride.preferred:type_name -> armadarr.v1.QualitySizeLimit
+	22, // 22: armadarr.v1.QualitySizeOverride.max:type_name -> armadarr.v1.QualitySizeLimit
+	23, // 23: armadarr.v1.SelectedQualityDefinition.qualities:type_name -> armadarr.v1.QualitySizeOverride
+	25, // 24: armadarr.v1.SelectedMediaNaming.episodes:type_name -> armadarr.v1.SelectedEpisodeNaming
+	18, // 25: armadarr.v1.ProfileKindSelection.quality_profiles:type_name -> armadarr.v1.SelectedQualityProfile
+	20, // 26: armadarr.v1.ProfileKindSelection.custom_format_groups:type_name -> armadarr.v1.SelectedFormatGroups
+	24, // 27: armadarr.v1.ProfileKindSelection.quality_definition:type_name -> armadarr.v1.SelectedQualityDefinition
+	26, // 28: armadarr.v1.ProfileKindSelection.media_naming:type_name -> armadarr.v1.SelectedMediaNaming
+	27, // 29: armadarr.v1.ProfileSyncSettings.movie:type_name -> armadarr.v1.ProfileKindSelection
+	27, // 30: armadarr.v1.ProfileSyncSettings.series:type_name -> armadarr.v1.ProfileKindSelection
+	28, // 31: armadarr.v1.GetSyncSettingsResponse.settings:type_name -> armadarr.v1.ProfileSyncSettings
+	28, // 32: armadarr.v1.UpdateSyncSettingsRequest.settings:type_name -> armadarr.v1.ProfileSyncSettings
+	39, // 33: armadarr.v1.GetSyncStatusResponse.task:type_name -> armadarr.v1.Task
+	14, // 34: armadarr.v1.GuideKind.NamingEntry.value:type_name -> armadarr.v1.GuideNamingSlot
+	5,  // 35: armadarr.v1.ProfileService.ListQualityProfiles:input_type -> armadarr.v1.ListQualityProfilesRequest
+	7,  // 36: armadarr.v1.ProfileService.GetQualityProfile:input_type -> armadarr.v1.GetQualityProfileRequest
+	16, // 37: armadarr.v1.ProfileSyncService.GetGuide:input_type -> armadarr.v1.GetGuideRequest
+	29, // 38: armadarr.v1.ProfileSyncService.GetSyncSettings:input_type -> armadarr.v1.GetSyncSettingsRequest
+	31, // 39: armadarr.v1.ProfileSyncService.UpdateSyncSettings:input_type -> armadarr.v1.UpdateSyncSettingsRequest
+	33, // 40: armadarr.v1.ProfileSyncService.SyncNow:input_type -> armadarr.v1.SyncNowRequest
+	35, // 41: armadarr.v1.ProfileSyncService.GetSyncStatus:input_type -> armadarr.v1.GetSyncStatusRequest
+	6,  // 42: armadarr.v1.ProfileService.ListQualityProfiles:output_type -> armadarr.v1.ListQualityProfilesResponse
+	8,  // 43: armadarr.v1.ProfileService.GetQualityProfile:output_type -> armadarr.v1.GetQualityProfileResponse
+	17, // 44: armadarr.v1.ProfileSyncService.GetGuide:output_type -> armadarr.v1.GetGuideResponse
+	30, // 45: armadarr.v1.ProfileSyncService.GetSyncSettings:output_type -> armadarr.v1.GetSyncSettingsResponse
+	32, // 46: armadarr.v1.ProfileSyncService.UpdateSyncSettings:output_type -> armadarr.v1.UpdateSyncSettingsResponse
+	34, // 47: armadarr.v1.ProfileSyncService.SyncNow:output_type -> armadarr.v1.SyncNowResponse
+	36, // 48: armadarr.v1.ProfileSyncService.GetSyncStatus:output_type -> armadarr.v1.GetSyncStatusResponse
+	42, // [42:49] is the sub-list for method output_type
+	35, // [35:42] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_armadarr_v1_profiles_proto_init() }
@@ -2148,20 +2356,20 @@ func file_armadarr_v1_profiles_proto_init() {
 		return
 	}
 	file_armadarr_v1_tasks_proto_init()
-	file_armadarr_v1_profiles_proto_msgTypes[16].OneofWrappers = []any{}
-	file_armadarr_v1_profiles_proto_msgTypes[20].OneofWrappers = []any{
+	file_armadarr_v1_profiles_proto_msgTypes[17].OneofWrappers = []any{}
+	file_armadarr_v1_profiles_proto_msgTypes[21].OneofWrappers = []any{
 		(*QualitySizeLimit_Value)(nil),
 		(*QualitySizeLimit_Unlimited)(nil),
 	}
-	file_armadarr_v1_profiles_proto_msgTypes[21].OneofWrappers = []any{}
 	file_armadarr_v1_profiles_proto_msgTypes[22].OneofWrappers = []any{}
+	file_armadarr_v1_profiles_proto_msgTypes[23].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_armadarr_v1_profiles_proto_rawDesc), len(file_armadarr_v1_profiles_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   33,
+			NumMessages:   38,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

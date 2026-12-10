@@ -1,6 +1,6 @@
 ---
 title: Profiles and TRaSH Guide Sync
-status: amended
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-08
 module:
@@ -224,7 +224,7 @@ instead of the selection controls.
 
 ### [CT-6] Naming
 
-Kind: config · Anchor: null
+Kind: config · Anchor: `app/backend/internal/core/profiles/naming.go#Naming`, `proto/armadarr/v1/profiles.proto`, `app/frontend/src/features/profiles/media-naming.svelte`
 
 Each media kind of the `[CT-2]` selection gains `media_naming`. An absent member reads as shown.
 

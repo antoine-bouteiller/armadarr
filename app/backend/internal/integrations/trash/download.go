@@ -24,12 +24,13 @@ const (
 )
 
 // categories are the directories of docs/json/<app> the guide is read from. The archive holds
-// others, such as naming and dummy-files, which are not read.
+// others, such as dummy-files, which are not read.
 const (
 	categoryFormats  = "cf"
 	categoryGroups   = "cf-groups"
 	categoryProfiles = "quality-profiles"
 	categoryPresets  = "quality-size"
+	categoryNaming   = "naming"
 )
 
 // Download fetches the guide archive at url and decodes it as it streams. It fails when the
@@ -166,8 +167,11 @@ func (build *builder) add(header *tar.Header, content io.Reader) error {
 		return nil
 	}
 	category := parts[3]
+	if category == categoryNaming && parts[4] != parts[2]+"-naming.json" {
+		return nil
+	}
 	if category != categoryFormats && category != categoryGroups &&
-		category != categoryProfiles && category != categoryPresets {
+		category != categoryProfiles && category != categoryPresets && category != categoryNaming {
 		return nil
 	}
 
@@ -175,14 +179,18 @@ func (build *builder) add(header *tar.Header, content io.Reader) error {
 	if err != nil {
 		return fmt.Errorf("read %s: %w", name, err)
 	}
-	if err := decodeInto(kind, category, data); err != nil {
+	if err := decodeInto(kind, parts[2], category, data); err != nil {
 		return fmt.Errorf("%s: %w", name, err)
 	}
 	return nil
 }
 
-func decodeInto(kind *Kind, category string, data []byte) error {
+func decodeInto(kind *Kind, app, category string, data []byte) error {
 	switch category {
+	case categoryNaming:
+		naming, err := decodeNaming(app, data)
+		kind.Naming = naming
+		return err
 	case categoryProfiles:
 		return put(kind.Profiles, data, decodeProfile, func(p Profile) string { return p.ID })
 	case categoryFormats:

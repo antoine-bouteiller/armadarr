@@ -12,7 +12,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file armadarr/v1/profiles.proto.
  */
 export const file_armadarr_v1_profiles: GenFile = /*@__PURE__*/
-  fileDesc("Chphcm1hZGFyci92MS9wcm9maWxlcy5wcm90bxILYXJtYWRhcnIudjEiWAoVUXVhbGl0eVByb2ZpbGVTdW1tYXJ5EgoKAmlkGAEgASgFEhAKCHRyYXNoX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLdGl0bGVfY291bnQYBCABKAQiRgoSUXVhbGl0eVByb2ZpbGVJdGVtEgwKBG5hbWUYASABKAkSDwoHYWxsb3dlZBgCIAEoCBIRCglxdWFsaXRpZXMYAyADKAkiQwoSU2NvcmVkQ3VzdG9tRm9ybWF0EhAKCHRyYXNoX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFc2NvcmUYAyABKAUi3AIKDlF1YWxpdHlQcm9maWxlEjMKB3N1bW1hcnkYASABKAsyIi5hcm1hZGFyci52MS5RdWFsaXR5UHJvZmlsZVN1bW1hcnkSMQoKbWVkaWFfa2luZBgCIAEoDjIdLmFybWFkYXJyLnYxLlByb2ZpbGVNZWRpYUtpbmQSLgoFaXRlbXMYAyADKAsyHy5hcm1hZGFyci52MS5RdWFsaXR5UHJvZmlsZUl0ZW0SDgoGY3V0b2ZmGAQgASgJEhcKD3VwZ3JhZGVfYWxsb3dlZBgFIAEoCBIYChBtaW5fZm9ybWF0X3Njb3JlGAYgASgFEhsKE2N1dG9mZl9mb3JtYXRfc2NvcmUYByABKAUSIAoYbWluX3VwZ3JhZGVfZm9ybWF0X3Njb3JlGAggASgFEjAKB2Zvcm1hdHMYCSADKAsyHy5hcm1hZGFyci52MS5TY29yZWRDdXN0b21Gb3JtYXQiTwoaTGlzdFF1YWxpdHlQcm9maWxlc1JlcXVlc3QSMQoKbWVkaWFfa2luZBgBIAEoDjIdLmFybWFkYXJyLnYxLlByb2ZpbGVNZWRpYUtpbmQiUwobTGlzdFF1YWxpdHlQcm9maWxlc1Jlc3BvbnNlEjQKCHByb2ZpbGVzGAEgAygLMiIuYXJtYWRhcnIudjEuUXVhbGl0eVByb2ZpbGVTdW1tYXJ5IiYKGEdldFF1YWxpdHlQcm9maWxlUmVxdWVzdBIKCgJpZBgBIAEoBSJJChlHZXRRdWFsaXR5UHJvZmlsZVJlc3BvbnNlEiwKB3Byb2ZpbGUYASABKAsyGy5hcm1hZGFyci52MS5RdWFsaXR5UHJvZmlsZSJBCgpHdWlkZUVudHJ5EhAKCHRyYXNoX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkiRwoQR3VpZGVHcm91cEZvcm1hdBIQCgh0cmFzaF9pZBgBIAEoCRIQCghyZXF1aXJlZBgCIAEoCBIPCgdkZWZhdWx0GAMgASgIIooBCgpHdWlkZUdyb3VwEiYKBWVudHJ5GAEgASgLMhcuYXJtYWRhcnIudjEuR3VpZGVFbnRyeRIPCgdkZWZhdWx0GAIgASgIEhMKC3Byb2ZpbGVfaWRzGAMgAygJEi4KB2Zvcm1hdHMYBCADKAsyHS5hcm1hZGFyci52MS5HdWlkZUdyb3VwRm9ybWF0Ik0KEEd1aWRlUXVhbGl0eVNpemUSDAoEbmFtZRgBIAEoCRILCgNtaW4YAiABKAESEQoJcHJlZmVycmVkGAMgASgBEgsKA21heBgEIAEoASJ1CgtHdWlkZVByZXNldBImCgVlbnRyeRgBIAEoCzIXLmFybWFkYXJyLnYxLkd1aWRlRW50cnkSDAoEdHlwZRgCIAEoCRIwCglxdWFsaXRpZXMYAyADKAsyHS5hcm1hZGFyci52MS5HdWlkZVF1YWxpdHlTaXplIrQBCglHdWlkZUtpbmQSKQoIcHJvZmlsZXMYASADKAsyFy5hcm1hZGFyci52MS5HdWlkZUVudHJ5EigKB2Zvcm1hdHMYAiADKAsyFy5hcm1hZGFyci52MS5HdWlkZUVudHJ5EicKBmdyb3VwcxgDIAMoCzIXLmFybWFkYXJyLnYxLkd1aWRlR3JvdXASKQoHcHJlc2V0cxgEIAMoCzIYLmFybWFkYXJyLnYxLkd1aWRlUHJlc2V0IhEKD0dldEd1aWRlUmVxdWVzdCJ3ChBHZXRHdWlkZVJlc3BvbnNlEiUKBW1vdmllGAEgASgLMhYuYXJtYWRhcnIudjEuR3VpZGVLaW5kEiYKBnNlcmllcxgCIAEoCzIWLmFybWFkYXJyLnYxLkd1aWRlS2luZBIUCgxndWlkZV9jb21taXQYAyABKAkijgIKFlNlbGVjdGVkUXVhbGl0eVByb2ZpbGUSEAoIdHJhc2hfaWQYASABKAkSHQoQbWluX2Zvcm1hdF9zY29yZRgCIAEoBUgAiAEBEiAKE2N1dG9mZl9mb3JtYXRfc2NvcmUYAyABKAVIAYgBARIlChhtaW5fdXBncmFkZV9mb3JtYXRfc2NvcmUYBCABKAVIAogBARIcCg91cGdyYWRlX2FsbG93ZWQYBSABKAhIA4gBAUITChFfbWluX2Zvcm1hdF9zY29yZUIWChRfY3V0b2ZmX2Zvcm1hdF9zY29yZUIbChlfbWluX3VwZ3JhZGVfZm9ybWF0X3Njb3JlQhIKEF91cGdyYWRlX2FsbG93ZWQiWQoQQWRkZWRGb3JtYXRHcm91cBIQCgh0cmFzaF9pZBgBIAEoCRIOCgZzZWxlY3QYAiADKAkSDwoHZXhjbHVkZRgDIAMoCRISCgpzZWxlY3RfYWxsGAQgASgIIlAKFFNlbGVjdGVkRm9ybWF0R3JvdXBzEgwKBHNraXAYASADKAkSKgoDYWRkGAIgAygLMh0uYXJtYWRhcnIudjEuQWRkZWRGb3JtYXRHcm91cCIWChRVbmxpbWl0ZWRRdWFsaXR5U2l6ZSJkChBRdWFsaXR5U2l6ZUxpbWl0Eg8KBXZhbHVlGAEgASgBSAASNgoJdW5saW1pdGVkGAIgASgLMiEuYXJtYWRhcnIudjEuVW5saW1pdGVkUXVhbGl0eVNpemVIAEIHCgVsaW1pdCKbAQoTUXVhbGl0eVNpemVPdmVycmlkZRIMCgRuYW1lGAEgASgJEhAKA21pbhgCIAEoAUgAiAEBEjAKCXByZWZlcnJlZBgDIAEoCzIdLmFybWFkYXJyLnYxLlF1YWxpdHlTaXplTGltaXQSKgoDbWF4GAQgASgLMh0uYXJtYWRhcnIudjEuUXVhbGl0eVNpemVMaW1pdEIGCgRfbWluIpABChlTZWxlY3RlZFF1YWxpdHlEZWZpbml0aW9uEgwKBHR5cGUYASABKAkSHAoPcHJlZmVycmVkX3JhdGlvGAIgASgBSACIAQESMwoJcXVhbGl0aWVzGAMgAygLMiAuYXJtYWRhcnIudjEuUXVhbGl0eVNpemVPdmVycmlkZUISChBfcHJlZmVycmVkX3JhdGlvItoBChRQcm9maWxlS2luZFNlbGVjdGlvbhI9ChBxdWFsaXR5X3Byb2ZpbGVzGAEgAygLMiMuYXJtYWRhcnIudjEuU2VsZWN0ZWRRdWFsaXR5UHJvZmlsZRI/ChRjdXN0b21fZm9ybWF0X2dyb3VwcxgCIAEoCzIhLmFybWFkYXJyLnYxLlNlbGVjdGVkRm9ybWF0R3JvdXBzEkIKEnF1YWxpdHlfZGVmaW5pdGlvbhgDIAEoCzImLmFybWFkYXJyLnYxLlNlbGVjdGVkUXVhbGl0eURlZmluaXRpb24iegoTUHJvZmlsZVN5bmNTZXR0aW5ncxIwCgVtb3ZpZRgBIAEoCzIhLmFybWFkYXJyLnYxLlByb2ZpbGVLaW5kU2VsZWN0aW9uEjEKBnNlcmllcxgCIAEoCzIhLmFybWFkYXJyLnYxLlByb2ZpbGVLaW5kU2VsZWN0aW9uIhgKFkdldFN5bmNTZXR0aW5nc1JlcXVlc3QiTQoXR2V0U3luY1NldHRpbmdzUmVzcG9uc2USMgoIc2V0dGluZ3MYASABKAsyIC5hcm1hZGFyci52MS5Qcm9maWxlU3luY1NldHRpbmdzIk8KGVVwZGF0ZVN5bmNTZXR0aW5nc1JlcXVlc3QSMgoIc2V0dGluZ3MYASABKAsyIC5hcm1hZGFyci52MS5Qcm9maWxlU3luY1NldHRpbmdzIhwKGlVwZGF0ZVN5bmNTZXR0aW5nc1Jlc3BvbnNlIhAKDlN5bmNOb3dSZXF1ZXN0IhEKD1N5bmNOb3dSZXNwb25zZSIWChRHZXRTeW5jU3RhdHVzUmVxdWVzdCJOChVHZXRTeW5jU3RhdHVzUmVzcG9uc2USHwoEdGFzaxgBIAEoCzIRLmFybWFkYXJyLnYxLlRhc2sSFAoMZ3VpZGVfY29tbWl0GAIgASgJKnMKEFByb2ZpbGVNZWRpYUtpbmQSIgoeUFJPRklMRV9NRURJQV9LSU5EX1VOU1BFQ0lGSUVEEAASHAoYUFJPRklMRV9NRURJQV9LSU5EX01PVklFEAESHQoZUFJPRklMRV9NRURJQV9LSU5EX1NFUklFUxACMugBCg5Qcm9maWxlU2VydmljZRJtChNMaXN0UXVhbGl0eVByb2ZpbGVzEicuYXJtYWRhcnIudjEuTGlzdFF1YWxpdHlQcm9maWxlc1JlcXVlc3QaKC5hcm1hZGFyci52MS5MaXN0UXVhbGl0eVByb2ZpbGVzUmVzcG9uc2UiA5ACARJnChFHZXRRdWFsaXR5UHJvZmlsZRIlLmFybWFkYXJyLnYxLkdldFF1YWxpdHlQcm9maWxlUmVxdWVzdBomLmFybWFkYXJyLnYxLkdldFF1YWxpdHlQcm9maWxlUmVzcG9uc2UiA5ACATLPAwoSUHJvZmlsZVN5bmNTZXJ2aWNlEkwKCEdldEd1aWRlEhwuYXJtYWRhcnIudjEuR2V0R3VpZGVSZXF1ZXN0Gh0uYXJtYWRhcnIudjEuR2V0R3VpZGVSZXNwb25zZSIDkAIBEmEKD0dldFN5bmNTZXR0aW5ncxIjLmFybWFkYXJyLnYxLkdldFN5bmNTZXR0aW5nc1JlcXVlc3QaJC5hcm1hZGFyci52MS5HZXRTeW5jU2V0dGluZ3NSZXNwb25zZSIDkAIBEmUKElVwZGF0ZVN5bmNTZXR0aW5ncxImLmFybWFkYXJyLnYxLlVwZGF0ZVN5bmNTZXR0aW5nc1JlcXVlc3QaJy5hcm1hZGFyci52MS5VcGRhdGVTeW5jU2V0dGluZ3NSZXNwb25zZRJECgdTeW5jTm93EhsuYXJtYWRhcnIudjEuU3luY05vd1JlcXVlc3QaHC5hcm1hZGFyci52MS5TeW5jTm93UmVzcG9uc2USWwoNR2V0U3luY1N0YXR1cxIhLmFybWFkYXJyLnYxLkdldFN5bmNTdGF0dXNSZXF1ZXN0GiIuYXJtYWRhcnIudjEuR2V0U3luY1N0YXR1c1Jlc3BvbnNlIgOQAgFCxQEKD2NvbS5hcm1hZGFyci52MUINUHJvZmlsZXNQcm90b1ABWlZnaXRodWIuY29tL2FudG9pbmUtYm91dGVpbGxlci9hcm1hZGFyci9hcHAvYmFja2VuZC9pbnRlcm5hbC9nZW4vYXJtYWRhcnIvdjE7YXJtYWRhcnJ2MaICA0FYWKoCC0FybWFkYXJyLlYxygILQXJtYWRhcnJcVjHiAhdBcm1hZGFyclxWMVxHUEJNZXRhZGF0YeoCDEFybWFkYXJyOjpWMWIGcHJvdG8z", [file_armadarr_v1_tasks]);
+  fileDesc("Chphcm1hZGFyci92MS9wcm9maWxlcy5wcm90bxILYXJtYWRhcnIudjEiWAoVUXVhbGl0eVByb2ZpbGVTdW1tYXJ5EgoKAmlkGAEgASgFEhAKCHRyYXNoX2lkGAIgASgJEgwKBG5hbWUYAyABKAkSEwoLdGl0bGVfY291bnQYBCABKAQiRgoSUXVhbGl0eVByb2ZpbGVJdGVtEgwKBG5hbWUYASABKAkSDwoHYWxsb3dlZBgCIAEoCBIRCglxdWFsaXRpZXMYAyADKAkiQwoSU2NvcmVkQ3VzdG9tRm9ybWF0EhAKCHRyYXNoX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSDQoFc2NvcmUYAyABKAUi3AIKDlF1YWxpdHlQcm9maWxlEjMKB3N1bW1hcnkYASABKAsyIi5hcm1hZGFyci52MS5RdWFsaXR5UHJvZmlsZVN1bW1hcnkSMQoKbWVkaWFfa2luZBgCIAEoDjIdLmFybWFkYXJyLnYxLlByb2ZpbGVNZWRpYUtpbmQSLgoFaXRlbXMYAyADKAsyHy5hcm1hZGFyci52MS5RdWFsaXR5UHJvZmlsZUl0ZW0SDgoGY3V0b2ZmGAQgASgJEhcKD3VwZ3JhZGVfYWxsb3dlZBgFIAEoCBIYChBtaW5fZm9ybWF0X3Njb3JlGAYgASgFEhsKE2N1dG9mZl9mb3JtYXRfc2NvcmUYByABKAUSIAoYbWluX3VwZ3JhZGVfZm9ybWF0X3Njb3JlGAggASgFEjAKB2Zvcm1hdHMYCSADKAsyHy5hcm1hZGFyci52MS5TY29yZWRDdXN0b21Gb3JtYXQiTwoaTGlzdFF1YWxpdHlQcm9maWxlc1JlcXVlc3QSMQoKbWVkaWFfa2luZBgBIAEoDjIdLmFybWFkYXJyLnYxLlByb2ZpbGVNZWRpYUtpbmQiUwobTGlzdFF1YWxpdHlQcm9maWxlc1Jlc3BvbnNlEjQKCHByb2ZpbGVzGAEgAygLMiIuYXJtYWRhcnIudjEuUXVhbGl0eVByb2ZpbGVTdW1tYXJ5IiYKGEdldFF1YWxpdHlQcm9maWxlUmVxdWVzdBIKCgJpZBgBIAEoBSJJChlHZXRRdWFsaXR5UHJvZmlsZVJlc3BvbnNlEiwKB3Byb2ZpbGUYASABKAsyGy5hcm1hZGFyci52MS5RdWFsaXR5UHJvZmlsZSJBCgpHdWlkZUVudHJ5EhAKCHRyYXNoX2lkGAEgASgJEgwKBG5hbWUYAiABKAkSEwoLZGVzY3JpcHRpb24YAyABKAkiRwoQR3VpZGVHcm91cEZvcm1hdBIQCgh0cmFzaF9pZBgBIAEoCRIQCghyZXF1aXJlZBgCIAEoCBIPCgdkZWZhdWx0GAMgASgIIooBCgpHdWlkZUdyb3VwEiYKBWVudHJ5GAEgASgLMhcuYXJtYWRhcnIudjEuR3VpZGVFbnRyeRIPCgdkZWZhdWx0GAIgASgIEhMKC3Byb2ZpbGVfaWRzGAMgAygJEi4KB2Zvcm1hdHMYBCADKAsyHS5hcm1hZGFyci52MS5HdWlkZUdyb3VwRm9ybWF0Ik0KEEd1aWRlUXVhbGl0eVNpemUSDAoEbmFtZRgBIAEoCRILCgNtaW4YAiABKAESEQoJcHJlZmVycmVkGAMgASgBEgsKA21heBgEIAEoASJ1CgtHdWlkZVByZXNldBImCgVlbnRyeRgBIAEoCzIXLmFybWFkYXJyLnYxLkd1aWRlRW50cnkSDAoEdHlwZRgCIAEoCRIwCglxdWFsaXRpZXMYAyADKAsyHS5hcm1hZGFyci52MS5HdWlkZVF1YWxpdHlTaXplIoMBCg9HdWlkZU5hbWluZ1Nsb3QSPgoJdGVtcGxhdGVzGAEgAygLMisuYXJtYWRhcnIudjEuR3VpZGVOYW1pbmdTbG90LlRlbXBsYXRlc0VudHJ5GjAKDlRlbXBsYXRlc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoCToCOAEitQIKCUd1aWRlS2luZBIpCghwcm9maWxlcxgBIAMoCzIXLmFybWFkYXJyLnYxLkd1aWRlRW50cnkSKAoHZm9ybWF0cxgCIAMoCzIXLmFybWFkYXJyLnYxLkd1aWRlRW50cnkSJwoGZ3JvdXBzGAMgAygLMhcuYXJtYWRhcnIudjEuR3VpZGVHcm91cBIpCgdwcmVzZXRzGAQgAygLMhguYXJtYWRhcnIudjEuR3VpZGVQcmVzZXQSMgoGbmFtaW5nGAUgAygLMiIuYXJtYWRhcnIudjEuR3VpZGVLaW5kLk5hbWluZ0VudHJ5GksKC05hbWluZ0VudHJ5EgsKA2tleRgBIAEoCRIrCgV2YWx1ZRgCIAEoCzIcLmFybWFkYXJyLnYxLkd1aWRlTmFtaW5nU2xvdDoCOAEiEQoPR2V0R3VpZGVSZXF1ZXN0IncKEEdldEd1aWRlUmVzcG9uc2USJQoFbW92aWUYASABKAsyFi5hcm1hZGFyci52MS5HdWlkZUtpbmQSJgoGc2VyaWVzGAIgASgLMhYuYXJtYWRhcnIudjEuR3VpZGVLaW5kEhQKDGd1aWRlX2NvbW1pdBgDIAEoCSKOAgoWU2VsZWN0ZWRRdWFsaXR5UHJvZmlsZRIQCgh0cmFzaF9pZBgBIAEoCRIdChBtaW5fZm9ybWF0X3Njb3JlGAIgASgFSACIAQESIAoTY3V0b2ZmX2Zvcm1hdF9zY29yZRgDIAEoBUgBiAEBEiUKGG1pbl91cGdyYWRlX2Zvcm1hdF9zY29yZRgEIAEoBUgCiAEBEhwKD3VwZ3JhZGVfYWxsb3dlZBgFIAEoCEgDiAEBQhMKEV9taW5fZm9ybWF0X3Njb3JlQhYKFF9jdXRvZmZfZm9ybWF0X3Njb3JlQhsKGV9taW5fdXBncmFkZV9mb3JtYXRfc2NvcmVCEgoQX3VwZ3JhZGVfYWxsb3dlZCJZChBBZGRlZEZvcm1hdEdyb3VwEhAKCHRyYXNoX2lkGAEgASgJEg4KBnNlbGVjdBgCIAMoCRIPCgdleGNsdWRlGAMgAygJEhIKCnNlbGVjdF9hbGwYBCABKAgiUAoUU2VsZWN0ZWRGb3JtYXRHcm91cHMSDAoEc2tpcBgBIAMoCRIqCgNhZGQYAiADKAsyHS5hcm1hZGFyci52MS5BZGRlZEZvcm1hdEdyb3VwIhYKFFVubGltaXRlZFF1YWxpdHlTaXplImQKEFF1YWxpdHlTaXplTGltaXQSDwoFdmFsdWUYASABKAFIABI2Cgl1bmxpbWl0ZWQYAiABKAsyIS5hcm1hZGFyci52MS5VbmxpbWl0ZWRRdWFsaXR5U2l6ZUgAQgcKBWxpbWl0IpsBChNRdWFsaXR5U2l6ZU92ZXJyaWRlEgwKBG5hbWUYASABKAkSEAoDbWluGAIgASgBSACIAQESMAoJcHJlZmVycmVkGAMgASgLMh0uYXJtYWRhcnIudjEuUXVhbGl0eVNpemVMaW1pdBIqCgNtYXgYBCABKAsyHS5hcm1hZGFyci52MS5RdWFsaXR5U2l6ZUxpbWl0QgYKBF9taW4ikAEKGVNlbGVjdGVkUXVhbGl0eURlZmluaXRpb24SDAoEdHlwZRgBIAEoCRIcCg9wcmVmZXJyZWRfcmF0aW8YAiABKAFIAIgBARIzCglxdWFsaXRpZXMYAyADKAsyIC5hcm1hZGFyci52MS5RdWFsaXR5U2l6ZU92ZXJyaWRlQhIKEF9wcmVmZXJyZWRfcmF0aW8iRwoVU2VsZWN0ZWRFcGlzb2RlTmFtaW5nEhAKCHN0YW5kYXJkGAEgASgJEg0KBWRhaWx5GAIgASgJEg0KBWFuaW1lGAMgASgJImoKE1NlbGVjdGVkTWVkaWFOYW1pbmcSDQoFbW92aWUYASABKAkSDgoGc2Vhc29uGAIgASgJEjQKCGVwaXNvZGVzGAMgASgLMiIuYXJtYWRhcnIudjEuU2VsZWN0ZWRFcGlzb2RlTmFtaW5nIpICChRQcm9maWxlS2luZFNlbGVjdGlvbhI9ChBxdWFsaXR5X3Byb2ZpbGVzGAEgAygLMiMuYXJtYWRhcnIudjEuU2VsZWN0ZWRRdWFsaXR5UHJvZmlsZRI/ChRjdXN0b21fZm9ybWF0X2dyb3VwcxgCIAEoCzIhLmFybWFkYXJyLnYxLlNlbGVjdGVkRm9ybWF0R3JvdXBzEkIKEnF1YWxpdHlfZGVmaW5pdGlvbhgDIAEoCzImLmFybWFkYXJyLnYxLlNlbGVjdGVkUXVhbGl0eURlZmluaXRpb24SNgoMbWVkaWFfbmFtaW5nGAQgASgLMiAuYXJtYWRhcnIudjEuU2VsZWN0ZWRNZWRpYU5hbWluZyJ6ChNQcm9maWxlU3luY1NldHRpbmdzEjAKBW1vdmllGAEgASgLMiEuYXJtYWRhcnIudjEuUHJvZmlsZUtpbmRTZWxlY3Rpb24SMQoGc2VyaWVzGAIgASgLMiEuYXJtYWRhcnIudjEuUHJvZmlsZUtpbmRTZWxlY3Rpb24iGAoWR2V0U3luY1NldHRpbmdzUmVxdWVzdCJNChdHZXRTeW5jU2V0dGluZ3NSZXNwb25zZRIyCghzZXR0aW5ncxgBIAEoCzIgLmFybWFkYXJyLnYxLlByb2ZpbGVTeW5jU2V0dGluZ3MiTwoZVXBkYXRlU3luY1NldHRpbmdzUmVxdWVzdBIyCghzZXR0aW5ncxgBIAEoCzIgLmFybWFkYXJyLnYxLlByb2ZpbGVTeW5jU2V0dGluZ3MiHAoaVXBkYXRlU3luY1NldHRpbmdzUmVzcG9uc2UiEAoOU3luY05vd1JlcXVlc3QiEQoPU3luY05vd1Jlc3BvbnNlIhYKFEdldFN5bmNTdGF0dXNSZXF1ZXN0Ik4KFUdldFN5bmNTdGF0dXNSZXNwb25zZRIfCgR0YXNrGAEgASgLMhEuYXJtYWRhcnIudjEuVGFzaxIUCgxndWlkZV9jb21taXQYAiABKAkqcwoQUHJvZmlsZU1lZGlhS2luZBIiCh5QUk9GSUxFX01FRElBX0tJTkRfVU5TUEVDSUZJRUQQABIcChhQUk9GSUxFX01FRElBX0tJTkRfTU9WSUUQARIdChlQUk9GSUxFX01FRElBX0tJTkRfU0VSSUVTEAIy6AEKDlByb2ZpbGVTZXJ2aWNlEm0KE0xpc3RRdWFsaXR5UHJvZmlsZXMSJy5hcm1hZGFyci52MS5MaXN0UXVhbGl0eVByb2ZpbGVzUmVxdWVzdBooLmFybWFkYXJyLnYxLkxpc3RRdWFsaXR5UHJvZmlsZXNSZXNwb25zZSIDkAIBEmcKEUdldFF1YWxpdHlQcm9maWxlEiUuYXJtYWRhcnIudjEuR2V0UXVhbGl0eVByb2ZpbGVSZXF1ZXN0GiYuYXJtYWRhcnIudjEuR2V0UXVhbGl0eVByb2ZpbGVSZXNwb25zZSIDkAIBMs8DChJQcm9maWxlU3luY1NlcnZpY2USTAoIR2V0R3VpZGUSHC5hcm1hZGFyci52MS5HZXRHdWlkZVJlcXVlc3QaHS5hcm1hZGFyci52MS5HZXRHdWlkZVJlc3BvbnNlIgOQAgESYQoPR2V0U3luY1NldHRpbmdzEiMuYXJtYWRhcnIudjEuR2V0U3luY1NldHRpbmdzUmVxdWVzdBokLmFybWFkYXJyLnYxLkdldFN5bmNTZXR0aW5nc1Jlc3BvbnNlIgOQAgESZQoSVXBkYXRlU3luY1NldHRpbmdzEiYuYXJtYWRhcnIudjEuVXBkYXRlU3luY1NldHRpbmdzUmVxdWVzdBonLmFybWFkYXJyLnYxLlVwZGF0ZVN5bmNTZXR0aW5nc1Jlc3BvbnNlEkQKB1N5bmNOb3cSGy5hcm1hZGFyci52MS5TeW5jTm93UmVxdWVzdBocLmFybWFkYXJyLnYxLlN5bmNOb3dSZXNwb25zZRJbCg1HZXRTeW5jU3RhdHVzEiEuYXJtYWRhcnIudjEuR2V0U3luY1N0YXR1c1JlcXVlc3QaIi5hcm1hZGFyci52MS5HZXRTeW5jU3RhdHVzUmVzcG9uc2UiA5ACAULFAQoPY29tLmFybWFkYXJyLnYxQg1Qcm9maWxlc1Byb3RvUAFaVmdpdGh1Yi5jb20vYW50b2luZS1ib3V0ZWlsbGVyL2FybWFkYXJyL2FwcC9iYWNrZW5kL2ludGVybmFsL2dlbi9hcm1hZGFyci92MTthcm1hZGFycnYxogIDQVhYqgILQXJtYWRhcnIuVjHKAgtBcm1hZGFyclxWMeICF0FybWFkYXJyXFYxXEdQQk1ldGFkYXRh6gIMQXJtYWRhcnI6OlYxYgZwcm90bzM", [file_armadarr_v1_tasks]);
 
 /**
  * @generated from message armadarr.v1.QualityProfileSummary
@@ -371,6 +371,23 @@ export const GuidePresetSchema: GenMessage<GuidePreset> = /*@__PURE__*/
   messageDesc(file_armadarr_v1_profiles, 12);
 
 /**
+ * @generated from message armadarr.v1.GuideNamingSlot
+ */
+export type GuideNamingSlot = Message<"armadarr.v1.GuideNamingSlot"> & {
+  /**
+   * @generated from field: map<string, string> templates = 1;
+   */
+  templates: { [key: string]: string };
+};
+
+/**
+ * Describes the message armadarr.v1.GuideNamingSlot.
+ * Use `create(GuideNamingSlotSchema)` to create a new message.
+ */
+export const GuideNamingSlotSchema: GenMessage<GuideNamingSlot> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_profiles, 13);
+
+/**
  * @generated from message armadarr.v1.GuideKind
  */
 export type GuideKind = Message<"armadarr.v1.GuideKind"> & {
@@ -393,6 +410,11 @@ export type GuideKind = Message<"armadarr.v1.GuideKind"> & {
    * @generated from field: repeated armadarr.v1.GuidePreset presets = 4;
    */
   presets: GuidePreset[];
+
+  /**
+   * @generated from field: map<string, armadarr.v1.GuideNamingSlot> naming = 5;
+   */
+  naming: { [key: string]: GuideNamingSlot };
 };
 
 /**
@@ -400,7 +422,7 @@ export type GuideKind = Message<"armadarr.v1.GuideKind"> & {
  * Use `create(GuideKindSchema)` to create a new message.
  */
 export const GuideKindSchema: GenMessage<GuideKind> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 13);
+  messageDesc(file_armadarr_v1_profiles, 14);
 
 /**
  * @generated from message armadarr.v1.GetGuideRequest
@@ -413,7 +435,7 @@ export type GetGuideRequest = Message<"armadarr.v1.GetGuideRequest"> & {
  * Use `create(GetGuideRequestSchema)` to create a new message.
  */
 export const GetGuideRequestSchema: GenMessage<GetGuideRequest> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 14);
+  messageDesc(file_armadarr_v1_profiles, 15);
 
 /**
  * @generated from message armadarr.v1.GetGuideResponse
@@ -440,7 +462,7 @@ export type GetGuideResponse = Message<"armadarr.v1.GetGuideResponse"> & {
  * Use `create(GetGuideResponseSchema)` to create a new message.
  */
 export const GetGuideResponseSchema: GenMessage<GetGuideResponse> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 15);
+  messageDesc(file_armadarr_v1_profiles, 16);
 
 /**
  * @generated from message armadarr.v1.SelectedQualityProfile
@@ -477,7 +499,7 @@ export type SelectedQualityProfile = Message<"armadarr.v1.SelectedQualityProfile
  * Use `create(SelectedQualityProfileSchema)` to create a new message.
  */
 export const SelectedQualityProfileSchema: GenMessage<SelectedQualityProfile> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 16);
+  messageDesc(file_armadarr_v1_profiles, 17);
 
 /**
  * @generated from message armadarr.v1.AddedFormatGroup
@@ -509,7 +531,7 @@ export type AddedFormatGroup = Message<"armadarr.v1.AddedFormatGroup"> & {
  * Use `create(AddedFormatGroupSchema)` to create a new message.
  */
 export const AddedFormatGroupSchema: GenMessage<AddedFormatGroup> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 17);
+  messageDesc(file_armadarr_v1_profiles, 18);
 
 /**
  * @generated from message armadarr.v1.SelectedFormatGroups
@@ -531,7 +553,7 @@ export type SelectedFormatGroups = Message<"armadarr.v1.SelectedFormatGroups"> &
  * Use `create(SelectedFormatGroupsSchema)` to create a new message.
  */
 export const SelectedFormatGroupsSchema: GenMessage<SelectedFormatGroups> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 18);
+  messageDesc(file_armadarr_v1_profiles, 19);
 
 /**
  * @generated from message armadarr.v1.UnlimitedQualitySize
@@ -544,7 +566,7 @@ export type UnlimitedQualitySize = Message<"armadarr.v1.UnlimitedQualitySize"> &
  * Use `create(UnlimitedQualitySizeSchema)` to create a new message.
  */
 export const UnlimitedQualitySizeSchema: GenMessage<UnlimitedQualitySize> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 19);
+  messageDesc(file_armadarr_v1_profiles, 20);
 
 /**
  * @generated from message armadarr.v1.QualitySizeLimit
@@ -573,7 +595,7 @@ export type QualitySizeLimit = Message<"armadarr.v1.QualitySizeLimit"> & {
  * Use `create(QualitySizeLimitSchema)` to create a new message.
  */
 export const QualitySizeLimitSchema: GenMessage<QualitySizeLimit> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 20);
+  messageDesc(file_armadarr_v1_profiles, 21);
 
 /**
  * @generated from message armadarr.v1.QualitySizeOverride
@@ -605,7 +627,7 @@ export type QualitySizeOverride = Message<"armadarr.v1.QualitySizeOverride"> & {
  * Use `create(QualitySizeOverrideSchema)` to create a new message.
  */
 export const QualitySizeOverrideSchema: GenMessage<QualitySizeOverride> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 21);
+  messageDesc(file_armadarr_v1_profiles, 22);
 
 /**
  * @generated from message armadarr.v1.SelectedQualityDefinition
@@ -632,7 +654,61 @@ export type SelectedQualityDefinition = Message<"armadarr.v1.SelectedQualityDefi
  * Use `create(SelectedQualityDefinitionSchema)` to create a new message.
  */
 export const SelectedQualityDefinitionSchema: GenMessage<SelectedQualityDefinition> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 22);
+  messageDesc(file_armadarr_v1_profiles, 23);
+
+/**
+ * @generated from message armadarr.v1.SelectedEpisodeNaming
+ */
+export type SelectedEpisodeNaming = Message<"armadarr.v1.SelectedEpisodeNaming"> & {
+  /**
+   * @generated from field: string standard = 1;
+   */
+  standard: string;
+
+  /**
+   * @generated from field: string daily = 2;
+   */
+  daily: string;
+
+  /**
+   * @generated from field: string anime = 3;
+   */
+  anime: string;
+};
+
+/**
+ * Describes the message armadarr.v1.SelectedEpisodeNaming.
+ * Use `create(SelectedEpisodeNamingSchema)` to create a new message.
+ */
+export const SelectedEpisodeNamingSchema: GenMessage<SelectedEpisodeNaming> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_profiles, 24);
+
+/**
+ * @generated from message armadarr.v1.SelectedMediaNaming
+ */
+export type SelectedMediaNaming = Message<"armadarr.v1.SelectedMediaNaming"> & {
+  /**
+   * @generated from field: string movie = 1;
+   */
+  movie: string;
+
+  /**
+   * @generated from field: string season = 2;
+   */
+  season: string;
+
+  /**
+   * @generated from field: armadarr.v1.SelectedEpisodeNaming episodes = 3;
+   */
+  episodes?: SelectedEpisodeNaming | undefined;
+};
+
+/**
+ * Describes the message armadarr.v1.SelectedMediaNaming.
+ * Use `create(SelectedMediaNamingSchema)` to create a new message.
+ */
+export const SelectedMediaNamingSchema: GenMessage<SelectedMediaNaming> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_profiles, 25);
 
 /**
  * @generated from message armadarr.v1.ProfileKindSelection
@@ -652,6 +728,11 @@ export type ProfileKindSelection = Message<"armadarr.v1.ProfileKindSelection"> &
    * @generated from field: armadarr.v1.SelectedQualityDefinition quality_definition = 3;
    */
   qualityDefinition?: SelectedQualityDefinition | undefined;
+
+  /**
+   * @generated from field: armadarr.v1.SelectedMediaNaming media_naming = 4;
+   */
+  mediaNaming?: SelectedMediaNaming | undefined;
 };
 
 /**
@@ -659,7 +740,7 @@ export type ProfileKindSelection = Message<"armadarr.v1.ProfileKindSelection"> &
  * Use `create(ProfileKindSelectionSchema)` to create a new message.
  */
 export const ProfileKindSelectionSchema: GenMessage<ProfileKindSelection> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 23);
+  messageDesc(file_armadarr_v1_profiles, 26);
 
 /**
  * @generated from message armadarr.v1.ProfileSyncSettings
@@ -681,7 +762,7 @@ export type ProfileSyncSettings = Message<"armadarr.v1.ProfileSyncSettings"> & {
  * Use `create(ProfileSyncSettingsSchema)` to create a new message.
  */
 export const ProfileSyncSettingsSchema: GenMessage<ProfileSyncSettings> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 24);
+  messageDesc(file_armadarr_v1_profiles, 27);
 
 /**
  * @generated from message armadarr.v1.GetSyncSettingsRequest
@@ -694,7 +775,7 @@ export type GetSyncSettingsRequest = Message<"armadarr.v1.GetSyncSettingsRequest
  * Use `create(GetSyncSettingsRequestSchema)` to create a new message.
  */
 export const GetSyncSettingsRequestSchema: GenMessage<GetSyncSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 25);
+  messageDesc(file_armadarr_v1_profiles, 28);
 
 /**
  * @generated from message armadarr.v1.GetSyncSettingsResponse
@@ -711,7 +792,7 @@ export type GetSyncSettingsResponse = Message<"armadarr.v1.GetSyncSettingsRespon
  * Use `create(GetSyncSettingsResponseSchema)` to create a new message.
  */
 export const GetSyncSettingsResponseSchema: GenMessage<GetSyncSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 26);
+  messageDesc(file_armadarr_v1_profiles, 29);
 
 /**
  * @generated from message armadarr.v1.UpdateSyncSettingsRequest
@@ -728,7 +809,7 @@ export type UpdateSyncSettingsRequest = Message<"armadarr.v1.UpdateSyncSettingsR
  * Use `create(UpdateSyncSettingsRequestSchema)` to create a new message.
  */
 export const UpdateSyncSettingsRequestSchema: GenMessage<UpdateSyncSettingsRequest> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 27);
+  messageDesc(file_armadarr_v1_profiles, 30);
 
 /**
  * @generated from message armadarr.v1.UpdateSyncSettingsResponse
@@ -741,7 +822,7 @@ export type UpdateSyncSettingsResponse = Message<"armadarr.v1.UpdateSyncSettings
  * Use `create(UpdateSyncSettingsResponseSchema)` to create a new message.
  */
 export const UpdateSyncSettingsResponseSchema: GenMessage<UpdateSyncSettingsResponse> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 28);
+  messageDesc(file_armadarr_v1_profiles, 31);
 
 /**
  * @generated from message armadarr.v1.SyncNowRequest
@@ -754,7 +835,7 @@ export type SyncNowRequest = Message<"armadarr.v1.SyncNowRequest"> & {
  * Use `create(SyncNowRequestSchema)` to create a new message.
  */
 export const SyncNowRequestSchema: GenMessage<SyncNowRequest> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 29);
+  messageDesc(file_armadarr_v1_profiles, 32);
 
 /**
  * @generated from message armadarr.v1.SyncNowResponse
@@ -767,7 +848,7 @@ export type SyncNowResponse = Message<"armadarr.v1.SyncNowResponse"> & {
  * Use `create(SyncNowResponseSchema)` to create a new message.
  */
 export const SyncNowResponseSchema: GenMessage<SyncNowResponse> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 30);
+  messageDesc(file_armadarr_v1_profiles, 33);
 
 /**
  * @generated from message armadarr.v1.GetSyncStatusRequest
@@ -780,7 +861,7 @@ export type GetSyncStatusRequest = Message<"armadarr.v1.GetSyncStatusRequest"> &
  * Use `create(GetSyncStatusRequestSchema)` to create a new message.
  */
 export const GetSyncStatusRequestSchema: GenMessage<GetSyncStatusRequest> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 31);
+  messageDesc(file_armadarr_v1_profiles, 34);
 
 /**
  * @generated from message armadarr.v1.GetSyncStatusResponse
@@ -802,7 +883,7 @@ export type GetSyncStatusResponse = Message<"armadarr.v1.GetSyncStatusResponse">
  * Use `create(GetSyncStatusResponseSchema)` to create a new message.
  */
 export const GetSyncStatusResponseSchema: GenMessage<GetSyncStatusResponse> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_profiles, 32);
+  messageDesc(file_armadarr_v1_profiles, 35);
 
 /**
  * @generated from enum armadarr.v1.ProfileMediaKind

@@ -15,6 +15,7 @@ type KindIndex struct {
 	Formats  map[string]GuideEntry
 	Groups   map[string]trash.Group
 	Presets  map[string]trash.Preset
+	Naming   map[string]map[string]string // slot → guide key → template
 }
 
 // GuideEntry describes an option without its sync payload.
@@ -26,7 +27,7 @@ func indexKind(kind trash.Kind) KindIndex {
 	index := KindIndex{
 		Profiles: make(map[string]GuideEntry, len(kind.Profiles)),
 		Formats:  make(map[string]GuideEntry, len(kind.Formats)),
-		Groups:   kind.Groups, Presets: kind.Presets,
+		Groups:   kind.Groups, Presets: kind.Presets, Naming: kind.Naming,
 	}
 	for id, p := range kind.Profiles {
 		index.Profiles[id] = GuideEntry{p.ID, p.Name, p.Description}

@@ -158,7 +158,7 @@ func download(t *testing.T, body []byte) (*trash.Guide, error) {
 
 func TestDownloadDecodesGuide(t *testing.T) {
 	t.Parallel()
-	// Everything below is in the archive, and only the four categories of radarr and sonarr count.
+	// Everything below is in the archive, but none of these paths are read.
 	entries := append(guideFiles(),
 		file("Guides-master/docs/json/radarr/naming/n.json", "not json"),
 		file("Guides-master/docs/json/radarr/quality-profile-groups/q.json", "not json"),
@@ -262,10 +262,12 @@ func TestDownloadRejectsInvalidArchives(t *testing.T) {
 		"profile with wrong item type":   archive(t, commit, replace(0, strings.Replace(profileJSON, `"allowed": true`, `"allowed": "yes"`, 1))),
 		"profile with wrong cutoff type": archive(t, commit, replace(0, strings.Replace(profileJSON, `"cutoff": "Bluray|WEB-1080p"`, `"cutoff": 5`, 1))),
 		"malformed json":                 archive(t, commit, replace(0, `{"trash_id": `)),
-		"profile without id":             archive(t, commit, replace(0, strings.Replace(profileJSON, `"trash_id": "p1",`, ``, 1))),
-		"format without specs":           archive(t, commit, replace(1, strings.Replace(formatJSON, `"specifications"`, `"x"`, 1))),
-		"group without name":             archive(t, commit, replace(2, strings.Replace(groupJSON, `"name": "[Audio] Channels",`, ``, 1))),
-		"preset without type":            archive(t, commit, replace(3, strings.Replace(presetJSON, `"type": "sqp-streaming",`, ``, 1))),
+		"naming with non-string template": archive(t, commit, append(guideFiles(),
+			file("Guides-master/docs/json/radarr/naming/radarr-naming.json", `{"file":{"standard":42}}`))),
+		"profile without id":   archive(t, commit, replace(0, strings.Replace(profileJSON, `"trash_id": "p1",`, ``, 1))),
+		"format without specs": archive(t, commit, replace(1, strings.Replace(formatJSON, `"specifications"`, `"x"`, 1))),
+		"group without name":   archive(t, commit, replace(2, strings.Replace(groupJSON, `"name": "[Audio] Channels",`, ``, 1))),
+		"preset without type":  archive(t, commit, replace(3, strings.Replace(presetJSON, `"type": "sqp-streaming",`, ``, 1))),
 		"duplicate id": archive(t, commit, append(guideFiles(),
 			file("Guides-master/docs/json/radarr/cf/copy.json", strings.Replace(formatJSON, `"f1"`, `"radarr-f1"`, 1)))),
 	}

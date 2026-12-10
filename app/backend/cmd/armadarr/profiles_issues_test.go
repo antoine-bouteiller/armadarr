@@ -76,7 +76,9 @@ func TestProfileRemovalRejectsUsedProfilesAndSyncRollsBackALateReference(t *test
 		t.Fatalf("removing referenced Main = %v, want FailedPrecondition naming the profile", err)
 	}
 	saved, err := api.GetSyncSettings(t.Context(), &pb.GetSyncSettingsRequest{})
-	if err != nil || !proto.Equal(saved.GetSettings().GetMovie(), both.Movie) {
+	expected := proto.CloneOf(both.Movie)
+	expected.MediaNaming = &pb.SelectedMediaNaming{Movie: "standard"}
+	if err != nil || !proto.Equal(saved.GetSettings().GetMovie(), expected) {
 		t.Fatalf("refused removal changed selection: %v, %v", saved, err)
 	}
 

@@ -46,8 +46,18 @@ func unavailableGuide(context.Context) (*trash.Guide, error) {
 	return nil, errors.New("no TRaSH guide in this test")
 }
 
+// emptyTestGuide holds no profiles, formats or sizes, only the default naming templates.
 func emptyTestGuide(context.Context) (*trash.Guide, error) {
-	return &trash.Guide{Commit: "empty"}, nil
+	return &trash.Guide{
+		Commit: "empty",
+		Movie:  trash.Kind{Naming: map[string]map[string]string{"movie": {"standard": "{Movie CleanTitle}"}}},
+		Series: trash.Kind{Naming: map[string]map[string]string{
+			"season":            {"default": "Season {season:00}"},
+			"episodes.standard": {"default": "{Episode CleanTitle}"},
+			"episodes.daily":    {"default": "{Air-Date}"},
+			"episodes.anime":    {"default": "{absolute:000}"},
+		}},
+	}, nil
 }
 
 func startWithGuide(t *testing.T, db config.Postgres, download func(context.Context) (*trash.Guide, error)) *started {

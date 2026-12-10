@@ -112,11 +112,16 @@ message GuidePreset {
   repeated GuideQualitySize qualities = 3;
 }
 
+message GuideNamingSlot {
+  map<string, string> templates = 1;
+}
+
 message GuideKind {
   repeated GuideEntry profiles = 1;
   repeated GuideEntry formats = 2;
   repeated GuideGroup groups = 3;
   repeated GuidePreset presets = 4;
+  map<string, GuideNamingSlot> naming = 5;
 }
 
 message GetGuideRequest {}
@@ -169,10 +174,23 @@ message SelectedQualityDefinition {
   repeated QualitySizeOverride qualities = 3;
 }
 
+message SelectedEpisodeNaming {
+  string standard = 1;
+  string daily = 2;
+  string anime = 3;
+}
+
+message SelectedMediaNaming {
+  string movie = 1;
+  string season = 2;
+  SelectedEpisodeNaming episodes = 3;
+}
+
 message ProfileKindSelection {
   repeated SelectedQualityProfile quality_profiles = 1;
   SelectedFormatGroups custom_format_groups = 2;
   SelectedQualityDefinition quality_definition = 3;
+  SelectedMediaNaming media_naming = 4;
 }
 
 message ProfileSyncSettings {

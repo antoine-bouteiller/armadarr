@@ -31,6 +31,7 @@ export type Kind = (typeof kinds)[number]
 const withGroupsOf = (selection: ProfileKindSelection | undefined) =>
   create(ProfileKindSelectionSchema, {
     customFormatGroups: selection?.customFormatGroups ?? create(SelectedFormatGroupsSchema),
+    mediaNaming: selection?.mediaNaming,
     qualityDefinition: selection?.qualityDefinition,
     qualityProfiles: selection?.qualityProfiles,
   })

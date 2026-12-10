@@ -135,6 +135,29 @@ func decodePreset(data []byte) (Preset, error) {
 	return preset, nil
 }
 
+func decodeNaming(app string, data []byte) (map[string]map[string]string, error) {
+	if app == "radarr" {
+		var raw struct {
+			File map[string]string `json:"file"`
+		}
+		if err := json.Unmarshal(data, &raw); err != nil {
+			return nil, err
+		}
+		return map[string]map[string]string{"movie": raw.File}, nil
+	}
+	var raw struct {
+		Season   map[string]string            `json:"season"`
+		Episodes map[string]map[string]string `json:"episodes"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return nil, err
+	}
+	return map[string]map[string]string{
+		"season": raw.Season, "episodes.standard": raw.Episodes["standard"],
+		"episodes.daily": raw.Episodes["daily"], "episodes.anime": raw.Episodes["anime"],
+	}, nil
+}
+
 func require(ok bool, field string) error {
 	if !ok {
 		return fmt.Errorf("missing %s", field)

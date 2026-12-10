@@ -151,7 +151,7 @@ func TestProfileGuideCommitPersistsAcrossRestartAndOldFormatRefreshes(t *testing
 		t.Fatalf("downloads after restart = %d, want only the initial c1 download", got)
 	}
 
-	if _, err := pool.Exec(t.Context(), `UPDATE trash_guide_indexes SET format = format + 1000`); err != nil {
+	if _, err := pool.Exec(t.Context(), `UPDATE trash_guide_indexes SET format = 1, entries = (entries::jsonb - 'Naming')::text`); err != nil {
 		t.Fatal(err)
 	}
 	received, release := make(chan struct{}), make(chan struct{})
@@ -294,6 +294,8 @@ func movieSelection() *pb.ProfileSyncSettings {
 
 func selectionGuideFiles() map[string]string {
 	return map[string]string{
+		movieNamingPath:               `{"file":{"standard":"{Movie CleanTitle}"}}`,
+		seriesNamingPath:              `{"season":{"default":"Season {season:00}"},"episodes":{"standard":{"default":"{Episode CleanTitle}"},"daily":{"default":"{Air-Date}"},"anime":{"default":"{absolute:000}"}}}`,
 		"radarr/quality-profiles/one": `{"trash_id":"one","name":"Main","cutoff":"WEBDL-1080p","items":[{"name":"WEBDL-1080p","allowed":true}],"formatItems":{"Common":"common","Prior":"prior"}}`,
 		"radarr/quality-profiles/two": `{"trash_id":"two","name":"Second","cutoff":"WEBRip-1080p","items":[{"name":"WEBRip-1080p","allowed":true}],"formatItems":{"Common":"common"}}`,
 		"radarr/cf/common":            formatFixture("common", "Common", "common"),

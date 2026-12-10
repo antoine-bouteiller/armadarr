@@ -36,7 +36,13 @@ func encodeProfile(profile core.QualityProfile) *pb.QualityProfile {
 }
 
 func encodeGuide(kind core.KindIndex) *pb.GuideKind {
-	result := &pb.GuideKind{Profiles: encodeEntries(kind.Profiles), Formats: encodeEntries(kind.Formats)}
+	result := &pb.GuideKind{
+		Profiles: encodeEntries(kind.Profiles), Formats: encodeEntries(kind.Formats),
+		Naming: make(map[string]*pb.GuideNamingSlot, len(kind.Naming)),
+	}
+	for slot, templates := range kind.Naming {
+		result.Naming[slot] = &pb.GuideNamingSlot{Templates: templates}
+	}
 	for _, id := range slices.Sorted(maps.Keys(kind.Groups)) {
 		group := kind.Groups[id]
 		entry := &pb.GuideGroup{
@@ -70,7 +76,16 @@ func encodeEntries(entries map[string]core.GuideEntry) []*pb.GuideEntry {
 
 func encodeSelection(selection core.KindSelection) *pb.ProfileKindSelection {
 	groups := selection.CustomFormatGroups
-	result := &pb.ProfileKindSelection{CustomFormatGroups: &pb.SelectedFormatGroups{Skip: groups.Skip}}
+	naming := selection.MediaNaming
+	result := &pb.ProfileKindSelection{
+		CustomFormatGroups: &pb.SelectedFormatGroups{Skip: groups.Skip},
+		MediaNaming:        &pb.SelectedMediaNaming{Movie: naming.Movie, Season: naming.Season},
+	}
+	if naming.Episodes != (core.SelectedEpisodeNaming{}) {
+		result.MediaNaming.Episodes = &pb.SelectedEpisodeNaming{
+			Standard: naming.Episodes.Standard, Daily: naming.Episodes.Daily, Anime: naming.Episodes.Anime,
+		}
+	}
 	for _, profile := range selection.QualityProfiles {
 		result.QualityProfiles = append(result.QualityProfiles, &pb.SelectedQualityProfile{
 			TrashId: profile.TrashID, MinFormatScore: profile.MinFormatScore, CutoffFormatScore: profile.CutoffFormatScore,
@@ -95,7 +110,15 @@ func encodeSelection(selection core.KindSelection) *pb.ProfileKindSelection {
 
 func decodeSelection(selection *pb.ProfileKindSelection) core.KindSelection {
 	groups := selection.GetCustomFormatGroups()
-	result := core.KindSelection{CustomFormatGroups: core.SelectedGroups{Skip: groups.GetSkip()}}
+	naming := selection.GetMediaNaming()
+	episodes := naming.GetEpisodes()
+	result := core.KindSelection{
+		CustomFormatGroups: core.SelectedGroups{Skip: groups.GetSkip()},
+		MediaNaming: core.SelectedMediaNaming{
+			Movie: naming.GetMovie(), Season: naming.GetSeason(),
+			Episodes: core.SelectedEpisodeNaming{Standard: episodes.GetStandard(), Daily: episodes.GetDaily(), Anime: episodes.GetAnime()},
+		},
+	}
 	for _, profile := range selection.GetQualityProfiles() {
 		result.QualityProfiles = append(result.QualityProfiles, core.SelectedProfile{
 			TrashID: profile.GetTrashId(), MinFormatScore: profile.MinFormatScore, CutoffFormatScore: profile.CutoffFormatScore,

@@ -155,10 +155,43 @@
   const sizes = stubProfiles(sizesSeed)
   const ratio = stubProfiles(sizesSeed)
   const adding = stubProfiles({ guide: guideFixture, profiles: { movie: [streamingProfile] }, settings: streamingSelected })
+  const naming = stubProfiles({ guide: guideFixture, settings: { movie: { mediaNaming: { movie: 'plex-tmdb' } } } })
 </script>
 
 <Story name="Overview" asChild beforeEach={() => overview.reset()}>
   <Profiles profiles={overview.profiles} sync={overview.sync} />
+</Story>
+
+<Story
+  name="Guide naming preview and save"
+  asChild
+  tags={['!dev']}
+  beforeEach={() => naming.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const movie = within(await canvas.findByRole('region', { name: 'Naming' }))
+    await expect(movie.getByRole('combobox', { name: 'Movie files' })).toHaveValue('plex-tmdb')
+    await expect(movie.getByText('Example Movie (2024) {tmdb-12345} - [WEBDL-1080p][EAC3 5.1][x264]-GROUP.mp4')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Series' }))
+    const panel = within(canvas.getByRole('region', { name: 'Naming' }))
+    const slots = ['Season folders', 'Standard episodes', 'Daily episodes', 'Anime episodes']
+    await expect(panel.getAllByRole('combobox')).toHaveLength(slots.length)
+    for (const name of slots) {
+      await expect(panel.getByRole('combobox', { name })).toHaveValue('default')
+    }
+    await expect(panel.getByText('Season 01')).toBeVisible()
+    await expect(within(panel.getByRole('combobox', { name: 'Daily episodes' })).queryByRole('option', { name: 'p2p-scene' })).toBeNull()
+    await userEvent.selectOptions(panel.getByRole('combobox', { name: 'Standard episodes' }), 'p2p-scene')
+    await expect(panel.getByText('Example.Series.2024.S01E02.The.Second.Episode.WEBDL-1080p.EAC3.5.1.x264-GROUP.mp4')).toBeVisible()
+    await expect(naming.updateSyncSettings).not.toHaveBeenCalled()
+    await userEvent.click((await sizeBar(canvas)).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(naming.updateSyncSettings).toHaveBeenCalledTimes(1))
+    const [request] = naming.updateSyncSettings.mock.calls[0] ?? []
+    await expect(request?.settings?.series?.mediaNaming?.episodes?.standard).toBe('p2p-scene')
+    await expect(request?.settings?.movie?.mediaNaming?.movie).toBe('plex-tmdb')
+  }}
+>
+  <Profiles profiles={naming.profiles} sync={naming.sync} />
 </Story>
 
 <Story
@@ -181,6 +214,7 @@
     await expect(canvas.queryByRole('region', { name: 'Quality profiles' })).toBeNull()
     await expect(canvas.queryByRole('region', { name: 'Custom formats' })).toBeNull()
     await expect(canvas.queryByRole('region', { name: 'Quality sizes' })).toBeNull()
+    await expect(canvas.queryByRole('region', { name: 'Naming' })).toBeNull()
   }}
 >
   <Profiles profiles={unavailable.profiles} sync={unavailable.sync} />

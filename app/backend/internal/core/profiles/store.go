@@ -16,7 +16,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/trash"
 )
 
-const indexFormat int32 = 1
+const indexFormat int32 = 2
 
 var (
 	// ErrGuideUnavailable reports that both media kinds do not have a current guide index.
@@ -121,9 +121,13 @@ func (s *Store) saveGuide(ctx context.Context, commit string, movie, series Kind
 	})
 }
 
-// GetSyncSettings returns the stored selection (empty when it has not been set).
+// GetSyncSettings returns the stored selection with defaulted naming keys.
 func (s *Store) GetSyncSettings(ctx context.Context) (Selection, error) {
-	return selectionKey.Get(ctx, s.settings)
+	sel, err := selectionKey.Get(ctx, s.settings)
+	if err != nil {
+		return Selection{}, err
+	}
+	return sel.withNamingDefaults(), nil
 }
 
 // UpdateSyncSettings validates against the current guide and title usage before saving.
