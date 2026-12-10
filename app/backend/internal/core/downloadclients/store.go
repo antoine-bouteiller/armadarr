@@ -99,7 +99,7 @@ func (s *Store) Default(ctx context.Context) (Client, error) {
 
 // WithDefault holds the routing configuration stable during dispatch. Do not fetch or record a grab here.
 func (s *Store) WithDefault(ctx context.Context, use func(Client)) error {
-	tx, err := s.pool.Begin(ctx)
+	transaction, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
@@ -107,13 +107,13 @@ func (s *Store) WithDefault(ctx context.Context, use func(Client)) error {
 		// This transaction holds a lock, not writes. Release it even if Add was acknowledged after cancellation.
 		releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		_ = tx.Rollback(releaseCtx)
+		_ = transaction.Rollback(releaseCtx)
 	}()
 	// SHARE conflicts with the lock taken by mutate, but permits other readers.
-	if _, err := tx.Exec(ctx, `LOCK TABLE download_clients IN SHARE MODE`); err != nil {
+	if _, err := transaction.Exec(ctx, `LOCK TABLE download_clients IN SHARE MODE`); err != nil {
 		return err
 	}
-	row, err := s.q.WithTx(tx).GetDefaultClient(ctx)
+	row, err := s.q.WithTx(transaction).GetDefaultClient(ctx)
 	if err != nil {
 		return storeError("get default download client", err)
 	}

@@ -104,11 +104,11 @@ searchMissing(ctx)
 query(t) = {catalog ids, title, alternate titles, year, HasSeason, season, episode}
 ```
 
-| Condition                                 | Effect                                                      |
-| ----------------------------------------- | ----------------------------------------------------------- |
-| Eligible regular winner covers the target | No last-resort query for it. Regular S01E01 covers E01 only |
-| Empty tier, source in backoff             | Contributes no candidate                                    |
-| Local read error (including during `Fetch`), cancellation | Stop the search; do not escalate |
+| Condition                                                 | Effect                                                      |
+| --------------------------------------------------------- | ----------------------------------------------------------- |
+| Eligible regular winner covers the target                 | No last-resort query for it. Regular S01E01 covers E01 only |
+| Empty tier, source in backoff                             | Contributes no candidate                                    |
+| Local read error (including during `Fetch`), cancellation | Stop the search; do not escalate                            |
 
 A season or episode query has `HasSeason=true`, including season `0` for specials (`S00`).
 
@@ -311,14 +311,14 @@ sequenceDiagram
 
 Every other outcome stops at one step:
 
-| Step     | Outcome                                                                                     | Effect                                                                                    |
-| -------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| Recheck  | No default client, or the release is no longer submittable                                  | Fail before `Fetch`                                                                       |
-| Recheck  | An active torrent on that client is already linked to this coverage by `[CT-5]` or `[CT-6]` | Return its ID. No `Add`, no history                                                       |
-| Fetch    | Definite failure                                                                            | No coverage, no blocklist. The grab statistic still counts                                |
-| Identity | No listing hash, magnet or bencoded `info` to derive it from                                | No `Add`                                                                                  |
-| Identity | Resolved hash is blocklisted, or already present on that client (`[CT-6]`)                  | No `Add`                                                                                  |
-| Add      | Definite refusal                                                                            | No history, coverage or blocklist. No retry this run; a later run or RSS replay may retry |
+| Step     | Outcome                                                                                     | Effect                                                                                     |
+| -------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Recheck  | No default client, or the release is no longer submittable                                  | Fail before `Fetch`                                                                        |
+| Recheck  | An active torrent on that client is already linked to this coverage by `[CT-5]` or `[CT-6]` | Return its ID. No `Add`, no history                                                        |
+| Fetch    | Definite failure                                                                            | No coverage, no blocklist. The grab statistic still counts                                 |
+| Identity | No listing hash, magnet or bencoded `info` to derive it from                                | No `Add`                                                                                   |
+| Identity | Resolved hash is blocklisted, or already present on that client (`[CT-6]`)                  | No `Add`                                                                                   |
+| Add      | Definite refusal                                                                            | No history, coverage or blocklist. No retry this run; a later run or RSS replay may retry  |
 | Add      | Unconfirmed outcome (e.g. timeout or generic duplicate error)                               | Fence both hashes and overlapping coverage across defaults; automatic skips, manual errors |
 
 The final default check and `Add` are atomic with respect to routing changes; `Fetch` never holds
@@ -508,7 +508,7 @@ unique and complete :=
   | ------------------------------------ | ------------------------------ | ----------------- |
   | Through Armadarr                     | Ineligible                     | Eligible          |
   | In qBittorrent, then successful poll | Eligible                       | Eligible          |
-  | Already gone at Armadarr delete     | Eligible                       | Eligible          |
+  | Already gone at Armadarr delete      | Eligible                       | Eligible          |
   | Failed Armadarr delete, or lost poll | No blocklist entry             | —                 |
 
 - `[VC-10]` Restart after the client deletes a tracked torrent before Armadarr records it. After a
