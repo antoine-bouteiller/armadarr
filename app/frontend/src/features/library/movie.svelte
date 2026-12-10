@@ -4,6 +4,7 @@
 
   import Button from '@/components/ui/actions/button/button.svelte'
   import File from '@/components/ui/data-display/icons/file.svelte'
+  import Refresh from '@/components/ui/data-display/icons/refresh.svelte'
   import Search from '@/components/ui/data-display/icons/search.svelte'
   import Trash from '@/components/ui/data-display/icons/trash.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
@@ -150,11 +151,7 @@
   const facts = $derived(
     movie === undefined
       ? []
-      : [
-          summary?.year ? String(summary.year) : '',
-          movie.runtimeMinutes > 0 ? `${movie.runtimeMinutes} min` : '',
-          movie.originalLanguage === '' ? '' : `Original language: ${languageName(movie.originalLanguage)}`,
-        ].filter((fact) => fact !== '')
+      : [summary?.year ? String(summary.year) : '', movie.runtimeMinutes > 0 ? `${movie.runtimeMinutes} min` : ''].filter((fact) => fact !== '')
   )
 </script>
 
@@ -162,11 +159,21 @@
 
 <TitleFrame back={{ href: '/movies', label: 'Movies' }} {failure} {gone} loading={movie === undefined} onretry={load}>
   {#if movie !== undefined && summary !== undefined}
-    <TitleHeader {facts} folder={movie.path} overview={movie.overview} posterPath={summary.posterPath} rating={movie.tmdbRating} {status} {title}>
+    <TitleHeader
+      {facts}
+      language={movie.originalLanguage === '' ? '' : languageName(movie.originalLanguage)}
+      overview={movie.overview}
+      posterPath={summary.posterPath}
+      rating={movie.tmdbRating}
+      {status}
+      {title}
+    >
       {#snippet actions()}
-        <Button onclick={() => (searching = true)} size="sm"><Search size="sm" />Interactive search</Button>
-        <Button disabled={refreshing} onclick={refresh} size="sm">Refresh metadata</Button>
-        <Button onclick={() => (deleting = true)} size="sm"><Trash size="sm" />Delete</Button>
+        <span class="primary"><Button onclick={() => (searching = true)} size="sm"><Search size="sm" />Interactive search</Button></span>
+        <Button disabled={refreshing} onclick={refresh} size="sm" title="Refresh metadata"
+          ><Refresh size="sm" /><span class="secondary">Refresh metadata</span></Button
+        >
+        <Button onclick={() => (deleting = true)} size="sm" title="Delete"><Trash size="sm" /><span class="secondary">Delete</span></Button>
       {/snippet}
     </TitleHeader>
     <TitleIssues here={path} issues={movie.issues} />
@@ -184,6 +191,7 @@
         </section>
       {/if}
       <TitleSettings
+        folder={movie.path}
         onchange={save}
         {profilesFailure}
         providers={[{ href: `https://www.themoviedb.org/movie/${movie.tmdbId}`, label: 'TMDB', value: movie.tmdbId }]}
@@ -226,6 +234,26 @@
   @media (max-width: 1100px) {
     .body {
       grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 640px) {
+    .primary {
+      display: flex;
+      flex: 1;
+    }
+
+    .primary > :global(.button) {
+      flex: 1;
+    }
+
+    .secondary {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
     }
   }
 </style>

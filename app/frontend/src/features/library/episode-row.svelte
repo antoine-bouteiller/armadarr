@@ -39,7 +39,7 @@
 
 {#snippet cells()}
   <span class="code">{code}</span>
-  <span>
+  <span class="name">
     {episode.title}
     {#if episode.airedAt !== undefined && aired !== undefined && aired.getTime() <= Date.now()}
       <span class="faint"> · {formatDate(episode.airedAt)}</span>
@@ -53,7 +53,7 @@
     {#if file === undefined}
       <div class="row">
         {@render cells()}
-        <span></span>
+        <span class="chev"></span>
       </div>
     {:else}
       <button aria-expanded={open} class="row" onclick={onToggle} type="button">
@@ -139,12 +139,41 @@
 
   @media (max-width: 640px) {
     .row {
-      grid-template-columns: 56px minmax(0, 1fr) auto 15px;
+      grid-template-areas:
+        'code name chev'
+        'code state chev';
+      grid-template-columns: 56px minmax(0, 1fr) 15px;
+      row-gap: 2px;
       padding-left: var(--s-5);
     }
 
+    .code {
+      grid-area: code;
+      align-self: start;
+      padding-top: 2px;
+    }
+
+    .name {
+      grid-area: name;
+    }
+
+    .state {
+      grid-area: state;
+      text-align: left;
+    }
+
+    .chev {
+      grid-area: chev;
+    }
+
     .detail {
-      margin-left: var(--s-5);
+      margin: 0;
+    }
+
+    .detail > :global(.card) {
+      border: 0;
+      border-top: 1px solid var(--line);
+      border-radius: 0;
     }
   }
 </style>

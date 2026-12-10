@@ -27,23 +27,35 @@
 
 <section aria-label="Media" class={['card', variant]}>
   <dl class="kv">
-    <dt>File</dt>
-    <dd class="mono">{name}</dd>
-    <dt>Size</dt>
-    <dd>{formatBytes(file.sizeBytes)}</dd>
-    <dt>Quality</dt>
-    <dd>{quality}</dd>
+    <div class="wide">
+      <dt>File</dt>
+      <dd class="mono">{name}</dd>
+    </div>
+    <div>
+      <dt>Size</dt>
+      <dd>{formatBytes(file.sizeBytes)}</dd>
+    </div>
+    <div>
+      <dt>Quality</dt>
+      <dd>{quality}</dd>
+    </div>
     {#if file.releaseGroup !== ''}
-      <dt>Release group</dt>
-      <dd>{file.releaseGroup}</dd>
+      <div>
+        <dt>Release group</dt>
+        <dd>{file.releaseGroup}</dd>
+      </div>
     {/if}
     {#if file.edition !== ''}
-      <dt>Edition</dt>
-      <dd>{file.edition}</dd>
+      <div>
+        <dt>Edition</dt>
+        <dd>{file.edition}</dd>
+      </div>
     {/if}
     {#if info !== undefined}
-      <dt>Container</dt>
-      <dd>{info.container}</dd>
+      <div>
+        <dt>Container</dt>
+        <dd>{info.container}</dd>
+      </div>
     {/if}
   </dl>
 
@@ -104,6 +116,10 @@
     padding: var(--s-4) var(--s-5);
   }
 
+  .kv > div {
+    display: contents;
+  }
+
   dt {
     padding-top: 2px;
     color: var(--text-muted);
@@ -157,5 +173,43 @@
 
   .format {
     color: var(--text-muted);
+  }
+
+  @media (max-width: 640px) {
+    .kv {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--s-3) var(--s-4);
+      padding: var(--s-4);
+    }
+
+    .kv > div {
+      display: block;
+    }
+
+    .kv > .wide {
+      grid-column: 1 / -1;
+    }
+
+    dt {
+      padding-top: 0;
+    }
+
+    .head,
+    .none {
+      padding-inline: var(--s-4);
+    }
+
+    .rows li {
+      padding-inline: var(--s-4);
+    }
+
+    .tracks li {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 2px;
+    }
+
+    .subtitles li {
+      grid-template-columns: 72px minmax(0, 1fr);
+    }
   }
 </style>

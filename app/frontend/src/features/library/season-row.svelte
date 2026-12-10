@@ -57,17 +57,17 @@
         <small>{summary}</small>
       </span>
     </button>
-    <div class="actions">
+    <div class="state">
       {#if season.selected}
         <Status label={presentation.label} tone={presentation.tone} />
         <Button aria-label="Remove {name}" disabled={previewing} onclick={onRemove} size="sm" variant="ghost">Remove</Button>
       {:else}
         <span class="faint">Not wanted</span>
       {/if}
-      <Button aria-label="Interactive search for {name}" onclick={onSearch} size="icon" title="Interactive search for {name}" variant="ghost"
-        ><Search /></Button
-      >
     </div>
+    <Button aria-label="Interactive search for {name}" onclick={onSearch} size="icon" title="Interactive search for {name}" variant="ghost"
+      ><Search /></Button
+    >
   </div>
   {#if open}
     <ul class="episodes">
@@ -93,9 +93,9 @@
 
   .head {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
-    gap: var(--s-3);
+    gap: var(--s-2);
     padding-right: var(--s-5);
   }
 
@@ -147,7 +147,7 @@
     transform: rotate(90deg);
   }
 
-  .actions {
+  .state {
     display: flex;
     align-items: center;
     gap: var(--s-2);
@@ -156,5 +156,22 @@
   .faint {
     color: var(--text-faint);
     font: var(--t-footnote);
+  }
+
+  @media (max-width: 640px) {
+    .head {
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 0;
+    }
+
+    .toggle {
+      min-height: 52px;
+    }
+
+    .state {
+      grid-row: 2;
+      grid-column: 1 / -1;
+      padding: 0 0 var(--s-3) calc(var(--s-5) + 15px + var(--s-3));
+    }
   }
 </style>

@@ -24,6 +24,7 @@
   import Pause from './pause.svelte'
   import Play from './play.svelte'
   import Radar from './radar.svelte'
+  import Refresh from './refresh.svelte'
   import Search from './search.svelte'
   import Server from './server.svelte'
   import Sliders from './sliders.svelte'
@@ -57,6 +58,7 @@
     ['pause', Pause],
     ['play', Play],
     ['radar', Radar],
+    ['refresh', Refresh],
     ['search', Search],
     ['server', Server],
     ['sliders', Sliders],

@@ -310,6 +310,10 @@
   {@render movieView(duneStub)}
 </Story>
 
+<Story name="Movie on a phone" asChild globals={phone} beforeEach={() => duneStub.reset()}>
+  {@render movieView(duneStub)}
+</Story>
+
 <Story name="Series" asChild globals={desktop} beforeEach={() => seasons.reset()}>
   {@render seriesView(seasons)}
 </Story>
@@ -329,7 +333,7 @@
     await expect(await canvas.findByRole('heading', { name: 'Dune: Part Two' })).toBeVisible()
     await expect(canvas.getByText('2024')).toBeVisible()
     await expect(canvas.getByText('167 min')).toBeVisible()
-    await expect(canvas.getByText('Original language: English')).toBeVisible()
+    await expect(canvas.getByText('English', { selector: '.fact' })).toHaveTextContent('Original language: English')
     await expect(canvas.getByText('In library')).toBeVisible()
     await expect(canvas.getByText(dunePath)).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'Movies' })).toHaveAttribute('href', '/movies')

@@ -218,7 +218,6 @@
           summary?.year ? String(summary.year) : '',
           seriesStatusLabel(summary?.status ?? SeriesStatus.UNSPECIFIED),
           series.runtimeMinutes > 0 ? `${series.runtimeMinutes} min` : '',
-          series.originalLanguage === '' ? '' : `Original language: ${languageName(series.originalLanguage)}`,
         ].filter((fact) => fact !== '')
   )
 </script>
@@ -227,7 +226,15 @@
 
 <TitleFrame back={{ href: '/series', label: 'Series' }} {failure} {gone} loading={series === undefined} onretry={() => load()}>
   {#if series !== undefined && summary !== undefined}
-    <TitleHeader {facts} folder={series.path} overview={series.overview} posterPath={summary.posterPath} rating={series.tmdbRating} {status} {title}>
+    <TitleHeader
+      {facts}
+      language={series.originalLanguage === '' ? '' : languageName(series.originalLanguage)}
+      overview={series.overview}
+      posterPath={summary.posterPath}
+      rating={series.tmdbRating}
+      {status}
+      {title}
+    >
       {#snippet actions()}
         <Button disabled={refreshing} onclick={refresh} size="sm">Refresh metadata</Button>
         <Button onclick={() => (deleting = true)} size="sm"><Trash size="sm" />Delete</Button>
@@ -261,6 +268,7 @@
         {/each}
       </Panel>
       <TitleSettings
+        folder={series.path}
         onchange={save}
         {profilesFailure}
         providers={[

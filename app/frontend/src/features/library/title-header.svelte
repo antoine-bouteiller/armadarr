@@ -11,7 +11,8 @@
     actions: Snippet
     /** Short facts about the title, shown in a row after its name. */
     facts: readonly string[]
-    folder: string
+    /** The name of the original language, or empty when unknown. */
+    language: string
     overview: string
     posterPath: string
     /** Unset when TMDB has no votes for the title. */
@@ -21,10 +22,20 @@
     title: string
   }
 
-  const { actions, facts, folder, overview, posterPath, rating, status, title }: Props = $props()
+  const { actions, facts, language, overview, posterPath, rating, status, title }: Props = $props()
 
   const src = $derived(posterUrl(posterPath))
   let failed = $state(false)
+
+  let overviewElement = $state<HTMLParagraphElement>()
+  let overviewWidth = $state(0)
+  let overviewOpen = $state(false)
+  // Only phones clamp the overview, so the toggle shows only where text is cut.
+  const clamped = $derived.by(() => {
+    void overviewWidth
+    void overview
+    return overviewElement !== undefined && overviewElement.scrollHeight > overviewElement.clientHeight
+  })
 </script>
 
 <header class="head">
@@ -35,15 +46,26 @@
       <img alt="Poster of {title}" onerror={() => (failed = true)} {src} />
     {/if}
   </div>
-  <div class="text">
+  <div class="intro">
     <h1>{title}</h1>
-    <p class="facts">
-      {#each facts as fact, index (index)}<span>{fact}</span><span aria-hidden="true" class="dot">·</span>{/each}
-      {#if rating !== undefined}<TmdbRating {rating} /><span aria-hidden="true" class="dot">·</span>{/if}
-      <Status label={status.label} tone={status.tone} />
-    </p>
-    <p class="folder">{folder}</p>
-    {#if overview !== ''}<p class="overview">{overview}</p>{/if}
+    <div class="meta">
+      <p class="facts">
+        {#each facts as fact, index (index)}<span class="fact">{fact}</span>{/each}
+        {#if language !== ''}<span class="fact"><span class="prefix">Original language:</span> {language}</span>{/if}
+      </p>
+      <p class={['signals', { after: facts.length > 0 || language !== '' }]}>
+        {#if rating !== undefined}<TmdbRating {rating} /><span aria-hidden="true" class="dot">·</span>{/if}
+        <Status label={status.label} tone={status.tone} />
+      </p>
+    </div>
+  </div>
+  <div class="body">
+    {#if overview !== ''}
+      <p bind:this={overviewElement} class={['overview', { open: overviewOpen }]} bind:clientWidth={overviewWidth}>{overview}</p>
+      {#if clamped || overviewOpen}
+        <button class="more" onclick={() => (overviewOpen = !overviewOpen)} type="button">{overviewOpen ? 'Less' : 'More'}</button>
+      {/if}
+    {/if}
     <div class="actions">{@render actions()}</div>
   </div>
 </header>
@@ -51,12 +73,26 @@
 <style>
   .head {
     display: grid;
+    grid-template-areas:
+      'poster intro'
+      'poster body';
+    grid-template-rows: auto 1fr;
     grid-template-columns: 180px minmax(0, 1fr);
-    gap: var(--s-6);
+    gap: 0 var(--s-6);
     align-items: start;
   }
 
+  .intro {
+    grid-area: intro;
+  }
+
+  .body {
+    grid-area: body;
+    margin-top: var(--s-4);
+  }
+
   .poster {
+    grid-area: poster;
     position: relative;
     aspect-ratio: var(--poster-ratio);
     overflow: hidden;
@@ -89,7 +125,7 @@
     overflow-wrap: anywhere;
   }
 
-  .facts {
+  .meta {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -99,12 +135,35 @@
     font: var(--t-subhead);
   }
 
-  .folder {
-    margin-top: var(--s-2);
-    color: var(--text-muted);
-    font: var(--t-footnote);
-    font-family: var(--font-mono);
-    overflow-wrap: anywhere;
+  .facts,
+  .signals {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--s-2) var(--s-3);
+  }
+
+  /* Each separator sits in the gap before its fact, so the one starting a wrapped line falls outside and is clipped. */
+  .facts {
+    column-gap: calc(var(--s-3) * 2);
+    overflow: hidden;
+  }
+
+  .fact {
+    position: relative;
+  }
+
+  .fact::before {
+    content: '·';
+    position: absolute;
+    left: calc(-1 * var(--s-3));
+    color: var(--text-faint);
+    transform: translateX(-50%);
+  }
+
+  .after::before {
+    content: '·';
+    color: var(--text-faint);
   }
 
   .dot {
@@ -113,7 +172,13 @@
 
   .overview {
     max-width: 68ch;
-    margin-top: var(--s-4);
+  }
+
+  .more {
+    margin-top: var(--s-1);
+    color: var(--accent-text);
+    font: var(--t-subhead);
+    font-weight: 600;
   }
 
   .actions {
@@ -125,8 +190,42 @@
 
   @media (max-width: 640px) {
     .head {
+      grid-template-areas:
+        'poster intro'
+        'body body';
+      grid-template-rows: auto;
       grid-template-columns: 110px minmax(0, 1fr);
-      gap: var(--s-4);
+      gap: 0 var(--s-4);
+    }
+
+    .body {
+      margin-top: var(--s-4);
+    }
+
+    .meta {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+
+    .after::before {
+      content: none;
+    }
+
+    .prefix {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
+    .overview:not(.open) {
+      display: -webkit-box;
+      overflow: hidden;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 3;
+      line-clamp: 3;
     }
 
     h1 {
