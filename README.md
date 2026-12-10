@@ -79,3 +79,5 @@ Before enabling the service:
 The socket is `root:caddy` with mode `0660`. If Caddy runs under another group, set `admin.socketGroup` to a group only Caddy uses.
 
 Give the service user write access to the registered media directories, for example with `users.users.armadarr.extraGroups`. Deployments outside the NixOS module must provide `ffprobe` and `ffmpeg` on `PATH`.
+
+To import completed torrents, set `services.armadarr.downloadRoot` (`ARMADARR_DOWNLOAD_ROOT`) to the absolute directory both services see. Leave it unset to prevent reads from downloads. The NixOS unit cannot read `/home`. Hardlink mode, the default, needs the download and library on the same filesystem and permission to link the source files.

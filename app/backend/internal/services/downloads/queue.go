@@ -109,7 +109,7 @@ func encodeLink(link *activity.Link) *pb.DownloadLink {
 		wire.Coverage.Media = &pb.DownloadCoverage_MovieId{MovieId: link.MovieID}
 	} else {
 		wire.Coverage.Media = &pb.DownloadCoverage_Series{Series: &pb.DownloadEpisodeCoverage{
-			SeriesId: link.SeriesID, EpisodeIds: link.EpisodeIDs,
+			SeriesId: link.SeriesID, EpisodeIds: link.EffectiveEpisodeIDs,
 		}}
 	}
 	switch link.Origin {

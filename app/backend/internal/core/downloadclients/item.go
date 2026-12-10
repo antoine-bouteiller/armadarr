@@ -44,6 +44,7 @@ func (item Item) clone() Item {
 	if item.Link != nil {
 		link := *item.Link
 		link.EpisodeIDs = slices.Clone(link.EpisodeIDs)
+		link.EffectiveEpisodeIDs = slices.Clone(link.EffectiveEpisodeIDs)
 		item.Link = &link
 	}
 	return item
@@ -54,7 +55,8 @@ func sameItem(left, right Item) bool {
 		return false
 	}
 	if left.Link != nil && (left.Link.MovieID != right.Link.MovieID || left.Link.SeriesID != right.Link.SeriesID ||
-		left.Link.Origin != right.Link.Origin || left.Link.Imported != right.Link.Imported || !slices.Equal(left.Link.EpisodeIDs, right.Link.EpisodeIDs)) {
+		left.Link.Origin != right.Link.Origin || left.Link.Imported != right.Link.Imported || !slices.Equal(left.Link.EpisodeIDs, right.Link.EpisodeIDs) ||
+		!slices.Equal(left.Link.EffectiveEpisodeIDs, right.Link.EffectiveEpisodeIDs) || !left.Link.LinkedAt.Equal(right.Link.LinkedAt)) {
 		return false
 	}
 	left.AddedAt, left.Link, right.Link = right.AddedAt, nil, nil

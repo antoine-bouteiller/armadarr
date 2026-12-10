@@ -60,18 +60,9 @@ func (q *Queue) currentSession(clientID int32, sessionID uuid.UUID) bool {
 }
 
 func (q *Queue) deleteFromSession(ctx context.Context, clientID int32, sessionID uuid.UUID, ids []string, locked *activity.Locked) error {
-	q.mu.Lock()
-	var session Session
-	if poller := q.clients[clientID]; poller != nil {
-		if sessionID == uuid.Nil || poller.state.SessionID != sessionID {
-			q.mu.Unlock()
-			return ErrSessionChanged
-		}
-		session = poller.session
-	}
-	q.mu.Unlock()
-	if session == nil {
-		return q.inactiveClientError(ctx, clientID)
+	session, err := q.expectedSession(ctx, clientID, sessionID)
+	if err != nil {
+		return err
 	}
 	if locked == nil {
 		return session.Delete(ctx, ids, true)
@@ -159,6 +150,24 @@ func (q *Queue) Categories(ctx context.Context, clientID int32) ([]string, error
 		return nil, err
 	}
 	return session.Categories(ctx)
+}
+
+// expectedSession returns the running session when sessionID, which must be nonzero, names it.
+func (q *Queue) expectedSession(ctx context.Context, clientID int32, sessionID uuid.UUID) (Session, error) {
+	q.mu.Lock()
+	var session Session
+	if poller := q.clients[clientID]; poller != nil {
+		if sessionID == uuid.Nil || poller.state.SessionID != sessionID {
+			q.mu.Unlock()
+			return nil, ErrSessionChanged
+		}
+		session = poller.session
+	}
+	q.mu.Unlock()
+	if session == nil {
+		return nil, q.inactiveClientError(ctx, clientID)
+	}
+	return session, nil
 }
 
 func (q *Queue) actionSession(ctx context.Context, id int32) (Session, error) {

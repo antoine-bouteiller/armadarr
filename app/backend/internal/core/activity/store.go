@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -28,6 +29,9 @@ type Link struct {
 	ItemID, Origin    string
 	AlternateID       string
 	Pending, Imported bool
+	LinkedAt          time.Time // generation, unchanged by a proven alias rekey
+	// EpisodeIDs is the prediction; this is the inspected coverage, or the prediction before inspection.
+	EffectiveEpisodeIDs []int32
 }
 
 // Grab carries accepted release metadata only, never a fetch URL or magnet.
@@ -53,12 +57,13 @@ type Identify func(context.Context, Item, bool, bool) (Identification, error)
 
 // Store coordinates one service's queue polls, submissions and removals. Share a single instance.
 type Store struct {
-	pool     *pgxpool.Pool
-	mu       sync.Mutex
-	gates    map[int32]chan struct{}
-	clients  map[int32]*clientState
-	attempts map[int32]attempt
-	issues   *tasks.Reporter
+	pool         *pgxpool.Pool
+	mu           sync.Mutex
+	gates        map[int32]chan struct{}
+	clients      map[int32]*clientState
+	attempts     map[int32]attempt
+	issues       *tasks.Reporter
+	importIssues *tasks.Reporter
 }
 type clientState struct {
 	session   uuid.UUID
@@ -79,7 +84,11 @@ type Locked struct {
 
 // NewStore starts with no fresh observations, regardless of persistent history.
 func NewStore(pool *pgxpool.Pool) *Store {
-	return &Store{pool: pool, gates: make(map[int32]chan struct{}), clients: make(map[int32]*clientState), attempts: make(map[int32]attempt), issues: tasks.NewStore(pool).Reporter("downloads.activity")}
+	issues := tasks.NewStore(pool)
+	return &Store{
+		pool: pool, gates: make(map[int32]chan struct{}), clients: make(map[int32]*clientState), attempts: make(map[int32]attempt),
+		issues: issues.Reporter("downloads.activity"), importIssues: issues.Reporter(ImportIssueSource),
+	}
 }
 
 // WithClient orders operations on the same client, including their remote I/O.
@@ -204,6 +213,7 @@ type record struct {
 	sourceTitle, hash, quality, titleFingerprint string
 	indexerID                                    int32
 	awaitingObservation, inObservationGrace      bool
+	prediction                                   []int32 // Stored prediction, including IDs since removed from the catalog.
 	// Movie reservations use a single zero; episode reservations contain only unimported IDs.
 	remaining []int32
 }
@@ -214,18 +224,19 @@ type reader interface {
 const readLinks = `
 SELECT client_id, item_id, coalesce(movie_id, 0), coalesce(series_id, 0), coverage.episodes,
        origin, pending, source_title, info_hash, coalesce(alternate_hash, ''), quality, coalesce(indexer_id, 0),
-       coalesce(title_fingerprint, ''), awaiting_observation, awaiting_observation AND linked_at > now() - interval '2 minutes', ARRAY(
-  SELECT episode FROM unnest(CASE WHEN movie_id IS NOT NULL THEN ARRAY[0] ELSE coverage.episodes END) episode
-  WHERE NOT EXISTS (
-    SELECT FROM history h WHERE h.download_id IN (l.item_id, l.alternate_hash) AND h.event = 'imported'
-      AND h.occurred_at >= l.linked_at AND h.data::jsonb->>'client_id' = l.client_id::text
-      AND (h.movie_id = l.movie_id OR (h.series_id = l.series_id AND h.episode_id = episode))
-  ) ORDER BY episode
+       coalesce(title_fingerprint, ''), awaiting_observation, awaiting_observation AND linked_at > now() - interval '2 minutes',
+       linked_at, effective.episodes, l.episode_ids, ARRAY(
+  SELECT episode.id FROM unnest(CASE WHEN movie_id IS NOT NULL THEN ARRAY[0] ELSE effective.episodes END) episode(id)
+  WHERE NOT ` + targetWasImported + ` ORDER BY episode.id
 )
 FROM activity_links l
 CROSS JOIN LATERAL (SELECT ARRAY(
   SELECT id FROM episodes WHERE series_id = l.series_id AND id = ANY(l.episode_ids) ORDER BY id
 ) AS episodes) coverage
+CROSS JOIN LATERAL (SELECT ARRAY(
+  SELECT id FROM episodes WHERE series_id = l.series_id
+    AND id = ANY(COALESCE(l.inspected_episode_ids, l.episode_ids)) ORDER BY id
+) AS episodes) effective
 WHERE ($1::integer IS NULL OR client_id = $1) AND ($2::text[] IS NULL OR item_id = ANY($2))
 ORDER BY client_id, item_id`
 
@@ -236,8 +247,8 @@ func records(ctx context.Context, db reader, clientID *int32, itemIDs []string) 
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (record, error) {
 		var link record
-		err := row.Scan(&link.ClientID, &link.ItemID, &link.MovieID, &link.SeriesID, &link.EpisodeIDs, &link.Origin, &link.Pending, &link.sourceTitle, &link.hash, &link.AlternateID, &link.quality, &link.indexerID, &link.titleFingerprint, &link.awaitingObservation, &link.inObservationGrace, &link.remaining)
-		link.Imported = len(link.remaining) == 0 && (link.MovieID != 0 || len(link.EpisodeIDs) != 0)
+		err := row.Scan(&link.ClientID, &link.ItemID, &link.MovieID, &link.SeriesID, &link.EpisodeIDs, &link.Origin, &link.Pending, &link.sourceTitle, &link.hash, &link.AlternateID, &link.quality, &link.indexerID, &link.titleFingerprint, &link.awaitingObservation, &link.inObservationGrace, &link.LinkedAt, &link.EffectiveEpisodeIDs, &link.prediction, &link.remaining)
+		link.Imported = len(link.remaining) == 0 && (link.MovieID != 0 || len(link.EffectiveEpisodeIDs) != 0)
 		return link, err
 	})
 }
@@ -255,7 +266,8 @@ func (s *Store) Links(ctx context.Context, clientID int32) ([]Link, error) {
 	return links, nil
 }
 
-// Reservations returns coverage still awaiting import, across clients.
+// Reservations returns coverage still awaiting import across clients, projecting the remaining set
+// into EpisodeIDs for reservation consumers. Use Links to read the original prediction.
 func (s *Store) Reservations(ctx context.Context) ([]Link, error) {
 	rows, err := records(ctx, s.pool, nil, nil)
 	if err != nil {

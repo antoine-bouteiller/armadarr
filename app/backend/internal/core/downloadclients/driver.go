@@ -32,6 +32,24 @@ type Session interface {
 	Add(ctx context.Context, a Addition) error
 	// Categories returns the client's category names, sorted.
 	Categories(ctx context.Context) ([]string, error)
+	// Files lists a completed item's files and the directory their names are relative to. It
+	// reads the item's save path before and after the file list, and fails unless both reads
+	// return the item completed at the same path. It opens no file.
+	Files(ctx context.Context, id string) (Manifest, error)
+}
+
+// ManifestFile is one file of a download.
+type ManifestFile struct {
+	Name     string // relative to SavePath, including any torrent folder
+	Size     int64
+	Priority int
+	Progress float64 // 0..1
+}
+
+// Manifest is the file list of one download.
+type Manifest struct {
+	SavePath string
+	Files    []ManifestFile // empty while the client has no metadata for the download
 }
 
 // Addition is one torrent to add. Exactly one of Magnet and TorrentFile is set.

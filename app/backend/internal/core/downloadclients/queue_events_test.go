@@ -6,6 +6,8 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity"
 )
 
 func TestQueuePublishesOnlyPollChangesAfterSnapshot(t *testing.T) {
@@ -46,6 +48,78 @@ func TestQueuePublishesOnlyPollChangesAfterSnapshot(t *testing.T) {
 			t.Fatalf("removed item: got %+v, want only %s removed", changed, second.ID)
 		}
 		assertClientQueue(t, queue, client.ID, ClientState{Status: Connected, SessionID: snapshot[0].State.SessionID}, updated)
+	})
+}
+
+func TestQueuePublishesLinkChangesThatLeavePredictionAndImportedUntouched(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		linked := func(effective []int32, at time.Time) Item {
+			return Item{ID: "a", Link: &activity.Link{
+				Media: activity.Media{SeriesID: 7, EpisodeIDs: []int32{1, 2, 3}}, Origin: "grab",
+				EffectiveEpisodeIDs: effective, LinkedAt: at,
+			}}
+		}
+		generation := time.Unix(1000, 0)
+		first := linked([]int32{1, 2, 3}, generation)
+		narrowed := linked([]int32{1, 2}, generation)
+		relinked := linked([]int32{1, 2}, generation.Add(time.Minute))
+		polls := [][]Item{
+			{first},
+			{linked([]int32{1, 2, 3}, generation)}, // equal values behind new pointers and slices
+			{narrowed},
+			{linked([]int32{1, 2}, generation)},
+			{linked([]int32{1, 2}, generation.Add(time.Minute))},
+			{relinked},
+		}
+		calls := 0
+		queue, client := runQueue(t, queueSession{poll: func(context.Context) ([]Item, error) {
+			items := polls[calls]
+			calls++
+			return items, nil
+		}})
+		_, events := queue.Subscribe(t.Context())
+
+		for _, tc := range []struct {
+			name string
+			want *Item // nil: nothing published
+		}{
+			{"equal link", nil},
+			{"narrowed effective coverage", &narrowed},
+			{"equal link", nil},
+			{"new generation", &relinked},
+			{"equal link", nil},
+		} {
+			time.Sleep(2 * time.Second)
+			synctest.Wait()
+			if tc.want == nil {
+				select {
+				case event := <-events:
+					t.Fatalf("%s published %+v", tc.name, event)
+				default:
+				}
+				continue
+			}
+			changed, ok := nextQueueEvent(t, events).(ItemsChanged)
+			if !ok || changed.ClientID != client.ID || len(changed.Removed) != 0 || len(changed.Upserted) != 1 {
+				t.Fatalf("%s: got %+v, want one upserted item", tc.name, changed)
+			}
+			got, want := changed.Upserted[0].Link, tc.want.Link
+			if got == nil || !slices.Equal(got.EffectiveEpisodeIDs, want.EffectiveEpisodeIDs) || !got.LinkedAt.Equal(want.LinkedAt) {
+				t.Fatalf("%s: upserted link = %+v, want %+v", tc.name, got, want)
+			}
+		}
+	})
+}
+
+func TestQueueSnapshotDoesNotAliasEffectiveCoverage(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		queue, _ := runQueue(t, queueSession{poll: func(context.Context) ([]Item, error) {
+			return []Item{{ID: "a", Link: &activity.Link{EffectiveEpisodeIDs: []int32{1, 2}}}}, nil
+		}})
+		queue.Snapshot()[0].Items[0].Link.EffectiveEpisodeIDs[0] = 99
+		if got := queue.Snapshot()[0].Items[0].Link.EffectiveEpisodeIDs; !slices.Equal(got, []int32{1, 2}) {
+			t.Fatalf("effective coverage after a caller edit = %v, want [1 2]", got)
+		}
 	})
 }
 

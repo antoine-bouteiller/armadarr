@@ -101,6 +101,13 @@ func TestLoadReadsDatabaseSettings(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsRelativeDownloadRoot(t *testing.T) {
+	_, err := config.Load(env(with(validEnv(), "ARMADARR_DOWNLOAD_ROOT", "downloads")))
+	if err == nil || !strings.Contains(err.Error(), "ARMADARR_DOWNLOAD_ROOT") {
+		t.Fatalf("Load error = %v, want an absolute download root requirement", err)
+	}
+}
+
 func TestLoadReadsNonDefaultPort(t *testing.T) {
 	cfg, err := config.Load(env(with(validEnv(), "POSTGRES_PORT", "5433")))
 	if err != nil {

@@ -86,14 +86,17 @@ func (locked *Locked) Reconcile(ctx context.Context, session uuid.UUID, movieCat
 	var add []record
 	var unattribute, resume, newDecisions []string
 	var refreshDecisions []Item
+	predictions := make(map[string]Media)
 	for _, incoming := range items {
 		item := next.present[incoming.ID]
-		if rekeyed[item.ID] != "" {
-			continue
-		}
 		old, linked := existing[item.ID]
+		oldKey := rekeyed[item.ID]
+		if oldKey != "" {
+			old, linked = existing[oldKey], true
+			newDecisions = append(newDecisions, oldKey, item.ID)
+		}
 		if linked && old.Origin != "automatic" {
-			if old.Pending || old.awaitingObservation {
+			if oldKey == "" && (old.Pending || old.awaitingObservation) {
 				resume = append(resume, item.ID)
 			}
 			continue
@@ -126,8 +129,12 @@ func (locked *Locked) Reconcile(ctx context.Context, session uuid.UUID, movieCat
 			if err != nil || media.MovieID != 0 && !movie || media.SeriesID != 0 && !series {
 				return ErrInvalidMedia
 			}
-			if linked && media.MovieID == old.MovieID && media.SeriesID == old.SeriesID && slices.Equal(media.EpisodeIDs, old.EpisodeIDs) {
-				if old.Pending {
+			if linked && old.sourceTitle == item.Name && media.MovieID == old.MovieID && media.SeriesID == old.SeriesID {
+				// A catalog-only prediction change is not a new attribution.
+				if !slices.Equal(media.EpisodeIDs, old.prediction) {
+					predictions[old.ItemID] = media
+				}
+				if oldKey == "" && old.Pending {
 					resume = append(resume, item.ID)
 				}
 				continue
@@ -135,7 +142,8 @@ func (locked *Locked) Reconcile(ctx context.Context, session uuid.UUID, movieCat
 			add = append(add, observed(clientID, item, media, "automatic"))
 		}
 		if linked {
-			unattribute = append(unattribute, item.ID)
+			unattribute = append(unattribute, old.ItemID)
+			delete(rekeyed, item.ID)
 		}
 	}
 	err = pgx.BeginFunc(ctx, locked.s.pool, func(transaction pgx.Tx) error {
@@ -154,12 +162,19 @@ func (locked *Locked) Reconcile(ctx context.Context, session uuid.UUID, movieCat
 				return err
 			}
 		}
+		for itemID, media := range predictions {
+			if err := validate(ctx, transaction, media); err != nil {
+				return err
+			}
+			if _, err := transaction.Exec(ctx, `UPDATE activity_links SET episode_ids=$3 WHERE client_id=$1 AND item_id=$2`, clientID, itemID, media.EpisodeIDs); err != nil {
+				return err
+			}
+		}
 		for key, oldKey := range rekeyed {
 			if _, err := transaction.Exec(ctx, `UPDATE activity_links SET item_id=$3, alternate_hash=$4, pending=false, awaiting_observation=false
 				WHERE client_id=$1 AND item_id=$2`, clientID, oldKey, key, next.present[key].AlternateID); err != nil {
 				return err
 			}
-			newDecisions = append(newDecisions, oldKey, key)
 		}
 		if err := locked.persistAliases(ctx, transaction, next); err != nil {
 			return err

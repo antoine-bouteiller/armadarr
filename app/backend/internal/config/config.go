@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/url"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strconv"
 	"strings"
@@ -27,6 +28,7 @@ type Config struct {
 	Postgres     Postgres
 	// EncryptionKey seals the credentials the Postgres stores hold.
 	EncryptionKey []byte
+	DownloadRoot  string
 	TMDB          TMDB
 	TVDB          TVDB
 	Byparr        Byparr
@@ -100,6 +102,10 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 	}
 
+	cfg.DownloadRoot = getenv("ARMADARR_DOWNLOAD_ROOT")
+	if cfg.DownloadRoot != "" && !filepath.IsAbs(cfg.DownloadRoot) {
+		return Config{}, errors.New("ARMADARR_DOWNLOAD_ROOT must be an absolute directory")
+	}
 	cfg.NotifySocket = getenv("NOTIFY_SOCKET")
 	if cfg.Postgres, err = loadPostgres(getenv); err != nil {
 		return Config{}, err

@@ -215,6 +215,21 @@ type Session interface {
 	Add(ctx context.Context, a Addition) error
 	// Categories returns the client's category names, sorted.
 	Categories(ctx context.Context) ([]string, error)
+	// Files lists a completed item's files. It reads the save path before and after the file list
+	// and fails unless both reads return the item completed at the same path. It opens no file.
+	Files(ctx context.Context, id string) (Manifest, error)
+}
+
+type ManifestFile struct {
+	Name     string // relative to SavePath, including any torrent folder
+	Size     int64
+	Priority int
+	Progress float64 // 0..1
+}
+
+type Manifest struct {
+	SavePath string
+	Files    []ManifestFile // empty while the client has no metadata for the item
 }
 
 // Addition is one torrent to add. Exactly one of Magnet and TorrentFile is set.
@@ -319,12 +334,20 @@ Session protocol:
 | `Delete`     | `GET /api/v2/torrents/info?hashes=…`, then `POST /api/v2/torrents/delete` with live `hashes` and `deleteFiles=true`       |
 | `Add`        | `POST /api/v2/torrents/add`, multipart: the magnet as `urls` or the file as one `torrents` part, and `category` when set  |
 | `Categories` | `GET /api/v2/torrents/categories`, whose object keys are the names                                                        |
+| `Files`      | `GET /api/v2/torrents/info?hashes=…`, then `GET /api/v2/torrents/files?hash=…`, then `info` again                         |
 
 - The session reads `GET /api/v2/app/webapiVersion` at its first `Pause` or `Resume` and keeps
   the result.
 - `Pause`, `Resume` and `Delete` return `ErrInvalidItemID` for an empty list or for any id not
   matching `^[0-9a-f]{40}$` (`[KD-13]`). qBittorrent answers `200` for unknown hashes, so acting
   on a torrent already gone succeeds and changes nothing.
+- `Files` returns `ErrInvalidItemID`, before any request, for an id not matching `^[0-9a-f]{40}$`. It
+  takes `SavePath` from the first `info` read and fails with `InvalidResponse` unless both `info`
+  reads return exactly one torrent that is the requested one, whose state maps to `Completed` and
+  whose `save_path` is non-empty and identical. The returned `hash` must equal the requested id or
+  be the other key of a hybrid whose `infohash_v1` and `infohash_v2` prove it, so a `moving` torrent or a move between the reads is retried by the
+  caller. A `404` from the file list is an `InvalidResponse`; `[]` is an empty `Files`. It takes no
+  lock shared with `Poll`, so it runs during one.
 - `Add` fails with `Rejected` on `415`, on `409` (WebAPI 2.14.0 and later), and on a `200` whose
   body is `Fails.` (before 2.14.0). Any other `200` or `202` succeeds.
 
@@ -353,6 +376,8 @@ func (q *Queue) Resume(ctx context.Context, clientID int32, ids []string) error
 func (q *Queue) Delete(ctx context.Context, clientID int32, sessionID uuid.UUID, ids []string) error
 func (q *Queue) Add(ctx context.Context, clientID int32, a Addition) error
 func (q *Queue) Categories(ctx context.Context, clientID int32) ([]string, error)
+// Files reads a manifest from the session sessionID names. It does not take the activity gate.
+func (q *Queue) Files(ctx context.Context, clientID int32, sessionID uuid.UUID, itemID string) (Manifest, error)
 
 var (
 	ErrClientNotFound = errors.New("download client not found")
@@ -399,6 +424,9 @@ type Resync struct{}
   `ErrSessionChanged` without calling a session. Under the activity gate, only keys still live
   on a fresh query are dispatched or recorded as removed. A successful poll publishes item changes
   before it reports the session Connected.
+- `Files` selects the session as `Delete` does: a zero or different `sessionID` returns
+  `ErrSessionChanged` without calling a session. It also returns `ErrSessionChanged`, discarding the
+  manifest, when `Start` replaced the session while the read ran.
 - `Add` returns `ErrInvalidAddition`, before calling the session, unless exactly one source is set
   and that source matches `[KD-14]`.
 

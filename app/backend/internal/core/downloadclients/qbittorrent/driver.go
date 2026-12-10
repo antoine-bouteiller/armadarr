@@ -92,6 +92,24 @@ func (s *session) LiveItems(ctx context.Context, ids []string) ([]downloadclient
 	return toItems(s.client.LiveTorrents(ctx, ids))
 }
 
+func (s *session) Files(ctx context.Context, id string) (downloadclients.Manifest, error) {
+	if err := validateIDs([]string{id}); err != nil {
+		return downloadclients.Manifest{}, err
+	}
+
+	listing, err := s.client.Files(ctx, id, func(state string) bool { return toStatus(state) == downloadclients.Completed })
+	if err != nil {
+		return downloadclients.Manifest{}, translate(err)
+	}
+
+	manifest := downloadclients.Manifest{SavePath: listing.SavePath, Files: make([]downloadclients.ManifestFile, len(listing.Files))}
+	for i, file := range listing.Files {
+		manifest.Files[i] = downloadclients.ManifestFile{Name: file.Name, Size: file.Size, Priority: file.Priority, Progress: file.Progress}
+	}
+
+	return manifest, nil
+}
+
 func (s *session) Delete(ctx context.Context, ids []string, deleteFiles bool) error {
 	if err := validateIDs(ids); err != nil {
 		return err

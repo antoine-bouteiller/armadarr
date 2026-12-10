@@ -216,6 +216,11 @@
             default = "/var/lib/armadarr";
             description = "Directory for armadarr data files.";
           };
+          downloadRoot = lib.mkOption {
+            type = lib.types.nullOr lib.types.path;
+            default = null;
+            description = "Absolute directory shared with qBittorrent. Null disables reading completed downloads.";
+          };
           admin = {
             host = lib.mkOption {
               type = lib.types.str;
@@ -373,6 +378,9 @@
                 ARMADARR_ENCRYPTION_KEY_FILE = cfg.secrets.encryptionKeyFile;
                 TMDB_API_TOKEN_FILE = cfg.secrets.tmdbTokenFile;
                 TVDB_API_KEY_FILE = cfg.secrets.tvdbApiKeyFile;
+              }
+              // lib.optionalAttrs (cfg.downloadRoot != null) {
+                ARMADARR_DOWNLOAD_ROOT = toString cfg.downloadRoot;
               }
               // lib.optionalAttrs (cfg.secrets.postgresPasswordFile != null) {
                 POSTGRES_PASSWORD_FILE = cfg.secrets.postgresPasswordFile;

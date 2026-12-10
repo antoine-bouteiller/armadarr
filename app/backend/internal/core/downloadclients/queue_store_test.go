@@ -105,6 +105,12 @@ func TestQueueLoadsPersistedClientsAndShutsDown(t *testing.T) {
 		if err := queue.Pause(ctx, tc.id, []string{"x"}); !errors.Is(err, tc.want) {
 			t.Fatalf("action on client %d: got %v, want %v", tc.id, err, tc.want)
 		}
+		if tc.id == broken.ID {
+			continue // a client with no session reports a session change to a caller that names one
+		}
+		if _, err := queue.Files(ctx, tc.id, uuid.New(), "x"); !errors.Is(err, tc.want) {
+			t.Fatalf("files on client %d: got %v, want %v", tc.id, err, tc.want)
+		}
 	}
 	for range 2 {
 		select {

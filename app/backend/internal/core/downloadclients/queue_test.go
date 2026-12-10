@@ -27,6 +27,7 @@ type queueSession struct {
 	poll   func(context.Context) ([]Item, error)
 	delete func(context.Context, []string, bool) error
 	add    func(context.Context, Addition) error
+	files  func(context.Context, string) (Manifest, error)
 }
 
 func (s queueSession) Poll(ctx context.Context) ([]Item, error) { return s.poll(ctx) }
@@ -34,6 +35,9 @@ func (s queueSession) Delete(ctx context.Context, ids []string, deleteFiles bool
 	return s.delete(ctx, ids, deleteFiles)
 }
 func (s queueSession) Add(ctx context.Context, a Addition) error { return s.add(ctx, a) }
+func (s queueSession) Files(ctx context.Context, id string) (Manifest, error) {
+	return s.files(ctx, id)
+}
 
 func TestQueuePollBackoff(t *testing.T) {
 	for _, tc := range []struct {

@@ -230,6 +230,16 @@ func TestActionsRejectInvalidIDsBeforeAnyRequest(t *testing.T) {
 	ctx := context.Background()
 
 	for _, ids := range lists {
+		for _, id := range ids {
+			if id == valid {
+				continue
+			}
+
+			if _, err := session.Files(ctx, id); !errors.Is(err, downloadclients.ErrInvalidItemID) {
+				t.Errorf("files %q = %v", id, err)
+			}
+		}
+
 		for name, err := range map[string]error{
 			"pause":  session.Pause(ctx, ids),
 			"resume": session.Resume(ctx, ids),
