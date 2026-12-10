@@ -44,3 +44,12 @@ test('an issue of a source without an entry has no fix link', () => {
   expect(fixLink({ reason: 'unexpected_error', scope: 'run', source: 'library.scan' })).toBeUndefined()
   expect(fixLink({ reason: 'client_unreachable', scope: '7', source: 'downloads' })).toBeUndefined()
 })
+
+test('every import issue opens its exact client and opaque item scope on Downloads', () => {
+  for (const reason of ['unmatched_file', 'ambiguous', 'transcode_failed', 'import_failed', 'multi_episode_file', 'not_an_upgrade']) {
+    expect(fixLink({ reason, scope: '7/Box:A/Part?x&y+#z', source: 'downloads.import' })).toEqual({
+      href: '/downloads?focus=7%2FBox%3AA%2FPart%3Fx%26y%2B%23z',
+      label: 'Open download',
+    })
+  }
+})

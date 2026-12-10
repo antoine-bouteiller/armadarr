@@ -6,6 +6,8 @@ package armadarr.v1;
 service DownloadActivityService {
   rpc ConfirmCoverage(ConfirmCoverageRequest) returns (ConfirmCoverageResponse);
   rpc ResolveRemoval(ResolveRemovalRequest) returns (ResolveRemovalResponse);
+  rpc AssignImportFile(AssignImportFileRequest) returns (AssignImportFileResponse);
+  rpc RetryImport(RetryImportRequest) returns (RetryImportResponse);
 }
 
 message DownloadCoverage {
@@ -23,7 +25,7 @@ message DownloadEpisodeCoverage {
 message DownloadLink {
   DownloadCoverage coverage = 1;
   DownloadLinkOrigin origin = 2;
-  bool imported = 3; // all linked coverage imported from this torrent
+  bool imported = 3; // all effective coverage imported from this torrent
 }
 
 enum DownloadLinkOrigin {
@@ -50,3 +52,24 @@ message ResolveRemovalRequest {
 }
 
 message ResolveRemovalResponse {}
+
+message AssignImportFileRequest {
+  int32 client_id = 1;
+  string item_id = 2;
+  string file = 3; // relative to save_path, the issue's subject
+  oneof target {
+    bool movie = 4;       // the link's movie
+    int32 episode_id = 5; // one episode of the link's series
+  }
+  int32 issue_id = 6; // required: instance ID from IssueService.ListIssues
+}
+
+message AssignImportFileResponse {}
+
+message RetryImportRequest {
+  int32 client_id = 1;
+  string item_id = 2;
+  int32 issue_id = 3; // required: a current transcode_failed or import_failed issue of the item
+}
+
+message RetryImportResponse {}

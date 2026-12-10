@@ -3540,6 +3540,211 @@ func (*UpdateLanguagesResponse) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{56}
 }
 
+// How the importer publishes a finished download. import_mode is "hardlink" (default) or "copy".
+type MediaManagement struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ImportMode    string                 `protobuf:"bytes,1,opt,name=import_mode,json=importMode,proto3" json:"import_mode,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MediaManagement) Reset() {
+	*x = MediaManagement{}
+	mi := &file_armadarr_v1_library_proto_msgTypes[57]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MediaManagement) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MediaManagement) ProtoMessage() {}
+
+func (x *MediaManagement) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_library_proto_msgTypes[57]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MediaManagement.ProtoReflect.Descriptor instead.
+func (*MediaManagement) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{57}
+}
+
+func (x *MediaManagement) GetImportMode() string {
+	if x != nil {
+		return x.ImportMode
+	}
+	return ""
+}
+
+type GetMediaManagementRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetMediaManagementRequest) Reset() {
+	*x = GetMediaManagementRequest{}
+	mi := &file_armadarr_v1_library_proto_msgTypes[58]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMediaManagementRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMediaManagementRequest) ProtoMessage() {}
+
+func (x *GetMediaManagementRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_library_proto_msgTypes[58]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMediaManagementRequest.ProtoReflect.Descriptor instead.
+func (*GetMediaManagementRequest) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{58}
+}
+
+type GetMediaManagementResponse struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	MediaManagement *MediaManagement       `protobuf:"bytes,1,opt,name=media_management,json=mediaManagement,proto3" json:"media_management,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *GetMediaManagementResponse) Reset() {
+	*x = GetMediaManagementResponse{}
+	mi := &file_armadarr_v1_library_proto_msgTypes[59]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetMediaManagementResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetMediaManagementResponse) ProtoMessage() {}
+
+func (x *GetMediaManagementResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_library_proto_msgTypes[59]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetMediaManagementResponse.ProtoReflect.Descriptor instead.
+func (*GetMediaManagementResponse) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{59}
+}
+
+func (x *GetMediaManagementResponse) GetMediaManagement() *MediaManagement {
+	if x != nil {
+		return x.MediaManagement
+	}
+	return nil
+}
+
+type UpdateMediaManagementRequest struct {
+	state           protoimpl.MessageState `protogen:"open.v1"`
+	MediaManagement *MediaManagement       `protobuf:"bytes,1,opt,name=media_management,json=mediaManagement,proto3" json:"media_management,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *UpdateMediaManagementRequest) Reset() {
+	*x = UpdateMediaManagementRequest{}
+	mi := &file_armadarr_v1_library_proto_msgTypes[60]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateMediaManagementRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateMediaManagementRequest) ProtoMessage() {}
+
+func (x *UpdateMediaManagementRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_library_proto_msgTypes[60]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateMediaManagementRequest.ProtoReflect.Descriptor instead.
+func (*UpdateMediaManagementRequest) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{60}
+}
+
+func (x *UpdateMediaManagementRequest) GetMediaManagement() *MediaManagement {
+	if x != nil {
+		return x.MediaManagement
+	}
+	return nil
+}
+
+type UpdateMediaManagementResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateMediaManagementResponse) Reset() {
+	*x = UpdateMediaManagementResponse{}
+	mi := &file_armadarr_v1_library_proto_msgTypes[61]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateMediaManagementResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateMediaManagementResponse) ProtoMessage() {}
+
+func (x *UpdateMediaManagementResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_library_proto_msgTypes[61]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateMediaManagementResponse.ProtoReflect.Descriptor instead.
+func (*UpdateMediaManagementResponse) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{61}
+}
+
 var File_armadarr_v1_library_proto protoreflect.FileDescriptor
 
 const file_armadarr_v1_library_proto_rawDesc = "" +
@@ -3778,7 +3983,16 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\aoffered\x18\x02 \x03(\tR\aoffered\"S\n" +
 	"\x16UpdateLanguagesRequest\x129\n" +
 	"\tlanguages\x18\x01 \x01(\v2\x1b.armadarr.v1.TitleLanguagesR\tlanguages\"\x19\n" +
-	"\x17UpdateLanguagesResponse*s\n" +
+	"\x17UpdateLanguagesResponse\"2\n" +
+	"\x0fMediaManagement\x12\x1f\n" +
+	"\vimport_mode\x18\x01 \x01(\tR\n" +
+	"importMode\"\x1b\n" +
+	"\x19GetMediaManagementRequest\"e\n" +
+	"\x1aGetMediaManagementResponse\x12G\n" +
+	"\x10media_management\x18\x01 \x01(\v2\x1c.armadarr.v1.MediaManagementR\x0fmediaManagement\"g\n" +
+	"\x1cUpdateMediaManagementRequest\x12G\n" +
+	"\x10media_management\x18\x01 \x01(\v2\x1c.armadarr.v1.MediaManagementR\x0fmediaManagement\"\x1f\n" +
+	"\x1dUpdateMediaManagementResponse*s\n" +
 	"\x10LibraryMediaKind\x12\"\n" +
 	"\x1eLIBRARY_MEDIA_KIND_UNSPECIFIED\x10\x00\x12\x1c\n" +
 	"\x18LIBRARY_MEDIA_KIND_MOVIE\x10\x01\x12\x1d\n" +
@@ -3820,7 +4034,7 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\fRemoveSeason\x12 .armadarr.v1.RemoveSeasonRequest\x1a!.armadarr.v1.RemoveSeasonResponse\x12P\n" +
 	"\vDeleteTitle\x12\x1f.armadarr.v1.DeleteTitleRequest\x1a .armadarr.v1.DeleteTitleResponse\x12S\n" +
 	"\fRefreshTitle\x12 .armadarr.v1.RefreshTitleRequest\x1a!.armadarr.v1.RefreshTitleResponse\x12\\\n" +
-	"\x0fDeleteIssueFile\x12#.armadarr.v1.DeleteIssueFileRequest\x1a$.armadarr.v1.DeleteIssueFileResponse2\xb0\x05\n" +
+	"\x0fDeleteIssueFile\x12#.armadarr.v1.DeleteIssueFileRequest\x1a$.armadarr.v1.DeleteIssueFileResponse2\x8c\a\n" +
 	"\x16LibrarySettingsService\x12a\n" +
 	"\x0fListRootFolders\x12#.armadarr.v1.ListRootFoldersRequest\x1a$.armadarr.v1.ListRootFoldersResponse\"\x03\x90\x02\x01\x12V\n" +
 	"\rAddRootFolder\x12!.armadarr.v1.AddRootFolderRequest\x1a\".armadarr.v1.AddRootFolderResponse\x12_\n" +
@@ -3828,7 +4042,9 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\x0eGetAddDefaults\x12\".armadarr.v1.GetAddDefaultsRequest\x1a#.armadarr.v1.GetAddDefaultsResponse\"\x03\x90\x02\x01\x12b\n" +
 	"\x11UpdateAddDefaults\x12%.armadarr.v1.UpdateAddDefaultsRequest\x1a&.armadarr.v1.UpdateAddDefaultsResponse\x12X\n" +
 	"\fGetLanguages\x12 .armadarr.v1.GetLanguagesRequest\x1a!.armadarr.v1.GetLanguagesResponse\"\x03\x90\x02\x01\x12\\\n" +
-	"\x0fUpdateLanguages\x12#.armadarr.v1.UpdateLanguagesRequest\x1a$.armadarr.v1.UpdateLanguagesResponseB\xc4\x01\n" +
+	"\x0fUpdateLanguages\x12#.armadarr.v1.UpdateLanguagesRequest\x1a$.armadarr.v1.UpdateLanguagesResponse\x12j\n" +
+	"\x12GetMediaManagement\x12&.armadarr.v1.GetMediaManagementRequest\x1a'.armadarr.v1.GetMediaManagementResponse\"\x03\x90\x02\x01\x12n\n" +
+	"\x15UpdateMediaManagement\x12).armadarr.v1.UpdateMediaManagementRequest\x1a*.armadarr.v1.UpdateMediaManagementResponseB\xc4\x01\n" +
 	"\x0fcom.armadarr.v1B\fLibraryProtoP\x01ZVgithub.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1;armadarrv1\xa2\x02\x03AXX\xaa\x02\vArmadarr.V1\xca\x02\vArmadarr\\V1\xe2\x02\x17Armadarr\\V1\\GPBMetadata\xea\x02\fArmadarr::V1b\x06proto3"
 
 var (
@@ -3844,72 +4060,77 @@ func file_armadarr_v1_library_proto_rawDescGZIP() []byte {
 }
 
 var file_armadarr_v1_library_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_armadarr_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 57)
+var file_armadarr_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 62)
 var file_armadarr_v1_library_proto_goTypes = []any{
-	(LibraryMediaKind)(0),               // 0: armadarr.v1.LibraryMediaKind
-	(MinimumAvailability)(0),            // 1: armadarr.v1.MinimumAvailability
-	(SeriesType)(0),                     // 2: armadarr.v1.SeriesType
-	(SeriesStatus)(0),                   // 3: armadarr.v1.SeriesStatus
-	(LibraryAvailability)(0),            // 4: armadarr.v1.LibraryAvailability
-	(*MovieSummary)(nil),                // 5: armadarr.v1.MovieSummary
-	(*SeriesSummary)(nil),               // 6: armadarr.v1.SeriesSummary
-	(*Movie)(nil),                       // 7: armadarr.v1.Movie
-	(*Series)(nil),                      // 8: armadarr.v1.Series
-	(*TitleRating)(nil),                 // 9: armadarr.v1.TitleRating
-	(*SeriesSeason)(nil),                // 10: armadarr.v1.SeriesSeason
-	(*SeriesEpisode)(nil),               // 11: armadarr.v1.SeriesEpisode
-	(*LibraryMediaFile)(nil),            // 12: armadarr.v1.LibraryMediaFile
-	(*MediaSnapshot)(nil),               // 13: armadarr.v1.MediaSnapshot
-	(*MediaTrack)(nil),                  // 14: armadarr.v1.MediaTrack
-	(*LibrarySubtitleFile)(nil),         // 15: armadarr.v1.LibrarySubtitleFile
-	(*ListMoviesRequest)(nil),           // 16: armadarr.v1.ListMoviesRequest
-	(*ListMoviesResponse)(nil),          // 17: armadarr.v1.ListMoviesResponse
-	(*GetMovieRequest)(nil),             // 18: armadarr.v1.GetMovieRequest
-	(*GetMovieResponse)(nil),            // 19: armadarr.v1.GetMovieResponse
-	(*ListSeriesRequest)(nil),           // 20: armadarr.v1.ListSeriesRequest
-	(*ListSeriesResponse)(nil),          // 21: armadarr.v1.ListSeriesResponse
-	(*GetSeriesRequest)(nil),            // 22: armadarr.v1.GetSeriesRequest
-	(*GetSeriesResponse)(nil),           // 23: armadarr.v1.GetSeriesResponse
-	(*SearchTitlesRequest)(nil),         // 24: armadarr.v1.SearchTitlesRequest
-	(*TitleSearchResult)(nil),           // 25: armadarr.v1.TitleSearchResult
-	(*SearchTitlesResponse)(nil),        // 26: armadarr.v1.SearchTitlesResponse
-	(*MatchFolderRequest)(nil),          // 27: armadarr.v1.MatchFolderRequest
-	(*MatchFolderResponse)(nil),         // 28: armadarr.v1.MatchFolderResponse
-	(*UpdateMovieRequest)(nil),          // 29: armadarr.v1.UpdateMovieRequest
-	(*UpdateMovieResponse)(nil),         // 30: armadarr.v1.UpdateMovieResponse
-	(*UpdateSeriesRequest)(nil),         // 31: armadarr.v1.UpdateSeriesRequest
-	(*UpdateSeriesResponse)(nil),        // 32: armadarr.v1.UpdateSeriesResponse
-	(*PreviewRemoveSeasonRequest)(nil),  // 33: armadarr.v1.PreviewRemoveSeasonRequest
-	(*PreviewRemoveSeasonResponse)(nil), // 34: armadarr.v1.PreviewRemoveSeasonResponse
-	(*RemoveSeasonRequest)(nil),         // 35: armadarr.v1.RemoveSeasonRequest
-	(*RemoveSeasonResponse)(nil),        // 36: armadarr.v1.RemoveSeasonResponse
-	(*DeleteTitleRequest)(nil),          // 37: armadarr.v1.DeleteTitleRequest
-	(*DeleteTitleResponse)(nil),         // 38: armadarr.v1.DeleteTitleResponse
-	(*RefreshTitleRequest)(nil),         // 39: armadarr.v1.RefreshTitleRequest
-	(*RefreshTitleResponse)(nil),        // 40: armadarr.v1.RefreshTitleResponse
-	(*DeleteIssueFileRequest)(nil),      // 41: armadarr.v1.DeleteIssueFileRequest
-	(*DeleteIssueFileResponse)(nil),     // 42: armadarr.v1.DeleteIssueFileResponse
-	(*RootFolder)(nil),                  // 43: armadarr.v1.RootFolder
-	(*ListRootFoldersRequest)(nil),      // 44: armadarr.v1.ListRootFoldersRequest
-	(*ListRootFoldersResponse)(nil),     // 45: armadarr.v1.ListRootFoldersResponse
-	(*AddRootFolderRequest)(nil),        // 46: armadarr.v1.AddRootFolderRequest
-	(*AddRootFolderResponse)(nil),       // 47: armadarr.v1.AddRootFolderResponse
-	(*DeleteRootFolderRequest)(nil),     // 48: armadarr.v1.DeleteRootFolderRequest
-	(*DeleteRootFolderResponse)(nil),    // 49: armadarr.v1.DeleteRootFolderResponse
-	(*MovieAddDefaults)(nil),            // 50: armadarr.v1.MovieAddDefaults
-	(*SeriesAddDefaults)(nil),           // 51: armadarr.v1.SeriesAddDefaults
-	(*LibraryAddDefaults)(nil),          // 52: armadarr.v1.LibraryAddDefaults
-	(*GetAddDefaultsRequest)(nil),       // 53: armadarr.v1.GetAddDefaultsRequest
-	(*GetAddDefaultsResponse)(nil),      // 54: armadarr.v1.GetAddDefaultsResponse
-	(*UpdateAddDefaultsRequest)(nil),    // 55: armadarr.v1.UpdateAddDefaultsRequest
-	(*UpdateAddDefaultsResponse)(nil),   // 56: armadarr.v1.UpdateAddDefaultsResponse
-	(*TitleLanguages)(nil),              // 57: armadarr.v1.TitleLanguages
-	(*GetLanguagesRequest)(nil),         // 58: armadarr.v1.GetLanguagesRequest
-	(*GetLanguagesResponse)(nil),        // 59: armadarr.v1.GetLanguagesResponse
-	(*UpdateLanguagesRequest)(nil),      // 60: armadarr.v1.UpdateLanguagesRequest
-	(*UpdateLanguagesResponse)(nil),     // 61: armadarr.v1.UpdateLanguagesResponse
-	(*Issue)(nil),                       // 62: armadarr.v1.Issue
-	(*timestamppb.Timestamp)(nil),       // 63: google.protobuf.Timestamp
+	(LibraryMediaKind)(0),                 // 0: armadarr.v1.LibraryMediaKind
+	(MinimumAvailability)(0),              // 1: armadarr.v1.MinimumAvailability
+	(SeriesType)(0),                       // 2: armadarr.v1.SeriesType
+	(SeriesStatus)(0),                     // 3: armadarr.v1.SeriesStatus
+	(LibraryAvailability)(0),              // 4: armadarr.v1.LibraryAvailability
+	(*MovieSummary)(nil),                  // 5: armadarr.v1.MovieSummary
+	(*SeriesSummary)(nil),                 // 6: armadarr.v1.SeriesSummary
+	(*Movie)(nil),                         // 7: armadarr.v1.Movie
+	(*Series)(nil),                        // 8: armadarr.v1.Series
+	(*TitleRating)(nil),                   // 9: armadarr.v1.TitleRating
+	(*SeriesSeason)(nil),                  // 10: armadarr.v1.SeriesSeason
+	(*SeriesEpisode)(nil),                 // 11: armadarr.v1.SeriesEpisode
+	(*LibraryMediaFile)(nil),              // 12: armadarr.v1.LibraryMediaFile
+	(*MediaSnapshot)(nil),                 // 13: armadarr.v1.MediaSnapshot
+	(*MediaTrack)(nil),                    // 14: armadarr.v1.MediaTrack
+	(*LibrarySubtitleFile)(nil),           // 15: armadarr.v1.LibrarySubtitleFile
+	(*ListMoviesRequest)(nil),             // 16: armadarr.v1.ListMoviesRequest
+	(*ListMoviesResponse)(nil),            // 17: armadarr.v1.ListMoviesResponse
+	(*GetMovieRequest)(nil),               // 18: armadarr.v1.GetMovieRequest
+	(*GetMovieResponse)(nil),              // 19: armadarr.v1.GetMovieResponse
+	(*ListSeriesRequest)(nil),             // 20: armadarr.v1.ListSeriesRequest
+	(*ListSeriesResponse)(nil),            // 21: armadarr.v1.ListSeriesResponse
+	(*GetSeriesRequest)(nil),              // 22: armadarr.v1.GetSeriesRequest
+	(*GetSeriesResponse)(nil),             // 23: armadarr.v1.GetSeriesResponse
+	(*SearchTitlesRequest)(nil),           // 24: armadarr.v1.SearchTitlesRequest
+	(*TitleSearchResult)(nil),             // 25: armadarr.v1.TitleSearchResult
+	(*SearchTitlesResponse)(nil),          // 26: armadarr.v1.SearchTitlesResponse
+	(*MatchFolderRequest)(nil),            // 27: armadarr.v1.MatchFolderRequest
+	(*MatchFolderResponse)(nil),           // 28: armadarr.v1.MatchFolderResponse
+	(*UpdateMovieRequest)(nil),            // 29: armadarr.v1.UpdateMovieRequest
+	(*UpdateMovieResponse)(nil),           // 30: armadarr.v1.UpdateMovieResponse
+	(*UpdateSeriesRequest)(nil),           // 31: armadarr.v1.UpdateSeriesRequest
+	(*UpdateSeriesResponse)(nil),          // 32: armadarr.v1.UpdateSeriesResponse
+	(*PreviewRemoveSeasonRequest)(nil),    // 33: armadarr.v1.PreviewRemoveSeasonRequest
+	(*PreviewRemoveSeasonResponse)(nil),   // 34: armadarr.v1.PreviewRemoveSeasonResponse
+	(*RemoveSeasonRequest)(nil),           // 35: armadarr.v1.RemoveSeasonRequest
+	(*RemoveSeasonResponse)(nil),          // 36: armadarr.v1.RemoveSeasonResponse
+	(*DeleteTitleRequest)(nil),            // 37: armadarr.v1.DeleteTitleRequest
+	(*DeleteTitleResponse)(nil),           // 38: armadarr.v1.DeleteTitleResponse
+	(*RefreshTitleRequest)(nil),           // 39: armadarr.v1.RefreshTitleRequest
+	(*RefreshTitleResponse)(nil),          // 40: armadarr.v1.RefreshTitleResponse
+	(*DeleteIssueFileRequest)(nil),        // 41: armadarr.v1.DeleteIssueFileRequest
+	(*DeleteIssueFileResponse)(nil),       // 42: armadarr.v1.DeleteIssueFileResponse
+	(*RootFolder)(nil),                    // 43: armadarr.v1.RootFolder
+	(*ListRootFoldersRequest)(nil),        // 44: armadarr.v1.ListRootFoldersRequest
+	(*ListRootFoldersResponse)(nil),       // 45: armadarr.v1.ListRootFoldersResponse
+	(*AddRootFolderRequest)(nil),          // 46: armadarr.v1.AddRootFolderRequest
+	(*AddRootFolderResponse)(nil),         // 47: armadarr.v1.AddRootFolderResponse
+	(*DeleteRootFolderRequest)(nil),       // 48: armadarr.v1.DeleteRootFolderRequest
+	(*DeleteRootFolderResponse)(nil),      // 49: armadarr.v1.DeleteRootFolderResponse
+	(*MovieAddDefaults)(nil),              // 50: armadarr.v1.MovieAddDefaults
+	(*SeriesAddDefaults)(nil),             // 51: armadarr.v1.SeriesAddDefaults
+	(*LibraryAddDefaults)(nil),            // 52: armadarr.v1.LibraryAddDefaults
+	(*GetAddDefaultsRequest)(nil),         // 53: armadarr.v1.GetAddDefaultsRequest
+	(*GetAddDefaultsResponse)(nil),        // 54: armadarr.v1.GetAddDefaultsResponse
+	(*UpdateAddDefaultsRequest)(nil),      // 55: armadarr.v1.UpdateAddDefaultsRequest
+	(*UpdateAddDefaultsResponse)(nil),     // 56: armadarr.v1.UpdateAddDefaultsResponse
+	(*TitleLanguages)(nil),                // 57: armadarr.v1.TitleLanguages
+	(*GetLanguagesRequest)(nil),           // 58: armadarr.v1.GetLanguagesRequest
+	(*GetLanguagesResponse)(nil),          // 59: armadarr.v1.GetLanguagesResponse
+	(*UpdateLanguagesRequest)(nil),        // 60: armadarr.v1.UpdateLanguagesRequest
+	(*UpdateLanguagesResponse)(nil),       // 61: armadarr.v1.UpdateLanguagesResponse
+	(*MediaManagement)(nil),               // 62: armadarr.v1.MediaManagement
+	(*GetMediaManagementRequest)(nil),     // 63: armadarr.v1.GetMediaManagementRequest
+	(*GetMediaManagementResponse)(nil),    // 64: armadarr.v1.GetMediaManagementResponse
+	(*UpdateMediaManagementRequest)(nil),  // 65: armadarr.v1.UpdateMediaManagementRequest
+	(*UpdateMediaManagementResponse)(nil), // 66: armadarr.v1.UpdateMediaManagementResponse
+	(*Issue)(nil),                         // 67: armadarr.v1.Issue
+	(*timestamppb.Timestamp)(nil),         // 68: google.protobuf.Timestamp
 }
 var file_armadarr_v1_library_proto_depIdxs = []int32{
 	3,  // 0: armadarr.v1.SeriesSummary.status:type_name -> armadarr.v1.SeriesStatus
@@ -3917,17 +4138,17 @@ var file_armadarr_v1_library_proto_depIdxs = []int32{
 	5,  // 2: armadarr.v1.Movie.summary:type_name -> armadarr.v1.MovieSummary
 	1,  // 3: armadarr.v1.Movie.minimum_availability:type_name -> armadarr.v1.MinimumAvailability
 	12, // 4: armadarr.v1.Movie.file:type_name -> armadarr.v1.LibraryMediaFile
-	62, // 5: armadarr.v1.Movie.issues:type_name -> armadarr.v1.Issue
+	67, // 5: armadarr.v1.Movie.issues:type_name -> armadarr.v1.Issue
 	9,  // 6: armadarr.v1.Movie.tmdb_rating:type_name -> armadarr.v1.TitleRating
 	6,  // 7: armadarr.v1.Series.summary:type_name -> armadarr.v1.SeriesSummary
 	2,  // 8: armadarr.v1.Series.series_type:type_name -> armadarr.v1.SeriesType
 	10, // 9: armadarr.v1.Series.seasons:type_name -> armadarr.v1.SeriesSeason
 	12, // 10: armadarr.v1.Series.files:type_name -> armadarr.v1.LibraryMediaFile
-	62, // 11: armadarr.v1.Series.issues:type_name -> armadarr.v1.Issue
+	67, // 11: armadarr.v1.Series.issues:type_name -> armadarr.v1.Issue
 	9,  // 12: armadarr.v1.Series.tmdb_rating:type_name -> armadarr.v1.TitleRating
 	4,  // 13: armadarr.v1.SeriesSeason.availability:type_name -> armadarr.v1.LibraryAvailability
 	11, // 14: armadarr.v1.SeriesSeason.episodes:type_name -> armadarr.v1.SeriesEpisode
-	63, // 15: armadarr.v1.SeriesEpisode.aired_at:type_name -> google.protobuf.Timestamp
+	68, // 15: armadarr.v1.SeriesEpisode.aired_at:type_name -> google.protobuf.Timestamp
 	13, // 16: armadarr.v1.LibraryMediaFile.media_info:type_name -> armadarr.v1.MediaSnapshot
 	15, // 17: armadarr.v1.LibraryMediaFile.subtitle_files:type_name -> armadarr.v1.LibrarySubtitleFile
 	14, // 18: armadarr.v1.MediaSnapshot.tracks:type_name -> armadarr.v1.MediaTrack
@@ -3953,51 +4174,57 @@ var file_armadarr_v1_library_proto_depIdxs = []int32{
 	52, // 38: armadarr.v1.UpdateAddDefaultsRequest.defaults:type_name -> armadarr.v1.LibraryAddDefaults
 	57, // 39: armadarr.v1.GetLanguagesResponse.languages:type_name -> armadarr.v1.TitleLanguages
 	57, // 40: armadarr.v1.UpdateLanguagesRequest.languages:type_name -> armadarr.v1.TitleLanguages
-	16, // 41: armadarr.v1.LibraryService.ListMovies:input_type -> armadarr.v1.ListMoviesRequest
-	18, // 42: armadarr.v1.LibraryService.GetMovie:input_type -> armadarr.v1.GetMovieRequest
-	20, // 43: armadarr.v1.LibraryService.ListSeries:input_type -> armadarr.v1.ListSeriesRequest
-	22, // 44: armadarr.v1.LibraryService.GetSeries:input_type -> armadarr.v1.GetSeriesRequest
-	24, // 45: armadarr.v1.LibraryService.SearchTitles:input_type -> armadarr.v1.SearchTitlesRequest
-	27, // 46: armadarr.v1.LibraryService.MatchFolder:input_type -> armadarr.v1.MatchFolderRequest
-	29, // 47: armadarr.v1.LibraryService.UpdateMovie:input_type -> armadarr.v1.UpdateMovieRequest
-	31, // 48: armadarr.v1.LibraryService.UpdateSeries:input_type -> armadarr.v1.UpdateSeriesRequest
-	33, // 49: armadarr.v1.LibraryService.PreviewRemoveSeason:input_type -> armadarr.v1.PreviewRemoveSeasonRequest
-	35, // 50: armadarr.v1.LibraryService.RemoveSeason:input_type -> armadarr.v1.RemoveSeasonRequest
-	37, // 51: armadarr.v1.LibraryService.DeleteTitle:input_type -> armadarr.v1.DeleteTitleRequest
-	39, // 52: armadarr.v1.LibraryService.RefreshTitle:input_type -> armadarr.v1.RefreshTitleRequest
-	41, // 53: armadarr.v1.LibraryService.DeleteIssueFile:input_type -> armadarr.v1.DeleteIssueFileRequest
-	44, // 54: armadarr.v1.LibrarySettingsService.ListRootFolders:input_type -> armadarr.v1.ListRootFoldersRequest
-	46, // 55: armadarr.v1.LibrarySettingsService.AddRootFolder:input_type -> armadarr.v1.AddRootFolderRequest
-	48, // 56: armadarr.v1.LibrarySettingsService.DeleteRootFolder:input_type -> armadarr.v1.DeleteRootFolderRequest
-	53, // 57: armadarr.v1.LibrarySettingsService.GetAddDefaults:input_type -> armadarr.v1.GetAddDefaultsRequest
-	55, // 58: armadarr.v1.LibrarySettingsService.UpdateAddDefaults:input_type -> armadarr.v1.UpdateAddDefaultsRequest
-	58, // 59: armadarr.v1.LibrarySettingsService.GetLanguages:input_type -> armadarr.v1.GetLanguagesRequest
-	60, // 60: armadarr.v1.LibrarySettingsService.UpdateLanguages:input_type -> armadarr.v1.UpdateLanguagesRequest
-	17, // 61: armadarr.v1.LibraryService.ListMovies:output_type -> armadarr.v1.ListMoviesResponse
-	19, // 62: armadarr.v1.LibraryService.GetMovie:output_type -> armadarr.v1.GetMovieResponse
-	21, // 63: armadarr.v1.LibraryService.ListSeries:output_type -> armadarr.v1.ListSeriesResponse
-	23, // 64: armadarr.v1.LibraryService.GetSeries:output_type -> armadarr.v1.GetSeriesResponse
-	26, // 65: armadarr.v1.LibraryService.SearchTitles:output_type -> armadarr.v1.SearchTitlesResponse
-	28, // 66: armadarr.v1.LibraryService.MatchFolder:output_type -> armadarr.v1.MatchFolderResponse
-	30, // 67: armadarr.v1.LibraryService.UpdateMovie:output_type -> armadarr.v1.UpdateMovieResponse
-	32, // 68: armadarr.v1.LibraryService.UpdateSeries:output_type -> armadarr.v1.UpdateSeriesResponse
-	34, // 69: armadarr.v1.LibraryService.PreviewRemoveSeason:output_type -> armadarr.v1.PreviewRemoveSeasonResponse
-	36, // 70: armadarr.v1.LibraryService.RemoveSeason:output_type -> armadarr.v1.RemoveSeasonResponse
-	38, // 71: armadarr.v1.LibraryService.DeleteTitle:output_type -> armadarr.v1.DeleteTitleResponse
-	40, // 72: armadarr.v1.LibraryService.RefreshTitle:output_type -> armadarr.v1.RefreshTitleResponse
-	42, // 73: armadarr.v1.LibraryService.DeleteIssueFile:output_type -> armadarr.v1.DeleteIssueFileResponse
-	45, // 74: armadarr.v1.LibrarySettingsService.ListRootFolders:output_type -> armadarr.v1.ListRootFoldersResponse
-	47, // 75: armadarr.v1.LibrarySettingsService.AddRootFolder:output_type -> armadarr.v1.AddRootFolderResponse
-	49, // 76: armadarr.v1.LibrarySettingsService.DeleteRootFolder:output_type -> armadarr.v1.DeleteRootFolderResponse
-	54, // 77: armadarr.v1.LibrarySettingsService.GetAddDefaults:output_type -> armadarr.v1.GetAddDefaultsResponse
-	56, // 78: armadarr.v1.LibrarySettingsService.UpdateAddDefaults:output_type -> armadarr.v1.UpdateAddDefaultsResponse
-	59, // 79: armadarr.v1.LibrarySettingsService.GetLanguages:output_type -> armadarr.v1.GetLanguagesResponse
-	61, // 80: armadarr.v1.LibrarySettingsService.UpdateLanguages:output_type -> armadarr.v1.UpdateLanguagesResponse
-	61, // [61:81] is the sub-list for method output_type
-	41, // [41:61] is the sub-list for method input_type
-	41, // [41:41] is the sub-list for extension type_name
-	41, // [41:41] is the sub-list for extension extendee
-	0,  // [0:41] is the sub-list for field type_name
+	62, // 41: armadarr.v1.GetMediaManagementResponse.media_management:type_name -> armadarr.v1.MediaManagement
+	62, // 42: armadarr.v1.UpdateMediaManagementRequest.media_management:type_name -> armadarr.v1.MediaManagement
+	16, // 43: armadarr.v1.LibraryService.ListMovies:input_type -> armadarr.v1.ListMoviesRequest
+	18, // 44: armadarr.v1.LibraryService.GetMovie:input_type -> armadarr.v1.GetMovieRequest
+	20, // 45: armadarr.v1.LibraryService.ListSeries:input_type -> armadarr.v1.ListSeriesRequest
+	22, // 46: armadarr.v1.LibraryService.GetSeries:input_type -> armadarr.v1.GetSeriesRequest
+	24, // 47: armadarr.v1.LibraryService.SearchTitles:input_type -> armadarr.v1.SearchTitlesRequest
+	27, // 48: armadarr.v1.LibraryService.MatchFolder:input_type -> armadarr.v1.MatchFolderRequest
+	29, // 49: armadarr.v1.LibraryService.UpdateMovie:input_type -> armadarr.v1.UpdateMovieRequest
+	31, // 50: armadarr.v1.LibraryService.UpdateSeries:input_type -> armadarr.v1.UpdateSeriesRequest
+	33, // 51: armadarr.v1.LibraryService.PreviewRemoveSeason:input_type -> armadarr.v1.PreviewRemoveSeasonRequest
+	35, // 52: armadarr.v1.LibraryService.RemoveSeason:input_type -> armadarr.v1.RemoveSeasonRequest
+	37, // 53: armadarr.v1.LibraryService.DeleteTitle:input_type -> armadarr.v1.DeleteTitleRequest
+	39, // 54: armadarr.v1.LibraryService.RefreshTitle:input_type -> armadarr.v1.RefreshTitleRequest
+	41, // 55: armadarr.v1.LibraryService.DeleteIssueFile:input_type -> armadarr.v1.DeleteIssueFileRequest
+	44, // 56: armadarr.v1.LibrarySettingsService.ListRootFolders:input_type -> armadarr.v1.ListRootFoldersRequest
+	46, // 57: armadarr.v1.LibrarySettingsService.AddRootFolder:input_type -> armadarr.v1.AddRootFolderRequest
+	48, // 58: armadarr.v1.LibrarySettingsService.DeleteRootFolder:input_type -> armadarr.v1.DeleteRootFolderRequest
+	53, // 59: armadarr.v1.LibrarySettingsService.GetAddDefaults:input_type -> armadarr.v1.GetAddDefaultsRequest
+	55, // 60: armadarr.v1.LibrarySettingsService.UpdateAddDefaults:input_type -> armadarr.v1.UpdateAddDefaultsRequest
+	58, // 61: armadarr.v1.LibrarySettingsService.GetLanguages:input_type -> armadarr.v1.GetLanguagesRequest
+	60, // 62: armadarr.v1.LibrarySettingsService.UpdateLanguages:input_type -> armadarr.v1.UpdateLanguagesRequest
+	63, // 63: armadarr.v1.LibrarySettingsService.GetMediaManagement:input_type -> armadarr.v1.GetMediaManagementRequest
+	65, // 64: armadarr.v1.LibrarySettingsService.UpdateMediaManagement:input_type -> armadarr.v1.UpdateMediaManagementRequest
+	17, // 65: armadarr.v1.LibraryService.ListMovies:output_type -> armadarr.v1.ListMoviesResponse
+	19, // 66: armadarr.v1.LibraryService.GetMovie:output_type -> armadarr.v1.GetMovieResponse
+	21, // 67: armadarr.v1.LibraryService.ListSeries:output_type -> armadarr.v1.ListSeriesResponse
+	23, // 68: armadarr.v1.LibraryService.GetSeries:output_type -> armadarr.v1.GetSeriesResponse
+	26, // 69: armadarr.v1.LibraryService.SearchTitles:output_type -> armadarr.v1.SearchTitlesResponse
+	28, // 70: armadarr.v1.LibraryService.MatchFolder:output_type -> armadarr.v1.MatchFolderResponse
+	30, // 71: armadarr.v1.LibraryService.UpdateMovie:output_type -> armadarr.v1.UpdateMovieResponse
+	32, // 72: armadarr.v1.LibraryService.UpdateSeries:output_type -> armadarr.v1.UpdateSeriesResponse
+	34, // 73: armadarr.v1.LibraryService.PreviewRemoveSeason:output_type -> armadarr.v1.PreviewRemoveSeasonResponse
+	36, // 74: armadarr.v1.LibraryService.RemoveSeason:output_type -> armadarr.v1.RemoveSeasonResponse
+	38, // 75: armadarr.v1.LibraryService.DeleteTitle:output_type -> armadarr.v1.DeleteTitleResponse
+	40, // 76: armadarr.v1.LibraryService.RefreshTitle:output_type -> armadarr.v1.RefreshTitleResponse
+	42, // 77: armadarr.v1.LibraryService.DeleteIssueFile:output_type -> armadarr.v1.DeleteIssueFileResponse
+	45, // 78: armadarr.v1.LibrarySettingsService.ListRootFolders:output_type -> armadarr.v1.ListRootFoldersResponse
+	47, // 79: armadarr.v1.LibrarySettingsService.AddRootFolder:output_type -> armadarr.v1.AddRootFolderResponse
+	49, // 80: armadarr.v1.LibrarySettingsService.DeleteRootFolder:output_type -> armadarr.v1.DeleteRootFolderResponse
+	54, // 81: armadarr.v1.LibrarySettingsService.GetAddDefaults:output_type -> armadarr.v1.GetAddDefaultsResponse
+	56, // 82: armadarr.v1.LibrarySettingsService.UpdateAddDefaults:output_type -> armadarr.v1.UpdateAddDefaultsResponse
+	59, // 83: armadarr.v1.LibrarySettingsService.GetLanguages:output_type -> armadarr.v1.GetLanguagesResponse
+	61, // 84: armadarr.v1.LibrarySettingsService.UpdateLanguages:output_type -> armadarr.v1.UpdateLanguagesResponse
+	64, // 85: armadarr.v1.LibrarySettingsService.GetMediaManagement:output_type -> armadarr.v1.GetMediaManagementResponse
+	66, // 86: armadarr.v1.LibrarySettingsService.UpdateMediaManagement:output_type -> armadarr.v1.UpdateMediaManagementResponse
+	65, // [65:87] is the sub-list for method output_type
+	43, // [43:65] is the sub-list for method input_type
+	43, // [43:43] is the sub-list for extension type_name
+	43, // [43:43] is the sub-list for extension extendee
+	0,  // [0:43] is the sub-list for field type_name
 }
 
 func init() { file_armadarr_v1_library_proto_init() }
@@ -4013,7 +4240,7 @@ func file_armadarr_v1_library_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_armadarr_v1_library_proto_rawDesc), len(file_armadarr_v1_library_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   57,
+			NumMessages:   62,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

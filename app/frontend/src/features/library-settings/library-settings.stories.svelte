@@ -23,6 +23,7 @@
     RootFolder,
     UpdateAddDefaultsRequest,
     UpdateLanguagesRequest,
+    UpdateMediaManagementRequest,
   } from '@/gen/armadarr/v1/library_pb'
   import { ProfileMediaKind, ProfileService } from '@/gen/armadarr/v1/profiles_pb'
   import { Surface } from '@/gen/armadarr/v1/session_pb'
@@ -96,6 +97,7 @@
     let storedRoots = [...roots]
     let storedDefaults = initial
     let storedLanguages = { foreign: 'en', native: 'fr' }
+    let storedImportMode = 'hardlink'
     let state = TaskState.IDLE
 
     const listRootFolders = fn(async () => ({ rootFolders: storedRoots }))
@@ -132,6 +134,11 @@
       storedLanguages = { foreign: languages?.foreign ?? '', native: languages?.native ?? '' }
       return {}
     })
+    const getMediaManagement = fn(async () => ({ mediaManagement: { importMode: storedImportMode } }))
+    const updateMediaManagement = fn(async ({ mediaManagement }: UpdateMediaManagementRequest) => {
+      storedImportMode = mediaManagement?.importMode ?? ''
+      return {}
+    })
     const listQualityProfiles = fn(async ({ mediaKind }: { mediaKind: ProfileMediaKind }) => ({
       profiles: profiles[mediaKind as keyof typeof profiles] ?? [],
     }))
@@ -153,9 +160,11 @@
         deleteRootFolder,
         getAddDefaults,
         getLanguages,
+        getMediaManagement,
         listRootFolders,
         updateAddDefaults,
         updateLanguages,
+        updateMediaManagement,
       })
       service(ProfileService, { listQualityProfiles })
       service(TaskService, { listTasks, runTask })
@@ -172,6 +181,7 @@
         storedRoots = [...roots]
         storedDefaults = initial
         storedLanguages = { foreign: 'en', native: 'fr' }
+        storedImportMode = 'hardlink'
         state = TaskState.IDLE
         for (const mock of [
           listRootFolders,
@@ -181,6 +191,8 @@
           updateAddDefaults,
           getLanguages,
           updateLanguages,
+          getMediaManagement,
+          updateMediaManagement,
           listQualityProfiles,
           listTasks,
           runTask,
@@ -194,6 +206,7 @@
       tasks: createClient(TaskService, transport),
       updateAddDefaults,
       updateLanguages,
+      updateMediaManagement,
     }
   }
 
@@ -205,6 +218,7 @@
   })
   const refused = stubSettings()
   const languages = stubSettings()
+  const importing = stubSettings()
   const scanning = stubSettings()
   const narrow = stubSettings()
 
@@ -374,6 +388,33 @@
   }}
 >
   <LibrarySettings issues={languages.issues} profiles={languages.profiles} settings={languages.settings} tasks={languages.tasks} />
+</Story>
+
+<Story
+  name="Importing"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  beforeEach={() => importing.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const panel = within(await canvas.findByRole('region', { name: 'Importing' }))
+    await expect(await panel.findByLabelText('Import mode')).toHaveDisplayValue('Hardlink')
+    await expect(panel.queryByText(/empty folder/i)).toBeNull()
+    await choose(canvas, 'Import mode', 'Copy')
+    await waitFor(() => expect(importing.updateMediaManagement).toHaveBeenCalledTimes(1))
+    await expect(importing.updateMediaManagement.mock.calls[0]?.[0]?.mediaManagement?.importMode).toBe('copy')
+
+    importing.updateMediaManagement.mockImplementationOnce(() => {
+      throw new ConnectError('could not save media management', Code.Internal)
+    })
+    await choose(canvas, 'Import mode', 'Hardlink')
+    await expect(await panel.findByRole('alert')).toHaveTextContent('could not save media management')
+    // The field shows what the server still has.
+    await waitFor(() => expect(canvas.getByLabelText('Import mode')).toHaveDisplayValue('Copy'))
+  }}
+>
+  <LibrarySettings issues={importing.issues} profiles={importing.profiles} settings={importing.settings} tasks={importing.tasks} />
 </Story>
 
 <Story

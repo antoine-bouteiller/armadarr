@@ -62,6 +62,26 @@ func TestLibraryLanguagesRPCValidatesAndStoresTheSetting(t *testing.T) {
 	}
 }
 
+func TestLibraryMediaManagementRPCDefaultsValidatesAndStoresTheSetting(t *testing.T) {
+	app := start(t, dbtest.New(t))
+	waitHealthy(t, app.health, app.done)
+	api := armadarrv1connect.NewLibrarySettingsServiceClient(profileClient(app))
+	res, err := api.GetMediaManagement(t.Context(), &pb.GetMediaManagementRequest{})
+	if err != nil || res.GetMediaManagement().GetImportMode() != "hardlink" {
+		t.Fatalf("GetMediaManagement on an empty database = %v, %v", res, err)
+	}
+	if _, err := api.UpdateMediaManagement(t.Context(), &pb.UpdateMediaManagementRequest{MediaManagement: &pb.MediaManagement{ImportMode: "symlink"}}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("UpdateMediaManagement(symlink) = %v, want InvalidArgument", err)
+	}
+	if _, err := api.UpdateMediaManagement(t.Context(), &pb.UpdateMediaManagementRequest{MediaManagement: &pb.MediaManagement{ImportMode: "copy"}}); err != nil {
+		t.Fatal(err)
+	}
+	res, err = api.GetMediaManagement(t.Context(), &pb.GetMediaManagementRequest{})
+	if err != nil || res.GetMediaManagement().GetImportMode() != "copy" {
+		t.Fatalf("GetMediaManagement after saving copy = %v, %v", res, err)
+	}
+}
+
 func TestLibraryRPCLeavesProfileUnconfiguredWhenRootDefaultChanges(t *testing.T) {
 	db := dbtest.New(t)
 	pool, err := database.Open(t.Context(), db)

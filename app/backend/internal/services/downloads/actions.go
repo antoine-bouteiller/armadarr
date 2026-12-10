@@ -96,6 +96,45 @@ func (s *Service) ResolveRemoval(ctx context.Context, req *pb.ResolveRemovalRequ
 	return &pb.ResolveRemovalResponse{}, nil
 }
 
+// AssignImportFile records a target in the linked title for the issue's exact file.
+func (s *Service) AssignImportFile(ctx context.Context, req *pb.AssignImportFileRequest) (*pb.AssignImportFileResponse, error) {
+	if req.GetClientId() <= 0 || req.GetItemId() == "" || req.GetIssueId() <= 0 || req.GetFile() == "" {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "a download client, item, issue ID and file are required")
+	}
+	movie, episodeID := req.GetMovie(), req.GetEpisodeId()
+	if !movie && episodeID <= 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "choose the linked movie or one episode")
+	}
+	if s.importActions == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, "import actions are unavailable")
+	}
+	if err := s.importActions.AssignImportFile(ctx, req.GetClientId(), req.GetItemId(), req.GetFile(), req.GetIssueId(), movie, episodeID); err != nil {
+		return nil, importDecisionError(err)
+	}
+	return &pb.AssignImportFileResponse{}, nil
+}
+
+// RetryImport requests another pass for the failed import issue instance.
+func (s *Service) RetryImport(ctx context.Context, req *pb.RetryImportRequest) (*pb.RetryImportResponse, error) {
+	if req.GetClientId() <= 0 || req.GetItemId() == "" || req.GetIssueId() <= 0 {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "a download client, item and issue ID are required")
+	}
+	if s.importActions == nil {
+		return nil, connect.NewError(connect.CodeUnavailable, "import actions are unavailable")
+	}
+	if err := s.importActions.RetryImport(ctx, req.GetClientId(), req.GetItemId(), req.GetIssueId()); err != nil {
+		return nil, importDecisionError(err)
+	}
+	return &pb.RetryImportResponse{}, nil
+}
+
+func importDecisionError(err error) error {
+	if errors.Is(err, activity.ErrConflict) {
+		return connect.NewError(connect.CodeFailedPrecondition, "download import changed; refresh the issue list")
+	}
+	return rpcError(err)
+}
+
 func activityError(err error) error {
 	switch {
 	case errors.Is(err, activity.ErrInvalidMedia):

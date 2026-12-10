@@ -47,6 +47,10 @@ service LibrarySettingsService {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
   rpc UpdateLanguages(UpdateLanguagesRequest) returns (UpdateLanguagesResponse);
+  rpc GetMediaManagement(GetMediaManagementRequest) returns (GetMediaManagementResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateMediaManagement(UpdateMediaManagementRequest) returns (UpdateMediaManagementResponse);
 }
 
 enum LibraryMediaKind {
@@ -355,3 +359,16 @@ message UpdateLanguagesRequest {
   TitleLanguages languages = 1;
 }
 message UpdateLanguagesResponse {}
+
+// How the importer publishes a finished download. import_mode is "hardlink" (default) or "copy".
+message MediaManagement {
+  string import_mode = 1;
+}
+message GetMediaManagementRequest {}
+message GetMediaManagementResponse {
+  MediaManagement media_management = 1;
+}
+message UpdateMediaManagementRequest {
+  MediaManagement media_management = 1;
+}
+message UpdateMediaManagementResponse {}

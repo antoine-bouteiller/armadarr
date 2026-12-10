@@ -30,6 +30,12 @@ const (
 	// DownloadActivityServiceResolveRemovalProcedure is the procedure name of the
 	// DownloadActivityService's ResolveRemoval RPC.
 	DownloadActivityServiceResolveRemovalProcedure = "/armadarr.v1.DownloadActivityService/ResolveRemoval"
+	// DownloadActivityServiceAssignImportFileProcedure is the procedure name of the
+	// DownloadActivityService's AssignImportFile RPC.
+	DownloadActivityServiceAssignImportFileProcedure = "/armadarr.v1.DownloadActivityService/AssignImportFile"
+	// DownloadActivityServiceRetryImportProcedure is the procedure name of the
+	// DownloadActivityService's RetryImport RPC.
+	DownloadActivityServiceRetryImportProcedure = "/armadarr.v1.DownloadActivityService/RetryImport"
 )
 
 var (
@@ -47,12 +53,28 @@ var (
 			Procedure:  DownloadActivityServiceResolveRemovalProcedure,
 		}
 	})
+	downloadActivityServiceAssignImportFileSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_armadarr_v1_download_activity_proto.Services().ByName("DownloadActivityService").Methods().ByName("AssignImportFile"),
+			Procedure:  DownloadActivityServiceAssignImportFileProcedure,
+		}
+	})
+	downloadActivityServiceRetryImportSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_armadarr_v1_download_activity_proto.Services().ByName("DownloadActivityService").Methods().ByName("RetryImport"),
+			Procedure:  DownloadActivityServiceRetryImportProcedure,
+		}
+	})
 )
 
 // DownloadActivityServiceClient is a client for the armadarr.v1.DownloadActivityService service.
 type DownloadActivityServiceClient interface {
 	ConfirmCoverage(context.Context, *v1.ConfirmCoverageRequest) (*v1.ConfirmCoverageResponse, error)
 	ResolveRemoval(context.Context, *v1.ResolveRemovalRequest) (*v1.ResolveRemovalResponse, error)
+	AssignImportFile(context.Context, *v1.AssignImportFileRequest) (*v1.AssignImportFileResponse, error)
+	RetryImport(context.Context, *v1.RetryImportRequest) (*v1.RetryImportResponse, error)
 }
 
 // NewDownloadActivityServiceClient constructs a client for the armadarr.v1.DownloadActivityService
@@ -66,6 +88,8 @@ func NewDownloadActivityServiceClient(client *connect.Client) DownloadActivitySe
 type DownloadActivityServiceHandler interface {
 	ConfirmCoverage(context.Context, *v1.ConfirmCoverageRequest) (*v1.ConfirmCoverageResponse, error)
 	ResolveRemoval(context.Context, *v1.ResolveRemovalRequest) (*v1.ResolveRemovalResponse, error)
+	AssignImportFile(context.Context, *v1.AssignImportFileRequest) (*v1.AssignImportFileResponse, error)
+	RetryImport(context.Context, *v1.RetryImportRequest) (*v1.RetryImportResponse, error)
 }
 
 // RegisterDownloadActivityServiceHandler registers svc as the armadarr.v1.DownloadActivityService
@@ -75,6 +99,8 @@ func RegisterDownloadActivityServiceHandler(server *connect.Server, svc Download
 	server.Register(
 		connect.Method{Spec: downloadActivityServiceConfirmCoverageSpec(), Handler: adapter.confirmCoverage},
 		connect.Method{Spec: downloadActivityServiceResolveRemovalSpec(), Handler: adapter.resolveRemoval},
+		connect.Method{Spec: downloadActivityServiceAssignImportFileSpec(), Handler: adapter.assignImportFile},
+		connect.Method{Spec: downloadActivityServiceRetryImportSpec(), Handler: adapter.retryImport},
 	)
 }
 
@@ -87,6 +113,14 @@ func (UnimplementedDownloadActivityServiceHandler) ConfirmCoverage(context.Conte
 
 func (UnimplementedDownloadActivityServiceHandler) ResolveRemoval(context.Context, *v1.ResolveRemovalRequest) (*v1.ResolveRemovalResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.DownloadActivityService.ResolveRemoval is not implemented")
+}
+
+func (UnimplementedDownloadActivityServiceHandler) AssignImportFile(context.Context, *v1.AssignImportFileRequest) (*v1.AssignImportFileResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.DownloadActivityService.AssignImportFile is not implemented")
+}
+
+func (UnimplementedDownloadActivityServiceHandler) RetryImport(context.Context, *v1.RetryImportRequest) (*v1.RetryImportResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.DownloadActivityService.RetryImport is not implemented")
 }
 
 type downloadActivityServiceClient struct {
@@ -104,6 +138,22 @@ func (c *downloadActivityServiceClient) ConfirmCoverage(ctx context.Context, req
 func (c *downloadActivityServiceClient) ResolveRemoval(ctx context.Context, req *v1.ResolveRemovalRequest) (*v1.ResolveRemovalResponse, error) {
 	var res v1.ResolveRemovalResponse
 	if err := c.client.CallUnary(ctx, downloadActivityServiceResolveRemovalSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *downloadActivityServiceClient) AssignImportFile(ctx context.Context, req *v1.AssignImportFileRequest) (*v1.AssignImportFileResponse, error) {
+	var res v1.AssignImportFileResponse
+	if err := c.client.CallUnary(ctx, downloadActivityServiceAssignImportFileSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *downloadActivityServiceClient) RetryImport(ctx context.Context, req *v1.RetryImportRequest) (*v1.RetryImportResponse, error) {
+	var res v1.RetryImportResponse
+	if err := c.client.CallUnary(ctx, downloadActivityServiceRetryImportSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -131,6 +181,30 @@ func (h downloadActivityServiceHandler) resolveRemoval(ctx context.Context, _ co
 		return err
 	}
 	res, err := h.svc.ResolveRemoval(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h downloadActivityServiceHandler) assignImportFile(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.AssignImportFileRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.AssignImportFile(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h downloadActivityServiceHandler) retryImport(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.RetryImportRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.RetryImport(ctx, &req)
 	if err != nil {
 		return err
 	}

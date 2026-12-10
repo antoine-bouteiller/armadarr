@@ -1,6 +1,6 @@
 ---
 title: Importing completed downloads
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-09
 module:
@@ -59,9 +59,9 @@ putting them in the library or recording them as imported.
 
 ### [CT-1] From a client item to candidate files
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/downloadclients/queue_files.go#Files`, `app/backend/internal/core/importing/inspect.go#inspectManifest`
 
-Proposed internal Go API (`downloadclients`), not a Downloads RPC:
+Internal Go API (`downloadclients`), not a Downloads RPC:
 
 ```go
 type ManifestFile struct {
@@ -115,8 +115,7 @@ inspect(item):                                      # outside the poller
   manifest := Queue.Files(client, expectedSession, item)
   if session changed, request failed, files empty, or any wanted file incomplete: retry; keep prior coverage
   for each listed video with priority > 0, excluding samples and extras:
-    open regular file beneath trusted root; reject symlinks, escaping names and size mismatches
-    remember (device, inode, size, mtime) of the open file
+    reject escaping or invalid names before matching or opening them
     episode parse names more than one episode or absolute number → multi_episode_file; never published or assigned
     assigned (see [CT-6]) → use the assignment instead of the name
     movie   → parser.ParseMovie(basename); its year, when known, must equal the link's movie year
@@ -126,6 +125,9 @@ inspect(item):                                      # outside the poller
       resolves to the linked title and another → ambiguous
       resolves to no catalog title → the link's title
     no parse or a MatchEpisodes error, including a duplicate air date → unmatched_file
+    open regular file beneath trusted root; reject symlinks and size mismatches
+    if opening or validating fails → import_failed; a safely matched episode stays held, never published
+    on success remember (device, inode, size, mtime) of the open file
   publish only single-target matches
   subtitle files: each listed, complete file beside a published video, opened as above, whose name
     is that video's stem, a dot, then one language and flags under the scan's sidecar rule
@@ -138,7 +140,7 @@ The link admits the download; no `grabbed` row is required. Never use the predic
 
 ### [CT-2] Publication and import credit
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/importing/publish.go#publish`, `app/backend/internal/core/activity/import.go#RecordImport`
 
 ```text
 importOne(file, target, linkGeneration):            # target: the link's movie or one episode
@@ -161,7 +163,7 @@ importOne(file, target, linkGeneration):            # target: the link's movie o
     transaction(tx):
       fileID := library.replaceRelease(tx, names, finalStats, result.snapshot, result.sidecars)
       library.attachEpisode(tx, fileID, target)          # a shared old file keeps its other episodes
-      activity.recordImport(tx, linkGeneration, target)
+      activity.recordImport(tx, linkGeneration, target, file) # credit and clear only this file's retryable failure
       journal.markCommitted(tx, op)
 ```
 
@@ -203,7 +205,7 @@ Import issues use a `Reporter` for `downloads.import`, scope `<client id>/<item 
 
 ### [CT-3] What still awaits import
 
-Kind: schema · Anchor: null
+Kind: schema · Anchor: `app/backend/internal/database/migrations/00017_import_activity.sql`, `app/backend/internal/core/activity/store.go#readLinks`
 
 ```sql
 ALTER TABLE activity_links ADD COLUMN inspected_episode_ids integer[],
@@ -231,13 +233,13 @@ CROSS JOIN LATERAL (SELECT ARRAY(
 | Not an upgrade                  | Kept: the target stays held until the item is removed, as Radarr and Sonarr keep it queued.                                                 |
 | Proven hash alias or restart    | Preserve the set. A replacement attribution starts at `NULL`.                                                                               |
 
-Update only under the same live link generation. A matched file awaiting retry keeps its hold. Back off transient failures that report no issue, such as a failed `Files` request; a file with an issue waits for the operator (`[CT-2]`).
+Update only under the same live link generation. For an automatic link, a catalog refresh that changes only its predicted episodes updates `episode_ids` in place: the same torrent, source name and linked title retain their generation, inspection, assignments and credit. A new attribution still resets them. A matched file awaiting retry keeps its hold. Back off transient failures that report no issue, such as a failed `Files` request; a file with an issue waits for the operator (`[CT-2]`).
 
 ### [CT-4] Recovering a publication
 
-Kind: schema · Anchor: null
+Kind: schema · Anchor: `app/backend/internal/database/migrations/00015_publications.sql`, `app/backend/internal/core/library/publication_install.go#Finish`, `app/backend/internal/core/library/publication_recovery.go#RecoverPublications`
 
-Proposed library journal, shared by import and same-release transcoding. A recovery record must outlive a failed install; deleting its library root must not cascade it away.
+Library journal, shared by import and same-release transcoding. A recovery record must outlive a failed install; deleting its library root must not cascade it away.
 
 ```sql
 CREATE TYPE publication_phase AS ENUM ('staging', 'prepared', 'committed');
@@ -304,7 +306,7 @@ Work dirs live under `<root>/.armadarr/<publication id>/`. The scan skips dot-pr
 
 ### [CT-5] Naming and import mode
 
-Kind: config · Anchor: null
+Kind: config · Anchor: `app/backend/internal/core/importing/naming.go#renderName`, `app/backend/internal/core/library/media_management.go#MediaManagement`
 
 ```json
 { "import_mode": "hardlink" }
@@ -326,7 +328,7 @@ The renderer supports exactly the tokens the two guide files use, with Radarr's 
 
 ### [CT-6] Assigning an unmatched file
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `proto/armadarr/v1/download_activity.proto#AssignImportFile`, `app/backend/internal/core/importing/actions.go#AssignImportFile`
 
 ```protobuf
 service DownloadActivityService {
@@ -362,7 +364,7 @@ Every `downloads.import` issue's fix link opens its item on the Downloads page, 
 
 ### [CT-7] Retrying a failed import
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `proto/armadarr/v1/download_activity.proto#RetryImport`, `app/backend/internal/core/importing/actions.go#RetryImport`
 
 ```protobuf
 service DownloadActivityService {
@@ -376,7 +378,7 @@ message RetryImportRequest {
 }
 ```
 
-Under the client gate, it returns `FailedPrecondition` unless `issue_id` is a current `downloads.import` issue of that item's scope with reason `transcode_failed` or `import_failed`. It requests a new pass over the item that does not skip the issue's file. The issue stays until that pass reconciles the scope. No timer retries a failed file; a new session or a restart does not either.
+Under the client gate, it returns `FailedPrecondition` unless `issue_id` is a current `downloads.import` issue of that item's scope with reason `transcode_failed` or `import_failed`. It requests a new pass over the item that does not skip the issue's file. Requesting the pass does not clear the issue. A successful publication clears only that manifest subject's retryable failure in its credit transaction, so a crash after commit cannot leave the credited file waiting for Retry. The pass reconciles the rest of the scope as usual. No timer retries a failed file; a new session or a restart does not either.
 
 ## Acceptance
 
@@ -401,3 +403,5 @@ Under the client gate, it returns `FailedPrecondition` unless `issue_id` is a cu
 - `[C-7]` `docs/database_schema.spec.md` still lists a `library.naming` key and empty-folder cleanup under `library.media_management`. That spec changes in the same commit: naming comes from `profiles.trash_sync` (`docs/profiles.spec.md` `[CT-6]`) and `library.media_management` holds only `import_mode`.
 - `[C-8]` The `downloads.import` fix-link row (`[CT-6]`) joins `docs/tasks.spec.md` and `fixLink` in `app/frontend/src/features/issues` in the same commit.
 - `[C-9]` `subtitle_files` has no provider or `verdict` columns until the subtitles migration (`docs/database_schema.spec.md` `[CT-9]`). Import writes the shipped columns only. Under `docs/database_schema.spec.md` `[KD-22]`, a subtitle file the torrent brings is checked on arrival and an extracted one, from a trusted embedded track, is not: the subtitles migration's owner makes import write `verdict = 'pending'` for the first and leaves it `NULL` for the second.
+- `[C-10]` If a pending publication's root returns with a different device or inode, recovery retains the journal and reports the root unavailable. Scan and publication remain blocked for that root. Restore the original mount before restarting; deleting the journal is not a safe substitute for recovery.
+- `[C-11]` Publication does not silently shorten sidecar names or choose between two external subtitles that render to the same path. An overlong name or a collision fails the file; retry only after resolving the naming conflict.

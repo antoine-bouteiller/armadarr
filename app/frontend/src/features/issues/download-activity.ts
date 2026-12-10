@@ -1,10 +1,4 @@
-import { createClient } from '@connectrpc/connect'
-import { createConnectTransport } from '@connectrpc/connect-web'
-
-import { DownloadActivityService } from '@/gen/armadarr/v1/download_activity_pb'
 import type { Issue } from '@/gen/armadarr/v1/issues_pb'
-
-export const downloadActivityClient = createClient(DownloadActivityService, createConnectTransport({ baseUrl: '/api' }))
 
 export interface DownloadIssue {
   clientId: number

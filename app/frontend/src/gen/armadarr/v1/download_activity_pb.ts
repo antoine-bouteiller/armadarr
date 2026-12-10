@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file armadarr/v1/download_activity.proto.
  */
 export const file_armadarr_v1_download_activity: GenFile = /*@__PURE__*/
-  fileDesc("CiNhcm1hZGFyci92MS9kb3dubG9hZF9hY3Rpdml0eS5wcm90bxILYXJtYWRhcnIudjEiZwoQRG93bmxvYWRDb3ZlcmFnZRISCghtb3ZpZV9pZBgBIAEoBUgAEjYKBnNlcmllcxgCIAEoCzIkLmFybWFkYXJyLnYxLkRvd25sb2FkRXBpc29kZUNvdmVyYWdlSABCBwoFbWVkaWEiQQoXRG93bmxvYWRFcGlzb2RlQ292ZXJhZ2USEQoJc2VyaWVzX2lkGAEgASgFEhMKC2VwaXNvZGVfaWRzGAIgAygFIoIBCgxEb3dubG9hZExpbmsSLwoIY292ZXJhZ2UYASABKAsyHS5hcm1hZGFyci52MS5Eb3dubG9hZENvdmVyYWdlEi8KBm9yaWdpbhgCIAEoDjIfLmFybWFkYXJyLnYxLkRvd25sb2FkTGlua09yaWdpbhIQCghpbXBvcnRlZBgDIAEoCCJ/ChZDb25maXJtQ292ZXJhZ2VSZXF1ZXN0EhEKCWNsaWVudF9pZBgBIAEoBRIPCgdpdGVtX2lkGAIgASgJEi8KCGNvdmVyYWdlGAMgASgLMh0uYXJtYWRhcnIudjEuRG93bmxvYWRDb3ZlcmFnZRIQCghpc3N1ZV9pZBgEIAEoBSIZChdDb25maXJtQ292ZXJhZ2VSZXNwb25zZSJzChVSZXNvbHZlUmVtb3ZhbFJlcXVlc3QSEQoJY2xpZW50X2lkGAEgASgFEg8KB2l0ZW1faWQYAiABKAkSFgoJYmxvY2tsaXN0GAMgASgISACIAQESEAoIaXNzdWVfaWQYBCABKAVCDAoKX2Jsb2NrbGlzdCIYChZSZXNvbHZlUmVtb3ZhbFJlc3BvbnNlKqMBChJEb3dubG9hZExpbmtPcmlnaW4SJAogRE9XTkxPQURfTElOS19PUklHSU5fVU5TUEVDSUZJRUQQABIgChxET1dOTE9BRF9MSU5LX09SSUdJTl9HUkFCQkVEEAESIQodRE9XTkxPQURfTElOS19PUklHSU5fT1BFUkFUT1IQAhIiCh5ET1dOTE9BRF9MSU5LX09SSUdJTl9BVVRPTUFUSUMQAzLSAQoXRG93bmxvYWRBY3Rpdml0eVNlcnZpY2USXAoPQ29uZmlybUNvdmVyYWdlEiMuYXJtYWRhcnIudjEuQ29uZmlybUNvdmVyYWdlUmVxdWVzdBokLmFybWFkYXJyLnYxLkNvbmZpcm1Db3ZlcmFnZVJlc3BvbnNlElkKDlJlc29sdmVSZW1vdmFsEiIuYXJtYWRhcnIudjEuUmVzb2x2ZVJlbW92YWxSZXF1ZXN0GiMuYXJtYWRhcnIudjEuUmVzb2x2ZVJlbW92YWxSZXNwb25zZULNAQoPY29tLmFybWFkYXJyLnYxQhVEb3dubG9hZEFjdGl2aXR5UHJvdG9QAVpWZ2l0aHViLmNvbS9hbnRvaW5lLWJvdXRlaWxsZXIvYXJtYWRhcnIvYXBwL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2FybWFkYXJyL3YxO2FybWFkYXJydjGiAgNBWFiqAgtBcm1hZGFyci5WMcoCC0FybWFkYXJyXFYx4gIXQXJtYWRhcnJcVjFcR1BCTWV0YWRhdGHqAgxBcm1hZGFycjo6VjFiBnByb3RvMw");
+  fileDesc("CiNhcm1hZGFyci92MS9kb3dubG9hZF9hY3Rpdml0eS5wcm90bxILYXJtYWRhcnIudjEiZwoQRG93bmxvYWRDb3ZlcmFnZRISCghtb3ZpZV9pZBgBIAEoBUgAEjYKBnNlcmllcxgCIAEoCzIkLmFybWFkYXJyLnYxLkRvd25sb2FkRXBpc29kZUNvdmVyYWdlSABCBwoFbWVkaWEiQQoXRG93bmxvYWRFcGlzb2RlQ292ZXJhZ2USEQoJc2VyaWVzX2lkGAEgASgFEhMKC2VwaXNvZGVfaWRzGAIgAygFIoIBCgxEb3dubG9hZExpbmsSLwoIY292ZXJhZ2UYASABKAsyHS5hcm1hZGFyci52MS5Eb3dubG9hZENvdmVyYWdlEi8KBm9yaWdpbhgCIAEoDjIfLmFybWFkYXJyLnYxLkRvd25sb2FkTGlua09yaWdpbhIQCghpbXBvcnRlZBgDIAEoCCJ/ChZDb25maXJtQ292ZXJhZ2VSZXF1ZXN0EhEKCWNsaWVudF9pZBgBIAEoBRIPCgdpdGVtX2lkGAIgASgJEi8KCGNvdmVyYWdlGAMgASgLMh0uYXJtYWRhcnIudjEuRG93bmxvYWRDb3ZlcmFnZRIQCghpc3N1ZV9pZBgEIAEoBSIZChdDb25maXJtQ292ZXJhZ2VSZXNwb25zZSJzChVSZXNvbHZlUmVtb3ZhbFJlcXVlc3QSEQoJY2xpZW50X2lkGAEgASgFEg8KB2l0ZW1faWQYAiABKAkSFgoJYmxvY2tsaXN0GAMgASgISACIAQESEAoIaXNzdWVfaWQYBCABKAVCDAoKX2Jsb2NrbGlzdCIYChZSZXNvbHZlUmVtb3ZhbFJlc3BvbnNlIo4BChdBc3NpZ25JbXBvcnRGaWxlUmVxdWVzdBIRCgljbGllbnRfaWQYASABKAUSDwoHaXRlbV9pZBgCIAEoCRIMCgRmaWxlGAMgASgJEg8KBW1vdmllGAQgASgISAASFAoKZXBpc29kZV9pZBgFIAEoBUgAEhAKCGlzc3VlX2lkGAYgASgFQggKBnRhcmdldCIaChhBc3NpZ25JbXBvcnRGaWxlUmVzcG9uc2UiSgoSUmV0cnlJbXBvcnRSZXF1ZXN0EhEKCWNsaWVudF9pZBgBIAEoBRIPCgdpdGVtX2lkGAIgASgJEhAKCGlzc3VlX2lkGAMgASgFIhUKE1JldHJ5SW1wb3J0UmVzcG9uc2UqowEKEkRvd25sb2FkTGlua09yaWdpbhIkCiBET1dOTE9BRF9MSU5LX09SSUdJTl9VTlNQRUNJRklFRBAAEiAKHERPV05MT0FEX0xJTktfT1JJR0lOX0dSQUJCRUQQARIhCh1ET1dOTE9BRF9MSU5LX09SSUdJTl9PUEVSQVRPUhACEiIKHkRPV05MT0FEX0xJTktfT1JJR0lOX0FVVE9NQVRJQxADMoUDChdEb3dubG9hZEFjdGl2aXR5U2VydmljZRJcCg9Db25maXJtQ292ZXJhZ2USIy5hcm1hZGFyci52MS5Db25maXJtQ292ZXJhZ2VSZXF1ZXN0GiQuYXJtYWRhcnIudjEuQ29uZmlybUNvdmVyYWdlUmVzcG9uc2USWQoOUmVzb2x2ZVJlbW92YWwSIi5hcm1hZGFyci52MS5SZXNvbHZlUmVtb3ZhbFJlcXVlc3QaIy5hcm1hZGFyci52MS5SZXNvbHZlUmVtb3ZhbFJlc3BvbnNlEl8KEEFzc2lnbkltcG9ydEZpbGUSJC5hcm1hZGFyci52MS5Bc3NpZ25JbXBvcnRGaWxlUmVxdWVzdBolLmFybWFkYXJyLnYxLkFzc2lnbkltcG9ydEZpbGVSZXNwb25zZRJQCgtSZXRyeUltcG9ydBIfLmFybWFkYXJyLnYxLlJldHJ5SW1wb3J0UmVxdWVzdBogLmFybWFkYXJyLnYxLlJldHJ5SW1wb3J0UmVzcG9uc2VCzQEKD2NvbS5hcm1hZGFyci52MUIVRG93bmxvYWRBY3Rpdml0eVByb3RvUAFaVmdpdGh1Yi5jb20vYW50b2luZS1ib3V0ZWlsbGVyL2FybWFkYXJyL2FwcC9iYWNrZW5kL2ludGVybmFsL2dlbi9hcm1hZGFyci92MTthcm1hZGFycnYxogIDQVhYqgILQXJtYWRhcnIuVjHKAgtBcm1hZGFyclxWMeICF0FybWFkYXJyXFYxXEdQQk1ldGFkYXRh6gIMQXJtYWRhcnI6OlYxYgZwcm90bzM");
 
 /**
  * @generated from message armadarr.v1.DownloadCoverage
@@ -78,7 +78,7 @@ export type DownloadLink = Message<"armadarr.v1.DownloadLink"> & {
   origin: DownloadLinkOrigin;
 
   /**
-   * all linked coverage imported from this torrent
+   * all effective coverage imported from this torrent
    *
    * @generated from field: bool imported = 3;
    */
@@ -189,6 +189,118 @@ export const ResolveRemovalResponseSchema: GenMessage<ResolveRemovalResponse> = 
   messageDesc(file_armadarr_v1_download_activity, 6);
 
 /**
+ * @generated from message armadarr.v1.AssignImportFileRequest
+ */
+export type AssignImportFileRequest = Message<"armadarr.v1.AssignImportFileRequest"> & {
+  /**
+   * @generated from field: int32 client_id = 1;
+   */
+  clientId: number;
+
+  /**
+   * @generated from field: string item_id = 2;
+   */
+  itemId: string;
+
+  /**
+   * relative to save_path, the issue's subject
+   *
+   * @generated from field: string file = 3;
+   */
+  file: string;
+
+  /**
+   * @generated from oneof armadarr.v1.AssignImportFileRequest.target
+   */
+  target: {
+    /**
+     * the link's movie
+     *
+     * @generated from field: bool movie = 4;
+     */
+    value: boolean;
+    case: "movie";
+  } | {
+    /**
+     * one episode of the link's series
+     *
+     * @generated from field: int32 episode_id = 5;
+     */
+    value: number;
+    case: "episodeId";
+  } | { case: undefined; value?: undefined };
+
+  /**
+   * required: instance ID from IssueService.ListIssues
+   *
+   * @generated from field: int32 issue_id = 6;
+   */
+  issueId: number;
+};
+
+/**
+ * Describes the message armadarr.v1.AssignImportFileRequest.
+ * Use `create(AssignImportFileRequestSchema)` to create a new message.
+ */
+export const AssignImportFileRequestSchema: GenMessage<AssignImportFileRequest> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_download_activity, 7);
+
+/**
+ * @generated from message armadarr.v1.AssignImportFileResponse
+ */
+export type AssignImportFileResponse = Message<"armadarr.v1.AssignImportFileResponse"> & {
+};
+
+/**
+ * Describes the message armadarr.v1.AssignImportFileResponse.
+ * Use `create(AssignImportFileResponseSchema)` to create a new message.
+ */
+export const AssignImportFileResponseSchema: GenMessage<AssignImportFileResponse> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_download_activity, 8);
+
+/**
+ * @generated from message armadarr.v1.RetryImportRequest
+ */
+export type RetryImportRequest = Message<"armadarr.v1.RetryImportRequest"> & {
+  /**
+   * @generated from field: int32 client_id = 1;
+   */
+  clientId: number;
+
+  /**
+   * @generated from field: string item_id = 2;
+   */
+  itemId: string;
+
+  /**
+   * required: a current transcode_failed or import_failed issue of the item
+   *
+   * @generated from field: int32 issue_id = 3;
+   */
+  issueId: number;
+};
+
+/**
+ * Describes the message armadarr.v1.RetryImportRequest.
+ * Use `create(RetryImportRequestSchema)` to create a new message.
+ */
+export const RetryImportRequestSchema: GenMessage<RetryImportRequest> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_download_activity, 9);
+
+/**
+ * @generated from message armadarr.v1.RetryImportResponse
+ */
+export type RetryImportResponse = Message<"armadarr.v1.RetryImportResponse"> & {
+};
+
+/**
+ * Describes the message armadarr.v1.RetryImportResponse.
+ * Use `create(RetryImportResponseSchema)` to create a new message.
+ */
+export const RetryImportResponseSchema: GenMessage<RetryImportResponse> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_download_activity, 10);
+
+/**
  * @generated from enum armadarr.v1.DownloadLinkOrigin
  */
 export enum DownloadLinkOrigin {
@@ -240,6 +352,22 @@ export const DownloadActivityService: GenService<{
     methodKind: "unary";
     input: typeof ResolveRemovalRequestSchema;
     output: typeof ResolveRemovalResponseSchema;
+  },
+  /**
+   * @generated from rpc armadarr.v1.DownloadActivityService.AssignImportFile
+   */
+  assignImportFile: {
+    methodKind: "unary";
+    input: typeof AssignImportFileRequestSchema;
+    output: typeof AssignImportFileResponseSchema;
+  },
+  /**
+   * @generated from rpc armadarr.v1.DownloadActivityService.RetryImport
+   */
+  retryImport: {
+    methodKind: "unary";
+    input: typeof RetryImportRequestSchema;
+    output: typeof RetryImportResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_armadarr_v1_download_activity, 0);

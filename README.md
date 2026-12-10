@@ -80,4 +80,11 @@ The socket is `root:caddy` with mode `0660`. If Caddy runs under another group, 
 
 Give the service user write access to the registered media directories, for example with `users.users.armadarr.extraGroups`. Deployments outside the NixOS module must provide `ffprobe` and `ffmpeg` on `PATH`.
 
-To import completed torrents, set `services.armadarr.downloadRoot` (`ARMADARR_DOWNLOAD_ROOT`) to the absolute directory both services see. Leave it unset to prevent reads from downloads. The NixOS unit cannot read `/home`. Hardlink mode, the default, needs the download and library on the same filesystem and permission to link the source files.
+To import completed torrents, set `services.armadarr.downloadRoot` (`ARMADARR_DOWNLOAD_ROOT`) to the absolute directory both services see. Leave it unset to prevent reads from downloads. The NixOS unit cannot read `/home`. Hardlink mode, the default, needs the download and library on the same filesystem and permission to link the source files. Select Copy in Library Settings if those conditions do not hold.
+
+## Layout
+
+- `app/backend/`: Go server
+- `app/frontend/`: SvelteKit client. Components live in `src/components/ui/`, styled from `src/styles/theme/tokens.css` ([styling spec](docs/styling.spec.md)). `docs/mockups/index.html` is the visual reference.
+- `proto/`: the Connect RPC contract
+- `docs/`: design specs

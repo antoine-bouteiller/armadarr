@@ -8,6 +8,7 @@
   import type { TaskService } from '@/gen/armadarr/v1/tasks_pb'
 
   import AddDefaults from './add-defaults.svelte'
+  import Importing from './importing.svelte'
   import Languages from './languages.svelte'
   import RootFolders from './root-folders.svelte'
   import ScanPanel from './scan-panel.svelte'
@@ -44,6 +45,7 @@
   <ScanPanel {issues} {tasks} />
   {#if roots !== undefined}<AddDefaults {profiles} {roots} {settings} />{/if}
   <Languages {settings} />
+  <Importing {settings} />
 </div>
 
 <style>

@@ -150,6 +150,7 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	transcoding.NewLibraryJob(catalog, taskStore, worker, preparer).Register(manager)
 	tracker := activity.NewStore(pool)
 	importer := importing.New(cfg.DownloadRoot, pool, catalog, tracker, queue, profileStore, worker, preparer)
+	downloadsService.SetImportActions(importer)
 	grabber := grabbing.New(pool, indexerDomain, store, queue, tracker)
 	queue.SetActivity(tracker, grabber.IdentifyPoll)
 	grabber.Register(manager)

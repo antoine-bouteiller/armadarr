@@ -79,6 +79,12 @@ const (
 	// LibrarySettingsServiceUpdateLanguagesProcedure is the procedure name of the
 	// LibrarySettingsService's UpdateLanguages RPC.
 	LibrarySettingsServiceUpdateLanguagesProcedure = "/armadarr.v1.LibrarySettingsService/UpdateLanguages"
+	// LibrarySettingsServiceGetMediaManagementProcedure is the procedure name of the
+	// LibrarySettingsService's GetMediaManagement RPC.
+	LibrarySettingsServiceGetMediaManagementProcedure = "/armadarr.v1.LibrarySettingsService/GetMediaManagement"
+	// LibrarySettingsServiceUpdateMediaManagementProcedure is the procedure name of the
+	// LibrarySettingsService's UpdateMediaManagement RPC.
+	LibrarySettingsServiceUpdateMediaManagementProcedure = "/armadarr.v1.LibrarySettingsService/UpdateMediaManagement"
 )
 
 var (
@@ -616,6 +622,21 @@ var (
 			Procedure:  LibrarySettingsServiceUpdateLanguagesProcedure,
 		}
 	})
+	librarySettingsServiceGetMediaManagementSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_armadarr_v1_library_proto.Services().ByName("LibrarySettingsService").Methods().ByName("GetMediaManagement"),
+			Procedure:        LibrarySettingsServiceGetMediaManagementProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
+	librarySettingsServiceUpdateMediaManagementSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_armadarr_v1_library_proto.Services().ByName("LibrarySettingsService").Methods().ByName("UpdateMediaManagement"),
+			Procedure:  LibrarySettingsServiceUpdateMediaManagementProcedure,
+		}
+	})
 )
 
 // LibrarySettingsServiceClient is a client for the armadarr.v1.LibrarySettingsService service.
@@ -627,6 +648,8 @@ type LibrarySettingsServiceClient interface {
 	UpdateAddDefaults(context.Context, *v1.UpdateAddDefaultsRequest) (*v1.UpdateAddDefaultsResponse, error)
 	GetLanguages(context.Context, *v1.GetLanguagesRequest) (*v1.GetLanguagesResponse, error)
 	UpdateLanguages(context.Context, *v1.UpdateLanguagesRequest) (*v1.UpdateLanguagesResponse, error)
+	GetMediaManagement(context.Context, *v1.GetMediaManagementRequest) (*v1.GetMediaManagementResponse, error)
+	UpdateMediaManagement(context.Context, *v1.UpdateMediaManagementRequest) (*v1.UpdateMediaManagementResponse, error)
 }
 
 // NewLibrarySettingsServiceClient constructs a client for the armadarr.v1.LibrarySettingsService
@@ -645,6 +668,8 @@ type LibrarySettingsServiceHandler interface {
 	UpdateAddDefaults(context.Context, *v1.UpdateAddDefaultsRequest) (*v1.UpdateAddDefaultsResponse, error)
 	GetLanguages(context.Context, *v1.GetLanguagesRequest) (*v1.GetLanguagesResponse, error)
 	UpdateLanguages(context.Context, *v1.UpdateLanguagesRequest) (*v1.UpdateLanguagesResponse, error)
+	GetMediaManagement(context.Context, *v1.GetMediaManagementRequest) (*v1.GetMediaManagementResponse, error)
+	UpdateMediaManagement(context.Context, *v1.UpdateMediaManagementRequest) (*v1.UpdateMediaManagementResponse, error)
 }
 
 // RegisterLibrarySettingsServiceHandler registers svc as the armadarr.v1.LibrarySettingsService
@@ -659,6 +684,8 @@ func RegisterLibrarySettingsServiceHandler(server *connect.Server, svc LibrarySe
 		connect.Method{Spec: librarySettingsServiceUpdateAddDefaultsSpec(), Handler: adapter.updateAddDefaults},
 		connect.Method{Spec: librarySettingsServiceGetLanguagesSpec(), Handler: adapter.getLanguages},
 		connect.Method{Spec: librarySettingsServiceUpdateLanguagesSpec(), Handler: adapter.updateLanguages},
+		connect.Method{Spec: librarySettingsServiceGetMediaManagementSpec(), Handler: adapter.getMediaManagement},
+		connect.Method{Spec: librarySettingsServiceUpdateMediaManagementSpec(), Handler: adapter.updateMediaManagement},
 	)
 }
 
@@ -691,6 +718,14 @@ func (UnimplementedLibrarySettingsServiceHandler) GetLanguages(context.Context, 
 
 func (UnimplementedLibrarySettingsServiceHandler) UpdateLanguages(context.Context, *v1.UpdateLanguagesRequest) (*v1.UpdateLanguagesResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.LibrarySettingsService.UpdateLanguages is not implemented")
+}
+
+func (UnimplementedLibrarySettingsServiceHandler) GetMediaManagement(context.Context, *v1.GetMediaManagementRequest) (*v1.GetMediaManagementResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.LibrarySettingsService.GetMediaManagement is not implemented")
+}
+
+func (UnimplementedLibrarySettingsServiceHandler) UpdateMediaManagement(context.Context, *v1.UpdateMediaManagementRequest) (*v1.UpdateMediaManagementResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.LibrarySettingsService.UpdateMediaManagement is not implemented")
 }
 
 type librarySettingsServiceClient struct {
@@ -748,6 +783,22 @@ func (c *librarySettingsServiceClient) GetLanguages(ctx context.Context, req *v1
 func (c *librarySettingsServiceClient) UpdateLanguages(ctx context.Context, req *v1.UpdateLanguagesRequest) (*v1.UpdateLanguagesResponse, error) {
 	var res v1.UpdateLanguagesResponse
 	if err := c.client.CallUnary(ctx, librarySettingsServiceUpdateLanguagesSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *librarySettingsServiceClient) GetMediaManagement(ctx context.Context, req *v1.GetMediaManagementRequest) (*v1.GetMediaManagementResponse, error) {
+	var res v1.GetMediaManagementResponse
+	if err := c.client.CallUnary(ctx, librarySettingsServiceGetMediaManagementSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *librarySettingsServiceClient) UpdateMediaManagement(ctx context.Context, req *v1.UpdateMediaManagementRequest) (*v1.UpdateMediaManagementResponse, error) {
+	var res v1.UpdateMediaManagementResponse
+	if err := c.client.CallUnary(ctx, librarySettingsServiceUpdateMediaManagementSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -833,6 +884,30 @@ func (h librarySettingsServiceHandler) updateLanguages(ctx context.Context, _ co
 		return err
 	}
 	res, err := h.svc.UpdateLanguages(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h librarySettingsServiceHandler) getMediaManagement(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetMediaManagementRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetMediaManagement(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h librarySettingsServiceHandler) updateMediaManagement(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateMediaManagementRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateMediaManagement(ctx, &req)
 	if err != nil {
 		return err
 	}

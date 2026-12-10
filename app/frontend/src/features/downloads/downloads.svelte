@@ -14,11 +14,14 @@
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import ActionBar from '@/components/ui/overlays/action-bar/action-bar.svelte'
-  import { observePollerIssues } from '@/features/download-clients/poller-issues.svelte'
   import IssueDisplay from '@/features/issues/issue-display.svelte'
+  import type { DownloadActivityService } from '@/gen/armadarr/v1/download_activity_pb'
   import { ConnectionStatus } from '@/gen/armadarr/v1/download_clients_pb'
   import type { DownloadClient, DownloadClientService, DownloadQueueService } from '@/gen/armadarr/v1/download_clients_pb'
-  import type { IssueService } from '@/gen/armadarr/v1/issues_pb'
+  import type { Issue, IssueService } from '@/gen/armadarr/v1/issues_pb'
+  import type { LibraryService } from '@/gen/armadarr/v1/library_pb'
+  import { libraryClient } from '@/lib/client/api'
+  import { downloadActivityClient } from '@/lib/client/downloads-api'
   import { WatchQueue } from '@/lib/client/watch-queue.svelte'
 
   import AddDialog from './add-dialog.svelte'
@@ -26,24 +29,28 @@
   import DownloadTable, { rowKey } from './download-table.svelte'
   import type { DownloadRow } from './download-table.svelte'
   import { plural } from './format'
+  import ImportDialog from './import-dialog.svelte'
   import { errorMessage } from './request'
   import { connectionStatus } from './status'
 
   interface Props {
+    activity?: Client<typeof DownloadActivityService>
     downloadClient: Client<typeof DownloadClientService>
     downloadQueue: Client<typeof DownloadQueueService>
     issues: Client<typeof IssueService>
+    library?: Client<typeof LibraryService>
+    target?: string
   }
 
-  const { downloadClient, downloadQueue, issues }: Props = $props()
+  const { activity = downloadActivityClient, downloadClient, downloadQueue, issues, library = libraryClient, target: focusScope }: Props = $props()
 
   const settingsHref = '/settings/download-clients'
 
   const queue = $derived(new WatchQueue(downloadQueue))
-  const reported = observePollerIssues(
-    () => issues,
-    () => queue
-  )
+  let reported = $state.raw<Issue[]>([])
+  let issueRevision = $state(0)
+  let staleDecision = $state(false)
+  let importing = $state.raw<{ assign: boolean; issue: Issue; row: DownloadRow }>()
   let clients = $state.raw<DownloadClient[]>()
   let clientsError = $state<string>()
   let selected = $state<string[]>([])
@@ -117,8 +124,68 @@
     }
   })
 
+  const connections = $derived(JSON.stringify([...queue.queues].map(([id, { state }]) => [id, state.status, state.sessionId, state.error])))
+  $effect(() => {
+    // Re-read on connection changes and operator decisions.
+    void connections
+    void issueRevision
+    const controller = new AbortController()
+    const { signal } = controller
+    let loadingIssues = false
+    const load = async () => {
+      if (loadingIssues) {
+        return
+      }
+      loadingIssues = true
+      try {
+        const response = await issues.listIssues({ includeDismissed: true }, { signal })
+        if (!signal.aborted) {
+          reported = response.issues
+        }
+      } catch {
+        // Keep the last known issues until the next successful read.
+      } finally {
+        loadingIssues = false
+      }
+    }
+    void load()
+    // File issues can change without a queue event, including when every matched episode is imported.
+    const timer = setInterval(() => void load(), 5000)
+    return () => {
+      clearInterval(timer)
+      controller.abort()
+    }
+  })
+
   const enabledClients = $derived(clients?.filter((client) => client.enabled))
-  const clientIssues = $derived([...reported()].filter(([id]) => enabledClients?.some((client) => client.id === id)).map(([, issue]) => issue))
+  const clientIssues = $derived(
+    reported.filter((issue) => issue.source === 'downloads.poller' && enabledClients?.some((client) => client.id === Number(issue.scope)))
+  )
+  const issuesByItem = $derived(
+    Map.groupBy(
+      reported.filter((issue) => issue.source === 'downloads.import'),
+      (issue) => issue.scope
+    )
+  )
+  const importAction = (reason: string) => {
+    switch (reason) {
+      case 'unmatched_file':
+      case 'ambiguous': {
+        return 'Assign'
+      }
+      case 'transcode_failed':
+      case 'import_failed': {
+        return 'Retry'
+      }
+      case 'multi_episode_file':
+      case 'not_an_upgrade': {
+        return 'Remove'
+      }
+      default: {
+        return undefined
+      }
+    }
+  }
   const rows = $derived.by(() => {
     const result: DownloadRow[] = []
     for (const client of enabledClients ?? []) {
@@ -192,8 +259,7 @@
     return undefined
   }
 
-  const openDelete = () => {
-    const targets = selectedRows
+  const openDelete = (targets: DownloadRow[]) => {
     deleting = { sessions: new Map(targets.map(({ clientId }) => [clientId, sessionOf(clientId)])), targets }
   }
 
@@ -251,6 +317,9 @@
   {#if clientsError}
     <Banner><p><b>Could not load the download clients:</b> {clientsError}</p></Banner>
   {/if}
+  {#if staleDecision}
+    <Banner><p>Download import changed. Your choice was not applied. Review the current issue before deciding again.</p></Banner>
+  {/if}
   {#each clientIssues as issue (issue.id)}
     <Banner>
       <IssueDisplay {issue} detail="Its last known downloads stay in the list, dimmed, and can't be changed until it's back." here="/downloads" />
@@ -265,7 +334,33 @@
       </EmptyState>
     </div>
   {:else}
-    <DownloadTable {loading} {rows} bind:selected showClient={(clients?.length ?? 0) > 1}>
+    <DownloadTable {library} {loading} {rows} bind:selected showClient={(clients?.length ?? 0) > 1} target={focusScope}>
+      {#snippet importIssues(row)}
+        {#each issuesByItem.get(rowKey(row)) ?? [] as issue (issue.id)}
+          {@const action = importAction(issue.reason)}
+          <div class="import-issue">
+            <div class="import-issue-head">
+              <span>{issue.subject}</span>
+              {#if action !== undefined}
+                <Button
+                  disabled={row.stale || busy || (action === 'Assign' && !row.item.link?.coverage?.media.case)}
+                  onclick={(event) => {
+                    event.stopPropagation()
+                    staleDecision = false
+                    if (action === 'Remove') {
+                      openDelete([row])
+                    } else {
+                      importing = { assign: action === 'Assign', issue, row }
+                    }
+                  }}
+                  size="sm">{action}</Button
+                >
+              {/if}
+            </div>
+            <IssueDisplay here="/downloads" {issue} />
+          </div>
+        {/each}
+      {/snippet}
       {#snippet empty()}
         <EmptyState title="No downloads">
           {#snippet icon()}<Download />{/snippet}
@@ -282,7 +377,7 @@
   <Button disabled={busy} onclick={() => act('Resumed', (clientId, itemIds) => downloadQueue.resumeDownloads({ clientId, itemIds }))} size="sm">
     <Play size="sm" />Resume
   </Button>
-  <Button disabled={busy} onclick={openDelete} size="sm"><Trash size="sm" />Delete</Button>
+  <Button disabled={busy} onclick={() => openDelete(selectedRows)} size="sm"><Trash size="sm" />Delete</Button>
 </ActionBar>
 
 {#if adding}
@@ -295,6 +390,21 @@
     invalid={confirmation.invalid}
     onclose={() => (deleting = undefined)}
     onconfirm={() => confirmDelete(confirmation)}
+  />
+{/if}
+{#if importing}
+  <ImportDialog
+    {activity}
+    {library}
+    decision={importing}
+    onclose={() => (importing = undefined)}
+    oncomplete={(stale, issueId) => {
+      staleDecision = stale
+      if (stale) {
+        reported = reported.filter((issue) => issue.id !== issueId)
+      }
+      issueRevision += 1
+    }}
   />
 {/if}
 
@@ -340,6 +450,23 @@
   .chip b {
     color: var(--text);
     font-weight: 600;
+  }
+
+  .import-issue {
+    display: grid;
+    gap: var(--s-1);
+    margin-block: var(--s-2);
+    white-space: normal;
+  }
+
+  .import-issue-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-2);
+    color: var(--text-muted);
+    font: var(--t-footnote);
+    overflow-wrap: anywhere;
   }
 
   .no-client {

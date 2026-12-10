@@ -13,11 +13,12 @@
   import type { LibraryService, LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
   import type { ProfileService } from '@/gen/armadarr/v1/profiles_pb'
   import { libraryClient } from '@/lib/client/api'
+  import { downloadActivityClient } from '@/lib/client/downloads-api'
 
   import { connectMessage } from './connect-message'
   import { isDeletableFile } from './delete-file'
   import DeleteFileDialog from './delete-file-dialog.svelte'
-  import { downloadActivityClient, downloadIssue } from './download-activity'
+  import { downloadIssue } from './download-activity'
   import type { DownloadIssue } from './download-activity'
   import DownloadActivityDialog from './download-activity-dialog.svelte'
   import IssueDisplay from './issue-display.svelte'

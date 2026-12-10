@@ -1,6 +1,7 @@
 // Jobs and the other sources that report issues, named for the operator.
 const labels = new Map([
   ['downloads.activity', 'Download activity'],
+  ['downloads.import', 'Download import'],
   ['downloads.poller', 'Download clients'],
   ['indexers.calls', 'Indexers'],
   ['indexers.prune', 'Prune indexer statistics'],

@@ -5,10 +5,11 @@
   import { stubLibrary } from '@storybook-helpers/library-stub'
   import { desktop, phone, widthOf } from '@storybook-helpers/viewports'
   import { defineMeta } from '@storybook/sveltekit'
-  import { expect, userEvent, waitFor, within } from 'storybook/test'
+  import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
-  import type { DownloadLinkSchema } from '@/gen/armadarr/v1/download_activity_pb'
+  import { DownloadActivityService } from '@/gen/armadarr/v1/download_activity_pb'
+  import type { AssignImportFileRequest, DownloadLinkSchema, RetryImportRequest } from '@/gen/armadarr/v1/download_activity_pb'
   import {
     ConnectionStatus,
     DownloadClientService,
@@ -109,7 +110,14 @@
     }))
 
   /** The generated services over a router transport, and what the actions were asked to do. */
-  const scenario = ({ clients: initialClients = [qbittorrent, seedbox], failWith, issues = [], queues, streamDown = false }: Scenario = {}) => {
+  const scenario = ({
+    clients: initialClients = [qbittorrent, seedbox],
+    failWith,
+    issues: initialIssues = [],
+    queues,
+    streamDown = false,
+  }: Scenario = {}) => {
+    let issues = initialIssues
     const calls = {
       add: [] as { category: string; clientId: number; magnet?: string; torrentBytes?: number }[],
       delete: [] as { clientId: number; deleteFiles: boolean; itemIds: string[]; sessionId: string }[],
@@ -218,6 +226,9 @@
       setClients: (next: DownloadClient[]) => {
         clients = next
       },
+      setIssues: (next: Issue[]) => {
+        issues = next
+      },
       /** What the next stream starts from, after a replacement session: send `resync` to make the page read it. */
       setSnapshot: (next: ScenarioQueue[]) => {
         snapshot = toSnapshot(next)
@@ -267,6 +278,49 @@
       },
     ],
   })
+  const importItemId = 'Box:A/part?x&y'
+  const importScope = `8/${importItemId}`
+  const blockedImport = scenario({
+    issues: [
+      create(IssueSchema, {
+        id: 93,
+        message: 'The existing episode outranks this release',
+        reason: 'not_an_upgrade',
+        scope: importScope,
+        source: 'downloads.import',
+        subject: 'pack/episode.mkv',
+      }),
+    ],
+    queues: [
+      { clientId: qbittorrent.id, items: [item(importItemId, 'Same hash on qBittorrent')] },
+      { clientId: seedbox.id, items: [item(importItemId, 'Blocked import on Seedbox')] },
+    ],
+  })
+  const ambiguousFile = create(IssueSchema, {
+    id: 94,
+    message: 'Could not match episode.mkv',
+    reason: 'ambiguous',
+    scope: '7/pack',
+    source: 'downloads.import',
+    subject: 'pack/episode.mkv',
+  })
+  const failedFile = create(IssueSchema, { ...ambiguousFile, id: 95, message: 'Transcode failed', reason: 'transcode_failed' })
+  const replacementFile = create(IssueSchema, { ...ambiguousFile, id: 96, message: 'The replacement file still needs a match' })
+  const importWith = (issue: Issue) => scenario({ clients: [qbittorrent], issues: [issue], queues: [{ clientId: 7, items: [linkedPack([15])] }] })
+  const assignment = importWith(ambiguousFile)
+  const retry = importWith(failedFile)
+  const assignImportFile = fn((request: AssignImportFileRequest) => {
+    if (request.issueId === 94) {
+      throw new ConnectError('the previous issue no longer exists', Code.FailedPrecondition)
+    }
+    assignment.setIssues([])
+    return {}
+  })
+  const retryImport = fn((_request: RetryImportRequest) => ({}))
+  const importActivity = createClient(
+    DownloadActivityService,
+    createRouterTransport(({ service }) => service(DownloadActivityService, { assignImportFile, retryImport }))
+  )
   const selecting = scenario()
   const adding = scenario()
   const failing = scenario({ failWith: 'client down' })
@@ -297,6 +351,115 @@
 
 <Story name="Unreachable client" asChild globals={desktop}>
   {@render page(unreachable)}
+</Story>
+
+<Story
+  name="Open import issue download"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const target = within(await canvas.findByRole('row', { name: /Blocked import on Seedbox/ }))
+    const other = within(canvas.getByRole('row', { name: /Same hash on qBittorrent/ }))
+    await expect(target.getByText('Blocked import on Seedbox')).toHaveAttribute('aria-current', 'location')
+    await expect(target.getByText('Blocked import on Seedbox')).toHaveFocus()
+    await expect(other.getByText('Same hash on qBittorrent')).not.toHaveAttribute('aria-current')
+    await expect(await target.findByText('The existing episode outranks this release')).toBeVisible()
+    await expect(other.queryByRole('button', { name: 'Remove' })).toBeNull()
+    await userEvent.click(target.getByRole('button', { name: 'Remove' }))
+    const dialog = within(await canvas.findByRole('dialog'))
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete torrent and files' }))
+    await waitFor(() =>
+      expect(blockedImport.calls.delete).toEqual([{ clientId: 8, deleteFiles: true, itemIds: [importItemId], sessionId: sessionOf(8) }])
+    )
+  }}
+>
+  <Downloads
+    downloadClient={blockedImport.downloadClient}
+    downloadQueue={blockedImport.downloadQueue}
+    issues={blockedImport.issues}
+    target={importScope}
+  />
+</Story>
+
+<Story
+  name="Assign an episode from the linked series"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  beforeEach={() => {
+    assignment.setIssues([ambiguousFile])
+    assignImportFile.mockClear()
+  }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const chooseEpisode = async () => {
+      await userEvent.click(await canvas.findByRole('button', { name: 'Assign' }))
+      const dialog = within(await canvas.findByRole('dialog', { name: 'Assign import file' }))
+      await waitFor(() => expect(dialog.getByText('pack/episode.mkv', { exact: true })).toBeVisible())
+      const episode = await dialog.findByRole('combobox', { name: 'Episode' })
+      // The linked season's second episode was not in the predicted or effective coverage.
+      await userEvent.selectOptions(episode, '16')
+      return dialog.getByRole('button', { name: 'Assign' })
+    }
+    const first = await chooseEpisode()
+    assignment.setIssues([replacementFile])
+    assignment.push({
+      case: 'clientStateChanged',
+      value: { clientId: 7, state: { sessionId: sessionOf(7, 2), status: ConnectionStatus.CONNECTED } },
+    })
+    await canvas.findByText(replacementFile.message)
+    await userEvent.click(first)
+    await expect(await canvas.findByText(/Your choice was not applied/)).toBeVisible()
+    await userEvent.click(await chooseEpisode())
+    await waitFor(() => expect(assignImportFile).toHaveBeenCalledTimes(2))
+    for (const [index, issueId] of [94, 96].entries()) {
+      await expect(assignImportFile.mock.calls[index]?.[0]).toMatchObject({
+        clientId: 7,
+        file: 'pack/episode.mkv',
+        issueId,
+        itemId: 'pack',
+        target: { case: 'episodeId', value: 16 },
+      })
+    }
+  }}
+>
+  <Downloads
+    activity={importActivity}
+    downloadClient={assignment.downloadClient}
+    downloadQueue={assignment.downloadQueue}
+    issues={assignment.issues}
+    library={linkedCatalog.client}
+  />
+</Story>
+
+<Story
+  name="Retry the exact failed import"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  beforeEach={() => {
+    retryImport.mockClear()
+  }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: 'Retry' }))
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Retry import' }))
+    await waitFor(() => expect(dialog.getByText('pack/episode.mkv', { exact: true })).toBeVisible())
+    await userEvent.click(dialog.getByRole('button', { name: 'Retry' }))
+    await waitFor(() => expect(retryImport).toHaveBeenCalledTimes(1))
+    await expect(retryImport.mock.calls[0]?.[0]).toMatchObject({ clientId: 7, issueId: 95, itemId: 'pack' })
+    await expect(await canvas.findByText('Transcode failed')).toBeVisible()
+  }}
+>
+  <Downloads
+    activity={importActivity}
+    downloadClient={retry.downloadClient}
+    downloadQueue={retry.downloadQueue}
+    issues={retry.issues}
+    library={linkedCatalog.client}
+  />
 </Story>
 
 <Story name="Without a client" asChild globals={desktop}>

@@ -392,6 +392,7 @@ Fix links (`[KD-15]`). The spec owning a source adds its rows here:
 
 | Source             | Reason | Fix link                                  | Label         |
 | ------------------ | ------ | ----------------------------------------- | ------------- |
+| `downloads.import` | any    | `/downloads?focus=<encoded scope>`        | Open download |
 | `downloads.poller` | any    | `/settings/download-clients?edit=<scope>` | Edit client   |
 | `profiles.sync`    | any    | `/settings/profiles`                      | Open profiles |
 

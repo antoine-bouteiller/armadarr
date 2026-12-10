@@ -211,7 +211,7 @@ type DownloadLink struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Coverage      *DownloadCoverage      `protobuf:"bytes,1,opt,name=coverage,proto3" json:"coverage,omitempty"`
 	Origin        DownloadLinkOrigin     `protobuf:"varint,2,opt,name=origin,proto3,enum=armadarr.v1.DownloadLinkOrigin" json:"origin,omitempty"`
-	Imported      bool                   `protobuf:"varint,3,opt,name=imported,proto3" json:"imported,omitempty"` // all linked coverage imported from this torrent
+	Imported      bool                   `protobuf:"varint,3,opt,name=imported,proto3" json:"imported,omitempty"` // all effective coverage imported from this torrent
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -475,6 +475,252 @@ func (*ResolveRemovalResponse) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_download_activity_proto_rawDescGZIP(), []int{6}
 }
 
+type AssignImportFileRequest struct {
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	ClientId int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ItemId   string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	File     string                 `protobuf:"bytes,3,opt,name=file,proto3" json:"file,omitempty"` // relative to save_path, the issue's subject
+	// Types that are valid to be assigned to Target:
+	//
+	//	*AssignImportFileRequest_Movie
+	//	*AssignImportFileRequest_EpisodeId
+	Target        isAssignImportFileRequest_Target `protobuf_oneof:"target"`
+	IssueId       int32                            `protobuf:"varint,6,opt,name=issue_id,json=issueId,proto3" json:"issue_id,omitempty"` // required: instance ID from IssueService.ListIssues
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AssignImportFileRequest) Reset() {
+	*x = AssignImportFileRequest{}
+	mi := &file_armadarr_v1_download_activity_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AssignImportFileRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AssignImportFileRequest) ProtoMessage() {}
+
+func (x *AssignImportFileRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_download_activity_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AssignImportFileRequest.ProtoReflect.Descriptor instead.
+func (*AssignImportFileRequest) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_download_activity_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *AssignImportFileRequest) GetClientId() int32 {
+	if x != nil {
+		return x.ClientId
+	}
+	return 0
+}
+
+func (x *AssignImportFileRequest) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *AssignImportFileRequest) GetFile() string {
+	if x != nil {
+		return x.File
+	}
+	return ""
+}
+
+func (x *AssignImportFileRequest) GetTarget() isAssignImportFileRequest_Target {
+	if x != nil {
+		return x.Target
+	}
+	return nil
+}
+
+func (x *AssignImportFileRequest) GetMovie() bool {
+	if x != nil {
+		if x, ok := x.Target.(*AssignImportFileRequest_Movie); ok {
+			return x.Movie
+		}
+	}
+	return false
+}
+
+func (x *AssignImportFileRequest) GetEpisodeId() int32 {
+	if x != nil {
+		if x, ok := x.Target.(*AssignImportFileRequest_EpisodeId); ok {
+			return x.EpisodeId
+		}
+	}
+	return 0
+}
+
+func (x *AssignImportFileRequest) GetIssueId() int32 {
+	if x != nil {
+		return x.IssueId
+	}
+	return 0
+}
+
+type isAssignImportFileRequest_Target interface {
+	isAssignImportFileRequest_Target()
+}
+
+type AssignImportFileRequest_Movie struct {
+	Movie bool `protobuf:"varint,4,opt,name=movie,proto3,oneof"` // the link's movie
+}
+
+type AssignImportFileRequest_EpisodeId struct {
+	EpisodeId int32 `protobuf:"varint,5,opt,name=episode_id,json=episodeId,proto3,oneof"` // one episode of the link's series
+}
+
+func (*AssignImportFileRequest_Movie) isAssignImportFileRequest_Target() {}
+
+func (*AssignImportFileRequest_EpisodeId) isAssignImportFileRequest_Target() {}
+
+type AssignImportFileResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AssignImportFileResponse) Reset() {
+	*x = AssignImportFileResponse{}
+	mi := &file_armadarr_v1_download_activity_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AssignImportFileResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AssignImportFileResponse) ProtoMessage() {}
+
+func (x *AssignImportFileResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_download_activity_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AssignImportFileResponse.ProtoReflect.Descriptor instead.
+func (*AssignImportFileResponse) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_download_activity_proto_rawDescGZIP(), []int{8}
+}
+
+type RetryImportRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ClientId      int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ItemId        string                 `protobuf:"bytes,2,opt,name=item_id,json=itemId,proto3" json:"item_id,omitempty"`
+	IssueId       int32                  `protobuf:"varint,3,opt,name=issue_id,json=issueId,proto3" json:"issue_id,omitempty"` // required: a current transcode_failed or import_failed issue of the item
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetryImportRequest) Reset() {
+	*x = RetryImportRequest{}
+	mi := &file_armadarr_v1_download_activity_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetryImportRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetryImportRequest) ProtoMessage() {}
+
+func (x *RetryImportRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_download_activity_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetryImportRequest.ProtoReflect.Descriptor instead.
+func (*RetryImportRequest) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_download_activity_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *RetryImportRequest) GetClientId() int32 {
+	if x != nil {
+		return x.ClientId
+	}
+	return 0
+}
+
+func (x *RetryImportRequest) GetItemId() string {
+	if x != nil {
+		return x.ItemId
+	}
+	return ""
+}
+
+func (x *RetryImportRequest) GetIssueId() int32 {
+	if x != nil {
+		return x.IssueId
+	}
+	return 0
+}
+
+type RetryImportResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RetryImportResponse) Reset() {
+	*x = RetryImportResponse{}
+	mi := &file_armadarr_v1_download_activity_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RetryImportResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RetryImportResponse) ProtoMessage() {}
+
+func (x *RetryImportResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_download_activity_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RetryImportResponse.ProtoReflect.Descriptor instead.
+func (*RetryImportResponse) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_download_activity_proto_rawDescGZIP(), []int{10}
+}
+
 var File_armadarr_v1_download_activity_proto protoreflect.FileDescriptor
 
 const file_armadarr_v1_download_activity_proto_rawDesc = "" +
@@ -505,15 +751,32 @@ const file_armadarr_v1_download_activity_proto_rawDesc = "" +
 	"\bissue_id\x18\x04 \x01(\x05R\aissueIdB\f\n" +
 	"\n" +
 	"_blocklist\"\x18\n" +
-	"\x16ResolveRemovalResponse*\xa3\x01\n" +
+	"\x16ResolveRemovalResponse\"\xc1\x01\n" +
+	"\x17AssignImportFileRequest\x12\x1b\n" +
+	"\tclient_id\x18\x01 \x01(\x05R\bclientId\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x12\n" +
+	"\x04file\x18\x03 \x01(\tR\x04file\x12\x16\n" +
+	"\x05movie\x18\x04 \x01(\bH\x00R\x05movie\x12\x1f\n" +
+	"\n" +
+	"episode_id\x18\x05 \x01(\x05H\x00R\tepisodeId\x12\x19\n" +
+	"\bissue_id\x18\x06 \x01(\x05R\aissueIdB\b\n" +
+	"\x06target\"\x1a\n" +
+	"\x18AssignImportFileResponse\"e\n" +
+	"\x12RetryImportRequest\x12\x1b\n" +
+	"\tclient_id\x18\x01 \x01(\x05R\bclientId\x12\x17\n" +
+	"\aitem_id\x18\x02 \x01(\tR\x06itemId\x12\x19\n" +
+	"\bissue_id\x18\x03 \x01(\x05R\aissueId\"\x15\n" +
+	"\x13RetryImportResponse*\xa3\x01\n" +
 	"\x12DownloadLinkOrigin\x12$\n" +
 	" DOWNLOAD_LINK_ORIGIN_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cDOWNLOAD_LINK_ORIGIN_GRABBED\x10\x01\x12!\n" +
 	"\x1dDOWNLOAD_LINK_ORIGIN_OPERATOR\x10\x02\x12\"\n" +
-	"\x1eDOWNLOAD_LINK_ORIGIN_AUTOMATIC\x10\x032\xd2\x01\n" +
+	"\x1eDOWNLOAD_LINK_ORIGIN_AUTOMATIC\x10\x032\x85\x03\n" +
 	"\x17DownloadActivityService\x12\\\n" +
 	"\x0fConfirmCoverage\x12#.armadarr.v1.ConfirmCoverageRequest\x1a$.armadarr.v1.ConfirmCoverageResponse\x12Y\n" +
-	"\x0eResolveRemoval\x12\".armadarr.v1.ResolveRemovalRequest\x1a#.armadarr.v1.ResolveRemovalResponseB\xcd\x01\n" +
+	"\x0eResolveRemoval\x12\".armadarr.v1.ResolveRemovalRequest\x1a#.armadarr.v1.ResolveRemovalResponse\x12_\n" +
+	"\x10AssignImportFile\x12$.armadarr.v1.AssignImportFileRequest\x1a%.armadarr.v1.AssignImportFileResponse\x12P\n" +
+	"\vRetryImport\x12\x1f.armadarr.v1.RetryImportRequest\x1a .armadarr.v1.RetryImportResponseB\xcd\x01\n" +
 	"\x0fcom.armadarr.v1B\x15DownloadActivityProtoP\x01ZVgithub.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1;armadarrv1\xa2\x02\x03AXX\xaa\x02\vArmadarr.V1\xca\x02\vArmadarr\\V1\xe2\x02\x17Armadarr\\V1\\GPBMetadata\xea\x02\fArmadarr::V1b\x06proto3"
 
 var (
@@ -529,31 +792,39 @@ func file_armadarr_v1_download_activity_proto_rawDescGZIP() []byte {
 }
 
 var file_armadarr_v1_download_activity_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_armadarr_v1_download_activity_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_armadarr_v1_download_activity_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
 var file_armadarr_v1_download_activity_proto_goTypes = []any{
-	(DownloadLinkOrigin)(0),         // 0: armadarr.v1.DownloadLinkOrigin
-	(*DownloadCoverage)(nil),        // 1: armadarr.v1.DownloadCoverage
-	(*DownloadEpisodeCoverage)(nil), // 2: armadarr.v1.DownloadEpisodeCoverage
-	(*DownloadLink)(nil),            // 3: armadarr.v1.DownloadLink
-	(*ConfirmCoverageRequest)(nil),  // 4: armadarr.v1.ConfirmCoverageRequest
-	(*ConfirmCoverageResponse)(nil), // 5: armadarr.v1.ConfirmCoverageResponse
-	(*ResolveRemovalRequest)(nil),   // 6: armadarr.v1.ResolveRemovalRequest
-	(*ResolveRemovalResponse)(nil),  // 7: armadarr.v1.ResolveRemovalResponse
+	(DownloadLinkOrigin)(0),          // 0: armadarr.v1.DownloadLinkOrigin
+	(*DownloadCoverage)(nil),         // 1: armadarr.v1.DownloadCoverage
+	(*DownloadEpisodeCoverage)(nil),  // 2: armadarr.v1.DownloadEpisodeCoverage
+	(*DownloadLink)(nil),             // 3: armadarr.v1.DownloadLink
+	(*ConfirmCoverageRequest)(nil),   // 4: armadarr.v1.ConfirmCoverageRequest
+	(*ConfirmCoverageResponse)(nil),  // 5: armadarr.v1.ConfirmCoverageResponse
+	(*ResolveRemovalRequest)(nil),    // 6: armadarr.v1.ResolveRemovalRequest
+	(*ResolveRemovalResponse)(nil),   // 7: armadarr.v1.ResolveRemovalResponse
+	(*AssignImportFileRequest)(nil),  // 8: armadarr.v1.AssignImportFileRequest
+	(*AssignImportFileResponse)(nil), // 9: armadarr.v1.AssignImportFileResponse
+	(*RetryImportRequest)(nil),       // 10: armadarr.v1.RetryImportRequest
+	(*RetryImportResponse)(nil),      // 11: armadarr.v1.RetryImportResponse
 }
 var file_armadarr_v1_download_activity_proto_depIdxs = []int32{
-	2, // 0: armadarr.v1.DownloadCoverage.series:type_name -> armadarr.v1.DownloadEpisodeCoverage
-	1, // 1: armadarr.v1.DownloadLink.coverage:type_name -> armadarr.v1.DownloadCoverage
-	0, // 2: armadarr.v1.DownloadLink.origin:type_name -> armadarr.v1.DownloadLinkOrigin
-	1, // 3: armadarr.v1.ConfirmCoverageRequest.coverage:type_name -> armadarr.v1.DownloadCoverage
-	4, // 4: armadarr.v1.DownloadActivityService.ConfirmCoverage:input_type -> armadarr.v1.ConfirmCoverageRequest
-	6, // 5: armadarr.v1.DownloadActivityService.ResolveRemoval:input_type -> armadarr.v1.ResolveRemovalRequest
-	5, // 6: armadarr.v1.DownloadActivityService.ConfirmCoverage:output_type -> armadarr.v1.ConfirmCoverageResponse
-	7, // 7: armadarr.v1.DownloadActivityService.ResolveRemoval:output_type -> armadarr.v1.ResolveRemovalResponse
-	6, // [6:8] is the sub-list for method output_type
-	4, // [4:6] is the sub-list for method input_type
-	4, // [4:4] is the sub-list for extension type_name
-	4, // [4:4] is the sub-list for extension extendee
-	0, // [0:4] is the sub-list for field type_name
+	2,  // 0: armadarr.v1.DownloadCoverage.series:type_name -> armadarr.v1.DownloadEpisodeCoverage
+	1,  // 1: armadarr.v1.DownloadLink.coverage:type_name -> armadarr.v1.DownloadCoverage
+	0,  // 2: armadarr.v1.DownloadLink.origin:type_name -> armadarr.v1.DownloadLinkOrigin
+	1,  // 3: armadarr.v1.ConfirmCoverageRequest.coverage:type_name -> armadarr.v1.DownloadCoverage
+	4,  // 4: armadarr.v1.DownloadActivityService.ConfirmCoverage:input_type -> armadarr.v1.ConfirmCoverageRequest
+	6,  // 5: armadarr.v1.DownloadActivityService.ResolveRemoval:input_type -> armadarr.v1.ResolveRemovalRequest
+	8,  // 6: armadarr.v1.DownloadActivityService.AssignImportFile:input_type -> armadarr.v1.AssignImportFileRequest
+	10, // 7: armadarr.v1.DownloadActivityService.RetryImport:input_type -> armadarr.v1.RetryImportRequest
+	5,  // 8: armadarr.v1.DownloadActivityService.ConfirmCoverage:output_type -> armadarr.v1.ConfirmCoverageResponse
+	7,  // 9: armadarr.v1.DownloadActivityService.ResolveRemoval:output_type -> armadarr.v1.ResolveRemovalResponse
+	9,  // 10: armadarr.v1.DownloadActivityService.AssignImportFile:output_type -> armadarr.v1.AssignImportFileResponse
+	11, // 11: armadarr.v1.DownloadActivityService.RetryImport:output_type -> armadarr.v1.RetryImportResponse
+	8,  // [8:12] is the sub-list for method output_type
+	4,  // [4:8] is the sub-list for method input_type
+	4,  // [4:4] is the sub-list for extension type_name
+	4,  // [4:4] is the sub-list for extension extendee
+	0,  // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_armadarr_v1_download_activity_proto_init() }
@@ -566,13 +837,17 @@ func file_armadarr_v1_download_activity_proto_init() {
 		(*DownloadCoverage_Series)(nil),
 	}
 	file_armadarr_v1_download_activity_proto_msgTypes[5].OneofWrappers = []any{}
+	file_armadarr_v1_download_activity_proto_msgTypes[7].OneofWrappers = []any{
+		(*AssignImportFileRequest_Movie)(nil),
+		(*AssignImportFileRequest_EpisodeId)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_armadarr_v1_download_activity_proto_rawDesc), len(file_armadarr_v1_download_activity_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   7,
+			NumMessages:   11,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

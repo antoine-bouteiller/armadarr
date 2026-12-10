@@ -13,6 +13,7 @@
 </script>
 
 <script lang="ts">
+  import type { Client } from '@connectrpc/connect'
   import type { Snippet } from 'svelte'
 
   import ProgressBar from '@/components/ui/data-display/progress-bar/progress-bar.svelte'
@@ -20,6 +21,7 @@
   import Table from '@/components/ui/data-display/table/table.svelte'
   import type { TableColumn } from '@/components/ui/data-display/table/table.svelte'
   import Tag from '@/components/ui/data-display/tag/tag.svelte'
+  import type { LibraryService } from '@/gen/armadarr/v1/library_pb'
 
   import DownloadMatch from './download-match.svelte'
   import { formatBytes, formatEta, formatSpeed } from './format'
@@ -27,13 +29,16 @@
 
   interface Props {
     empty: Snippet
+    importIssues: Snippet<[DownloadRow]>
+    library: Client<typeof LibraryService>
     loading: boolean
     rows: DownloadRow[]
     selected: string[]
     showClient: boolean
+    target?: string
   }
 
-  let { empty, loading, rows, selected = $bindable(), showClient }: Props = $props()
+  let { empty, importIssues, library, loading, rows, selected = $bindable(), showClient, target }: Props = $props()
 
   const columns = $derived<TableColumn[]>([
     { key: 'name', label: 'Name', stacked: 'full', width: 'fill' },
@@ -51,14 +56,27 @@
   {@const item = row.item}
   {@const presentation = downloadStatus(item.status)}
   {#if column.key === 'name'}
+    {@const marked = target === rowKey(row)}
     <div class="line">
-      <div class="title" title={item.name}>{item.name}</div>
+      <div
+        aria-current={marked ? 'location' : undefined}
+        class="title"
+        class:marked
+        tabindex="-1"
+        title={item.name}
+        {@attach (title) => {
+          if (marked) title.focus()
+        }}
+      >
+        {item.name}
+      </div>
       {#if item.category}<Tag>{item.category}</Tag>{/if}
       {#if item.link?.imported}<Tag>Imported</Tag>{/if}
     </div>
     {#if item.message}<div class="message">{item.message}</div>{/if}
+    {@render importIssues(row)}
   {:else if column.key === 'tracked'}
-    {#if item.link}<div class="tracked"><DownloadMatch link={item.link} /></div>{/if}
+    {#if item.link}<div class="tracked"><DownloadMatch {library} link={item.link} /></div>{/if}
   {:else if column.key === 'client'}
     {row.clientName}
   {:else if column.key === 'progress'}
@@ -110,6 +128,11 @@
     color: var(--text);
     font-weight: 600;
     text-overflow: ellipsis;
+  }
+
+  .marked {
+    border-radius: var(--r-btn);
+    background: var(--accent-soft);
   }
 
   .message {

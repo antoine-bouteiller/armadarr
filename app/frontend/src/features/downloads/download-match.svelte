@@ -1,11 +1,12 @@
 <script lang="ts">
+  import type { Client } from '@connectrpc/connect'
+
   import type { DownloadLink } from '@/gen/armadarr/v1/download_activity_pb'
-  import type { MovieSummary, Series } from '@/gen/armadarr/v1/library_pb'
-  import { libraryClient } from '@/lib/client/api'
+  import type { LibraryService, MovieSummary, Series } from '@/gen/armadarr/v1/library_pb'
 
   import { linkedEpisodes } from './link'
 
-  const { link }: { link: DownloadLink } = $props()
+  const { library, link }: { library: Client<typeof LibraryService>; link: DownloadLink } = $props()
   const movieId = $derived(link.coverage?.media.case === 'movieId' ? link.coverage.media.value : undefined)
   const seriesId = $derived(link.coverage?.media.case === 'series' ? link.coverage.media.value.seriesId : undefined)
   const episodeIds = $derived(link.coverage?.media.case === 'series' ? link.coverage.media.value.episodeIds : [])
@@ -22,12 +23,12 @@
   const load = async (id: number, isMovie: boolean, coverage: string, signal: AbortSignal) => {
     try {
       if (isMovie) {
-        const result = await libraryClient.getMovie({ id }, { signal })
+        const result = await library.getMovie({ id }, { signal })
         if (!signal.aborted) {
           movie = result.movie?.summary
         }
       } else {
-        const { series: found } = await libraryClient.getSeries({ id }, { signal })
+        const { series: found } = await library.getSeries({ id }, { signal })
         if (!signal.aborted) {
           series = found
           loadedCoverage = coverage
