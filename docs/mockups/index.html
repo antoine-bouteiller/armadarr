@@ -242,9 +242,15 @@ tbody tr[aria-selected='true']:hover { background: color-mix(in oklab, var(--acc
 tbody tr.stale td:not(:first-child) { opacity: .5; }
 .c-check { width: 44px; }
 .c-name { width: 100%; max-width: 0; }
-.c-name .title { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.c-name .line { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.c-name .title { min-width: 0; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
+.c-name .line .tag { flex: none; }
 .c-name .sub { display: flex; align-items: center; gap: var(--s-2); margin-top: 3px; color: var(--text-faint); font: var(--t-footnote); }
 .c-name .sub .err { color: var(--fail); }
+.c-tracked { max-width: 220px; }
+.c-tracked a { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.c-tracked a:hover { text-decoration: underline; }
+.c-tracked small { display: block; font: var(--t-footnote); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
 .c-progress { width: 180px; }
 .c-progress .row { display: flex; align-items: center; gap: var(--s-2); }
 .c-progress .bar { flex: 1; min-width: 100px; }
@@ -678,12 +684,17 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
   tbody td.c-check { position: absolute; left: var(--s-4); top: var(--s-3); width: auto; }
   .c-name { flex: 1 0 100%; max-width: 100%; }
   .c-name .title { white-space: normal; overflow-wrap: anywhere; }
+  .c-name .line { align-items: baseline; }
   .c-progress { flex: 1 0 100%; width: auto; order: 1; }
+  .c-tracked { flex: 1 0 100%; max-width: 100%; }
+  .c-tracked a, .c-tracked small { display: inline; }
+  .c-tracked small::before { content: ' · '; }
+  td.c-tracked.blank { display: none; }
   .status-cell, td.num, td.c-client { order: 2; }
   .status-cell small { display: inline; margin-left: var(--s-2); }
   td.num, td.c-client { font: var(--t-footnote); color: var(--text-muted); }
   td[data-label]::before { content: attr(data-label) ' '; color: var(--text-faint); }
-  td.blank, td.c-added { display: none; }
+  td.blank { display: none; }
   .skeleton { padding-left: var(--s-4); }
   .skeleton td { flex: 1 0 100%; }
   .skeleton td:empty { display: none; }
@@ -849,13 +860,13 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
             <tr>
               <th class="c-check"><input type="checkbox" id="sel-all" aria-label="Select all" /></th>
               <th>Name</th>
+              <th>Tracked</th>
               <th>Client</th>
               <th>Progress</th>
               <th>Status</th>
               <th class="num">Size</th>
               <th class="num">Speed</th>
               <th class="num">ETA</th>
-              <th class="num">Added</th>
             </tr>
           </thead>
           <tbody id="dl-rows"></tbody>
@@ -1562,26 +1573,28 @@ function renderClients() {
 function row(it) {
   const pct = Math.round(it.progress * 100)
   const left = it.speed ? Math.round((it.size * (1 - it.progress)) / it.speed) : 0
-  const sub = it.message
-    ? `<span class="err">${it.message}</span>`
-    : `<span class="tag">${it.category || 'no category'}</span><span class="mono ellipsis">${it.id.slice(0, 12)}…</span>`
-  const attribution = it.trackedTitleId ? `<span class="tag accent">Tracked grab${it.coverage.length === 1 ? ' · ' + it.coverage[0] : it.coverage.length ? ' · ' + plural(it.coverage.length, 'episode') : ''}</span>` : ''
+  const sub = it.message ? `<div class="sub"><span class="err">${it.message}</span></div>` : ''
+  const title = it.trackedTitleId && [...movies, ...series].find((t) => t.id === it.trackedTitleId)
+  const episodes = it.coverage?.length ? `<small title="${it.coverage.join(', ')}">${it.coverage.length > 3 ? `${it.coverage.slice(0, 3).join(', ')} +${it.coverage.length - 3}` : it.coverage.join(', ')}</small>` : ''
+  const tracked = title
+    ? `<td class="c-tracked"><a href="#${sectionOf(title.kind)}/${title.id}" title="${title.title}">${title.title}</a>${episodes}</td>`
+    : `<td class="c-tracked muted blank">—</td>`
   const note = stale(it) ? '<small>Last known state</small>' : ''
   return `<tr data-id="${it.id}" aria-selected="${selected.has(it.id)}" class="${stale(it) ? 'stale' : ''}">
     <td class="c-check"><input type="checkbox" ${selected.has(it.id) ? 'checked' : ''} ${stale(it) ? 'disabled' : ''} aria-label="Select ${it.name}" /></td>
-    <td class="c-name"><div class="title" title="${it.name}">${it.name}</div><div class="sub">${attribution}${sub}</div></td>
+    <td class="c-name"><div class="line"><div class="title" title="${it.name}">${it.name}</div><span class="tag">${it.category || 'no category'}</span></div>${sub}</td>
+    ${tracked}
     <td class="muted c-client">${clientOf(it).name}</td>
     <td class="c-progress st-${it.status}"><div class="row"><div class="bar" style="--p:${pct}%"><i></i></div><span class="pct">${pct}%</span></div></td>
     <td class="status-cell"><span class="status st-${it.status}">${STATUS[it.status]}</span>${note}</td>
     <td class="num">${bytes(it.size)}</td>
     <td class="num ${it.speed ? '' : 'blank'}">${it.speed ? bytes(it.speed) + '/s' : '—'}</td>
     <td class="num ${left ? '' : 'blank'}" data-label="ETA">${eta(left)}</td>
-    <td class="num c-added">${ago(it.added)}</td>
   </tr>`
 }
 
 const skeleton = () => Array.from({ length: 8 }, (_, k) =>
-  `<tr class="skeleton"><td class="c-check"></td><td><span class="sk" style="width:${55 + (k * 13) % 35}%"></span></td><td><span class="sk" style="width:70px"></span></td><td><span class="sk" style="width:140px"></span></td><td><span class="sk" style="width:80px"></span></td><td colspan="4"><span class="sk"></span></td></tr>`).join('')
+  `<tr class="skeleton"><td class="c-check"></td><td><span class="sk" style="width:${55 + (k * 13) % 35}%"></span></td><td><span class="sk" style="width:90px"></span></td><td><span class="sk" style="width:70px"></span></td><td><span class="sk" style="width:140px"></span></td><td><span class="sk" style="width:80px"></span></td><td colspan="3"><span class="sk"></span></td></tr>`).join('')
 
 function renderTable() {
   if (loading) { $('#dl-rows').innerHTML = skeleton(); $('#dl-empty').hidden = true; return }

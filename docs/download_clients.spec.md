@@ -495,7 +495,9 @@ renders `/downloads` and every route under `/settings` as not found (`docs/authe
 
 ~~`[CT-7]` showed each unreachable client's error from `WatchQueue` in a banner.~~
 
-### [CT-7.1] Downloads page
+~~`[CT-7.1]` showed the linked coverage under the name and an added-date column.~~
+
+### [CT-7.2] Downloads page
 
 Kind: boundary · Anchor: `app/frontend/src/routes/downloads/+page.svelte`, `app/frontend/src/features/downloads/downloads.svelte`
 
@@ -506,13 +508,13 @@ names and `enabled` through `ListClients`, and client problems through `ListIssu
 
 | Element   | Behavior                                                                                                                                                                                                                                                                                                                          |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Table     | One row per item across all clients: name, status, progress, size, download speed, ETA, category, added date, and the client name when there are several clients.                                                                                                                                                                 |
+| Table     | One row per item across all clients: name with its category and an Imported tag on the same line, the tracked title linking to its page with its episode codes, status, progress, size, download speed, ETA, and the client name when there are several clients. The hash and the added date are not shown.                       |
 | Stream    | Applies the snapshot, then each event. Reconnects after the stream ends, fails or sends `resync`, and starts again from the new snapshot.                                                                                                                                                                                         |
 | Selection | A checkbox per row and a select-all checkbox. Pause, Resume and Delete act on the selection, with one request per client.                                                                                                                                                                                                         |
 | Delete    | Opens a confirmation with the number of torrents and an "Also delete files" checkbox, unchecked by default (`[KD-15]`). The request includes the session ID shown for each selected client when the dialog opened. If the page sees a changed session or unavailable selection, it asks the operator to reselect before deleting. |
 | Add       | A dialog with a magnet field or a file picker, an enabled client, and a category from `ListCategories` or none. A file over 8 MiB is refused before upload.                                                                                                                                                                       |
 | Failure   | A failed request shows the Connect error message. The selection stays.                                                                                                                                                                                                                                                            |
-| Narrow    | The table's stacked layout (`docs/styling.spec.md` `[CT-4]`): name and progress `full`; client, status, size, download speed and ETA `inline`, ETA with its label; added date `hidden`. Speed and ETA render nothing when zero. The selection bar's dismiss is Clear.                                                             |
+| Narrow    | The table's stacked layout (`docs/styling.spec.md` `[CT-4]`): name, tracked title and progress `full`; client, status, size, download speed and ETA `inline`, ETA with its label. The tracked title, speed and ETA render nothing when absent or zero. The selection bar's dismiss is Clear.                                      |
 | No client | Without an enabled client, an empty state replaces the table and links to `/settings/download-clients`, and Add is disabled.                                                                                                                                                                                                      |
 | Issues    | Each enabled client's `downloads.poller` issue shows above the table (`docs/tasks.spec.md` `[KD-14]`), adding that its last known downloads stay dimmed until it is back.                                                                                                                                                         |
 
@@ -527,7 +529,7 @@ area, and `app/frontend/src/routes/settings/+page.ts` redirects to `/settings/do
 (`[KD-18]`). `app/frontend/src/routes/settings/download-clients/+page.svelte` renders the panel from
 `app/frontend/src/features/download-clients/`. The panel takes the width beside the menu. It lists
 clients through `ListClients`, reads each enabled client's state through `WatchQueue`, and reads
-client problems through `ListIssues` as `[CT-7.1]` does.
+client problems through `ListIssues` as `[CT-7.2]` does.
 
 | Element  | Behavior                                                                                                                                                                                                               |
 | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

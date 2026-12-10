@@ -22,7 +22,7 @@
   import Tag from '@/components/ui/data-display/tag/tag.svelte'
 
   import DownloadMatch from './download-match.svelte'
-  import { formatAdded, formatBytes, formatEta, formatSpeed } from './format'
+  import { formatBytes, formatEta, formatSpeed } from './format'
   import { downloadStatus } from './status'
 
   interface Props {
@@ -37,13 +37,13 @@
 
   const columns = $derived<TableColumn[]>([
     { key: 'name', label: 'Name', stacked: 'full', width: 'fill' },
+    { key: 'tracked', label: 'Tracked', stacked: 'full' },
     ...(showClient ? [{ key: 'client', label: 'Client' } satisfies TableColumn] : []),
     { key: 'progress', label: 'Progress', stacked: 'full' },
     { key: 'status', label: 'Status' },
     { align: 'end', key: 'size', label: 'Size' },
     { align: 'end', key: 'speed', label: 'Speed' },
     { align: 'end', key: 'eta', label: 'ETA', stackedLabel: true },
-    { align: 'end', key: 'added', label: 'Added', stacked: 'hidden' },
   ])
 </script>
 
@@ -51,15 +51,14 @@
   {@const item = row.item}
   {@const presentation = downloadStatus(item.status)}
   {#if column.key === 'name'}
-    <div class="title" title={item.name}>{item.name}</div>
-    {#if item.category || item.message || item.link}
-      <div class="sub">
-        {#if item.category}<Tag>{item.category}</Tag>{/if}
-        {#if item.link}<DownloadMatch link={item.link} />{/if}
-        {#if item.link?.imported}<Tag>Imported</Tag>{/if}
-        {#if item.message}<span class="message">{item.message}</span>{/if}
-      </div>
-    {/if}
+    <div class="line">
+      <div class="title" title={item.name}>{item.name}</div>
+      {#if item.category}<Tag>{item.category}</Tag>{/if}
+      {#if item.link?.imported}<Tag>Imported</Tag>{/if}
+    </div>
+    {#if item.message}<div class="message">{item.message}</div>{/if}
+  {:else if column.key === 'tracked'}
+    {#if item.link}<div class="tracked"><DownloadMatch link={item.link} /></div>{/if}
   {:else if column.key === 'client'}
     {row.clientName}
   {:else if column.key === 'progress'}
@@ -77,8 +76,6 @@
     {formatSpeed(item.downloadSpeed)}
   {:else if column.key === 'eta'}
     {formatEta(item.eta)}
-  {:else if column.key === 'added'}
-    {formatAdded(item.addedAt)}
   {/if}
 {/snippet}
 
@@ -96,24 +93,43 @@
 />
 
 <style>
+  .line {
+    display: flex;
+    align-items: center;
+    gap: var(--s-2);
+    min-width: 0;
+  }
+
+  .line :global(*:not(.title)) {
+    flex: none;
+  }
+
   .title {
+    min-width: 0;
     overflow: hidden;
     color: var(--text);
     font-weight: 600;
     text-overflow: ellipsis;
   }
 
-  .sub {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s-2);
-    margin-top: 3px;
-  }
-
   .message {
+    margin-top: 3px;
     color: var(--fail);
     font: var(--t-footnote);
+  }
+
+  .tracked {
+    max-width: 220px;
+  }
+
+  @container table-wrap (max-width: 900px) {
+    .line {
+      align-items: baseline;
+    }
+
+    .tracked {
+      max-width: none;
+    }
   }
 
   .progress {

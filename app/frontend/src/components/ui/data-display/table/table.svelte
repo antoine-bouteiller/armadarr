@@ -392,6 +392,7 @@
 
     .hidden,
     .inline:empty,
+    .full:empty,
     .loading td:not(.full) {
       display: none;
     }

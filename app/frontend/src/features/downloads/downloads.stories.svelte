@@ -316,13 +316,13 @@
     await expect(table.getAllByRole('columnheader').map((header) => header.textContent?.trim())).toEqual([
       'Select all',
       'Name',
+      'Tracked',
       'Client',
       'Progress',
       'Status',
       'Size',
       'Speed',
       'ETA',
-      'Added',
     ])
     const dune = within(table.getByRole('row', { name: /Dune\.Part\.Two/ }))
     await expect(dune.getByRole('progressbar', { name: 'Dune.Part.Two.2024 progress' })).toHaveAttribute('aria-valuenow', '62')
@@ -332,7 +332,6 @@
     await expect(dune.getByText('1 h 1 min')).toBeVisible()
     await expect(dune.getByText('tv')).toBeVisible()
     await expect(dune.getByText('qBittorrent')).toBeVisible()
-    await expect(dune.getByText(/2026/)).toBeVisible()
     const failed = within(table.getByRole('row', { name: /Severance/ }))
     await expect(failed.getByText('No space left on device')).toBeVisible()
     await expect(failed.getByText('tv')).toBeVisible()
@@ -362,7 +361,8 @@
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const row = within(await canvas.findByRole('row', { name: /Example\.Show\.S01/ }))
-    await expect(await row.findByText(/Example Show\s*· S01E01, S01E02/)).toBeVisible()
+    await expect(await row.findByRole('link', { name: 'Example Show' })).toHaveAttribute('href', `/series/${seriesId}`)
+    await expect(await row.findByText('S01E01, S01E02')).toBeVisible()
 
     // Metadata renumbered a retained episode and added another. Hold the catalog response
     // while the queue already shows the new automatic coverage for the same torrent.
@@ -388,10 +388,10 @@
         summary: { id: seriesId, title: 'Example Show' },
       }),
     })
-    await expect(await row.findByText(/Example Show\s*· S01E02, S01E03/)).toBeVisible()
+    await expect(await row.findByText('S01E02, S01E03')).toBeVisible()
     linkedQueue.push({ case: 'itemsChanged', value: { clientId: qbittorrent.id, removed: [], upserted: [linkedPack([15, 17], true)] } })
     await expect(await row.findByText('Imported')).toBeVisible()
-    await expect(row.getByText(/Example Show\s*· S01E02, S01E03/)).toBeVisible()
+    await expect(row.getByText('S01E02, S01E03')).toBeVisible()
   }}
 >
   {@render page(linkedQueue)}
@@ -755,12 +755,11 @@
     await expect(window.innerWidth).toBe(widthOf('phone'))
     await expect(table.getByText('Select all')).toBeVisible()
     await expect(table.queryByRole('columnheader', { name: 'Name' })).toBeNull()
-    await expect(row.getByText(/2026/)).not.toBeVisible()
     await expect(getComputedStyle(row.getByText('1 h 1 min'), '::before').content).toContain('ETA')
     await expect(row.getByText('18 MB/s')).toBeVisible()
     await expect(row.getByRole('progressbar')).toBeVisible()
 
-    // A paused torrent has no speed and no estimate, so those cells take no room, and neither does the added date:
+    // An untracked paused torrent has no tracked title, speed or estimate, so those cells take no room:
     // only the checkbox, name, client, progress, status and size cells are left.
     const paused = within(table.getByRole('row', { name: /Perfect\.Days/ }))
     await expect(paused.getAllByRole('cell')).toHaveLength(6)

@@ -1,5 +1,4 @@
-import { timestampDate } from '@bufbuild/protobuf/wkt'
-import type { Duration, Timestamp } from '@bufbuild/protobuf/wkt'
+import type { Duration } from '@bufbuild/protobuf/wkt'
 
 const units = ['B', 'KB', 'MB', 'GB', 'TB']
 
@@ -30,9 +29,5 @@ export const formatEta = (eta: Duration | undefined) => {
   }
   return `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`
 }
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
-
-export const formatAdded = (addedAt: Timestamp | undefined) => (addedAt === undefined ? '' : dateFormat.format(timestampDate(addedAt)))
 
 export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`

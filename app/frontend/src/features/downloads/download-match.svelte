@@ -50,15 +50,42 @@
   })
 </script>
 
-<span class="match" title={episodes.join(', ') || undefined}>
-  {title ?? (movieId === undefined ? 'Linked series' : 'Linked movie')}{#if episodes.length > 0}
-    · {episodes.slice(0, 4).join(', ')}{episodes.length > 4 ? ` +${episodes.length - 4}` : ''}
-  {/if}
-</span>
+<a class="title" href="/{movieId === undefined ? 'series' : 'movies'}/{movieId ?? seriesId}" {title}>
+  {title ?? (movieId === undefined ? 'Linked series' : 'Linked movie')}
+</a>
+{#if episodes.length > 0}
+  <span class="episodes" title={episodes.join(', ')}>{episodes.slice(0, 3).join(', ')}{episodes.length > 3 ? ` +${episodes.length - 3}` : ''}</span>
+{/if}
 
 <style>
-  .match {
+  .title,
+  .episodes {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .title {
+    color: var(--text);
+  }
+
+  .title:hover {
+    text-decoration: underline;
+  }
+
+  .episodes {
     color: var(--text-muted);
     font: var(--t-footnote);
+  }
+
+  @container table-wrap (max-width: 900px) {
+    .title,
+    .episodes {
+      display: inline;
+    }
+
+    .episodes::before {
+      content: ' · ';
+    }
   }
 </style>
