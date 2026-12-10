@@ -16,6 +16,7 @@ module:
   - docs/mockups/index.html
 related:
   - docs/database_schema.spec.md
+  - docs/importing.spec.md
   - docs/library/library.spec.md
   - docs/release_parsing.spec.md
   - docs/tasks.spec.md
@@ -43,7 +44,9 @@ made on a settings screen.
 - ~~`[NG-3]` Language profiles. The table lands in this spec's migration; the subtitles spec writes it.~~
   The library's `languages` migration drops the table: one rule replaces language profiles
   (`docs/library/catalog.spec.md` `[KD-9]`).
-- `[NG-4]` Naming templates. Recyclarr's `media_naming` sync belongs to the import spec.
+- ~~`[NG-4]` Naming templates. Recyclarr's `media_naming` sync belongs to the import spec.~~
+- `[G-4]` Select the naming scheme of imported files per media kind from the guide, as Recyclarr's
+  `media_naming` does. Rendering names belongs to `docs/importing.spec.md` `[CT-5]`.
 - `[NG-5]` Custom formats outside the guide, such as Recyclarr's local `custom_formats` entries.
 - `[NG-6]` Score overrides, such as Recyclarr's `assign_scores_to` and `reset_unmatched_scores`.
   Every score comes from the guide (`[KD-4]`).
@@ -74,6 +77,7 @@ made on a settings screen.
 | `[KD-14]` Guide profile check | A selected guide profile's `items` name only qualities of the media kind's list (`docs/release_parsing.spec.md` `[CT-1.1]` `Qualities`), each once, and its `cutoff` names an allowed item. `items` are stored as the guide lists them, highest priority first.                                                                                                                                                                                                                                                                                                                                                                                                           | `items` and `cutoff` are `text`, so the database cannot check them, and the grabbing spec reads them as a valid ladder. The guide and the apps' screens list the highest quality first. Recyclarr reverses the list only for the apps' API.                                                                                                                                                                                           |
 | `[KD-15]` Renames             | Rows are matched by `trash_id`. The sync deletes rows first. Before writing the guide's names, it renames every row whose name changes to its `trash_id`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `UNIQUE (media_kind, name)` is not deferrable (`docs/database_schema.spec.md` `[CT-4]`), so a guide that swaps two names would otherwise fail the transaction.                                                                                                                                                                                                                                                                        |
 | `[KD-16]` Outdated selection  | A sync applies the saved selection to the guide it downloaded, which may differ from the index the selection was checked against. A reference the guide lacks fails the media kind (`[KD-6]`). Otherwise, as Recyclarr does, an excluded format that became `required` syncs, an added group that includes none of the selected profiles adds nothing, and a quality whose sizes are out of order gets no row. Each is a skip (`[KD-6]`).                                                                                                                                                                                                                                 | Recyclarr warns that excluding a required format has no effect, skips an added group that a profile is not in, and drops an out-of-order quality in its `QualitySizeResolver`. A guide change of that kind must not stop every other update.                                                                                                                                                                                          |
+| `[KD-17]` Naming              | The selection holds Recyclarr's `media_naming` keys per media kind, not template text (`[CT-6]`). The sync stores the templates of the guide's `naming` files in the guide index, and the importer reads the selected ones through `Store.Naming`.                                                                                                                                                                                                                                                                                                                                                                                                                        | Recyclarr writes the same guide templates into Radarr's and Sonarr's naming settings. Keeping keys lets a guide fix reach later imports at the next sync.                                                                                                                                                                                                                                                                             |
 
 ## Outcome
 
@@ -89,6 +93,9 @@ made on a settings screen.
   demonstrated by `[VC-6]`
 - `[SO-5]` A restart keeps the guide index and the sync status, and downloads the guide only when
   a sync is due. — demonstrated by `[VC-8]`
+- `[SO-6]` The operator picks a TRaSH naming scheme per media kind on the profiles screen, with a
+  preview, and later imports are named with the guide's template for it. — demonstrated by
+  `[VC-9]`, `[VC-10]`
 
 ## Contracts
 
@@ -215,6 +222,49 @@ cannot be removed. Each synced profile opens a read-only view of its qualities, 
 Until a guide download stores an index, the screen shows the sync status and Sync now
 instead of the selection controls.
 
+### [CT-6] Naming
+
+Kind: config · Anchor: null
+
+Each media kind of the `[CT-2]` selection gains `media_naming`. An absent member reads as shown.
+
+```json
+{
+  "movie": { "…": "…", "media_naming": { "movie": "standard" } },
+  "series": {
+    "…": "…",
+    "media_naming": { "season": "default", "episodes": { "standard": "default", "daily": "default", "anime": "default" } }
+  }
+}
+```
+
+| Slot              | Guide file and object                                          | Used for                          |
+| ----------------- | -------------------------------------------------------------- | --------------------------------- |
+| `movie`           | `docs/json/radarr/naming/radarr-naming.json` `file`            | movie files                       |
+| `season`          | `docs/json/sonarr/naming/sonarr-naming.json` `season`          | season folders                    |
+| `episodes.<type>` | `docs/json/sonarr/naming/sonarr-naming.json` `episodes.<type>` | episode files of that series type |
+
+Recyclarr's folder slots, Radarr `folder` and Sonarr `series`, are not offered: the library names a title folder on add with the provider id its scan matches on (`addFolderName` in `app/backend/internal/core/library/add.go`). There is no `rename` flag: Armadarr always renames, and the guide's `original` key keeps the release name.
+
+```go
+// app/backend/internal/core/profiles
+type KindIndex struct {
+	// …existing fields
+	Naming map[string]map[string]string // slot → guide key → template
+}
+
+type Naming struct{ Movie, Season, Standard, Daily, Anime string } // templates
+
+// Naming returns the selected templates from the stored index; Unavailable without one.
+func (s *Store) Naming(ctx context.Context) (Naming, error)
+```
+
+- `trash.Download` reads the `naming` category it skips today. The index `format` advances, so an upgraded server treats its old index as missing and syncs at once (`[KD-10]`).
+- `GetGuide` returns each slot's keys and templates. `UpdateSyncSettings` rejects a key the slot lacks under the `[CT-2]` rules.
+- A guide that drops a selected key records `naming_key_missing` in `<kind>/skipped` with the slot as subject, and applies the rest. The migration adds that reason to `issue_reason`. An import needing that slot fails until the selection changes (`docs/importing.spec.md` `[CT-2]`).
+- Changing the selection names later imports only. Files already in the library keep their names.
+- The media kind's tab on `/settings/profiles` (`[CT-5]`) gains a Naming panel: one guide key per slot, and a preview of a sample file rendered with the selected template.
+
 ## Acceptance
 
 - `[VC-1]` Given a fixture guide tarball and the movie selection of `recyclarr.nix`, a sync writes
@@ -268,6 +318,15 @@ instead of the selection controls.
   `GetSyncStatus` names commit `c1`, the stored finish time and a next sync 4 h later. A stored
   index of another `format` makes `GetGuide` return `Unavailable`, and the stub serves a download
   at once. — demonstrates `[SO-5]`
+- `[VC-9]` A fixture guide whose naming files hold the TRaSH templates syncs them into the index.
+  `GetGuide` lists `plex-tmdb` under `movie`. Saving `movie: plex-tmdb` makes `Store.Naming`
+  return that template. Saving `movie: plex-nope` or `episodes.daily: p2p-scene` returns
+  `InvalidArgument` and stores nothing. A later guide without `plex-tmdb` records
+  `naming_key_missing` with subject `movie` in `movie/skipped` and still applies the profiles. —
+  demonstrates `[SO-6]`
+- `[VC-10]` Client stories: the Series tab shows four naming slots set to `default`. Picking
+  `p2p-scene` for standard episodes updates the preview to a dotted name and sends
+  `UpdateSyncSettings` with `episodes.standard` `p2p-scene` on Save. — demonstrates `[SO-6]`
 
 ## Caveats
 
@@ -297,3 +356,5 @@ instead of the selection controls.
   Sync now once the operator has moved the titles.
 - `[C-11]` This spec depends on `docs/tasks.spec.md`, for the task manager, `task_runs` and
   `issues`, which lands first.
+- `[C-12]` The `library.naming` settings key (`docs/database_schema.spec.md` `[CT-3]`) stays unused:
+  `[CT-6]` stores naming in `profiles.trash_sync`.

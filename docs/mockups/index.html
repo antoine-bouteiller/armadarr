@@ -443,6 +443,12 @@ dialog::backdrop { background: var(--scrim); }
 .input.cell { height: 32px; width: 104px; text-align: right; }
 .input.cell:disabled { opacity: .6; cursor: not-allowed; }
 .size-hint { padding: var(--s-3) var(--s-5) var(--s-4); }
+.naming-row { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--s-4); align-items: start; }
+.naming-preview { display: grid; gap: 2px; padding-top: 22px; min-width: 0; }
+.naming-preview .mono { overflow-wrap: anywhere; }
+@media (max-width: 720px) { .naming-row { grid-template-columns: minmax(0, 1fr); } .naming-preview { padding-top: 0; } }
+.mode-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-3); }
+@media (max-width: 720px) { .mode-choice { grid-template-columns: minmax(0, 1fr); } }
 
 .pick-list { display: grid; gap: var(--s-1); max-height: 248px; overflow-y: auto; }
 .pick-list .check-row:has(:checked) { background: var(--accent-soft); }
@@ -993,6 +999,12 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
               </div>
               <p class="hint size-hint" id="size-hint"></p>
             </section>
+
+            <!-- Recyclarr's media_naming (profiles.spec.md [CT-6]) -->
+            <section class="panel" aria-labelledby="naming-title">
+              <div class="panel-head"><div><h2 id="naming-title">Naming</h2><p class="hint">The guide's naming schemes for imported files. Title folders keep the name they got when the title was added, and files already in the library keep theirs.</p></div></div>
+              <div class="edit-fields" id="naming-fields"></div>
+            </section>
           </div>
         </div>
 
@@ -1011,6 +1023,17 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
           <section class="panel" aria-labelledby="defaults-title">
             <div class="panel-head"><div><h2 id="defaults-title">Defaults for new titles</h2><p class="hint">Prefilled on every request. A title found by a scan keeps the root folder it is in.</p></div></div>
             <div class="edit-fields" id="defaults"></div>
+          </section>
+
+          <!-- library.media_management (importing.spec.md [CT-5]) -->
+          <section class="panel" aria-labelledby="importing-title">
+            <div class="panel-head"><div><h2 id="importing-title">Importing</h2><p class="hint">How a completed download reaches the library. The download keeps seeding either way. File names follow the naming scheme in <a href="#settings/profiles">Profiles</a>.</p></div></div>
+            <div class="edit-fields">
+              <div class="mode-choice" id="import-mode" role="radiogroup" aria-label="Import mode">
+                <label class="check-row"><input type="radio" name="import-mode" value="hardlink" checked /><span><b>Hardlink</b><span>No extra disk space. Needs the downloads and the library on one filesystem. A file that cannot be linked is reported on Issues, not copied.</span></span></label>
+                <label class="check-row"><input type="radio" name="import-mode" value="copy" /><span><b>Copy</b><span>Works across filesystems, and uses the disk space twice while the download seeds.</span></span></label>
+              </div>
+            </div>
           </section>
 
           <!-- The title languages rule (library/catalog.spec.md [CT-10]) -->
@@ -1979,6 +2002,70 @@ const GUIDE = {
     },
   },
 }
+const RADARR_TAIL = '{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}'
+const SONARR_TAIL = '{[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{[MediaInfo VideoDynamicRangeType]}{[Mediainfo VideoCodec]}{-Release Group}'
+// A subset of the guide's naming files (TRaSH-Guides docs/json/{radarr,sonarr}/naming).
+const NAMING = {
+  movie: {
+    movie: { label: 'Movie files', keys: {
+      standard: `{Movie CleanTitle} {(Release Year)} - {{Edition Tags}} {[MediaInfo 3D]}${RADARR_TAIL}`,
+      'plex-tmdb': `{Movie CleanTitle} {(Release Year)} {tmdb-{TmdbId}} - {edition-{Edition Tags}} {[MediaInfo 3D]}${RADARR_TAIL}`,
+      'plex-imdb': `{Movie CleanTitle} {(Release Year)} {imdb-{ImdbId}} - {edition-{Edition Tags}} {[MediaInfo 3D]}${RADARR_TAIL}`,
+      'jellyfin-tmdb': `{Movie CleanTitle} {(Release Year)} [tmdbid-{TmdbId}] - {{Edition Tags}} {[MediaInfo 3D]}${RADARR_TAIL}`,
+      original: '{Original Title}',
+      'p2p-scene': '{Movie.CleanTitle}{.Release.Year}{.Edition.Tags}{.MediaInfo.3D}{.Custom.Formats}{.Quality.Full}{.Mediainfo.AudioCodec}{.Mediainfo.AudioChannels}{.MediaInfo.VideoDynamicRangeType}{.Mediainfo.VideoCodec}{-Release Group}',
+    } },
+  },
+  series: {
+    season: { label: 'Season folders', folder: true, keys: { default: 'Season {season:00}' } },
+    standard: { label: 'Standard episodes', keys: {
+      default: `{Series CleanTitleWithoutYear} {(Series Year)} - S{season:00}E{episode:00} - {Episode CleanTitle:90} ${SONARR_TAIL}`,
+      original: '{Original Title}',
+      'p2p-scene': '{Series.CleanTitleYear}.S{season:00}E{episode:00}{.Episode.CleanTitle}{.Custom.Formats}{.Quality.Full}{.Mediainfo.AudioCodec}{.Mediainfo.AudioChannels}{.MediaInfo.VideoDynamicRangeType}{.Mediainfo.VideoCodec}{-Release Group}',
+    } },
+    daily: { label: 'Daily episodes', keys: {
+      default: `{Series CleanTitleWithoutYear} {(Series Year)} - {Air-Date} - {Episode CleanTitle:90} ${SONARR_TAIL}`,
+      original: '{Original Title}',
+    } },
+    anime: { label: 'Anime episodes', keys: {
+      default: '{Series CleanTitleWithoutYear} {(Series Year)} - S{season:00}E{episode:00} - {absolute:000} - {Episode CleanTitle:90} {[Custom Formats]}{[Quality Full]}{[Mediainfo AudioCodec}{ Mediainfo AudioChannels]}{MediaInfo AudioLanguages}{[MediaInfo VideoDynamicRangeType]}[{Mediainfo VideoCodec }{MediaInfo VideoBitDepth}bit]{-Release Group}',
+    } },
+  },
+}
+// Sample values for the preview: an imported file after transcoding, so audio reads AAC.
+const NAMING_SAMPLE = {
+  movie: { 'Movie CleanTitle': 'The Matrix', 'Release Year': '1999', TmdbId: '603', ImdbId: 'tt0133093', 'Edition Tags': '', 'MediaInfo 3D': '', 'Custom Formats': '', 'Quality Full': 'Bluray-1080p', 'Mediainfo AudioCodec': 'AAC', 'Mediainfo AudioChannels': '5.1', 'MediaInfo VideoDynamicRangeType': '', 'Mediainfo VideoCodec': 'x264', 'Release Group': 'FraMeSToR', 'Original Title': 'The.Matrix.1999.1080p.BluRay.DTS.x264-FraMeSToR' },
+  standard: { 'Series CleanTitleWithoutYear': 'Severance', 'Series CleanTitleYear': 'Severance 2022', 'Series Year': '2022', season: 2, episode: 3, 'Episode CleanTitle': 'Who Is Alive', 'Custom Formats': 'ATVP', 'Quality Full': 'WEBDL-1080p', 'Mediainfo AudioCodec': 'EAC3', 'Mediainfo AudioChannels': '5.1', 'MediaInfo VideoDynamicRangeType': '', 'Mediainfo VideoCodec': 'h264', 'Release Group': 'FLUX', 'Original Title': 'Severance.S02E03.1080p.ATVP.WEB-DL.DDP5.1.H.264-FLUX' },
+  daily: { 'Series CleanTitleWithoutYear': 'The Daily Show', 'Series Year': '1996', 'Air-Date': '2025-01-30', 'Episode CleanTitle': 'Jon Stewart', 'Custom Formats': '', 'Quality Full': 'WEBDL-1080p', 'Mediainfo AudioCodec': 'AAC', 'Mediainfo AudioChannels': '2.0', 'MediaInfo VideoDynamicRangeType': '', 'Mediainfo VideoCodec': 'h264', 'Release Group': 'NTb', 'Original Title': 'The.Daily.Show.2025.01.30.Jon.Stewart.1080p.WEB.h264-NTb' },
+  anime: { 'Series CleanTitleWithoutYear': 'Frieren Beyond Journeys End', 'Series Year': '2023', season: 1, episode: 5, absolute: 5, 'Episode CleanTitle': 'Phantoms of the Dead', 'Custom Formats': '', 'Quality Full': 'Bluray-1080p', 'Mediainfo AudioCodec': 'AAC', 'Mediainfo AudioChannels': '2.0', 'MediaInfo AudioLanguages': '[JA]', 'MediaInfo VideoDynamicRangeType': '', 'Mediainfo VideoCodec': 'x265', 'MediaInfo VideoBitDepth': '10', 'Release Group': 'Vodes', 'Original Title': '[Vodes] Frieren - 05 (BD 1080p HEVC)' },
+}
+NAMING_SAMPLE.season = NAMING_SAMPLE.standard
+// Enough of Radarr's and Sonarr's token syntax for a preview: prefix and suffix inside the braces,
+// the separator spelled in the token, :00 padding and :90 truncation. Other braces stay literal.
+function renderNaming(template, values) {
+  const names = Object.keys(values).sort((a, b) => b.length - a.length)
+  const quote = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  let out = template
+  for (let guard = 0; guard < 50 && /\{[^{}]*\}/.test(out); guard++) {
+    out = out.replace(/\{([^{}]*)\}/, (_, body) => {
+      for (const name of names) {
+        const m = body.match(new RegExp(name.split(' ').map(quote).join('([ ._])') + '(?::(\\d+))?', 'i'))
+        if (!m) continue
+        const sep = name.includes(' ') ? m[1] : ' '
+        const fmt = m[m.length - 1]
+        let v = values[name]
+        if (fmt && typeof v === 'number') v = String(v).padStart(fmt.length, '0')
+        else if (fmt) v = String(v).slice(0, Number(fmt))
+        v = String(v ?? '')
+        // An empty token drops its prefix and suffix, and a literal brace around it.
+        if (!v) return '\u2205'
+        return body.slice(0, m.index) + v.replaceAll(' ', sep) + body.slice(m.index + m[0].length)
+      }
+      return body.includes('\u2205') ? '' : '\u2983' + body + '\u2984'
+    })
+  }
+  return out.replaceAll('\u2205', '').replaceAll('\u2983', '{').replaceAll('\u2984', '}').replace(/\s+/g, ' ').replace(/ - (?=\[)/, ' ').trim()
+}
 const USED = { movie: { 'SQP-1 WEB (1080p)': 398 }, series: { 'WEB-1080p': 51, '[Anime] Remux-1080p': 7 } }
 const entry = (id, o = {}) => ({ id, select: [], exclude: [], select_all: false, ...o })
 // The selection of hosts/plex-server/media/arr/recyclarr.nix, plus an unused 2160p movie profile.
@@ -1988,12 +2075,14 @@ let saved = {
     skip: [],
     add: [entry('[Unwanted] Unwanted Formats SQP')],
     sizes: { type: 'sqp-streaming', ratio: '', q: { 'WEBDL-1080p': { min: '12.5', preferred: '25', max: '60' }, 'WEBRip-1080p': { min: '12.5', preferred: '25', max: '60' }, 'Bluray-1080p': { min: '25.2', preferred: '50.4', max: '80' } } },
+    naming: { movie: 'plex-tmdb' },
   },
   series: {
     profiles: [{ id: 'WEB-1080p' }, { id: '[Anime] Remux-1080p' }],
     skip: [],
     add: [entry('[Streaming Services] HD/UHD boost', { select: ['HD Streaming Boost', 'UHD Streaming Boost'] }), entry('[Unwanted] Unwanted Formats'), entry('[Optional] Season Packs')],
     sizes: { type: 'series', ratio: '0.5', q: {} },
+    naming: { season: 'default', standard: 'default', daily: 'default', anime: 'default' },
   },
 }
 let draft = structuredClone(saved)
@@ -2604,6 +2693,27 @@ $('#size-rows').addEventListener('input', (e) => {
   renderSavebar()
 })
 
+/* Naming (profiles.spec.md [CT-6]) */
+function namingPreview(slot, key) {
+  const name = renderNaming(NAMING[kind][slot].keys[key] ?? '', NAMING_SAMPLE[slot])
+  return NAMING[kind][slot].folder ? `${name}/` : `${name}.mp4`
+}
+function renderNamingFields() {
+  const sel = draft[kind].naming
+  $('#naming-fields').innerHTML = Object.entries(NAMING[kind]).map(([slot, s]) => `
+    <div class="naming-row">
+      <label class="field"><span>${s.label}</span><select class="select" data-naming="${slot}">${Object.keys(s.keys).map((k) => `<option ${k === sel[slot] ? 'selected' : ''}>${k}</option>`).join('')}</select></label>
+      <div class="naming-preview"><span class="mono" data-preview="${slot}">${namingPreview(slot, sel[slot]).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}</span><small class="hint">Example${s.folder ? '' : ' of an imported file'}</small></div>
+    </div>`).join('')
+}
+$('#naming-fields').addEventListener('change', (e) => {
+  const slot = e.target.dataset.naming
+  if (!slot) return
+  draft[kind].naming[slot] = e.target.value
+  $(`[data-preview="${slot}"]`).textContent = namingPreview(slot, e.target.value)
+  renderSavebar()
+})
+
 /* Tabs, save bar and the whole area */
 function renderSavebar() {
   const changed = changedKinds()
@@ -2611,7 +2721,7 @@ function renderSavebar() {
   $('#save-text').textContent = `Unsaved changes to ${changed.map((k) => KIND[k].many).join(' and ')}`
   $('#btn-save').disabled = !Object.keys(KIND).every(sizesValid)
 }
-function renderSelection() { renderProfileList(); renderGroups(); renderSizes(); renderSavebar() }
+function renderSelection() { renderProfileList(); renderGroups(); renderSizes(); renderNamingFields(); renderSavebar() }
 function renderProfiles() {
   $$('[data-kind]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.kind === kind)))
   renderSync()
@@ -3413,6 +3523,7 @@ $('#defaults').addEventListener('change', (e) => {
   toast('Saved')
 })
 $('#languages').addEventListener('change', () => toast('Saved'))
+$('#import-mode').addEventListener('change', () => toast('Saved'))
 $('#btn-scan').addEventListener('click', () => requestWithToast(scanJob))
 $('#root-list').addEventListener('click', (e) => {
   const b = e.target.closest('[data-remove-root]')
