@@ -1,6 +1,6 @@
 ---
 title: Transcoding downloads and library files
-status: accepted
+status: implementing
 author: Antoine Bouteiller
 date: 2026-12-09
 module:

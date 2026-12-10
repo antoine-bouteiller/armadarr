@@ -56,8 +56,9 @@ while [ "$#" -gt 0 ]; do
   esac
   shift
 done
-[ "$protocols" = file ]
-[ "$(cat "$input")" = 'media bytes' ]
+[ "$protocols" = fd ]
+[ "$input" = fd: ]
+[ "$(cat)" = 'media bytes' ]
 case "$track" in
   streams) cat <<'JSON'
 {"format":{"format_name":"matroska,webm"},"streams":[

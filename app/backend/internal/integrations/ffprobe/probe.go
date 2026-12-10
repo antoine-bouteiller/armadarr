@@ -109,12 +109,31 @@ func (p *Prober) Probe(ctx context.Context, file *os.File) (Snapshot, error) {
 	return result, nil
 }
 
+// Duration reads the container runtime without changing the persisted snapshot.
+func (p *Prober) Duration(ctx context.Context, file *os.File) (time.Duration, error) {
+	ctx, cancel := context.WithTimeout(ctx, probeTimeout)
+	defer cancel()
+	var result struct {
+		Format struct {
+			Duration string `json:"duration"`
+		} `json:"format"`
+	}
+	if err := p.read(ctx, file, &probeOutput{remaining: outputLimit}, &result, "-show_entries", "format=duration"); err != nil {
+		return 0, err
+	}
+	duration, err := time.ParseDuration(result.Format.Duration + "s")
+	if err != nil || duration < 0 {
+		return 0, fmt.Errorf("invalid container duration %q", result.Format.Duration)
+	}
+	return duration, nil
+}
+
 func (p *Prober) read(ctx context.Context, file *os.File, output *probeOutput, result any, options ...string) error {
 	if _, err := file.Seek(0, io.SeekStart); err != nil {
 		return fmt.Errorf("rewind probe input: %w", err)
 	}
-	args := append([]string{"-v", "error", "-protocol_whitelist", "file", "-of", "json"}, options...)
-	args = append(args, "-i", "/dev/stdin")
+	args := append([]string{"-v", "error", "-protocol_whitelist", "fd", "-of", "json"}, options...)
+	args = append(args, "-i", "fd:")
 	cmd := exec.CommandContext(ctx, p.executable, args...) //nolint:gosec // Startup resolves the executable and probing uses an open file.
 	output.data.Reset()
 	cmd.Stdin, cmd.Stdout = file, output

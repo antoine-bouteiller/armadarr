@@ -207,7 +207,7 @@ func parseSidecar(videoPath, subtitlePath string) (subtitleName, bool) {
 			if result.language != "" {
 				return subtitleName{}, false
 			}
-			result.language = sidecarLanguage(token)
+			result.language = NormalizeLanguage(token)
 			if result.language == "" {
 				return subtitleName{}, false
 			}
@@ -234,8 +234,9 @@ var bibliographicLanguage = map[string]string{
 	"tib": "bo", "wel": "cy",
 }
 
-func sidecarLanguage(token string) string {
-	code, region, hasRegion := strings.Cut(token, "-")
+// NormalizeLanguage returns the two-letter sidecar language, or empty for an unknown tag.
+func NormalizeLanguage(token string) string {
+	code, region, hasRegion := strings.Cut(strings.ToLower(token), "-")
 	if len(code) != 2 && len(code) != 3 {
 		return ""
 	}
@@ -255,4 +256,18 @@ func sidecarLanguage(token string) string {
 		return ""
 	}
 	return base.String()
+}
+
+// BibliographicLanguage returns the ISO 639-2/B spelling of a normalized two-letter language.
+func BibliographicLanguage(code string) string {
+	for tag, normalized := range bibliographicLanguage {
+		if normalized == code {
+			return tag
+		}
+	}
+	base, err := language.ParseBase(code)
+	if err != nil {
+		return ""
+	}
+	return base.ISO3()
 }
