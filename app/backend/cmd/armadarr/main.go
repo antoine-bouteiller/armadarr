@@ -130,6 +130,9 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		TaskStore:            taskStore,
 		RemoveSeasonReporter: taskStore.Reporter("library.remove_season"),
 	})
+	if err := catalog.RecoverPublications(ctx); err != nil {
+		return fmt.Errorf("recover library publications: %w", err)
+	}
 	catalog.RegisterJobs(manager)
 	tracker := activity.NewStore(pool)
 	grabber := grabbing.New(pool, indexerDomain, store, queue, tracker)

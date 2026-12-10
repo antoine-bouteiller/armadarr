@@ -47,6 +47,9 @@ func (l *Library) DeleteIssueFile(ctx context.Context, issueID int32) error {
 	if filepath.Clean(path) != path || !pathBelow(root.Path, path) {
 		return fmt.Errorf("%w: %q is outside root %q", ErrFailedPrecondition, path, root.Path)
 	}
+	if err := l.checkPublication(ctx, root.ID, publicationTitle(root.Path, path)); err != nil {
+		return err
+	}
 	catalogued, err := l.store.queries.LibraryFileCatalogued(ctx, path)
 	if err != nil {
 		return err

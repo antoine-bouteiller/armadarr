@@ -56,10 +56,11 @@ func scanRootScope(id int32) string   { return strconv.FormatInt(int64(id), 10) 
 func scanTitlesScope(id int32) string { return scanRootScope(id) + "/titles" }
 
 type scanRootListing struct {
-	root    RootFolder
-	info    fs.FileInfo // nil unless available at listing time
-	entries map[string]fs.DirEntry
-	issues  scanIssues
+	root     RootFolder
+	info     fs.FileInfo // nil unless available at listing time
+	entries  map[string]fs.DirEntry
+	issues   scanIssues
+	reserved map[string]bool // titles skipped under the catalog lock; preserve their issues
 }
 
 func listRootOnDisk(root RootFolder) *scanRootListing {
@@ -188,7 +189,17 @@ func (l *Library) listRegisteredRoot(ctx context.Context, root RootFolder) (*sca
 	if err != nil || !registered {
 		return nil, err
 	}
-	return listRootOnDisk(root), nil
+	listing := listRootOnDisk(root)
+	if listing.info != nil {
+		matches, err := l.matchesPublicationMount(ctx, root.ID, IdentifyFile(listing.info))
+		if err != nil {
+			return nil, err
+		}
+		if !matches {
+			listing.info, listing.entries = nil, nil
+		}
+	}
+	return listing, nil
 }
 
 type scanCandidate struct {
@@ -330,6 +341,13 @@ func (l *Library) matchScanFolder(ctx context.Context, req MatchFolderRequest) (
 func (l *Library) reconcileScanFolder(ctx context.Context, dir *os.Root, candidate scanCandidate, roots map[string]*scanRootListing, match *MatchFolderRequest, previous []tasks.StoredIssue, removals map[string]bool) (int32, []scanProbe, error) {
 	kind, issues := candidate.root.root.Kind, candidate.root.issues
 	path, name := candidate.path, candidate.name
+	reserved, err := l.skipPublicationTitle(ctx, candidate.root, name)
+	if reserved && match != nil {
+		return 0, nil, fmt.Errorf("%w: publication pending for %q", ErrFailedPrecondition, path)
+	}
+	if err != nil || reserved {
+		return 0, nil, err
+	}
 	folder, err := dir.Lstat(name)
 	if err != nil || !folder.IsDir() {
 		if match != nil {
@@ -472,6 +490,10 @@ func (l *Library) scanCanMove(ctx context.Context, title scanTitle, old *scanRoo
 	if old == nil || old.root.Kind != title.kind {
 		return false, nil
 	}
+	reserved, err := l.skipPublicationTitle(ctx, old, filepath.Base(title.path))
+	if err != nil || reserved {
+		return false, err
+	}
 	registered, err := l.rootStillRegistered(ctx, old.root)
 	return registered && old.confirmsAbsent(filepath.Base(title.path)), err
 }
@@ -497,6 +519,10 @@ func (l *Library) scanMissingTitle(ctx context.Context, root *scanRootListing, t
 	defer l.mu.Unlock()
 	registered, err := l.rootStillRegistered(ctx, root.root)
 	if err != nil || !registered || !root.confirmsAbsent(filepath.Base(title.path)) {
+		return err
+	}
+	reserved, err := l.skipPublicationTitle(ctx, root, filepath.Base(title.path))
+	if err != nil || reserved {
 		return err
 	}
 	current, err := l.store.findScanTitle(ctx, title.kind, title.path, 0)
@@ -525,6 +551,17 @@ func (l *Library) finishScanRoot(ctx context.Context, report *tasks.Report, root
 	_ = dir.Close()
 	if err := report.Reconcile(ctx, scope, nil); err != nil {
 		return err
+	}
+	if len(root.reserved) != 0 {
+		previous, err := l.taskStore.ListIssues(ctx, true)
+		if err != nil {
+			return err
+		}
+		for _, issue := range previous {
+			if issue.Source == scanTaskName && issue.Scope == scanTitlesScope(root.root.ID) && root.reserved[publicationTitle(root.root.Path, issue.Subject)] {
+				root.issues[issue.Subject] = issue.Issue
+			}
+		}
 	}
 	return report.Reconcile(ctx, scanTitlesScope(root.root.ID), root.issues.ordered())
 }

@@ -61,6 +61,10 @@ func (l *Library) openScanProbe(ctx context.Context, root *scanRootListing, targ
 	if err != nil || !registered {
 		return nil, err
 	}
+	reserved, err := l.hasPublication(ctx, root.root.ID, publicationTitle(root.root.Path, target.file.path))
+	if err != nil || reserved {
+		return nil, err
+	}
 	pending, err := l.store.scanProbePending(ctx, target)
 	if err != nil || !pending {
 		return nil, err

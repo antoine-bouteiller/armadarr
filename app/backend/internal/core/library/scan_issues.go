@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io/fs"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
@@ -53,4 +55,24 @@ func absentScanFile(root *os.Root, path string) bool {
 	defer parent.Close()
 	_, err = parent.Lstat(name)
 	return errors.Is(err, fs.ErrNotExist)
+}
+
+func publicationTitle(root, path string) string {
+	rel, err := filepath.Rel(root, path)
+	if err != nil || !filepath.IsLocal(rel) {
+		return ""
+	}
+	title, _, _ := strings.Cut(rel, "/")
+	return title
+}
+
+func (l *Library) skipPublicationTitle(ctx context.Context, root *scanRootListing, name string) (bool, error) {
+	reserved, err := l.hasPublication(ctx, root.root.ID, name)
+	if reserved {
+		if root.reserved == nil {
+			root.reserved = map[string]bool{}
+		}
+		root.reserved[name] = true
+	}
+	return reserved, err
 }

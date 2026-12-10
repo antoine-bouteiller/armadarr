@@ -1,6 +1,6 @@
 ---
 title: Importing completed downloads
-status: accepted
+status: implementing
 author: Antoine Bouteiller
 date: 2026-12-09
 module:

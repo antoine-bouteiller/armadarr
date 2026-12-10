@@ -33,6 +33,9 @@ func (l *Library) DeleteTitle(ctx context.Context, kind MediaKind, id int32, con
 	if err != nil {
 		return err
 	}
+	if err := l.checkPublication(ctx, root.ID, name); err != nil {
+		return err
+	}
 	listing := listRootOnDisk(root)
 	dir := listing.open()
 	if dir == nil {
@@ -83,6 +86,9 @@ func (l *Library) DeleteRootFolder(ctx context.Context, id int32) error {
 	defer l.mu.Unlock()
 	root, err := l.store.readRootFolder(ctx, id)
 	if err != nil {
+		return err
+	}
+	if err := l.checkPublication(ctx, root.ID, ""); err != nil {
 		return err
 	}
 	titles, err := l.store.listScanTitles(ctx, root)

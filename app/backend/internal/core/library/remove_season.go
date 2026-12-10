@@ -108,6 +108,9 @@ func (l *Library) planSeasonRemoval(ctx context.Context, seriesID, seasonNumber 
 	if err != nil {
 		return seasonRemovalPlan{}, nil, err
 	}
+	if err := l.checkPublication(ctx, registered.ID, name); err != nil {
+		return seasonRemovalPlan{}, nil, err
+	}
 	listing := listRootOnDisk(registered)
 	root := listing.open()
 	if root == nil {
