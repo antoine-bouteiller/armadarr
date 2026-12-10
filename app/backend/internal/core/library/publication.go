@@ -23,7 +23,7 @@ type FileIdentity struct {
 // IdentifyFile returns the identity of a stat from an open file or confined lstat.
 func IdentifyFile(info fs.FileInfo) FileIdentity {
 	stat := info.Sys().(*syscall.Stat_t)
-	return FileIdentity{uint64(stat.Dev), stat.Ino, info.Size(), info.ModTime().UnixNano()} //nolint:gosec // dev_t is an opaque bit pattern, signed on Darwin.
+	return FileIdentity{uint64(stat.Dev), stat.Ino, info.Size(), info.ModTime().UnixNano()} //nolint:gosec,unconvert // dev_t is an opaque bit pattern, int32 on Darwin and uint64 on Linux.
 }
 
 type publicationRename struct {
