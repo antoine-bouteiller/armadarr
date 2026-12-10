@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 
@@ -44,13 +43,13 @@ func (q *Queue) Resume(ctx context.Context, clientID int32, ids []string) error 
 	return session.Resume(ctx, ids)
 }
 
-// Delete removes the named items and optionally their data if the running session matches sessionID.
-func (q *Queue) Delete(ctx context.Context, clientID int32, sessionID uuid.UUID, ids []string, deleteFiles bool) error {
+// Delete removes the named torrents and their data from the confirmed session.
+func (q *Queue) Delete(ctx context.Context, clientID int32, sessionID uuid.UUID, ids []string) error {
 	if q.activity == nil {
-		return q.deleteFromSession(ctx, clientID, sessionID, ids, deleteFiles, nil)
+		return q.deleteFromSession(ctx, clientID, sessionID, ids, nil)
 	}
 	return q.activity.WithClient(ctx, clientID, func(locked *activity.Locked) error {
-		return q.deleteFromSession(ctx, clientID, sessionID, ids, deleteFiles, locked)
+		return q.deleteFromSession(ctx, clientID, sessionID, ids, locked)
 	})
 }
 
@@ -60,7 +59,7 @@ func (q *Queue) currentSession(clientID int32, sessionID uuid.UUID) bool {
 	return poller != nil && poller.session != nil && sessionID != uuid.Nil && poller.state.SessionID == sessionID
 }
 
-func (q *Queue) deleteFromSession(ctx context.Context, clientID int32, sessionID uuid.UUID, ids []string, deleteFiles bool, locked *activity.Locked) error {
+func (q *Queue) deleteFromSession(ctx context.Context, clientID int32, sessionID uuid.UUID, ids []string, locked *activity.Locked) error {
 	q.mu.Lock()
 	var session Session
 	if poller := q.clients[clientID]; poller != nil {
@@ -75,49 +74,47 @@ func (q *Queue) deleteFromSession(ctx context.Context, clientID int32, sessionID
 		return q.inactiveClientError(ctx, clientID)
 	}
 	if locked == nil {
-		return session.Delete(ctx, ids, deleteFiles)
+		return session.Delete(ctx, ids, true)
 	}
 	if !locked.Ready(sessionID) {
 		return ErrClientUnavailable
 	}
-	live, err := liveItemIDs(ctx, session, ids)
-	if err != nil || len(live) == 0 {
+	return deleteLive(ctx, session, ids, nil, locked.Removed)
+}
+
+func deleteLive(ctx context.Context, session Session, ids []string, eligible func(Item) bool, record func(context.Context, []string) error) error {
+	items, err := liveItems(ctx, session, ids)
+	if err != nil {
 		return err
 	}
-	if err := session.Delete(ctx, live, deleteFiles); err != nil {
+	present := make(map[string]bool, len(items))
+	for _, item := range items {
+		present[item.ID] = eligible == nil || eligible(item)
+	}
+	var live []string
+	for _, id := range ids {
+		if present[id] {
+			live = append(live, id)
+		}
+	}
+	if len(live) == 0 {
+		return nil
+	}
+	if err := session.Delete(ctx, live, true); err != nil {
 		return err
 	}
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	return locked.Removed(recordCtx, live)
+	return record(recordCtx, live)
 }
 
-func liveItemIDs(ctx context.Context, session Session, ids []string) ([]string, error) {
-	var present []string
+func liveItems(ctx context.Context, session Session, ids []string) ([]Item, error) {
 	if lookup, ok := session.(interface {
-		LiveItemIDs(context.Context, []string) ([]string, error)
+		LiveItems(context.Context, []string) ([]Item, error)
 	}); ok {
-		var err error
-		present, err = lookup.LiveItemIDs(ctx, ids)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		items, err := session.Poll(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, item := range items {
-			present = append(present, item.ID)
-		}
+		return lookup.LiveItems(ctx, ids)
 	}
-	var live []string
-	for _, id := range ids {
-		if slices.Contains(present, id) {
-			live = append(live, id)
-		}
-	}
-	return live, nil
+	return session.Poll(ctx)
 }
 
 // Add validates the source and adds the torrent on the running session.

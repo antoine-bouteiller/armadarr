@@ -28,6 +28,7 @@ service DownloadQueueService {
   }
   rpc PauseDownloads(PauseDownloadsRequest) returns (PauseDownloadsResponse);
   rpc ResumeDownloads(ResumeDownloadsRequest) returns (ResumeDownloadsResponse);
+  // Permanently deletes the requested torrents and their downloaded files.
   rpc DeleteDownloads(DeleteDownloadsRequest) returns (DeleteDownloadsResponse);
   rpc AddDownload(AddDownloadRequest) returns (AddDownloadResponse);
 }
@@ -197,6 +198,7 @@ message ResumeDownloadsResponse {}
 message DeleteDownloadsRequest {
   int32 client_id = 1;
   repeated string item_ids = 2;
+  // Must be true to confirm permanent file deletion. False or omitted is rejected.
   bool delete_files = 3;
   string session_id = 4; // the session shown when the deletion was confirmed
 }

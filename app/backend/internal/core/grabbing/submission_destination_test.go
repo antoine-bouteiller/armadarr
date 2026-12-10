@@ -293,7 +293,7 @@ func TestSubmissionOrdersPollAndDeleteAroundFetch(t *testing.T) {
 			tracker := activity.NewStore(pool)
 			queue := downloadclients.NewQueue(clients, []downloadclients.Driver{session}, nil)
 			source := &listingFixture{onFetch: func() {
-				if err := queue.Delete(ctx, client.ID, queue.Snapshot()[0].State.SessionID, []string{"other"}, false); err != nil {
+				if err := queue.Delete(ctx, client.ID, queue.Snapshot()[0].State.SessionID, []string{"other"}); err != nil {
 					t.Errorf("delete during Fetch: %v", err)
 					return
 				}

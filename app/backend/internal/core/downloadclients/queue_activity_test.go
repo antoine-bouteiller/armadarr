@@ -179,7 +179,7 @@ func TestQueueDeleteSharesActivityGateAndBlocklistsOnlyAcknowledgedRemoval(t *te
 	})
 	view := waitActivityQueue(ctx, t, queue, func(view ClientQueue) bool { return view.State.Status == Connected })
 	deleteItem := func(ctx context.Context) error {
-		return queue.Delete(ctx, client.ID, view.State.SessionID, []string{item.ID, stale.ID}, false)
+		return queue.Delete(ctx, client.ID, view.State.SessionID, []string{item.ID, stale.ID})
 	}
 	if err := gate.WithClient(ctx, client.ID, func(*activity.Locked) error {
 		waiting, stop := context.WithTimeout(ctx, 100*time.Millisecond)
@@ -266,7 +266,7 @@ func TestQueueReplacementRequiresItsOwnObservationForDelete(t *testing.T) {
 	if len(newView.Items) != 1 || newView.Items[0].ID != oldItem.ID || newView.Items[0].Link == nil {
 		t.Fatalf("expected the replacement to display the last linked queue: %+v", newView)
 	}
-	if err := queue.Delete(ctx, client.ID, newView.State.SessionID, []string{oldItem.ID}, false); !errors.Is(err, ErrClientUnavailable) {
+	if err := queue.Delete(ctx, client.ID, newView.State.SessionID, []string{oldItem.ID}); !errors.Is(err, ErrClientUnavailable) {
 		t.Errorf("delete before replacement's first successful poll = %v; want unavailable", err)
 	}
 	if len(calls) != 0 {
@@ -280,7 +280,7 @@ func TestQueueReplacementRequiresItsOwnObservationForDelete(t *testing.T) {
 	waitActivityQueue(ctx, t, queue, func(view ClientQueue) bool {
 		return view.State.SessionID == newView.State.SessionID && view.State.Status == Connected && len(view.Items) == 1 && view.Items[0].ID == newItem.ID
 	})
-	if err := queue.Delete(ctx, client.ID, newView.State.SessionID, []string{newItem.ID}, false); err != nil {
+	if err := queue.Delete(ctx, client.ID, newView.State.SessionID, []string{newItem.ID}); err != nil {
 		t.Fatalf("delete after replacement's successful poll: %v", err)
 	}
 	blocked, err = gate.Blocked(ctx, activity.Media{MovieID: movieID}, newItem.Name, 0, newItem.ID)
@@ -329,7 +329,7 @@ func TestQueuePreservesAcknowledgedDelete(t *testing.T) {
 			})
 			view := waitActivityQueue(ctx, t, queue, func(view ClientQueue) bool { return view.State.Status == Connected })
 			done := make(chan error, 1)
-			go func() { done <- queue.Delete(request, client.ID, view.State.SessionID, []string{item.ID}, false) }()
+			go func() { done <- queue.Delete(request, client.ID, view.State.SessionID, []string{item.ID}) }()
 			select {
 			case <-dispatched:
 			case err := <-done:
@@ -427,7 +427,7 @@ func TestSlowPollDoesNotBlockOtherClient(t *testing.T) {
 	}
 	queue.Start(fast)
 	view := waitActivityQueue(ctx, t, queue, func(v ClientQueue) bool { return v.ClientID == fast.ID && v.State.Status == Connected })
-	if err := queue.Delete(ctx, fast.ID, view.State.SessionID, []string{"x"}, false); err != nil {
+	if err := queue.Delete(ctx, fast.ID, view.State.SessionID, []string{"x"}); err != nil {
 		t.Fatal(err)
 	}
 }

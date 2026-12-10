@@ -154,7 +154,7 @@ func TestRemovedHybridBlocksV1OnlyListing(t *testing.T) {
 		t.Fatalf("hybrid add: id=%q err=%v", id, err)
 	}
 	client, session, _ := queue.Session(1)
-	if err := queue.Delete(ctx, client.ID, session, []string{id}, false); err != nil {
+	if err := queue.Delete(ctx, client.ID, session, []string{id}); err != nil {
 		t.Fatal(err)
 	}
 	v1 := submissionHashRelease("Arrival.2016.720p.HDTV.x264-Other", "a")

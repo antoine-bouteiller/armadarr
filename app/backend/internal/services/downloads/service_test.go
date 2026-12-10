@@ -203,7 +203,7 @@ func TestDeleteDownloadsValidatesSessionIDAndPreservesClientErrors(t *testing.T)
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := api.DeleteDownloads(t.Context(), &pb.DeleteDownloadsRequest{
-				ClientId: tc.clientID, SessionId: tc.sessionID, ItemIds: []string{"item"},
+				ClientId: tc.clientID, SessionId: tc.sessionID, ItemIds: []string{"item"}, DeleteFiles: true,
 			})
 			if connect.CodeOf(err) != tc.want {
 				t.Fatalf("DeleteDownloads: got %v, want %v", err, tc.want)

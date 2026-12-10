@@ -246,6 +246,42 @@ func TestActionsRejectInvalidIDsBeforeAnyRequest(t *testing.T) {
 	}
 }
 
+func TestLiveItemsChecksLargeQueuesWithoutOversizedRequests(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if len(r.RequestURI) > 4096 {
+			w.WriteHeader(http.StatusRequestURITooLong)
+			return
+		}
+		if r.URL.Path != "/api/v2/torrents/info" {
+			http.NotFound(w, r)
+			return
+		}
+		var rows []string
+		for hash := range strings.SplitSeq(r.URL.Query().Get("hashes"), "|") {
+			rows = append(rows, fmt.Sprintf(`{"hash":%q,"state":"pausedDL","eta":8640000,"name":"N","category":"films","added_on":700}`, hash))
+		}
+		fmt.Fprintf(w, "[%s]", strings.Join(rows, ","))
+	}))
+	t.Cleanup(server.Close)
+	opened, err := (Driver{}).Open(fmt.Appendf(nil, `{"url":%q}`, server.URL), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for i := range 200 {
+		ids = append(ids, fmt.Sprintf("%040x", i+1))
+	}
+	items, err := opened.(*session).LiveItems(t.Context(), ids)
+	if err != nil || len(items) != len(ids) {
+		t.Fatalf("live lookup returned %d of %d torrents: %v", len(items), len(ids), err)
+	}
+	for i, item := range items {
+		if item.ID != ids[i] || item.Status != downloadclients.Paused || item.Name != "N" || item.Category != "films" || item.AddedAt.Unix() != 700 {
+			t.Fatalf("live torrent %d = %+v", i, item)
+		}
+	}
+}
+
 func TestActionsAndPollReachClientAndTranslateFailures(t *testing.T) {
 	hash := strings.Repeat("b", 40)
 	var addStatus atomic.Int32

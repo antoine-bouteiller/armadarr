@@ -331,6 +331,7 @@ type DownloadQueueServiceClient interface {
 	ListCategories(context.Context, *v1.ListCategoriesRequest) (*v1.ListCategoriesResponse, error)
 	PauseDownloads(context.Context, *v1.PauseDownloadsRequest) (*v1.PauseDownloadsResponse, error)
 	ResumeDownloads(context.Context, *v1.ResumeDownloadsRequest) (*v1.ResumeDownloadsResponse, error)
+	// Permanently deletes the requested torrents and their downloaded files.
 	DeleteDownloads(context.Context, *v1.DeleteDownloadsRequest) (*v1.DeleteDownloadsResponse, error)
 	AddDownload(context.Context, *v1.AddDownloadRequest) (*v1.AddDownloadResponse, error)
 }
@@ -369,6 +370,7 @@ type DownloadQueueServiceHandler interface {
 	ListCategories(context.Context, *v1.ListCategoriesRequest) (*v1.ListCategoriesResponse, error)
 	PauseDownloads(context.Context, *v1.PauseDownloadsRequest) (*v1.PauseDownloadsResponse, error)
 	ResumeDownloads(context.Context, *v1.ResumeDownloadsRequest) (*v1.ResumeDownloadsResponse, error)
+	// Permanently deletes the requested torrents and their downloaded files.
 	DeleteDownloads(context.Context, *v1.DeleteDownloadsRequest) (*v1.DeleteDownloadsResponse, error)
 	AddDownload(context.Context, *v1.AddDownloadRequest) (*v1.AddDownloadResponse, error)
 }

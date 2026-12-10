@@ -67,7 +67,7 @@ type clientState struct {
 	aliases   map[string]string // alternate hash -> live queue key; never a second queue item
 	ambiguous map[string]bool
 	// Acknowledged by the client, but not yet committed to history/blocklist.
-	unrecordedDeletes []string
+	unrecordedDeletes map[string]string // item id -> history origin
 }
 
 // Locked is bound to one client for the duration of a WithClient callback.

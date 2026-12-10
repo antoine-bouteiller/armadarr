@@ -43,7 +43,7 @@ func TestDeleteClientRetriesAcknowledgedRemoval(t *testing.T) {
 				}
 			})
 			view := waitActivityQueue(ctx, t, queue, func(view ClientQueue) bool { return view.State.Status == Connected })
-			if err := queue.Delete(ctx, client.ID, view.State.SessionID, []string{item.ID}, false); err == nil || deletes.Load() != 1 {
+			if err := queue.Delete(ctx, client.ID, view.State.SessionID, []string{item.ID}); err == nil || deletes.Load() != 1 {
 				t.Fatalf("delete: got %v, dispatched %d times; want storage failure after acknowledgement", err, deletes.Load())
 			}
 

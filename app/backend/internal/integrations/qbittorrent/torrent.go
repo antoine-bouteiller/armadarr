@@ -8,7 +8,7 @@ import (
 // Torrent is the part of a qBittorrent torrent that Armadarr reads. The sync endpoint sends
 // partial objects, so every field keeps its previous value until a delta overwrites it.
 type Torrent struct {
-	Hash        string  `json:"-"`
+	Hash        string  `json:"hash"`
 	InfoHashV1  string  `json:"infohash_v1"`
 	InfoHashV2  string  `json:"infohash_v2"`
 	Name        string  `json:"name"`

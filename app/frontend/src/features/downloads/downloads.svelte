@@ -208,7 +208,7 @@
     }
   })
 
-  const confirmDelete = async (confirmation: Confirmation, deleteFiles: boolean) => {
+  const confirmDelete = async (confirmation: Confirmation) => {
     // Every target is checked before any request, so a stale confirmation deletes nothing.
     const invalid = confirmation.invalid ?? invalidReason(confirmation)
     if (invalid !== undefined) {
@@ -216,7 +216,7 @@
       return invalid
     }
     const failure = await send(confirmation.targets, (clientId, itemIds) =>
-      downloadQueue.deleteDownloads({ clientId, deleteFiles, itemIds, sessionId: confirmation.sessions.get(clientId) })
+      downloadQueue.deleteDownloads({ clientId, deleteFiles: true, itemIds, sessionId: confirmation.sessions.get(clientId) })
     )
     if (failure === undefined) {
       showToast(`Deleted ${plural(confirmation.targets.length, 'torrent')}`)
@@ -294,7 +294,7 @@
     count={confirmation.targets.length}
     invalid={confirmation.invalid}
     onclose={() => (deleting = undefined)}
-    onconfirm={(deleteFiles) => confirmDelete(confirmation, deleteFiles)}
+    onconfirm={() => confirmDelete(confirmation)}
   />
 {/if}
 

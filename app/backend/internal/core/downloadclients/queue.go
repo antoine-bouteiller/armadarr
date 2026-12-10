@@ -30,6 +30,7 @@ type Queue struct {
 	drivers map[Kind]Driver
 	issues  *tasks.Reporter
 	ready   chan struct{}
+	now     func() time.Time
 
 	activity *activity.Store
 	identify func() activity.Identify
@@ -52,8 +53,9 @@ type clientPoller struct {
 	state   ClientState
 	items   map[string]Item
 
-	// Only the poll task touches this count until the group has stopped it.
+	// Only the poll task touches these until the group has stopped it.
 	failures int
+	cleanup  stallCleanup
 }
 
 // NewQueue builds a queue over the store and registered drivers.
@@ -63,7 +65,7 @@ func NewQueue(store *Store, drivers []Driver, issues *tasks.Reporter) *Queue {
 		byKind[driver.Kind()] = driver
 	}
 	return &Queue{
-		store: store, drivers: byKind, issues: issues, ready: make(chan struct{}),
+		store: store, drivers: byKind, issues: issues, ready: make(chan struct{}), now: time.Now,
 		clients: make(map[int32]*clientPoller), subscribers: make(map[chan Event]func() bool),
 	}
 }
@@ -175,6 +177,7 @@ func (q *Queue) start(client Client) {
 	poller.config = client
 	poller.session = session
 	poller.failures = 0
+	poller.cleanup = stallCleanup{}
 	q.setState(client.ID, poller, state)
 	q.mu.Unlock()
 
@@ -239,6 +242,10 @@ func (q *Queue) pollSession(ctx context.Context, client Client, poller *clientPo
 		if err != nil {
 			// Keep last-known presence and coverage, but require a fresh observation for dispatch.
 			locked.Uncertain()
+		} else if ctx.Err() == nil {
+			if err := poller.cleanup.observe(ctx, q.now(), items, session, locked); err != nil && ctx.Err() == nil {
+				slog.ErrorContext(ctx, "stalled download cleanup failed", "client", client.ID, "error", err)
+			}
 		}
 	}
 	if ctx.Err() != nil {

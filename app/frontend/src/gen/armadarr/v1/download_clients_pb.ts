@@ -717,6 +717,8 @@ export type DeleteDownloadsRequest = Message<"armadarr.v1.DeleteDownloadsRequest
   itemIds: string[];
 
   /**
+   * Must be true to confirm permanent file deletion. False or omitted is rejected.
+   *
    * @generated from field: bool delete_files = 3;
    */
   deleteFiles: boolean;
@@ -986,6 +988,8 @@ export const DownloadQueueService: GenService<{
     output: typeof ResumeDownloadsResponseSchema;
   },
   /**
+   * Permanently deletes the requested torrents and their downloaded files.
+   *
    * @generated from rpc armadarr.v1.DownloadQueueService.DeleteDownloads
    */
   deleteDownloads: {

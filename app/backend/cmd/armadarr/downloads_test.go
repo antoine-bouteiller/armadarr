@@ -623,6 +623,17 @@ func TestDeleteCannotUseAReplacementSession(t *testing.T) {
 	default:
 	}
 	request.SessionId = newSession
+	request.DeleteFiles = false // Legacy protobuf callers omit the field when it is false.
+	if _, err := rpc.queue.DeleteDownloads(t.Context(), request); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Errorf("missing file deletion acknowledgement: got %v, want InvalidArgument", err)
+	}
+	select {
+	case call := <-newCalls:
+		t.Fatalf("replacement host unexpectedly received an unacknowledged delete: %+v", call)
+	default:
+	}
+
+	request.DeleteFiles = true
 	if _, err := rpc.queue.DeleteDownloads(t.Context(), request); err != nil {
 		t.Fatal(err)
 	}

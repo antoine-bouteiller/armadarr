@@ -110,7 +110,7 @@ func TestDeleteClientOrdersCascadeAfterDispatchedActivity(t *testing.T) {
 			go func() {
 				if operation == "delete" {
 					_, err := service.DeleteDownloads(ctx, &pb.DeleteDownloadsRequest{
-						ClientId: client.ID, SessionId: connected.SessionID.String(), ItemIds: []string{item.ID},
+						ClientId: client.ID, SessionId: connected.SessionID.String(), ItemIds: []string{item.ID}, DeleteFiles: true,
 					})
 					applied <- err
 					return

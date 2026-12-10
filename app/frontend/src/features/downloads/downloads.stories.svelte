@@ -440,19 +440,26 @@
     await waitFor(() => expect(canvas.queryByRole('toolbar', { name: 'Selected downloads' })).toBeNull())
 
     await userEvent.click(canvas.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024' }))
+    await userEvent.click(canvas.getByRole('checkbox', { name: 'Select Perfect.Days.2023' }))
     await userEvent.click(bar.getByRole('button', { name: 'Delete' }))
-    const dialog = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent?' }))
-    await expect(dialog.getByRole('checkbox', { name: /Also delete files/ })).not.toBeChecked()
-    await userEvent.click(dialog.getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(selecting.calls.delete).toEqual([{ clientId: 7, deleteFiles: false, itemIds: ['a1'], sessionId: 'session-7-1' }]))
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Delete 2 torrents and their files?' }))
+    await waitFor(() => expect(dialog.getByText(/downloaded files will be permanently deleted from disk/i)).toBeVisible())
+    await expect(dialog.queryByRole('checkbox')).toBeNull()
+    await expect(selecting.calls.delete).toEqual([])
+    await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+    await expect(selecting.calls.delete).toEqual([])
 
-    await userEvent.click(canvas.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024' }))
     await userEvent.click(bar.getByRole('button', { name: 'Delete' }))
-    const again = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent?' }))
-    await userEvent.click(again.getByRole('checkbox', { name: /Also delete files/ }))
-    await userEvent.click(again.getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(selecting.calls.delete.at(-1)).toEqual({ clientId: 7, deleteFiles: true, itemIds: ['a1'], sessionId: 'session-7-1' }))
+    const again = within(await canvas.findByRole('dialog', { name: 'Delete 2 torrents and their files?' }))
+    await userEvent.click(again.getByRole('button', { name: 'Delete torrents and files' }))
+    await waitFor(() =>
+      expect(selecting.calls.delete.toSorted((a, b) => a.clientId - b.clientId)).toEqual([
+        { clientId: 7, deleteFiles: true, itemIds: ['a1'], sessionId: 'session-7-1' },
+        { clientId: 8, deleteFiles: true, itemIds: ['b1'], sessionId: 'session-8-1' },
+      ])
+    )
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
   }}
 >
   {@render page(selecting)}
@@ -551,8 +558,9 @@
     const canvas = within(canvasElement)
     await userEvent.click(await canvas.findByRole('checkbox', { name: 'Select Dune.Part.Two.2024' }))
     await userEvent.click(within(canvas.getByRole('toolbar', { name: 'Selected downloads' })).getByRole('button', { name: 'Delete' }))
-    const dialog = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent?' }))
-    await expect(dialog.getByRole('button', { name: 'Delete' })).toBeEnabled()
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent and its files?' }))
+    const confirm = dialog.getByRole('button', { name: 'Delete torrent and files' })
+    await expect(confirm).toBeEnabled()
 
     // Qbittorrent runs a new session, on another host, which has a torrent with the same item ID.
     replaced.setSnapshot([
@@ -565,19 +573,19 @@
     ])
     replaced.push({ case: 'resync', value: {} })
     await expect(await dialog.findByRole('alert')).toHaveTextContent('qBittorrent was restarted or reconfigured.')
-    await expect(dialog.getByRole('button', { name: 'Delete' })).toBeDisabled()
+    await expect(confirm).toBeDisabled()
     // The torrent is still selected and listed, under the same ID.
     await expect(canvas.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024 (other host)' })).toBeChecked()
-    await userEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+    await userEvent.click(confirm)
     await expect(replaced.calls.delete).toEqual([])
 
     // A new confirmation carries the new session.
     await userEvent.click(dialog.getByRole('button', { name: 'Cancel' }))
     await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
     await userEvent.click(within(canvas.getByRole('toolbar', { name: 'Selected downloads' })).getByRole('button', { name: 'Delete' }))
-    const again = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent?' }))
-    await userEvent.click(again.getByRole('button', { name: 'Delete' }))
-    await waitFor(() => expect(replaced.calls.delete).toEqual([{ clientId: 7, deleteFiles: false, itemIds: ['a1'], sessionId: 'session-7-2' }]))
+    const again = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent and its files?' }))
+    await userEvent.click(again.getByRole('button', { name: 'Delete torrent and files' }))
+    await waitFor(() => expect(replaced.calls.delete).toEqual([{ clientId: 7, deleteFiles: true, itemIds: ['a1'], sessionId: 'session-7-2' }]))
   }}
 >
   {@render page(replaced)}
@@ -598,10 +606,10 @@
     await expect(canvas.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024' })).toBeChecked()
 
     await userEvent.click(bar.getByRole('button', { name: 'Delete' }))
-    const dialog = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent?' }))
-    await userEvent.click(dialog.getByRole('button', { name: 'Delete' }))
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Delete 1 torrent and its files?' }))
+    await userEvent.click(dialog.getByRole('button', { name: 'Delete torrent and files' }))
     await expect(await dialog.findByRole('alert')).toHaveTextContent('client down')
-    await waitFor(() => expect(canvas.getByRole('dialog', { name: 'Delete 1 torrent?' })).toBeVisible())
+    await waitFor(() => expect(canvas.getByRole('dialog', { name: 'Delete 1 torrent and its files?' })).toBeVisible())
     await waitFor(() => expect(bar.getByText('1 selected')).toBeVisible())
   }}
 >

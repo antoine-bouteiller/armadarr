@@ -227,3 +227,27 @@ func TestRemovalRechecksImportsAtCommitNotBeforeIdentification(t *testing.T) {
 		test.count(t, `SELECT count(*) FROM history WHERE event='download_failed'`, 0)
 	})
 }
+
+func TestStalledRemovalKeepsItsReasonAcrossStorageRetryAndManualStaysUnchanged(t *testing.T) {
+	test := setup(t)
+	ctx := t.Context()
+	test.lock(t, 1, func(locked *Locked) {
+		check(t, locked.Reconcile(ctx, testSession, "films", "tv", nil, nil))
+		check(t, locked.Accepted(ctx, release(1, 1, "stalled")))
+		check(t, locked.Accepted(ctx, release(2, 1, "manual")))
+		check(t, locked.Reconcile(ctx, testSession, "films", "tv", []Item{{ID: "stalled"}, {ID: "manual"}}, nil))
+		_, err := test.pool.Exec(ctx, `ALTER TABLE history ADD CONSTRAINT refuse_failure CHECK(event<>'download_failed')`)
+		check(t, err)
+		if err := locked.RemovedStalled(ctx, []string{"stalled"}); err == nil {
+			t.Fatal("missing storage failure")
+		}
+		_, err = test.pool.Exec(ctx, `ALTER TABLE history DROP CONSTRAINT refuse_failure`)
+		check(t, err)
+		check(t, locked.Removed(ctx, []string{"manual"}))
+		check(t, locked.Reconcile(ctx, testSession, "films", "tv", nil, nil))
+		test.count(t, `SELECT count(*) FROM release_blocklist WHERE movie_id=1 AND message='Removed stalled download'`, 1)
+		test.count(t, `SELECT count(*) FROM release_blocklist WHERE movie_id=2 AND message='Removed by operator'`, 1)
+		test.count(t, `SELECT count(*) FROM history WHERE event='download_failed' AND movie_id=1 AND data::jsonb @> '{"origin":"stall_cleanup","blocklisted":true}'`, 1)
+		test.count(t, `SELECT count(*) FROM history WHERE event='download_failed' AND movie_id=2 AND data::jsonb @> '{"origin":"armadarr","blocklisted":true}'`, 1)
+	})
+}

@@ -1103,7 +1103,7 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
     <div class="dlg-head"><h2 id="del-title">Delete torrents?</h2></div>
     <div class="dlg-body">
       <p class="muted" id="del-text"></p>
-      <label class="check-row"><input type="checkbox" id="del-files" /><span><b>Also delete files</b><span>Downloaded data is removed from disk. This can't be undone.</span></span></label>
+      <p class="muted"><b>The torrents and their downloaded data are deleted from disk. This can't be undone.</b></p>
     </div>
     <div class="dlg-foot"><button class="btn ghost" value="cancel" autofocus>Cancel</button><button class="btn danger" value="delete" id="del-confirm">Delete</button></div>
   </form>
@@ -1646,7 +1646,7 @@ function renderTodo() {
   $$('[data-subtitle-count]').forEach((badge) => { badge.hidden = !gaps.length; badge.textContent = gaps.length })
   const todo = [
     ...items.filter((i) => i.status === 'failed').map((i) => ({ st: 'failed', icon: 'alert', title: `${i.name.split('.').slice(0, 3).join(' ')} failed`, text: `${i.message}. ${clientOf(i).name} stopped it at ${Math.round(i.progress * 100)}%.`, action: 'Open', href: '#downloads' })),
-    ...items.filter((i) => i.status === 'stalled').map((i) => ({ st: 'stalled', icon: 'clock', title: `${i.name.split('.').slice(0, 3).join(' ')} is stalled`, text: `No peers at ${Math.round(i.progress * 100)}% on ${clientOf(i).name}. Queue cleanup removes it if nothing changes.`, action: 'Open', href: '#downloads' })),
+    ...items.filter((i) => i.status === 'stalled').map((i) => ({ st: 'stalled', icon: 'clock', title: `${i.name.split('.').slice(0, 3).join(' ')} is stalled`, text: `No peers at ${Math.round(i.progress * 100)}% on ${clientOf(i).name}. ${i.trackedTitleId ? 'Cleanup deletes and blocklists it after five stalled samples.' : 'Cleanup leaves this unlinked torrent alone.'}`, action: 'Open', href: '#downloads' })),
     { st: 'checking', icon: 'inbox', title: '3 requests to approve', text: 'Léa asked for Mickey 17 and The Brutalist, Hugo for Silo season 2. The oldest is 2 days old.', action: 'Review', href: '#requests' },
     ...(gaps.length ? [{ st: 'stalled', icon: 'captions', title: 'Missing subtitles', text: `${plural(gaps.length, 'video')} with missing subtitle files or tracks.`, action: 'Review', href: '#subtitles' }] : []),
   ]
@@ -1721,7 +1721,6 @@ $('#btn-delete').addEventListener('click', () => {
   $('#del-title').textContent = `Delete ${plural(deletingItems.length, 'torrent')}?`
   $('#del-text').textContent = [tracked && `Armadarr will blocklist ${plural(tracked, 'tracked release')} for ${tracked === 1 ? 'its library title' : 'their library titles'}. Other releases remain eligible.`,
     untracked && `Armadarr will remove ${plural(untracked, 'untracked torrent')} without blocklisting.`].filter(Boolean).join(' ')
-  $('#del-files').checked = false
   $('#delete-dialog').returnValue = ''
   $('#delete-dialog').showModal()
 })
@@ -1733,7 +1732,7 @@ $('#delete-dialog').addEventListener('close', () => {
     selected.delete(it.id)
   }
   items = items.filter((it) => !deletingItems.includes(it))
-  toast(`Deleted ${plural(deletingItems.length, 'torrent')}${$('#del-files').checked ? ' and their files' : ''}`)
+  toast(`Deleted ${plural(deletingItems.length, 'torrent')} and their files`)
   render()
 })
 

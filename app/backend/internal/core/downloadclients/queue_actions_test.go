@@ -67,7 +67,7 @@ func TestQueueReplacementKeepsInFlightDelete(t *testing.T) {
 		}
 
 		actionDone := make(chan error, 1)
-		go func() { actionDone <- queue.Delete(ctx, client.ID, oldState.SessionID, []string{"x"}, true) }()
+		go func() { actionDone <- queue.Delete(ctx, client.ID, oldState.SessionID, []string{"x"}) }()
 		<-actionStarted
 		client.Settings = json.RawMessage(`"new"`)
 		queue.Start(client)
@@ -82,7 +82,7 @@ func TestQueueReplacementKeepsInFlightDelete(t *testing.T) {
 		if !ok || got.ClientID != client.ID || got.State.Status != Connecting || newID == oldState.SessionID || newID == uuid.Nil {
 			t.Fatalf("replacement must publish a new session ID even while Connecting: got %+v", stateEvent)
 		}
-		if err := queue.Delete(ctx, client.ID, oldState.SessionID, []string{"x"}, true); !errors.Is(err, ErrSessionChanged) {
+		if err := queue.Delete(ctx, client.ID, oldState.SessionID, []string{"x"}); !errors.Is(err, ErrSessionChanged) {
 			t.Fatalf("delete with stale ID while replacement is Connecting: got %v, want %v", err, ErrSessionChanged)
 		}
 		if _, err := queue.AddIdentifiedToSession(ctx, client.ID, oldState.SessionID, Addition{Magnet: "magnet:?xt=urn:btih:abc"}); !errors.Is(err, ErrSessionChanged) {
@@ -90,7 +90,7 @@ func TestQueueReplacementKeepsInFlightDelete(t *testing.T) {
 		}
 		close(pollReplacement)
 		synctest.Wait()
-		if err := queue.Delete(ctx, client.ID, newID, []string{"x"}, true); !errors.Is(err, typed) {
+		if err := queue.Delete(ctx, client.ID, newID, []string{"x"}); !errors.Is(err, typed) {
 			t.Fatalf("delete on new session: got %v, want typed driver error", err)
 		}
 		diff := nextQueueEvent(t, events)

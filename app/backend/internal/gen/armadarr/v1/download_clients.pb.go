@@ -1748,11 +1748,12 @@ func (*ResumeDownloadsResponse) Descriptor() ([]byte, []int) {
 }
 
 type DeleteDownloadsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ClientId      int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
-	ItemIds       []string               `protobuf:"bytes,2,rep,name=item_ids,json=itemIds,proto3" json:"item_ids,omitempty"`
-	DeleteFiles   bool                   `protobuf:"varint,3,opt,name=delete_files,json=deleteFiles,proto3" json:"delete_files,omitempty"`
-	SessionId     string                 `protobuf:"bytes,4,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"` // the session shown when the deletion was confirmed
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	ClientId int32                  `protobuf:"varint,1,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
+	ItemIds  []string               `protobuf:"bytes,2,rep,name=item_ids,json=itemIds,proto3" json:"item_ids,omitempty"`
+	// Must be true to confirm permanent file deletion. False or omitted is rejected.
+	DeleteFiles   bool   `protobuf:"varint,3,opt,name=delete_files,json=deleteFiles,proto3" json:"delete_files,omitempty"`
+	SessionId     string `protobuf:"bytes,4,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"` // the session shown when the deletion was confirmed
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }

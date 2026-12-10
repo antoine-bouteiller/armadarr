@@ -53,7 +53,10 @@ func (Driver) Open(settings, secrets json.RawMessage) (downloadclients.Session, 
 type session struct{ client *vendor.Client }
 
 func (s *session) Poll(ctx context.Context) ([]downloadclients.Item, error) {
-	torrents, err := s.client.Sync(ctx)
+	return toItems(s.client.Sync(ctx))
+}
+
+func toItems(torrents []vendor.Torrent, err error) ([]downloadclients.Item, error) {
 	if err != nil {
 		return nil, translate(err)
 	}
@@ -82,12 +85,11 @@ func (s *session) Resume(ctx context.Context, ids []string) error {
 	return translate(s.client.Resume(ctx, ids))
 }
 
-func (s *session) LiveItemIDs(ctx context.Context, ids []string) ([]string, error) {
+func (s *session) LiveItems(ctx context.Context, ids []string) ([]downloadclients.Item, error) {
 	if err := validateIDs(ids); err != nil {
 		return nil, err
 	}
-	live, err := s.client.LiveHashes(ctx, ids)
-	return live, translate(err)
+	return toItems(s.client.LiveTorrents(ctx, ids))
 }
 
 func (s *session) Delete(ctx context.Context, ids []string, deleteFiles bool) error {

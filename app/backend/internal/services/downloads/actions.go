@@ -38,13 +38,16 @@ func (s *Service) ResumeDownloads(ctx context.Context, req *pb.ResumeDownloadsRe
 	return &pb.ResumeDownloadsResponse{}, nil
 }
 
-// DeleteDownloads deletes the requested items and optionally their files.
+// DeleteDownloads deletes the requested items and their downloaded files after explicit confirmation.
 func (s *Service) DeleteDownloads(ctx context.Context, req *pb.DeleteDownloadsRequest) (*pb.DeleteDownloadsResponse, error) {
 	sessionID, err := uuid.Parse(req.GetSessionId())
 	if err != nil || sessionID == uuid.Nil {
 		return nil, connect.NewError(connect.CodeInvalidArgument, "invalid download client session ID")
 	}
-	if err := s.queue.Delete(ctx, req.GetClientId(), sessionID, req.GetItemIds(), req.GetDeleteFiles()); err != nil {
+	if !req.GetDeleteFiles() {
+		return nil, connect.NewError(connect.CodeInvalidArgument, "confirm permanent deletion of the downloaded files")
+	}
+	if err := s.queue.Delete(ctx, req.GetClientId(), sessionID, req.GetItemIds()); err != nil {
 		return nil, rpcError(err)
 	}
 	return &pb.DeleteDownloadsResponse{}, nil

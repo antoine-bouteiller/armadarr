@@ -97,8 +97,21 @@ func (c *Client) Resume(ctx context.Context, hashes []string) error {
 	return c.postHashes(ctx, path, hashes, nil)
 }
 
-// LiveHashes checks the server directly rather than trusting the cached sync view.
-func (c *Client) LiveHashes(ctx context.Context, hashes []string) ([]string, error) {
+// LiveTorrents checks the server directly rather than trusting the cached sync view.
+func (c *Client) LiveTorrents(ctx context.Context, hashes []string) ([]Torrent, error) {
+	// 64 URL-encoded hashes fit below a 4 KiB proxy request-line limit.
+	var live []Torrent
+	for batch := range slices.Chunk(hashes, 64) {
+		torrents, err := c.liveTorrents(ctx, batch)
+		if err != nil {
+			return nil, err
+		}
+		live = append(live, torrents...)
+	}
+	return live, nil
+}
+
+func (c *Client) liveTorrents(ctx context.Context, hashes []string) ([]Torrent, error) {
 	resp, err := c.do(ctx, request{method: http.MethodGet, path: "torrents/info", query: url.Values{"hashes": {strings.Join(hashes, "|")}}})
 	if err != nil {
 		return nil, err
@@ -107,9 +120,7 @@ func (c *Client) LiveHashes(ctx context.Context, hashes []string) ([]string, err
 	if resp.StatusCode != http.StatusOK {
 		return nil, unexpectedStatus(resp)
 	}
-	var torrents []struct {
-		Hash string `json:"hash"`
-	}
+	var torrents []Torrent
 	dec := json.NewDecoder(io.LimitReader(resp.Body, maxBodyBytes))
 	if err := dec.Decode(&torrents); err != nil || torrents == nil {
 		return nil, &Error{Reason: InvalidResponse, Err: errors.New("decode torrent info response")}
@@ -117,14 +128,13 @@ func (c *Client) LiveHashes(ctx context.Context, hashes []string) ([]string, err
 	if err := dec.Decode(&struct{}{}); !errors.Is(err, io.EOF) {
 		return nil, &Error{Reason: InvalidResponse, Err: errors.New("unexpected data after torrent info response")}
 	}
-	live := make([]string, 0, len(torrents))
-	for _, torrent := range torrents {
+	for i, torrent := range torrents {
 		if !isDigest(torrent.Hash, 40) {
 			return nil, &Error{Reason: InvalidResponse, Err: errors.New("torrent info response has no valid hash")}
 		}
-		live = append(live, strings.ToLower(torrent.Hash))
+		torrents[i].Hash = strings.ToLower(torrent.Hash)
 	}
-	return live, nil
+	return torrents, nil
 }
 
 // Delete removes the torrents named by hashes, and their files when deleteFiles is set, under
