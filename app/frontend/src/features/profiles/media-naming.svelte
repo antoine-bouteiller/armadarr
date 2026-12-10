@@ -48,8 +48,8 @@
 </script>
 
 <Panel title="Naming">
-  <p class="hint">Choose guide templates for new imports. Existing names stay unchanged.</p>
   <div class="slots">
+    <p class="hint">Choose guide templates for new imports. Existing names stay unchanged.</p>
     {#each slots as slot (slot.id)}
       {@const templates = guide.naming[slot.id]?.templates ?? {}}
       {@const key = picked(slot)}
@@ -85,7 +85,7 @@
   .slots {
     display: grid;
     gap: var(--s-4);
-    margin-top: var(--s-4);
+    padding: var(--s-4) var(--s-5) var(--s-5);
   }
 
   .slot {
