@@ -542,7 +542,7 @@ unique and complete :=
   yet. It must before `[KD-3]`, because grabbing must not reparse ranges
   (`docs/release_parsing.spec.md` `[CT-1.1]`). Coverage is only as complete as the catalog.~~
 - `[C-2]` Air dates are stored as end of day in UTC−12, so an automatic grab can lag the broadcast
-  by about two days (`docs/library/metadata.spec.md` `[CT-4]`).
+  by about two days (`docs/library/metadata.spec.md` `[CT-4.1]`).
 - ~~`[C-3]` The parser API returns language integers only. `[CT-2]` needs the port's per-kind
   language and ISO tables and the `MULTi` audio qualifier, without changing the numbers guide
   specifications compare (`docs/release_parsing.spec.md` `[KD-3]`).~~

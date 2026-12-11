@@ -143,7 +143,7 @@ Kind: boundary · Anchor: null
 | `plex_write_failed` | `plex.sync`                | `movie/<id>`, `series/<id>` | `plex`  | reading, writing or refreshing the item fails, with Plex's error as message  |
 
 A run reconciles the scope of each title it processed. A title Armadarr removes clears its
-scopes, as `docs/library/metadata.spec.md` `[CT-3]` does for refresh issues.
+scopes, as `docs/library/metadata.spec.md` `[CT-3.1]` does for refresh issues.
 
 ## Acceptance
 

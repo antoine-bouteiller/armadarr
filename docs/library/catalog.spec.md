@@ -96,7 +96,7 @@ ALTER TYPE issue_source ADD VALUE IF NOT EXISTS 'library.remove_season';
 ```
 
 The same migration adds the reasons from `docs/library/scan.spec.md` `[CT-1]`,
-`docs/library/metadata.spec.md` `[CT-3]` and this leaf's `[CT-6]` to `issue_reason`. Use the DDL in
+`docs/library/metadata.spec.md` `[CT-3.1]` and this leaf's `[CT-6]` to `issue_reason`. Use the DDL in
 `docs/database_schema.spec.md` `[CT-5]` for the library types and tables. Define `root_folders`
 before `movies` and `series`. Define the title tables before alternate titles, `seasons` and
 `media_files`. Define `seasons` and `media_files` before `episodes`, and `media_files` before
@@ -107,7 +107,7 @@ before `movies` and `series`. Define the title tables before alternate titles, `
 | `clean_title`      | the release parser's title normalization                              |
 | `seasons.selected` | set by `[CT-5]`; there is no movie, series or episode monitoring flag |
 
-For provider-derived values, see `docs/library/metadata.spec.md` `[CT-4]`. For file columns
+For provider-derived values, see `docs/library/metadata.spec.md` `[CT-4.1]`. For file columns
 written by the scan, see `docs/library/scan.spec.md` `[CT-4]`.
 
 `app/backend/internal/database/migrations/00018_original_language_override.sql` adds the
@@ -212,7 +212,7 @@ func (l *Library) Add(ctx context.Context, req AddRequest) (id int32, err error)
   fails. The requests service maps these to `NotFound`, `FailedPrecondition` and `Unavailable`.
 
 - Folder matching follows `docs/library/scan.spec.md` `[CT-5]`.
-- Metadata refresh follows `docs/library/metadata.spec.md` `[CT-3]`.
+- Metadata refresh follows `docs/library/metadata.spec.md` `[CT-3.1]`.
 - `DeleteTitle` removes the folder, then the row. It removes only a direct child of a registered
   root folder of the title's kind, and never follows a symbolic link out of it. ~~A folder that is
   already absent counts as removed.~~ A folder confirmed absent from an available root counts as
@@ -496,7 +496,7 @@ refreshes the title if its metadata language no longer follows the rule.
 Other domains, such as subtitles and grabbing, read the setting through `Library.Languages`.
 `UpdateLanguages` stores the setting under the library lock. When the value changed, it requests
 a `library.refresh` run, which refreshes every title whose metadata language no longer follows
-the rule (`docs/library/metadata.spec.md` `[CT-3]`).
+the rule (`docs/library/metadata.spec.md` `[CT-3.1]`).
 
 ## Acceptance
 

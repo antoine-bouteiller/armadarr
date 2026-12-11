@@ -12,6 +12,7 @@ related:
   - docs/authentication.spec.md
   - docs/library/library.spec.md
   - docs/tasks.spec.md
+  - docs/localization.spec.md
 ---
 
 ## Why
@@ -345,6 +346,21 @@ CREATE TABLE series_alternate_titles (
 );
 CREATE INDEX ON series_alternate_titles (clean_title);
 
+-- One overview per interface locale (docs/localization.spec.md [CT-3]); '' when TMDB has none.
+CREATE TABLE movie_overviews (
+  movie_id integer          NOT NULL REFERENCES movies ON DELETE CASCADE,
+  locale   interface_locale NOT NULL,
+  overview text             NOT NULL,
+  PRIMARY KEY (movie_id, locale)
+);
+
+CREATE TABLE series_overviews (
+  series_id integer          NOT NULL REFERENCES series ON DELETE CASCADE,
+  locale    interface_locale NOT NULL,
+  overview  text             NOT NULL,
+  PRIMARY KEY (series_id, locale)
+);
+
 CREATE TABLE seasons (
   series_id     integer NOT NULL REFERENCES series ON DELETE CASCADE,
   season_number integer NOT NULL CHECK (season_number >= 0),  -- 0 holds specials
@@ -589,11 +605,14 @@ CREATE TABLE subtitle_blocklist (
 Kind: schema · Anchor: null
 
 ```sql
+CREATE TYPE interface_locale AS ENUM ('en', 'fr');  -- created by the localization migration (docs/localization.spec.md [KD-1])
+
 CREATE TABLE users (
   id           integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   email        text        NOT NULL UNIQUE CHECK (email = lower(email)),  -- the Cloudflare Access identity
   username     text        NOT NULL,
   auto_approve boolean     NOT NULL,
+  locale       interface_locale,           -- NULL follows the browser (docs/localization.spec.md [CT-1])
   created_at   timestamptz NOT NULL
 );
 ```
@@ -652,7 +671,8 @@ CREATE TABLE issues (
   scope         text         NOT NULL,
   subject       text         NOT NULL,
   reason        issue_reason NOT NULL,
-  message       text         NOT NULL,
+  message       text         NOT NULL,                -- English, for logs and older clients
+  params        jsonb        NOT NULL DEFAULT '{}',   -- string values the client words the issue with
   first_seen_at timestamptz  NOT NULL,
   dismissed_at  timestamptz,
   notified_at   timestamptz,
