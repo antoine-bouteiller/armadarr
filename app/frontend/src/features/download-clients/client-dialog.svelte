@@ -9,6 +9,7 @@
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
   import { DownloadClientSchema, QbittorrentSettingsSchema } from '@/gen/armadarr/v1/download_clients_pb'
   import type { DownloadClient, DownloadClientService } from '@/gen/armadarr/v1/download_clients_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { connectMessage } from './connect-message'
 
@@ -129,50 +130,56 @@
   }
 </script>
 
-<Dialog bind:open title={client === undefined ? 'Add download client' : `Edit ${client.name}`}>
-  <TextField autocomplete="off" label="Name" bind:value={name} />
+<Dialog bind:open title={client === undefined ? m.download_clients_add_title() : m.download_clients_edit_named({ name: client.name })}>
+  <TextField autocomplete="off" label={m.common_name()} bind:value={name} />
   <TextField
     autocomplete="off"
-    hint="As reached from the Armadarr server."
-    label="qBittorrent WebUI URL"
+    hint={m.download_clients_url_hint()}
+    label={m.download_clients_url()}
     mono
     placeholder="http://localhost:8080"
     spellcheck={false}
     bind:value={url}
   />
   <div class="fields">
-    <TextField autocomplete="off" label="Username" bind:value={username} />
+    <TextField autocomplete="off" label={m.download_clients_username()} bind:value={username} />
     <!-- TextField has no `type` prop yet; the spread keeps the secret masked. -->
     <TextField
       {...{ type: 'password' }}
       autocomplete="new-password"
-      label="Password"
-      placeholder={stored?.hasPassword ? 'Stored · leave empty to keep it' : ''}
+      label={m.download_clients_password()}
+      placeholder={stored?.hasPassword ? m.download_clients_password_placeholder() : ''}
       bind:value={password}
     />
   </div>
   <div class="fields">
-    <TextField label="Movie category" spellcheck={false} bind:value={movieCategory} />
-    <TextField label="Series category" spellcheck={false} bind:value={seriesCategory} />
+    <TextField label={m.download_clients_movie_category()} spellcheck={false} bind:value={movieCategory} />
+    <TextField label={m.download_clients_series_category()} spellcheck={false} bind:value={seriesCategory} />
   </div>
-  <p class="note">Use your qBittorrent category names. Leave a category empty to send those grabs uncategorized.</p>
-  <CheckRow title="Enabled" bind:checked={enabled} />
+  <p class="note">{m.download_clients_categories_note()}</p>
+  <CheckRow title={m.download_clients_enabled()} bind:checked={enabled} />
   {#if failure}<p class="failure" role="alert">{failure}</p>{/if}
   {#snippet footer()}
     {#if client !== undefined}
-      <span class="start"><Button onclick={ask} variant="ghost"><Trash size="sm" />Delete</Button></span>
+      <span class="start"><Button onclick={ask} variant="ghost"><Trash size="sm" />{m.common_delete()}</Button></span>
     {/if}
-    <Button onclick={() => (open = false)} variant="ghost">Cancel</Button>
-    <Button disabled={!valid || saving} onclick={save} variant="primary">{client === undefined ? 'Add client' : 'Save'}</Button>
+    <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
+    <Button disabled={!valid || saving} onclick={save} variant="primary"
+      >{client === undefined ? m.download_clients_add_client() : m.common_save()}</Button
+    >
   {/snippet}
 </Dialog>
 
-<Dialog bind:open={confirming} closeButton={false} title={client === undefined ? 'Delete client?' : `Delete ${client.name}?`}>
-  <p class="note">Torrents and files on the client are kept.</p>
+<Dialog
+  bind:open={confirming}
+  closeButton={false}
+  title={client === undefined ? m.download_clients_delete_title() : m.download_clients_delete_named({ name: client.name })}
+>
+  <p class="note">{m.download_clients_delete_note()}</p>
   {#if deleteFailure}<p class="failure" role="alert">{deleteFailure}</p>{/if}
   {#snippet footer()}
-    <Button onclick={() => (confirming = false)} variant="ghost">Cancel</Button>
-    <Button disabled={deleting} onclick={remove} variant="danger">Delete</Button>
+    <Button onclick={() => (confirming = false)} variant="ghost">{m.common_cancel()}</Button>
+    <Button disabled={deleting} onclick={remove} variant="danger">{m.common_delete()}</Button>
   {/snippet}
 </Dialog>
 

@@ -14,6 +14,7 @@
   import type { DownloadClient, DownloadClientService, DownloadQueueService } from '@/gen/armadarr/v1/download_clients_pb'
   import type { IssueService } from '@/gen/armadarr/v1/issues_pb'
   import { WatchQueue } from '@/lib/client/watch-queue.svelte'
+  import { m } from '@/lib/paraglide/messages'
 
   import ClientDialog from './client-dialog.svelte'
   import type { ClientRowState } from './client-row.svelte'
@@ -41,8 +42,8 @@
   let switching = $state(false)
   const destination = $derived(listed?.find((client) => client.isDefault))
   const categories = $derived(destination?.settings.case === 'qbittorrent' ? destination.settings.value : undefined)
-  const movieCategory = $derived((categories?.movieCategory ?? 'movies') || 'none')
-  const seriesCategory = $derived((categories?.seriesCategory ?? 'tv') || 'none')
+  const movieCategory = $derived((categories?.movieCategory ?? 'movies') || m.download_clients_category_none())
+  const seriesCategory = $derived((categories?.seriesCategory ?? 'tv') || m.download_clients_category_none())
   let editing = $state.raw<DownloadClient>()
   let dialogOpen = $state(false)
 
@@ -107,52 +108,52 @@
 
   const stateOf = (client: DownloadClient): ClientRowState => {
     if (!client.enabled) {
-      return { label: 'Disabled', tone: 'idle' }
+      return { label: m.download_clients_disabled(), tone: 'idle' }
     }
     // A client the stream has not reported yet is still being connected, as one that was just saved.
     const state = watched.queues.get(client.id)?.state
     switch (state?.status) {
       case ConnectionStatus.CONNECTED: {
-        return { label: 'Connected', tone: 'ok' }
+        return { label: m.download_clients_connected(), tone: 'ok' }
       }
       case ConnectionStatus.UNREACHABLE: {
-        return { label: 'Unreachable', tone: 'wait' }
+        return { label: m.download_clients_unreachable(), tone: 'wait' }
       }
       default: {
-        return { label: 'Connecting', tone: 'check' }
+        return { label: m.download_clients_connecting(), tone: 'check' }
       }
     }
   }
 </script>
 
-<Panel title="Download clients">
+<Panel title={m.download_clients_title()}>
   {#snippet actions()}
     {#if listed === undefined || listed.length > 0}
-      <Button onclick={() => openDialog()} size="sm"><Add size="sm" />Add client</Button>
+      <Button onclick={() => openDialog()} size="sm"><Add size="sm" />{m.download_clients_add_client()}</Button>
     {/if}
   {/snippet}
   {#if listFailure !== undefined}
     <div class="failure">
       <Banner>
-        <p><b>Download clients could not be listed.</b></p>
+        <p><b>{m.download_clients_list_failed()}</b></p>
         <p>{listFailure}</p>
       </Banner>
-      <span class="retry"><Button onclick={load}>Try again</Button></span>
+      <span class="retry"><Button onclick={load}>{m.download_clients_try_again()}</Button></span>
     </div>
   {:else if listed === undefined}
     <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else if listed.length === 0}
-    <EmptyState title="No download client">
+    <EmptyState title={m.downloads_no_client()}>
       {#snippet icon()}<Monitor />{/snippet}
-      {#snippet action()}<Button onclick={() => openDialog()} variant="primary"><Add size="sm" />Add client</Button>{/snippet}
+      {#snippet action()}<Button onclick={() => openDialog()} variant="primary"><Add size="sm" />{m.download_clients_add_client()}</Button>{/snippet}
     </EmptyState>
   {:else}
     <div class="destination">
       <p aria-live="polite">
         {#if destination}
-          Grabs go to {destination.name}. Movies: {movieCategory}. Series: {seriesCategory}.
+          {m.download_clients_destination({ movies: movieCategory, name: destination.name, series: seriesCategory })}
         {:else}
-          Grabs are unavailable. Enable a client to make it the default.
+          {m.download_clients_destination_none()}
         {/if}
       </p>
       {#if defaultFailure !== undefined}<p class="default-failure" role="alert">{defaultFailure}</p>{/if}

@@ -11,6 +11,7 @@
   import TextField from '@/components/ui/forms/text-field/text-field.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
   import type { DownloadQueueService } from '@/gen/armadarr/v1/download_clients_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import ErrorText from './error-text.svelte'
   import { isMagnet } from './magnet'
@@ -26,10 +27,10 @@
   const { clients, downloadQueue, onclose }: Props = $props()
 
   const maxFileBytes = 8 * 1024 * 1024
-  const sources = [
-    { icon: Magnet, label: 'Magnet link', value: 'magnet' },
-    { icon: FileIcon, label: 'Torrent file', value: 'file' },
-  ] as const
+  const sources = $derived([
+    { icon: Magnet, label: m.downloads_magnet_link(), value: 'magnet' },
+    { icon: FileIcon, label: m.downloads_torrent_file(), value: 'file' },
+  ] as const)
 
   let open = $state(true)
   let source = $state<'file' | 'magnet'>('magnet')
@@ -81,9 +82,7 @@
     if (!magnetInvalid) {
       return undefined
     }
-    return /^https?:/i.test(trimmedMagnet)
-      ? "HTTP links aren't accepted. Download the .torrent file and add that instead."
-      : 'This isn’t a magnet link with an xt=urn:btih: or urn:btmh: parameter.'
+    return /^https?:/i.test(trimmedMagnet) ? m.downloads_magnet_http() : m.downloads_magnet_invalid()
   })
   const ready = $derived(clientId !== 0 && (source === 'magnet' ? isMagnet(trimmedMagnet) : file !== null))
 
@@ -99,7 +98,8 @@
             ? { case: 'torrentFile', value: new Uint8Array(await file.arrayBuffer()) }
             : { case: 'magnetUri', value: trimmedMagnet },
       })
-      showToast(`Added to ${clients.find((client) => client.value === clientId)?.label ?? 'the client'}`)
+      const target = clients.find((client) => client.value === clientId)
+      showToast(target === undefined ? m.downloads_added_to_client() : m.downloads_added_to({ client: target.label }))
       open = false
     } catch (error_) {
       error = errorMessage(error_)
@@ -109,38 +109,38 @@
   }
 </script>
 
-<Dialog bind:open title="Add torrent">
-  <SegmentedControl aria-label="Source" options={sources} bind:value={source} />
+<Dialog bind:open title={m.downloads_add_torrent()}>
+  <SegmentedControl aria-label={m.downloads_source()} options={sources} bind:value={source} />
   {#if source === 'magnet'}
     <TextField
       autocomplete="off"
       error={magnetError}
-      hint="One link"
-      label="Magnet link"
+      hint={m.downloads_magnet_hint()}
+      label={m.downloads_magnet_link()}
       mono
       placeholder="magnet:?xt=urn:btih:…"
       spellcheck={false}
       bind:value={magnet}
     />
   {:else}
-    <FileDrop accept=".torrent,application/x-bittorrent" bind:file hint="8 MiB at most" maxBytes={maxFileBytes} />
+    <FileDrop accept=".torrent,application/x-bittorrent" bind:file hint={m.downloads_file_hint()} maxBytes={maxFileBytes} />
   {/if}
   <div class="two">
     <SelectField
-      label="Client"
+      label={m.downloads_client()}
       options={clients.map(({ label, value }) => ({ label, value: String(value) }))}
       bind:value={() => (clientId === 0 ? undefined : String(clientId)), (value) => (chosenClient = Number(value ?? 0))}
     />
     <SelectField
-      label="Category"
-      options={[{ label: 'None', value: '' }, ...categories.map((name) => ({ label: name, value: name }))]}
+      label={m.downloads_category()}
+      options={[{ label: m.downloads_category_none(), value: '' }, ...categories.map((name) => ({ label: name, value: name }))]}
       bind:value={category}
     />
   </div>
   {#if error}<ErrorText>{error}</ErrorText>{/if}
   {#snippet footer()}
-    <Button onclick={() => (open = false)} variant="ghost">Cancel</Button>
-    <Button disabled={!ready || busy} onclick={add} variant="primary">Add</Button>
+    <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
+    <Button disabled={!ready || busy} onclick={add} variant="primary">{m.common_add()}</Button>
   {/snippet}
 </Dialog>
 

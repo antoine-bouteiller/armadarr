@@ -1,9 +1,9 @@
 <script lang="ts">
   import Button from '@/components/ui/actions/button/button.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
+  import { m } from '@/lib/paraglide/messages'
 
   import ErrorText from './error-text.svelte'
-  import { plural } from './format'
 
   interface Props {
     count: number
@@ -33,14 +33,14 @@
   }
 </script>
 
-<Dialog bind:open title="Delete {plural(count, 'torrent')} and {count === 1 ? 'its' : 'their'} files?">
-  <p class="text">The downloaded files will be permanently deleted from disk. This also blocklists linked releases for their movie or series.</p>
+<Dialog bind:open title={m.downloads_delete_title({ count })}>
+  <p class="text">{m.downloads_delete_warning()}</p>
   {#if invalid}<ErrorText>{invalid}</ErrorText>{/if}
   {#if error && error !== invalid}<ErrorText>{error}</ErrorText>{/if}
   {#snippet footer()}
-    <Button onclick={() => (open = false)} variant="ghost">Cancel</Button>
+    <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
     <Button disabled={busy || invalid !== undefined} onclick={confirm} variant="danger">
-      Delete {count === 1 ? 'torrent' : 'torrents'} and files
+      {m.downloads_delete_confirm({ count })}
     </Button>
   {/snippet}
 </Dialog>

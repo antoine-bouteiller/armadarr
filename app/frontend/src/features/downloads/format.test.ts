@@ -1,6 +1,12 @@
-import { expect, test } from 'vite-plus/test'
+import { afterEach, expect, test } from 'vite-plus/test'
+
+import { setLocale } from '@/lib/paraglide/runtime'
 
 import { formatBytes, formatEta, formatSpeed } from './format'
+
+afterEach(() => {
+  void setLocale('en', { reload: false })
+})
 
 test('formats sizes in decimal units, with one decimal below ten', () => {
   expect(formatBytes(0n)).toBe('0 B')
@@ -22,4 +28,10 @@ test('formats an estimate in its largest fitting unit', () => {
   expect(eta(45n)).toBe('45 s')
   expect(eta(600n)).toBe('10 min')
   expect(eta(3660n)).toBe('1 h 1 min')
+})
+
+test('writes sizes and speeds with the locale decimal separator', () => {
+  void setLocale('fr', { reload: false })
+  expect(formatBytes(3_200_000_000n)).toBe('3,2 GB')
+  expect(formatSpeed(1_500_000n)).toBe('1,5 MB/s')
 })

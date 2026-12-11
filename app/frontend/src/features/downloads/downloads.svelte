@@ -23,12 +23,12 @@
   import { libraryClient } from '@/lib/client/api'
   import { downloadActivityClient } from '@/lib/client/downloads-api'
   import { WatchQueue } from '@/lib/client/watch-queue.svelte'
+  import { m } from '@/lib/paraglide/messages'
 
   import AddDialog from './add-dialog.svelte'
   import DeleteDialog from './delete-dialog.svelte'
   import DownloadTable, { rowKey } from './download-table.svelte'
   import type { DownloadRow } from './download-table.svelte'
-  import { plural } from './format'
   import ImportDialog from './import-dialog.svelte'
   import { errorMessage } from './request'
   import { connectionStatus } from './status'
@@ -167,19 +167,20 @@
       (issue) => issue.scope
     )
   )
+  const importLabels = { assign: () => m.downloads_assign(), remove: () => m.common_remove(), retry: () => m.common_retry() }
   const importAction = (reason: string) => {
     switch (reason) {
       case 'unmatched_file':
       case 'ambiguous': {
-        return 'Assign'
+        return 'assign'
       }
       case 'transcode_failed':
       case 'import_failed': {
-        return 'Retry'
+        return 'retry'
       }
       case 'multi_episode_file':
       case 'not_an_upgrade': {
-        return 'Remove'
+        return 'remove'
       }
       default: {
         return undefined
@@ -205,7 +206,10 @@
   const loading = $derived(!queue.loaded || enabledClients === undefined)
   const addOptions = $derived(
     (enabledClients ?? []).map((client) => ({
-      label: queue.queues.get(client.id)?.state.status === ConnectionStatus.UNREACHABLE ? `${client.name} (unreachable)` : client.name,
+      label:
+        queue.queues.get(client.id)?.state.status === ConnectionStatus.UNREACHABLE
+          ? m.downloads_unreachable_option({ name: client.name })
+          : client.name,
       value: client.id,
     }))
   )
@@ -221,13 +225,13 @@
     return failures.length === 0 ? undefined : [...new Set(failures)].join(' ')
   }
 
-  const act = async (verb: string, call: (clientId: number, itemIds: string[]) => Promise<unknown>) => {
+  const act = async (toast: (count: number) => string, call: (clientId: number, itemIds: string[]) => Promise<unknown>) => {
     const targets = selectedRows
     busy = true
     const failure = await send(targets, call)
     busy = false
     if (failure === undefined) {
-      showToast(`${verb} ${plural(targets.length, 'torrent')}`)
+      showToast(toast(targets.length))
       selected = []
     } else {
       showToast(failure, 'error')
@@ -244,16 +248,16 @@
       const row = rows.find((candidate) => rowKey(candidate) === rowKey(target))
       let problem: string | undefined = undefined
       if (state === undefined || row === undefined) {
-        problem = `${item.name} is no longer in the list.`
+        problem = m.downloads_invalid_gone({ name: item.name })
       } else if (state.status === ConnectionStatus.UNREACHABLE) {
-        problem = `${clientName} is unreachable.`
+        problem = m.downloads_invalid_unreachable({ client: clientName })
       } else if (state.status !== ConnectionStatus.CONNECTED) {
-        problem = `${clientName} is connecting.`
+        problem = m.downloads_invalid_connecting({ client: clientName })
       } else if (state.sessionId === '' || state.sessionId !== confirmation.sessions.get(clientId)) {
-        problem = `${clientName} was restarted or reconfigured.`
+        problem = m.downloads_invalid_restarted({ client: clientName })
       }
       if (problem !== undefined) {
-        return `${problem} Nothing was deleted: select the torrents again.`
+        return problem
       }
     }
     return undefined
@@ -285,7 +289,7 @@
       downloadQueue.deleteDownloads({ clientId, deleteFiles: true, itemIds, sessionId: confirmation.sessions.get(clientId) })
     )
     if (failure === undefined) {
-      showToast(`Deleted ${plural(confirmation.targets.length, 'torrent')}`)
+      showToast(m.downloads_deleted_toast({ count: confirmation.targets.length }))
       selected = []
       deleting = undefined
     }
@@ -293,16 +297,16 @@
   }
 </script>
 
-<svelte:head><title>Downloads · Armadarr</title></svelte:head>
+<svelte:head><title>{m.downloads_page_title()}</title></svelte:head>
 
 <div class="page">
   <header class="head">
-    <h1>Downloads</h1>
-    <Button disabled={addOptions.length === 0} onclick={() => (adding = true)} variant="primary"><Add size="sm" />Add torrent</Button>
+    <h1>{m.downloads_title()}</h1>
+    <Button disabled={addOptions.length === 0} onclick={() => (adding = true)} variant="primary"><Add size="sm" />{m.downloads_add_torrent()}</Button>
   </header>
 
   {#if enabledClients && enabledClients.length > 0}
-    <ul aria-label="Download clients" class="clients">
+    <ul aria-label={m.download_clients_title()} class="clients">
       {#each enabledClients as client (client.id)}
         {@const connection = connectionStatus(queue.queues.get(client.id)?.state.status ?? ConnectionStatus.CONNECTING)}
         <li class="chip">
@@ -315,22 +319,22 @@
   {/if}
 
   {#if clientsError}
-    <Banner><p><b>Could not load the download clients:</b> {clientsError}</p></Banner>
+    <Banner><p><b>{m.downloads_clients_load_failed()}</b> {clientsError}</p></Banner>
   {/if}
   {#if staleDecision}
-    <Banner><p>Download import changed. Your choice was not applied. Review the current issue before deciding again.</p></Banner>
+    <Banner><p>{m.downloads_import_changed()}</p></Banner>
   {/if}
   {#each clientIssues as issue (issue.id)}
     <Banner>
-      <IssueDisplay {issue} detail="Its last known downloads stay in the list, dimmed, and can't be changed until it's back." here="/downloads" />
+      <IssueDisplay {issue} detail={m.downloads_client_unreachable_detail()} here="/downloads" />
     </Banner>
   {/each}
 
   {#if enabledClients?.length === 0}
     <div class="no-client">
-      <EmptyState title={clients?.length === 0 ? 'No download client' : 'No enabled download client'}>
+      <EmptyState title={clients?.length === 0 ? m.downloads_no_client() : m.downloads_no_enabled_client()}>
         {#snippet icon()}<Monitor />{/snippet}
-        {#snippet action()}<Button href={settingsHref} variant="primary">Open settings</Button>{/snippet}
+        {#snippet action()}<Button href={settingsHref} variant="primary">{m.downloads_open_settings()}</Button>{/snippet}
       </EmptyState>
     </div>
   {:else}
@@ -343,17 +347,17 @@
               <span>{issue.subject}</span>
               {#if action !== undefined}
                 <Button
-                  disabled={row.stale || busy || (action === 'Assign' && !row.item.link?.coverage?.media.case)}
+                  disabled={row.stale || busy || (action === 'assign' && !row.item.link?.coverage?.media.case)}
                   onclick={(event) => {
                     event.stopPropagation()
                     staleDecision = false
-                    if (action === 'Remove') {
+                    if (action === 'remove') {
                       openDelete([row])
                     } else {
-                      importing = { assign: action === 'Assign', issue, row }
+                      importing = { assign: action === 'assign', issue, row }
                     }
                   }}
-                  size="sm">{action}</Button
+                  size="sm">{importLabels[action]()}</Button
                 >
               {/if}
             </div>
@@ -362,7 +366,7 @@
         {/each}
       {/snippet}
       {#snippet empty()}
-        <EmptyState title="No downloads">
+        <EmptyState title={m.downloads_empty()}>
           {#snippet icon()}<Download />{/snippet}
         </EmptyState>
       {/snippet}
@@ -370,14 +374,35 @@
   {/if}
 </div>
 
-<ActionBar aria-label="Selected downloads" label="{selectedRows.length} selected" onDismiss={() => (selected = [])} visible={selectedRows.length > 0}>
-  <Button disabled={busy} onclick={() => act('Paused', (clientId, itemIds) => downloadQueue.pauseDownloads({ clientId, itemIds }))} size="sm">
-    <Pause size="sm" />Pause
+<ActionBar
+  aria-label={m.downloads_selected_downloads()}
+  label={m.downloads_selected_count({ count: selectedRows.length })}
+  onDismiss={() => (selected = [])}
+  visible={selectedRows.length > 0}
+>
+  <Button
+    disabled={busy}
+    onclick={() =>
+      act(
+        (count) => m.downloads_paused_toast({ count }),
+        (clientId, itemIds) => downloadQueue.pauseDownloads({ clientId, itemIds })
+      )}
+    size="sm"
+  >
+    <Pause size="sm" />{m.downloads_pause()}
   </Button>
-  <Button disabled={busy} onclick={() => act('Resumed', (clientId, itemIds) => downloadQueue.resumeDownloads({ clientId, itemIds }))} size="sm">
-    <Play size="sm" />Resume
+  <Button
+    disabled={busy}
+    onclick={() =>
+      act(
+        (count) => m.downloads_resumed_toast({ count }),
+        (clientId, itemIds) => downloadQueue.resumeDownloads({ clientId, itemIds })
+      )}
+    size="sm"
+  >
+    <Play size="sm" />{m.downloads_resume()}
   </Button>
-  <Button disabled={busy} onclick={() => openDelete(selectedRows)} size="sm"><Trash size="sm" />Delete</Button>
+  <Button disabled={busy} onclick={() => openDelete(selectedRows)} size="sm"><Trash size="sm" />{m.common_delete()}</Button>
 </ActionBar>
 
 {#if adding}

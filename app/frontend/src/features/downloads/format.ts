@@ -1,5 +1,7 @@
 import type { Duration } from '@bufbuild/protobuf/wkt'
 
+import { fixedNumber } from '@/lib/i18n/format'
+
 const units = ['B', 'KB', 'MB', 'GB', 'TB']
 
 export const formatBytes = (bytes: bigint) => {
@@ -9,7 +11,7 @@ export const formatBytes = (bytes: bigint) => {
     value /= 1000
     unit += 1
   }
-  return `${unit === 0 ? value : value.toFixed(value < 10 ? 1 : 0)} ${units[unit]}`
+  return `${unit === 0 ? value : fixedNumber(value, value < 10 ? 1 : 0)} ${units[unit]}`
 }
 
 /** Empty when the client reports no speed, so the table cell renders nothing. */
@@ -29,5 +31,3 @@ export const formatEta = (eta: Duration | undefined) => {
   }
   return `${Math.floor(seconds / 3600)} h ${Math.round((seconds % 3600) / 60)} min`
 }
-
-export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`

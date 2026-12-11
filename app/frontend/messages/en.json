@@ -11,6 +11,156 @@
   "common_retry": "Retry",
   "common_save": "Save",
   "common_search": "Search",
+  "download_clients_add_client": "Add client",
+  "download_clients_add_title": "Add download client",
+  "download_clients_categories_note": "Use your qBittorrent category names. Leave a category empty to send those grabs uncategorized.",
+  "download_clients_category_none": "none",
+  "download_clients_connected": "Connected",
+  "download_clients_connecting": "Connecting",
+  "download_clients_default": "Default",
+  "download_clients_delete_named": "Delete {name}?",
+  "download_clients_delete_note": "Torrents and files on the client are kept.",
+  "download_clients_delete_title": "Delete client?",
+  "download_clients_destination": "Grabs go to {name}. Movies: {movies}. Series: {series}.",
+  "download_clients_destination_none": "Grabs are unavailable. Enable a client to make it the default.",
+  "download_clients_disabled": "Disabled",
+  "download_clients_edit_named": "Edit {name}",
+  "download_clients_enabled": "Enabled",
+  "download_clients_list_failed": "Download clients could not be listed.",
+  "download_clients_make_default": "Make default",
+  "download_clients_movie_category": "Movie category",
+  "download_clients_no_login": "no login",
+  "download_clients_password": "Password",
+  "download_clients_password_placeholder": "Stored · leave empty to keep it",
+  "download_clients_password_stored": "password stored",
+  "download_clients_series_category": "Series category",
+  "download_clients_title": "Download clients",
+  "download_clients_try_again": "Try again",
+  "download_clients_unreachable": "Unreachable",
+  "download_clients_url": "qBittorrent WebUI URL",
+  "download_clients_url_hint": "As reached from the Armadarr server.",
+  "download_clients_username": "Username",
+  "downloads_add_torrent": "Add torrent",
+  "downloads_added_to": "Added to {client}",
+  "downloads_added_to_client": "Added to the client",
+  "downloads_assign": "Assign",
+  "downloads_category": "Category",
+  "downloads_category_none": "None",
+  "downloads_choose_episode": "Choose one episode",
+  "downloads_client": "Client",
+  "downloads_client_unreachable_detail": "Its last known downloads stay in the list, dimmed, and can't be changed until it's back.",
+  "downloads_clients_load_failed": "Could not load the download clients:",
+  "downloads_column_eta": "ETA",
+  "downloads_column_progress": "Progress",
+  "downloads_column_size": "Size",
+  "downloads_column_speed": "Speed",
+  "downloads_column_status": "Status",
+  "downloads_column_tracked": "Tracked",
+  "downloads_connection_connected": "Connected",
+  "downloads_connection_connecting": "Connecting",
+  "downloads_connection_unreachable": "Unreachable",
+  "downloads_delete_confirm": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Delete torrent and files",
+        "countPlural=*": "Delete torrents and files"
+      }
+    }
+  ],
+  "downloads_delete_title": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Delete {count} torrent and its files?",
+        "countPlural=*": "Delete {count} torrents and their files?"
+      }
+    }
+  ],
+  "downloads_delete_warning": "The downloaded files will be permanently deleted from disk. This also blocklists linked releases for their movie or series.",
+  "downloads_deleted_toast": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Deleted {count} torrent",
+        "countPlural=*": "Deleted {count} torrents"
+      }
+    }
+  ],
+  "downloads_empty": "No downloads",
+  "downloads_episode": "Episode",
+  "downloads_file_hint": "8 MiB at most",
+  "downloads_import_assign_movie": "Assign this file to the linked movie.",
+  "downloads_import_assign_title": "Assign import file",
+  "downloads_import_changed": "Download import changed. Your choice was not applied. Review the current issue before deciding again.",
+  "downloads_import_retry_text": "Run another import pass for this file.",
+  "downloads_import_retry_title": "Retry import",
+  "downloads_imported": "Imported",
+  "downloads_invalid_connecting": "{client} is connecting. Nothing was deleted: select the torrents again.",
+  "downloads_invalid_gone": "{name} is no longer in the list. Nothing was deleted: select the torrents again.",
+  "downloads_invalid_restarted": "{client} was restarted or reconfigured. Nothing was deleted: select the torrents again.",
+  "downloads_invalid_unreachable": "{client} is unreachable. Nothing was deleted: select the torrents again.",
+  "downloads_last_known_state": "Last known state",
+  "downloads_linked_movie": "Linked movie",
+  "downloads_linked_series": "Linked series",
+  "downloads_loading_episodes": "Loading episodes…",
+  "downloads_magnet_hint": "One link",
+  "downloads_magnet_http": "HTTP links aren't accepted. Download the .torrent file and add that instead.",
+  "downloads_magnet_invalid": "This isn’t a magnet link with an xt=urn:btih: or urn:btmh: parameter.",
+  "downloads_magnet_link": "Magnet link",
+  "downloads_no_client": "No download client",
+  "downloads_no_enabled_client": "No enabled download client",
+  "downloads_open_settings": "Open settings",
+  "downloads_page_title": "Downloads · Armadarr",
+  "downloads_pause": "Pause",
+  "downloads_paused_toast": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Paused {count} torrent",
+        "countPlural=*": "Paused {count} torrents"
+      }
+    }
+  ],
+  "downloads_progress_label": "{name} progress",
+  "downloads_resume": "Resume",
+  "downloads_resumed_toast": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Resumed {count} torrent",
+        "countPlural=*": "Resumed {count} torrents"
+      }
+    }
+  ],
+  "downloads_selected_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} selected",
+        "countPlural=*": "{count} selected"
+      }
+    }
+  ],
+  "downloads_selected_downloads": "Selected downloads",
+  "downloads_source": "Source",
+  "downloads_status_checking": "Checking",
+  "downloads_status_completed": "Completed",
+  "downloads_status_downloading": "Downloading",
+  "downloads_status_failed": "Failed",
+  "downloads_status_paused": "Paused",
+  "downloads_status_queued": "Queued",
+  "downloads_status_stalled": "Stalled",
+  "downloads_status_unknown": "Unknown",
+  "downloads_title": "Downloads",
+  "downloads_torrent_file": "Torrent file",
+  "downloads_unreachable_option": "{name} (unreachable)",
   "issues_age_days": "{days} d ago",
   "issues_age_hours": "{hours} h ago",
   "issues_age_just_now": "just now",

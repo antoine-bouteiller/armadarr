@@ -22,6 +22,8 @@
   import type { TableColumn } from '@/components/ui/data-display/table/table.svelte'
   import Tag from '@/components/ui/data-display/tag/tag.svelte'
   import type { LibraryService } from '@/gen/armadarr/v1/library_pb'
+  import { numberFormat } from '@/lib/i18n/format'
+  import { m } from '@/lib/paraglide/messages'
 
   import DownloadMatch from './download-match.svelte'
   import { formatBytes, formatEta, formatSpeed } from './format'
@@ -41,14 +43,14 @@
   let { empty, importIssues, library, loading, rows, selected = $bindable(), showClient, target }: Props = $props()
 
   const columns = $derived<TableColumn[]>([
-    { key: 'name', label: 'Name', stacked: 'full', width: 'fill' },
-    { key: 'tracked', label: 'Tracked', stacked: 'full' },
-    ...(showClient ? [{ key: 'client', label: 'Client' } satisfies TableColumn] : []),
-    { key: 'progress', label: 'Progress', stacked: 'full' },
-    { key: 'status', label: 'Status' },
-    { align: 'end', key: 'size', label: 'Size' },
-    { align: 'end', key: 'speed', label: 'Speed' },
-    { align: 'end', key: 'eta', label: 'ETA', stackedLabel: true },
+    { key: 'name', label: m.common_name(), stacked: 'full', width: 'fill' },
+    { key: 'tracked', label: m.downloads_column_tracked(), stacked: 'full' },
+    ...(showClient ? [{ key: 'client', label: m.downloads_client() } satisfies TableColumn] : []),
+    { key: 'progress', label: m.downloads_column_progress(), stacked: 'full' },
+    { key: 'status', label: m.downloads_column_status() },
+    { align: 'end', key: 'size', label: m.downloads_column_size() },
+    { align: 'end', key: 'speed', label: m.downloads_column_speed() },
+    { align: 'end', key: 'eta', label: m.downloads_column_eta(), stackedLabel: true },
   ])
 </script>
 
@@ -71,7 +73,7 @@
         {item.name}
       </div>
       {#if item.category}<Tag>{item.category}</Tag>{/if}
-      {#if item.link?.imported}<Tag>Imported</Tag>{/if}
+      {#if item.link?.imported}<Tag>{m.downloads_imported()}</Tag>{/if}
     </div>
     {#if item.message}<div class="message">{item.message}</div>{/if}
     {@render importIssues(row)}
@@ -82,12 +84,16 @@
   {:else if column.key === 'progress'}
     <div class="progress">
       <div class="bar">
-        <ProgressBar aria-label="{item.name} progress" tone={presentation.tone === 'idle' ? undefined : presentation.tone} value={item.progress} />
+        <ProgressBar
+          aria-label={m.downloads_progress_label({ name: item.name })}
+          tone={presentation.tone === 'idle' ? undefined : presentation.tone}
+          value={item.progress}
+        />
       </div>
-      <span class="percent">{Math.round(item.progress * 100)}%</span>
+      <span class="percent">{numberFormat({ maximumFractionDigits: 0, style: 'percent' }).format(Math.round(item.progress * 100) / 100)}</span>
     </div>
   {:else if column.key === 'status'}
-    <Status detail={row.stale ? 'Last known state' : undefined} label={presentation.label} tone={presentation.tone} />
+    <Status detail={row.stale ? m.downloads_last_known_state() : undefined} label={presentation.label} tone={presentation.tone} />
   {:else if column.key === 'size'}
     {formatBytes(item.sizeBytes)}
   {:else if column.key === 'speed'}
@@ -98,7 +104,7 @@
 {/snippet}
 
 <Table
-  aria-label="Downloads"
+  aria-label={m.downloads_title()}
   bind:selected
   {cell}
   {columns}

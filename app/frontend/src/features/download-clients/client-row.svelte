@@ -6,6 +6,7 @@
   import IssueDisplay from '@/features/issues/issue-display.svelte'
   import type { DownloadClient } from '@/gen/armadarr/v1/download_clients_pb'
   import type { Issue } from '@/gen/armadarr/v1/issues_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   export interface ClientRowState {
     label: string
@@ -24,23 +25,31 @@
   const { client, issue, ondefault, onedit, state, switching }: Props = $props()
 
   const settings = $derived(client.settings.case === 'qbittorrent' ? client.settings.value : undefined)
-  const login = $derived([settings?.username || 'no login', settings?.hasPassword ? 'password stored' : undefined].filter(Boolean).join(' · '))
+  const login = $derived(
+    [settings?.username || m.download_clients_no_login(), settings?.hasPassword ? m.download_clients_password_stored() : undefined]
+      .filter(Boolean)
+      .join(' · ')
+  )
 </script>
 
 <li class={['row', state.tone]}>
   <span class="icon"><Monitor size="sm" /></span>
   <div class="identity">
     <p class="name">
-      <b>{client.name}</b>{#if settings}<Tag>qBittorrent</Tag>{/if}{#if client.isDefault}<Tag>Default</Tag>{/if}
+      <b>{client.name}</b>{#if settings}<Tag>qBittorrent</Tag>{/if}{#if client.isDefault}<Tag>{m.download_clients_default()}</Tag>{/if}
     </p>
     {#if settings}<p class="detail"><span class="url" title={settings.url}>{settings.url}</span><span class="login">{login}</span></p>{/if}
     {#if client.enabled && !client.isDefault}
-      <span class="default-action"><Button disabled={switching} onclick={ondefault} size="sm" variant="ghost">Make default</Button></span>
+      <span class="default-action"
+        ><Button disabled={switching} onclick={ondefault} size="sm" variant="ghost">{m.download_clients_make_default()}</Button></span
+      >
     {/if}
     {#if issue}<IssueDisplay {issue} here="/settings/download-clients" />{/if}
   </div>
   <span class="state"><Status label={state.label} tone={state.tone} /></span>
-  <span class="action"><Button aria-label="Edit {client.name}" onclick={onedit} size="sm">Edit</Button></span>
+  <span class="action"
+    ><Button aria-label={m.download_clients_edit_named({ name: client.name })} onclick={onedit} size="sm">{m.common_edit()}</Button></span
+  >
 </li>
 
 <style>

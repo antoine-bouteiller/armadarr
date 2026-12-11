@@ -3,6 +3,7 @@
 
   import type { DownloadLink } from '@/gen/armadarr/v1/download_activity_pb'
   import type { LibraryService, MovieSummary, Series } from '@/gen/armadarr/v1/library_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { linkedEpisodes } from './link'
 
@@ -52,7 +53,7 @@
 </script>
 
 <a class="title" href="/{movieId === undefined ? 'series' : 'movies'}/{movieId ?? seriesId}" {title}>
-  {title ?? (movieId === undefined ? 'Linked series' : 'Linked movie')}
+  {title ?? (movieId === undefined ? m.downloads_linked_series() : m.downloads_linked_movie())}
 </a>
 {#if episodes.length > 0}
   <span class="episodes" title={episodes.join(', ')}>{episodes.slice(0, 3).join(', ')}{episodes.length > 3 ? ` +${episodes.length - 3}` : ''}</span>

@@ -8,6 +8,7 @@
   import type { DownloadActivityService } from '@/gen/armadarr/v1/download_activity_pb'
   import type { Issue } from '@/gen/armadarr/v1/issues_pb'
   import type { LibraryService, Series } from '@/gen/armadarr/v1/library_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import type { DownloadRow } from './download-table.svelte'
   import ErrorText from './error-text.svelte'
@@ -95,26 +96,26 @@
   }
 </script>
 
-<Dialog bind:open title={decision.assign ? 'Assign import file' : 'Retry import'}>
+<Dialog bind:open title={decision.assign ? m.downloads_import_assign_title() : m.downloads_import_retry_title()}>
   <p class="context">{decision.row.item.name} · {decision.row.clientName}</p>
   <p class="context"><b>{decision.issue.subject}</b></p>
   <p class="context">{decision.issue.message}</p>
   {#if !decision.assign}
-    <p>Run another import pass for this file.</p>
+    <p>{m.downloads_import_retry_text()}</p>
   {:else if movie}
-    <p>Assign this file to the linked movie.</p>
+    <p>{m.downloads_import_assign_movie()}</p>
   {:else if catalogFailure}
     <ErrorText>{catalogFailure}</ErrorText>
   {:else if series === undefined}
-    <p aria-busy="true">Loading episodes…</p>
+    <p aria-busy="true">{m.downloads_loading_episodes()}</p>
   {:else}
-    <SelectField label="Episode" options={[{ label: 'Choose one episode', value: '' }, ...episodes]} bind:value={episode} />
+    <SelectField label={m.downloads_episode()} options={[{ label: m.downloads_choose_episode(), value: '' }, ...episodes]} bind:value={episode} />
   {/if}
   {#if failure}<ErrorText>{failure}</ErrorText>{/if}
   {#snippet footer()}
-    <Button onclick={() => (open = false)} variant="ghost">Cancel</Button>
+    <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
     <Button disabled={busy || (decision.assign && !movie && episodeId === 0)} onclick={submit} variant="primary">
-      {decision.assign ? 'Assign' : 'Retry'}
+      {decision.assign ? m.downloads_assign() : m.common_retry()}
     </Button>
   {/snippet}
 </Dialog>

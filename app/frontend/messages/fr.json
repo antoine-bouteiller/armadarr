@@ -11,6 +11,156 @@
   "common_retry": "Réessayer",
   "common_save": "Enregistrer",
   "common_search": "Rechercher",
+  "download_clients_add_client": "Ajouter un client",
+  "download_clients_add_title": "Ajouter un client de téléchargement",
+  "download_clients_categories_note": "Utilisez les noms de catégories de votre qBittorrent. Laissez une catégorie vide pour envoyer ces récupérations sans catégorie.",
+  "download_clients_category_none": "aucune",
+  "download_clients_connected": "Connecté",
+  "download_clients_connecting": "Connexion",
+  "download_clients_default": "Par défaut",
+  "download_clients_delete_named": "Supprimer {name} ?",
+  "download_clients_delete_note": "Les torrents et les fichiers du client sont conservés.",
+  "download_clients_delete_title": "Supprimer le client ?",
+  "download_clients_destination": "Les récupérations vont vers {name}. Films : {movies}. Séries : {series}.",
+  "download_clients_destination_none": "Les récupérations sont indisponibles. Activez un client pour en faire le client par défaut.",
+  "download_clients_disabled": "Désactivé",
+  "download_clients_edit_named": "Modifier {name}",
+  "download_clients_enabled": "Activé",
+  "download_clients_list_failed": "Impossible de lister les clients de téléchargement.",
+  "download_clients_make_default": "Définir par défaut",
+  "download_clients_movie_category": "Catégorie des films",
+  "download_clients_no_login": "aucun identifiant",
+  "download_clients_password": "Mot de passe",
+  "download_clients_password_placeholder": "Enregistré · laisser vide pour le conserver",
+  "download_clients_password_stored": "mot de passe enregistré",
+  "download_clients_series_category": "Catégorie des séries",
+  "download_clients_title": "Clients de téléchargement",
+  "download_clients_try_again": "Réessayer",
+  "download_clients_unreachable": "Injoignable",
+  "download_clients_url": "URL WebUI de qBittorrent",
+  "download_clients_url_hint": "Telle qu’atteinte depuis le serveur Armadarr.",
+  "download_clients_username": "Nom d’utilisateur",
+  "downloads_add_torrent": "Ajouter un torrent",
+  "downloads_added_to": "Ajouté à {client}",
+  "downloads_added_to_client": "Ajouté au client",
+  "downloads_assign": "Associer",
+  "downloads_category": "Catégorie",
+  "downloads_category_none": "Aucune",
+  "downloads_choose_episode": "Choisir un épisode",
+  "downloads_client": "Client",
+  "downloads_client_unreachable_detail": "Ses derniers téléchargements connus restent dans la liste, estompés, et ne peuvent pas être modifiés tant qu’il n’est pas de retour.",
+  "downloads_clients_load_failed": "Impossible de charger les clients de téléchargement :",
+  "downloads_column_eta": "Temps restant",
+  "downloads_column_progress": "Progression",
+  "downloads_column_size": "Taille",
+  "downloads_column_speed": "Vitesse",
+  "downloads_column_status": "Statut",
+  "downloads_column_tracked": "Suivi",
+  "downloads_connection_connected": "Connecté",
+  "downloads_connection_connecting": "Connexion",
+  "downloads_connection_unreachable": "Injoignable",
+  "downloads_delete_confirm": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Supprimer le torrent et les fichiers",
+        "countPlural=*": "Supprimer les torrents et les fichiers"
+      }
+    }
+  ],
+  "downloads_delete_title": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Supprimer {count} torrent et ses fichiers ?",
+        "countPlural=*": "Supprimer {count} torrents et leurs fichiers ?"
+      }
+    }
+  ],
+  "downloads_delete_warning": "Les fichiers téléchargés seront définitivement supprimés du disque. Cela met aussi sur liste de blocage les releases associées pour leur film ou leur série.",
+  "downloads_deleted_toast": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} torrent supprimé",
+        "countPlural=*": "{count} torrents supprimés"
+      }
+    }
+  ],
+  "downloads_empty": "Aucun téléchargement",
+  "downloads_episode": "Épisode",
+  "downloads_file_hint": "8 Mio maximum",
+  "downloads_import_assign_movie": "Associer ce fichier au film lié.",
+  "downloads_import_assign_title": "Associer le fichier à importer",
+  "downloads_import_changed": "L’import du téléchargement a changé. Votre choix n’a pas été appliqué. Examinez le problème actuel avant de décider à nouveau.",
+  "downloads_import_retry_text": "Relancer une passe d’import pour ce fichier.",
+  "downloads_import_retry_title": "Réessayer l’import",
+  "downloads_imported": "Importé",
+  "downloads_invalid_connecting": "{client} est en cours de connexion. Rien n’a été supprimé : sélectionnez à nouveau les torrents.",
+  "downloads_invalid_gone": "{name} n’est plus dans la liste. Rien n’a été supprimé : sélectionnez à nouveau les torrents.",
+  "downloads_invalid_restarted": "{client} a été redémarré ou reconfiguré. Rien n’a été supprimé : sélectionnez à nouveau les torrents.",
+  "downloads_invalid_unreachable": "{client} est injoignable. Rien n’a été supprimé : sélectionnez à nouveau les torrents.",
+  "downloads_last_known_state": "Dernier état connu",
+  "downloads_linked_movie": "Film lié",
+  "downloads_linked_series": "Série liée",
+  "downloads_loading_episodes": "Chargement des épisodes…",
+  "downloads_magnet_hint": "Un seul lien",
+  "downloads_magnet_http": "Les liens HTTP ne sont pas acceptés. Téléchargez le fichier .torrent et ajoutez-le à la place.",
+  "downloads_magnet_invalid": "Ceci n’est pas un lien magnet avec un paramètre xt=urn:btih: ou urn:btmh:.",
+  "downloads_magnet_link": "Lien magnet",
+  "downloads_no_client": "Aucun client de téléchargement",
+  "downloads_no_enabled_client": "Aucun client de téléchargement activé",
+  "downloads_open_settings": "Ouvrir les paramètres",
+  "downloads_page_title": "Téléchargements · Armadarr",
+  "downloads_pause": "Mettre en pause",
+  "downloads_paused_toast": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} torrent mis en pause",
+        "countPlural=*": "{count} torrents mis en pause"
+      }
+    }
+  ],
+  "downloads_progress_label": "Progression de {name}",
+  "downloads_resume": "Reprendre",
+  "downloads_resumed_toast": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} torrent repris",
+        "countPlural=*": "{count} torrents repris"
+      }
+    }
+  ],
+  "downloads_selected_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} sélectionné",
+        "countPlural=*": "{count} sélectionnés"
+      }
+    }
+  ],
+  "downloads_selected_downloads": "Téléchargements sélectionnés",
+  "downloads_source": "Source",
+  "downloads_status_checking": "Vérification",
+  "downloads_status_completed": "Terminé",
+  "downloads_status_downloading": "Téléchargement",
+  "downloads_status_failed": "Échec",
+  "downloads_status_paused": "En pause",
+  "downloads_status_queued": "En file d’attente",
+  "downloads_status_stalled": "Bloqué",
+  "downloads_status_unknown": "Inconnu",
+  "downloads_title": "Téléchargements",
+  "downloads_torrent_file": "Fichier torrent",
+  "downloads_unreachable_option": "{name} (injoignable)",
   "issues_age_days": "il y a {days} j",
   "issues_age_hours": "il y a {hours} h",
   "issues_age_just_now": "à l’instant",
