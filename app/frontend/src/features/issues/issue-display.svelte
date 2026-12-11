@@ -7,6 +7,7 @@
   import ChevronRight from '@/components/ui/data-display/icons/chevron-right.svelte'
   import Tag from '@/components/ui/data-display/tag/tag.svelte'
   import type { Issue } from '@/gen/armadarr/v1/issues_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { ago } from './age'
   import { fixLink } from './fix-link'
@@ -44,7 +45,7 @@
       <div class="body">
         <p class="message">
           <b class:multiline={issue.source === 'downloads.activity' && issue.reason === 'pending_removal'}>{issue.message}</b>
-          {#if dismissed}<Tag>Dismissed</Tag>{/if}
+          {#if dismissed}<Tag>{m.issues_dismissed()}</Tag>{/if}
         </p>
         <p class="subject">{issue.subject}</p>
         <p class="meta">{sourceLabel(issue.source)}{issue.firstSeenAt ? ` · ${ago(timestampDate(issue.firstSeenAt))}` : ''}</p>
@@ -52,7 +53,7 @@
       </div>
       <div class="controls">
         {#if fix}<Button href={fix.href} size="sm">{fix.label}</Button>{/if}
-        {#if showView}<Button href={viewIssue} size="sm">View issue</Button>{/if}
+        {#if showView}<Button href={viewIssue} size="sm">{m.issues_view()}</Button>{/if}
         {@render actions?.()}
       </div>
     </div>
@@ -62,7 +63,7 @@
         {issue.message}{#if detail !== undefined}{' '}<span>{detail}</span>{/if}
       </p>
       {#if fix}<a class="link" href={fix.href}>{fix.label}<ChevronRight size="sm" /></a>{/if}
-      {#if showView}<a class="link" href={viewIssue}>View issue<ChevronRight size="sm" /></a>{/if}
+      {#if showView}<a class="link" href={viewIssue}>{m.issues_view()}<ChevronRight size="sm" /></a>{/if}
     </div>
   {/if}
 </div>

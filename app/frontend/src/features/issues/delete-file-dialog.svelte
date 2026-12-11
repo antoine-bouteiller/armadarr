@@ -1,6 +1,7 @@
 <script lang="ts">
   import Button from '@/components/ui/actions/button/button.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
+  import { m } from '@/lib/paraglide/messages'
 
   interface Props {
     onclose: () => void
@@ -28,13 +29,13 @@
   }
 </script>
 
-<Dialog bind:open title="Delete file?">
-  <p class="text">The file is deleted from disk. This can't be undone.</p>
+<Dialog bind:open title={m.issues_delete_file_title()}>
+  <p class="text">{m.issues_delete_file_text()}</p>
   <p class="path">{path}</p>
   {#if error !== undefined}<p class="error" role="alert">{error}</p>{/if}
   {#snippet footer()}
-    <Button onclick={() => (open = false)} variant="ghost">Cancel</Button>
-    <Button disabled={busy} onclick={confirm} variant="danger">Delete file</Button>
+    <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
+    <Button disabled={busy} onclick={confirm} variant="danger">{m.issues_delete_file()}</Button>
   {/snippet}
 </Dialog>
 

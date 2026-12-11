@@ -1,18 +1,20 @@
+import { m } from '@/lib/paraglide/messages'
+
 // Jobs and the other sources that report issues, named for the operator.
 const labels = new Map([
-  ['downloads.activity', 'Download activity'],
-  ['downloads.import', 'Download import'],
-  ['downloads.poller', 'Download clients'],
-  ['grabbing.search_missing', 'Missing search'],
-  ['indexers.calls', 'Indexers'],
-  ['indexers.prune', 'Prune indexer statistics'],
-  ['library.refresh', 'Metadata refresh'],
-  ['library.remove_season', 'Season removal'],
-  ['library.scan', 'Library scan'],
-  ['profiles.sync', 'TRaSH guide sync'],
-  ['rss.sync', 'RSS sync'],
-  ['transcoding.library', 'Library transcoding'],
+  ['downloads.activity', () => m.issues_source_downloads_activity()],
+  ['downloads.import', () => m.issues_source_downloads_import()],
+  ['downloads.poller', () => m.issues_source_downloads_poller()],
+  ['grabbing.search_missing', () => m.issues_source_grabbing_search_missing()],
+  ['indexers.calls', () => m.issues_source_indexers_calls()],
+  ['indexers.prune', () => m.issues_source_indexers_prune()],
+  ['library.refresh', () => m.issues_source_library_refresh()],
+  ['library.remove_season', () => m.issues_source_library_remove_season()],
+  ['library.scan', () => m.issues_source_library_scan()],
+  ['profiles.sync', () => m.issues_source_profiles_sync()],
+  ['rss.sync', () => m.issues_source_rss_sync()],
+  ['transcoding.library', () => m.issues_source_transcoding_library()],
 ])
 
 /** The label of a job or issue source, or its name when it has none. */
-export const sourceLabel = (name: string) => labels.get(name) ?? name
+export const sourceLabel = (name: string) => labels.get(name)?.() ?? name

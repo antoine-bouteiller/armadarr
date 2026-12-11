@@ -12,6 +12,7 @@
   import type { LibraryService, LibrarySettingsService, TitleSearchResult } from '@/gen/armadarr/v1/library_pb'
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import type { ProfileService, QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { connectMessage } from './connect-message'
   import { folderNameOf, rootIdOfScope, titleSearchOf } from './match-folder'
@@ -109,7 +110,7 @@
       const [{ rootFolders }, { defaults }] = await Promise.all([settings.listRootFolders({}), settings.getAddDefaults({})])
       const root = rootFolders.find((candidate) => candidate.id === rootId)
       if (root === undefined) {
-        setupFailure = 'The root folder of this folder is no longer registered.'
+        setupFailure = m.issues_match_root_missing()
         return
       }
       const { mediaKind: kind } = root
@@ -142,7 +143,7 @@
     matchFailure = undefined
     try {
       await library.matchFolder({ folderName, qualityProfileId: Number(profile), rootFolderId, tmdbId: picked })
-      showToast(`Matched ${title?.title ?? folderName}. The folder keeps its name.`)
+      showToast(m.issues_match_done({ title: title?.title ?? folderName }))
       onmatched()
       open = false
     } catch (error) {
@@ -155,7 +156,7 @@
   const ready = $derived(mediaKind !== undefined && picked !== undefined && profile !== '' && !matching && !searching && !yearInvalid)
 </script>
 
-<Dialog bind:open title="Match folder">
+<Dialog bind:open title={m.issues_match_folder()}>
   <p class="folder">{issue.subject}</p>
   {#if setupFailure !== undefined}
     <p class="failure" role="alert">{setupFailure}</p>
@@ -163,40 +164,44 @@
     <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else}
     <div class="search">
-      <TextField autocomplete="off" label="Title" oninput={searchSoon} bind:value={query} />
+      <TextField autocomplete="off" label={m.issues_match_title()} oninput={searchSoon} bind:value={query} />
       <TextField
         autocomplete="off"
-        error={yearInvalid ? 'Four digits' : undefined}
-        label="Year"
+        error={yearInvalid ? m.issues_match_year_invalid() : undefined}
+        label={m.issues_match_year()}
         oninput={searchSoon}
-        placeholder="Any"
+        placeholder={m.issues_match_year_placeholder()}
         bind:value={year}
       />
     </div>
     {#if searchFailure !== undefined}
       <p class="failure" role="alert">{searchFailure}</p>
     {:else if results !== undefined && results.length === 0}
-      <p class="note">No TMDB result. Try fewer words, or clear the year.</p>
+      <p class="note">{m.issues_match_no_result()}</p>
     {:else if results !== undefined}
-      <div aria-label="TMDB results" class="results" role="radiogroup">
+      <div aria-label={m.issues_match_results()} class="results" role="radiogroup">
         {#each results as title (title.tmdbId)}
           <label class="result">
             <input checked={picked === title.tmdbId} name="title" onchange={() => (picked = title.tmdbId)} type="radio" value={title.tmdbId} />
             <span>
               <b>{title.title}{title.year > 0 ? ` (${title.year})` : ''}</b>
-              <span class="detail">{title.libraryId > 0 ? 'Already in the library' : `TMDB ${title.tmdbId}`}</span>
+              <span class="detail">{title.libraryId > 0 ? m.issues_match_in_library() : `TMDB ${title.tmdbId}`}</span>
             </span>
           </label>
         {/each}
       </div>
     {/if}
-    <SelectField label="Quality profile" options={choices.map((choice) => ({ label: choice.name, value: String(choice.id) }))} bind:value={profile} />
-    {#if choices.length === 0}<p class="note">There is no quality profile for this kind yet.</p>{/if}
+    <SelectField
+      label={m.issues_match_profile()}
+      options={choices.map((choice) => ({ label: choice.name, value: String(choice.id) }))}
+      bind:value={profile}
+    />
+    {#if choices.length === 0}<p class="note">{m.issues_match_no_profile()}</p>{/if}
   {/if}
   {#if matchFailure !== undefined}<p class="failure" role="alert">{matchFailure}</p>{/if}
   {#snippet footer()}
-    <Button onclick={() => (open = false)} variant="ghost">Cancel</Button>
-    <Button disabled={!ready} onclick={confirm} variant="primary">Use this match</Button>
+    <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
+    <Button disabled={!ready} onclick={confirm} variant="primary">{m.issues_match_use()}</Button>
   {/snippet}
 </Dialog>
 

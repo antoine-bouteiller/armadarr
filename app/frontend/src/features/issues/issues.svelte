@@ -14,6 +14,7 @@
   import type { ProfileService } from '@/gen/armadarr/v1/profiles_pb'
   import { libraryClient } from '@/lib/client/api'
   import { downloadActivityClient } from '@/lib/client/downloads-api'
+  import { m } from '@/lib/paraglide/messages'
 
   import { connectMessage } from './connect-message'
   import { isDeletableFile } from './delete-file'
@@ -134,33 +135,33 @@
   }
 </script>
 
-<svelte:head><title>Issues · Armadarr</title></svelte:head>
+<svelte:head><title>{m.issues_title()}</title></svelte:head>
 
 <div class="page">
   <header class="head">
     <div>
-      <h1>Issues</h1>
+      <h1>{m.issues_heading()}</h1>
     </div>
-    <label class="filter"><Checkbox bind:checked={showDismissed} />Show dismissed</label>
+    <label class="filter"><Checkbox bind:checked={showDismissed} />{m.issues_show_dismissed()}</label>
   </header>
 
   {#if staleDecision}
-    <Banner><p>Download activity changed. Your choice was not applied. Review the latest issues before deciding again.</p></Banner>
+    <Banner><p>{m.issues_stale_decision()}</p></Banner>
   {/if}
 
   {#if listFailure !== undefined}
     <div class="failure">
       <Banner>
-        <p><b>Issues could not be listed.</b></p>
+        <p><b>{m.issues_list_failed()}</b></p>
         <p>{listFailure}</p>
       </Banner>
-      <span class="retry"><Button onclick={load}>Try again</Button></span>
+      <span class="retry"><Button onclick={load}>{m.issues_try_again()}</Button></span>
     </div>
   {:else if visible === undefined}
     <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else if visible.length === 0}
     <div class="panel">
-      <EmptyState title="Nothing needs attention">
+      <EmptyState title={m.issues_empty()}>
         {#snippet icon()}<Check />{/snippet}
       </EmptyState>
     </div>
@@ -181,19 +182,19 @@
                   }}
                   size="sm"
                 >
-                  {action.kind === 'ambiguous_download' ? 'Confirm coverage' : 'Resolve removal'}
+                  {action.kind === 'ambiguous_download' ? m.issues_confirm_coverage() : m.issues_resolve_removal()}
                 </Button>
               {/if}
               {#if matching !== undefined && isMatchable(issue)}
-                <Button disabled={busy} onclick={() => (matched = issue)} size="sm">Match folder</Button>
+                <Button disabled={busy} onclick={() => (matched = issue)} size="sm">{m.issues_match_folder()}</Button>
               {/if}
               {#if files !== undefined && isDeletableFile(issue)}
-                <Button disabled={busy} onclick={() => (deleting = issue)} size="sm">Delete file</Button>
+                <Button disabled={busy} onclick={() => (deleting = issue)} size="sm">{m.issues_delete_file()}</Button>
               {/if}
               {#if issue.dismissedAt === undefined}
-                <Button disabled={busy} onclick={() => dismiss(issue)} size="sm">Dismiss</Button>
+                <Button disabled={busy} onclick={() => dismiss(issue)} size="sm">{m.issues_dismiss()}</Button>
               {:else}
-                <Button disabled={busy} onclick={() => restore(issue)} size="sm">Restore</Button>
+                <Button disabled={busy} onclick={() => restore(issue)} size="sm">{m.issues_restore()}</Button>
               {/if}
             {/snippet}
           </IssueDisplay>

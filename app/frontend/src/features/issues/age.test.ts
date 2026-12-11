@@ -1,6 +1,12 @@
-import { expect, test } from 'vite-plus/test'
+import { afterEach, expect, test } from 'vite-plus/test'
+
+import { setLocale } from '@/lib/paraglide/runtime'
 
 import { ago } from './age'
+
+afterEach(() => {
+  void setLocale('en', { reload: false })
+})
 
 const now = Date.UTC(2026, 11, 4, 12, 0, 0)
 const before = (ms: number) => ago(new Date(now - ms), now)
@@ -25,4 +31,10 @@ test.each([
 
 test('a time slightly ahead of the clock reads just now', () => {
   expect(before(-5 * second)).toBe('just now')
+})
+
+test('the age reads in the current locale', () => {
+  void setLocale('fr', { reload: false })
+  expect(before(3 * hour)).toBe('il y a 3 h')
+  expect(before(second)).toBe('à l’instant')
 })

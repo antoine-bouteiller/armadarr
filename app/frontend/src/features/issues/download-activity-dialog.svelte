@@ -11,6 +11,7 @@
   import { episodeCode } from '@/features/downloads/link'
   import type { DownloadActivityService, DownloadCoverageSchema } from '@/gen/armadarr/v1/download_activity_pb'
   import type { LibraryService, MovieSummary, Series, SeriesSummary } from '@/gen/armadarr/v1/library_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { connectMessage } from './connect-message'
   import type { DownloadIssue } from './download-activity'
@@ -68,7 +69,7 @@
     const all = mediaKind === 'movie' ? titles?.movie : titles?.series
     const filtered = all?.filter((title) => title.title.toLowerCase().includes(query.trim().toLowerCase())) ?? []
     return [
-      { label: 'Choose a library title', value: '' },
+      { label: m.issues_download_choose_title(), value: '' },
       ...filtered.map((title) => ({ label: title.year > 0 ? `${title.title} (${title.year})` : title.title, value: String(title.id) })),
     ]
   })
@@ -145,21 +146,21 @@
   const resolve = (blocklist: boolean) => send(() => activity.resolveRemoval({ ...target, blocklist }))
 </script>
 
-<Dialog bind:open title={identifying ? 'Confirm download coverage' : 'Resolve missing download'}>
+<Dialog bind:open title={identifying ? m.issues_download_confirm_title() : m.issues_download_resolve_title()}>
   <p class="context">{action.message}</p>
-  <p class="subject">Item: {action.itemId}</p>
+  <p class="subject">{m.issues_download_item({ itemId: action.itemId })}</p>
   {#if identifying}
-    <p>Choose the movie or the exact episodes in this torrent. No new download will be added.</p>
+    <p>{m.issues_download_choose()}</p>
     {#if catalogFailure}
       <p class="error" role="alert">{catalogFailure}</p>
     {:else if titles === undefined}
-      <p aria-busy="true">Loading library titles…</p>
+      <p aria-busy="true">{m.issues_download_loading_titles()}</p>
     {:else}
       <SelectField
-        label="Media type"
+        label={m.issues_download_media_type()}
         options={[
-          { value: 'movie', label: 'Movie' },
-          { value: 'series', label: 'Series' },
+          { value: 'movie', label: m.issues_download_movie() },
+          { value: 'series', label: m.issues_download_series() },
         ]}
         bind:value={
           () => mediaKind,
@@ -171,7 +172,7 @@
         }
       />
       <TextField
-        label="Filter library titles"
+        label={m.issues_download_filter()}
         bind:value={
           () => query,
           (value) => {
@@ -180,14 +181,14 @@
           }
         }
       />
-      <SelectField label="Library title" {options} bind:value={() => picked, (value) => (picked = value ?? '')} />
+      <SelectField label={m.issues_download_library_title()} {options} bind:value={() => picked, (value) => (picked = value ?? '')} />
       {#if detailError}
         <p class="error" role="alert">{detailError}</p>
       {:else if seriesId !== 0 && series === undefined}
-        <p aria-busy="true">Loading episodes…</p>
+        <p aria-busy="true">{m.issues_download_loading_episodes()}</p>
       {:else if series}
         <fieldset class="episodes">
-          <legend>Exact episodes</legend>
+          <legend>{m.issues_download_exact_episodes()}</legend>
           {#each series.seasons as season (season.number)}
             {#each season.episodes as episode (episode.id)}
               <label>
@@ -200,16 +201,16 @@
       {/if}
     {/if}
   {:else}
-    <p>Release any held coverage to allow grabs again, or also blocklist this release for the linked title.</p>
+    <p>{m.issues_download_release_help()}</p>
   {/if}
   {#if failure}<p class="error" role="alert">{failure}</p>{/if}
   {#snippet footer()}
-    <Button onclick={() => (open = false)} variant="ghost">Cancel</Button>
+    <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
     {#if identifying}
-      <Button disabled={busy || coverage === undefined} onclick={confirm} variant="primary">Confirm coverage</Button>
+      <Button disabled={busy || coverage === undefined} onclick={confirm} variant="primary">{m.issues_confirm_coverage()}</Button>
     {:else}
-      <Button disabled={busy} onclick={() => resolve(false)}>Release without blocklist</Button>
-      <Button disabled={busy} onclick={() => resolve(true)} variant="danger">Release and blocklist</Button>
+      <Button disabled={busy} onclick={() => resolve(false)}>{m.issues_download_release()}</Button>
+      <Button disabled={busy} onclick={() => resolve(true)} variant="danger">{m.issues_download_release_blocklist()}</Button>
     {/if}
   {/snippet}
 </Dialog>

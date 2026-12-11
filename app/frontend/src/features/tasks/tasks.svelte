@@ -14,6 +14,7 @@
   import { sourceLabel } from '@/features/issues/source-label'
   import { TaskState } from '@/gen/armadarr/v1/tasks_pb'
   import type { Task, TaskService } from '@/gen/armadarr/v1/tasks_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { took, until } from './format'
 
@@ -83,43 +84,46 @@
 
   const stateOf = (task: Task) => {
     if (task.state === TaskState.RUNNING) {
-      return { label: task.queued ? 'Running · 1 more queued' : 'Running', tone: 'info' } as const
+      return { label: task.queued ? m.tasks_running_queued() : m.tasks_running(), tone: 'info' } as const
     }
     if (task.state === TaskState.PENDING) {
-      return { label: runningLabel === undefined ? 'Waiting' : `Waiting for ${runningLabel}`, tone: 'idle' } as const
+      return { label: runningLabel === undefined ? m.tasks_waiting() : m.tasks_waiting_for({ name: runningLabel }), tone: 'idle' } as const
     }
     if (task.failure !== undefined || task.failures > 0) {
-      return { label: 'Failed', tone: 'fail' } as const
+      return { label: m.tasks_failed(), tone: 'fail' } as const
     }
-    return task.finishedAt === undefined ? ({ label: 'Not run yet', tone: 'idle' } as const) : ({ label: 'Succeeded', tone: 'ok' } as const)
+    return task.finishedAt === undefined
+      ? ({ label: m.tasks_not_run(), tone: 'idle' } as const)
+      : ({ label: m.tasks_succeeded(), tone: 'ok' } as const)
   }
 
   const nextRun = (task: Task) => {
     if (task.state === TaskState.RUNNING) {
-      return 'Running now'
+      return m.tasks_running_now()
     }
     if (task.state === TaskState.PENDING) {
-      return runningLabel === undefined ? 'Due now' : `After ${runningLabel}`
+      return runningLabel === undefined ? m.tasks_due_now() : m.tasks_after({ name: runningLabel })
     }
     if (task.nextAt === undefined) {
       return '—'
     }
     const remaining = timestampDate(task.nextAt).getTime() - now
     if (remaining <= 0) {
-      return 'Due now'
+      return m.tasks_due_now()
     }
-    return `${task.failure === undefined && task.failures === 0 ? 'In' : 'Retry in'} ${until(remaining)}`
+    const duration = until(remaining)
+    return task.failure === undefined && task.failures === 0 ? m.tasks_in({ duration }) : m.tasks_retry_in({ duration })
   }
 </script>
 
-<Panel title="Tasks">
+<Panel title={m.tasks_title()}>
   {#if listFailure !== undefined}
     <div class="notice">
       <Banner>
-        <p><b>Tasks could not be listed.</b></p>
+        <p><b>{m.tasks_list_failed()}</b></p>
         <p>{listFailure}</p>
       </Banner>
-      <span class="retry"><Button onclick={load}>Try again</Button></span>
+      <span class="retry"><Button onclick={load}>{m.tasks_try_again()}</Button></span>
     </div>
   {/if}
   {#if listed !== undefined}
@@ -133,10 +137,10 @@
           </div>
           <dl class="times">
             <div>
-              <dt>Last run</dt>
+              <dt>{m.tasks_last_run()}</dt>
               <dd>
                 {#if task.finishedAt === undefined}
-                  Never
+                  {m.tasks_never()}
                 {:else}
                   <time datetime={timestampDate(task.finishedAt).toISOString()}>{ago(timestampDate(task.finishedAt), now)}</time>
                   {#if task.startedAt !== undefined}
@@ -146,18 +150,18 @@
               </dd>
             </div>
             <div>
-              <dt>Next run</dt>
+              <dt>{m.tasks_next_run()}</dt>
               <dd>{nextRun(task)}</dd>
             </div>
           </dl>
           <span class="run">
             <Button
-              aria-label="Run now: {sourceLabel(task.name)}"
+              aria-label={m.tasks_run_now_for({ name: sourceLabel(task.name) })}
               disabled={task.queued || task.state === TaskState.PENDING}
               onclick={() => runNow(task)}
               size="sm"
             >
-              <Play size="sm" />Run now
+              <Play size="sm" />{m.tasks_run_now()}
             </Button>
           </span>
           {#if runFailure?.name === task.name}<p class="error" role="alert">{runFailure.message}</p>{/if}
