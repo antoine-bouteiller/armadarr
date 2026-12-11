@@ -37,14 +37,14 @@ func decodeKind(kind pb.LibraryMediaKind) core.MediaKind {
 func encodeMovieSummary(movie core.Movie) *pb.MovieSummary {
 	return &pb.MovieSummary{
 		Id: movie.ID, Title: movie.Title.Title, Year: valueOrZero(movie.Year), PosterPath: valueOrZero(movie.PosterPath), Missing: movie.Missing,
-		HasFile: movie.HasFile,
+		HasFile: movie.HasFile, TmdbId: movie.TMDBID,
 	}
 }
 
 func encodeSeriesSummary(series core.Series) *pb.SeriesSummary {
 	return &pb.SeriesSummary{
 		Id: series.ID, Title: series.Title.Title, Year: valueOrZero(series.Year), PosterPath: valueOrZero(series.PosterPath),
-		Status: encodeSeriesStatus(series.Status), Availability: encodeAvailability(series.Availability),
+		Status: encodeSeriesStatus(series.Status), Availability: encodeAvailability(series.Availability), TmdbId: series.TMDBID,
 	}
 }
 

@@ -645,6 +645,7 @@ CREATE TABLE media_requests (
   CHECK ((user_id IS NULL) <> (requested_by IS NULL))
 );
 CREATE INDEX ON media_requests (media_kind, tmdb_id);
+CREATE INDEX ON media_requests (user_id);
 
 CREATE TABLE media_request_seasons (
   media_request_id integer NOT NULL REFERENCES media_requests ON DELETE CASCADE,

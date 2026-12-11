@@ -95,6 +95,7 @@ message MovieSummary {
   string poster_path = 4;
   bool missing = 5;
   bool has_file = 6;
+  int32 tmdb_id = 7;
 }
 
 message SeriesSummary {
@@ -104,6 +105,7 @@ message SeriesSummary {
   string poster_path = 4;
   SeriesStatus status = 5;
   LibraryAvailability availability = 6;
+  int32 tmdb_id = 7;
 }
 
 message Movie {

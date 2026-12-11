@@ -17,7 +17,7 @@ import (
 
 // ListMovies returns movie summaries in title order.
 func (l *Library) ListMovies(ctx context.Context) ([]Movie, error) {
-	return readMovies(ctx, l.store.queries, l.now(), nil)
+	return readMovies(ctx, l.store.queries, l.now(), nil, nil)
 }
 
 // GetMovie returns a movie with its catalogued file and current issues.
@@ -25,7 +25,7 @@ func (l *Library) GetMovie(ctx context.Context, id int32) (Movie, error) {
 	var movie Movie
 	now := l.now()
 	err := l.store.readSnapshot(ctx, func(queries *sqlc.Queries) error {
-		movies, err := readMovies(ctx, queries, now, &id)
+		movies, err := readMovies(ctx, queries, now, &id, nil)
 		if err != nil {
 			return err
 		}
@@ -52,8 +52,8 @@ func (l *Library) GetMovie(ctx context.Context, id int32) (Movie, error) {
 	return movie, nil
 }
 
-func readMovies(ctx context.Context, queries *sqlc.Queries, now time.Time, id *int32) ([]Movie, error) {
-	rows, err := queries.ListCatalogMovies(ctx, id)
+func readMovies(ctx context.Context, queries *sqlc.Queries, now time.Time, id *int32, tmdbIDs []int32) ([]Movie, error) {
+	rows, err := queries.ListCatalogMovies(ctx, sqlc.ListCatalogMoviesParams{TitleID: id, TmdbIds: tmdbIDs})
 	if err != nil {
 		return nil, fmt.Errorf("read movies: %w", err)
 	}
@@ -73,6 +73,7 @@ func readMovies(ctx context.Context, queries *sqlc.Queries, now time.Time, id *i
 			PhysicalReleaseOn: nullableTime(stored.PhysicalReleaseOn.Time, stored.PhysicalReleaseOn.Valid),
 		}
 		movie.setOriginalLanguage(stored.OriginalLanguage, stored.OriginalLanguageOverride)
+		movie.MetadataLanguage = string(stored.MetadataLanguage)
 		movie.Available = movie.availableOn(today)
 		movie.Missing = movie.Available && !movie.HasFile
 		movies = append(movies, movie)
@@ -102,7 +103,7 @@ func (movie Movie) availableOn(today time.Time) bool {
 
 // ListSeries returns series summaries in title order, with coverage over selected seasons.
 func (l *Library) ListSeries(ctx context.Context) ([]Series, error) {
-	return readSeries(ctx, l.store.queries, l.now(), nil)
+	return readSeries(ctx, l.store.queries, l.now(), nil, nil)
 }
 
 // GetSeries returns a series with seasons, episodes, linked files and current issues.
@@ -110,7 +111,7 @@ func (l *Library) GetSeries(ctx context.Context, id int32) (Series, error) {
 	var series Series
 	now := l.now()
 	err := l.store.readSnapshot(ctx, func(queries *sqlc.Queries) error {
-		list, err := readSeries(ctx, queries, now, &id)
+		list, err := readSeries(ctx, queries, now, &id, nil)
 		if err != nil {
 			return err
 		}
@@ -132,8 +133,8 @@ func (l *Library) GetSeries(ctx context.Context, id int32) (Series, error) {
 	return series, nil
 }
 
-func readSeries(ctx context.Context, queries *sqlc.Queries, now time.Time, id *int32) ([]Series, error) {
-	rows, err := queries.ListCatalogSeries(ctx, sqlc.ListCatalogSeriesParams{TitleID: id, AsOf: dbTimestamp(&now)})
+func readSeries(ctx context.Context, queries *sqlc.Queries, now time.Time, id *int32, tmdbIDs []int32) ([]Series, error) {
+	rows, err := queries.ListCatalogSeries(ctx, sqlc.ListCatalogSeriesParams{TitleID: id, AsOf: dbTimestamp(&now), TmdbIds: tmdbIDs})
 	if err != nil {
 		return nil, fmt.Errorf("read series: %w", err)
 	}
@@ -155,6 +156,7 @@ func readSeries(ctx context.Context, queries *sqlc.Queries, now time.Time, id *i
 			Availability: availability,
 		}
 		show.setOriginalLanguage(stored.OriginalLanguage, stored.OriginalLanguageOverride)
+		show.MetadataLanguage = string(stored.MetadataLanguage)
 		series = append(series, show)
 	}
 	return series, nil

@@ -18,7 +18,7 @@ import (
 // Service registers a Connect service's handlers.
 type Service func(*connect.Server)
 
-var publicServices = []string{armadarrv1connect.HealthServiceName, armadarrv1connect.SessionServiceName}
+var publicServices = []string{armadarrv1connect.HealthServiceName, armadarrv1connect.SessionServiceName, armadarrv1connect.RequestServiceName}
 
 // Public serves only the services explicitly made public, and the client.
 func Public(client fs.FS, v auth.Verifier, services []Service) http.Handler {

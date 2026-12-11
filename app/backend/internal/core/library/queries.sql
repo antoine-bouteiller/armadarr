@@ -226,21 +226,34 @@ DELETE FROM root_folders WHERE id = $1;
 -- name: ListCatalogMovies :many
 SELECT sqlc.embed(m), (f.id IS NOT NULL)::boolean AS has_file
 FROM movies m LEFT JOIN media_files f ON m.id = f.movie_id
-WHERE sqlc.narg(title_id)::integer IS NULL OR m.id = sqlc.narg(title_id)::integer
+WHERE (sqlc.narg(title_id)::integer IS NULL OR m.id = sqlc.narg(title_id)::integer)
+  AND (sqlc.narg(tmdb_ids)::integer[] IS NULL OR m.tmdb_id = ANY(sqlc.narg(tmdb_ids)::integer[]))
 ORDER BY m.title, m.id;
 
 -- name: ListCatalogSeries :many
 WITH coverage AS (
   SELECT e.series_id, count(*) AS aired, count(e.media_file_id) AS with_file
   FROM episodes e JOIN seasons wanted ON (e.series_id, e.season_number) = (wanted.series_id, wanted.season_number)
+  JOIN series show ON show.id = e.series_id
   WHERE wanted.selected AND e.aired_at <= sqlc.arg(as_of)::timestamptz
     AND (sqlc.narg(title_id)::integer IS NULL OR e.series_id = sqlc.narg(title_id)::integer)
+    AND (sqlc.narg(tmdb_ids)::integer[] IS NULL OR show.tmdb_id = ANY(sqlc.narg(tmdb_ids)::integer[]))
   GROUP BY e.series_id
 )
 SELECT sqlc.embed(sh), COALESCE(c.aired, 0)::bigint AS aired, COALESCE(c.with_file, 0)::bigint AS with_file
 FROM series sh LEFT JOIN coverage c ON sh.id = c.series_id
-WHERE sqlc.narg(title_id)::integer IS NULL OR sh.id = sqlc.narg(title_id)::integer
+WHERE (sqlc.narg(title_id)::integer IS NULL OR sh.id = sqlc.narg(title_id)::integer)
+  AND (sqlc.narg(tmdb_ids)::integer[] IS NULL OR sh.tmdb_id = ANY(sqlc.narg(tmdb_ids)::integer[]))
 ORDER BY sh.title, sh.id;
+
+-- name: ListCatalogSeasonSummaries :many
+SELECT s.season_number, s.selected, count(e.id)::integer AS episode_count,
+       min(e.aired_at) FILTER (WHERE e.aired_at > sqlc.arg(as_of)::timestamptz)::timestamptz AS next_air_date,
+       count(e.id) FILTER (WHERE e.aired_at <= sqlc.arg(as_of)::timestamptz) AS aired,
+       count(e.media_file_id) FILTER (WHERE e.aired_at <= sqlc.arg(as_of)::timestamptz) AS with_file
+FROM seasons s LEFT JOIN episodes e USING (series_id, season_number)
+WHERE s.series_id = sqlc.arg(series_id)
+GROUP BY s.season_number, s.selected ORDER BY s.season_number;
 
 -- name: ListCatalogEpisodes :many
 SELECT * FROM episodes WHERE series_id = $1 ORDER BY season_number, episode_number;

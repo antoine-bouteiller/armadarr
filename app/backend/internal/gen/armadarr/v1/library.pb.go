@@ -290,6 +290,7 @@ type MovieSummary struct {
 	PosterPath    string                 `protobuf:"bytes,4,opt,name=poster_path,json=posterPath,proto3" json:"poster_path,omitempty"`
 	Missing       bool                   `protobuf:"varint,5,opt,name=missing,proto3" json:"missing,omitempty"`
 	HasFile       bool                   `protobuf:"varint,6,opt,name=has_file,json=hasFile,proto3" json:"has_file,omitempty"`
+	TmdbId        int32                  `protobuf:"varint,7,opt,name=tmdb_id,json=tmdbId,proto3" json:"tmdb_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -366,6 +367,13 @@ func (x *MovieSummary) GetHasFile() bool {
 	return false
 }
 
+func (x *MovieSummary) GetTmdbId() int32 {
+	if x != nil {
+		return x.TmdbId
+	}
+	return 0
+}
+
 type SeriesSummary struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
@@ -374,6 +382,7 @@ type SeriesSummary struct {
 	PosterPath    string                 `protobuf:"bytes,4,opt,name=poster_path,json=posterPath,proto3" json:"poster_path,omitempty"`
 	Status        SeriesStatus           `protobuf:"varint,5,opt,name=status,proto3,enum=armadarr.v1.SeriesStatus" json:"status,omitempty"`
 	Availability  LibraryAvailability    `protobuf:"varint,6,opt,name=availability,proto3,enum=armadarr.v1.LibraryAvailability" json:"availability,omitempty"`
+	TmdbId        int32                  `protobuf:"varint,7,opt,name=tmdb_id,json=tmdbId,proto3" json:"tmdb_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -448,6 +457,13 @@ func (x *SeriesSummary) GetAvailability() LibraryAvailability {
 		return x.Availability
 	}
 	return LibraryAvailability_LIBRARY_AVAILABILITY_UNSPECIFIED
+}
+
+func (x *SeriesSummary) GetTmdbId() int32 {
+	if x != nil {
+		return x.TmdbId
+	}
+	return 0
 }
 
 type Movie struct {
@@ -3803,7 +3819,7 @@ var File_armadarr_v1_library_proto protoreflect.FileDescriptor
 
 const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\n" +
-	"\x19armadarr/v1/library.proto\x12\varmadarr.v1\x1a\x18armadarr/v1/issues.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9e\x01\n" +
+	"\x19armadarr/v1/library.proto\x12\varmadarr.v1\x1a\x18armadarr/v1/issues.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb7\x01\n" +
 	"\fMovieSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -3811,7 +3827,8 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\vposter_path\x18\x04 \x01(\tR\n" +
 	"posterPath\x12\x18\n" +
 	"\amissing\x18\x05 \x01(\bR\amissing\x12\x19\n" +
-	"\bhas_file\x18\x06 \x01(\bR\ahasFile\"\xe3\x01\n" +
+	"\bhas_file\x18\x06 \x01(\bR\ahasFile\x12\x17\n" +
+	"\atmdb_id\x18\a \x01(\x05R\x06tmdbId\"\xfc\x01\n" +
 	"\rSeriesSummary\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +
@@ -3819,7 +3836,8 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\vposter_path\x18\x04 \x01(\tR\n" +
 	"posterPath\x121\n" +
 	"\x06status\x18\x05 \x01(\x0e2\x19.armadarr.v1.SeriesStatusR\x06status\x12D\n" +
-	"\favailability\x18\x06 \x01(\x0e2 .armadarr.v1.LibraryAvailabilityR\favailability\"\xec\x04\n" +
+	"\favailability\x18\x06 \x01(\x0e2 .armadarr.v1.LibraryAvailabilityR\favailability\x12\x17\n" +
+	"\atmdb_id\x18\a \x01(\x05R\x06tmdbId\"\xec\x04\n" +
 	"\x05Movie\x123\n" +
 	"\asummary\x18\x01 \x01(\v2\x19.armadarr.v1.MovieSummaryR\asummary\x12\x17\n" +
 	"\atmdb_id\x18\x02 \x01(\x05R\x06tmdbId\x12\x1a\n" +

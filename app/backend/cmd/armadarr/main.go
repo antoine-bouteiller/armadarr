@@ -32,6 +32,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/yggreborn"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/profiles"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/requests"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/rss"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/transcoding"
@@ -50,6 +51,7 @@ import (
 	issueservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/issues"
 	libraryservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/library"
 	profileservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/profiles"
+	requestservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/requests"
 	taskservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/frontend"
 )
@@ -131,9 +133,11 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		return err
 	}
 	probe := ffprobe.New(probePath)
+	tmdbClient := tmdb.New(cfg.TMDB.URL, cfg.TMDB.Token)
+	episodes := library.NewTVDBEpisodeSource(tvdb.New(cfg.TVDB.URL, cfg.TVDB.APIKey, cfg.TVDB.PIN))
 	catalog := library.New(library.NewStore(pool), library.Dependencies{
-		Metadata:             library.NewTMDBMetadata(tmdb.New(cfg.TMDB.URL, cfg.TMDB.Token)),
-		Episodes:             library.NewTVDBEpisodeSource(tvdb.New(cfg.TVDB.URL, cfg.TVDB.APIKey, cfg.TVDB.PIN)),
+		Metadata:             library.NewTMDBMetadata(tmdbClient),
+		Episodes:             episodes,
 		Prober:               probe,
 		TaskStore:            taskStore,
 		RemoveSeasonReporter: taskStore.Reporter("library.remove_season"),
@@ -155,12 +159,14 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	queue.SetActivity(tracker, grabber.IdentifyPoll)
 	grabber.Register(manager)
 	rss.New(indexerDomain, grabber, manager)
+	requestDomain := requests.New(pool, catalog, catalog, tmdbClient, episodes)
 	services := []server.Service{
 		server.HealthService(), server.SessionService(), downloadsService.Register, downloadsService.RegisterActivity,
 		grabbingservice.New(grabber).Register,
 		indexerservice.New(indexerDomain, indexerStore, sources).Register,
 		taskservice.New(manager).Register, issueservice.New(taskStore).Register,
 		profileservice.New(profileStore, profileSync).Register, libraryservice.New(catalog).Register,
+		requestservice.New(requestDomain).Register,
 	}
 	private, err := openPrivate(ctx, cfg)
 	if err != nil {

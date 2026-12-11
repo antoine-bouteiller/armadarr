@@ -23,6 +23,7 @@ type Title struct {
 	OriginalLanguage         string
 	TMDBOriginalLanguage     string
 	OriginalLanguageOverride string
+	MetadataLanguage         string
 	Path                     string
 	QualityProfileID         int32
 	AddedAt                  time.Time

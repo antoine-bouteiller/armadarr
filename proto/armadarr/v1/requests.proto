@@ -1,0 +1,362 @@
+syntax = "proto3";
+
+package armadarr.v1;
+
+import "armadarr/v1/library.proto";
+import "google/protobuf/timestamp.proto";
+
+// Discover, title pages, global search and the caller's own requests. Served on both surfaces,
+// so no message here carries a library id, a file path or another requester.
+service RequestService {
+  rpc ListDiscover(ListDiscoverRequest) returns (ListDiscoverResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc GetTitle(GetTitleRequest) returns (GetTitleResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateRequest(CreateRequestRequest) returns (CreateRequestResponse);
+  rpc ListMyRequests(ListMyRequestsRequest) returns (ListMyRequestsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc WithdrawRequest(WithdrawRequestRequest) returns (WithdrawRequestResponse);
+  rpc SearchGlobal(SearchGlobalRequest) returns (SearchGlobalResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ListPersonTitles(ListPersonTitlesRequest) returns (ListPersonTitlesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+// Placement, approval and users. Private surface only.
+service RequestAdminService {
+  rpc GetPlacement(GetPlacementRequest) returns (GetPlacementResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc CreateApprovedRequest(CreateApprovedRequestRequest) returns (CreateApprovedRequestResponse);
+  rpc ListRequests(ListRequestsRequest) returns (ListRequestsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc ApproveRequest(ApproveRequestRequest) returns (ApproveRequestResponse);
+  rpc DeclineRequest(DeclineRequestRequest) returns (DeclineRequestResponse);
+  rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse);
+  rpc GetRequestDefaults(GetRequestDefaultsRequest) returns (GetRequestDefaultsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc UpdateRequestDefaults(UpdateRequestDefaultsRequest) returns (UpdateRequestDefaultsResponse);
+}
+
+// A movie or series poster in Discover and in a title page's related rows.
+message DiscoverTitle {
+  LibraryMediaKind kind = 1;
+  int32 tmdb_id = 2;
+  string name = 3;
+  // Release or first-air year; 0 when undated.
+  int32 year = 4;
+  string poster_path = 5;
+  bool in_library = 6;
+  // Unspecified outside the library.
+  LibraryAvailability availability = 7;
+  // A request for the title waits.
+  bool requested = 8;
+}
+
+enum DiscoverList {
+  DISCOVER_LIST_UNSPECIFIED = 0;
+  DISCOVER_LIST_TRENDING = 1;
+  DISCOVER_LIST_POPULAR_MOVIES = 2;
+  DISCOVER_LIST_POPULAR_SERIES = 3;
+  DISCOVER_LIST_UPCOMING_MOVIES = 4;
+}
+
+message DiscoverRow {
+  DiscoverList list = 1;
+  // In provider order.
+  repeated DiscoverTitle titles = 2;
+}
+
+message ListDiscoverRequest {}
+message ListDiscoverResponse {
+  // Trending, Popular movies, Popular series, Upcoming movies.
+  repeated DiscoverRow rows = 1;
+}
+
+enum TitleSeasonState {
+  TITLE_SEASON_STATE_UNSPECIFIED = 0;
+  TITLE_SEASON_STATE_SELECTED = 1;
+  TITLE_SEASON_STATE_REQUESTED = 2;
+  TITLE_SEASON_STATE_NOT_WANTED = 3;
+}
+
+// A TVDB aired-order season.
+message TitleSeason {
+  int32 number = 1;
+  int32 episode_count = 2;
+  // YYYY-MM-DD of the next episode to air; empty when none is scheduled.
+  string next_air_date = 3;
+  TitleSeasonState state = 4;
+  // Set for a selected season.
+  LibraryAvailability availability = 5;
+}
+
+message TitleCrewMember {
+  string name = 1;
+  // TMDB job names, such as "Director", or "Creator" for a series' created_by.
+  repeated string jobs = 2;
+}
+
+message TitleCastMember {
+  string name = 1;
+  string character = 2;
+  string profile_path = 3;
+}
+
+enum TitleReleaseType {
+  TITLE_RELEASE_TYPE_UNSPECIFIED = 0;
+  TITLE_RELEASE_TYPE_THEATRICAL = 1;
+  TITLE_RELEASE_TYPE_DIGITAL = 2;
+  TITLE_RELEASE_TYPE_PHYSICAL = 3;
+}
+
+message TitleReleaseDate {
+  TitleReleaseType type = 1;
+  // YYYY-MM-DD.
+  string date = 2;
+}
+
+// Every field is empty or zero when TMDB has no value for it.
+message TitleDetails {
+  // TMDB's status, such as "Released" or "Returning Series".
+  string status = 1;
+  repeated TitleReleaseDate release_dates = 2;
+  // YYYY-MM-DD, series only.
+  string first_air_date = 3;
+  string next_air_date = 4;
+  string last_air_date = 5;
+  // US dollars.
+  int64 budget = 6;
+  int64 revenue = 7;
+  // ISO 3166-1 codes.
+  repeated string production_countries = 8;
+  // Production companies of a movie, networks of a series.
+  repeated string companies = 9;
+  string imdb_id = 10;
+  int32 tvdb_id = 11;
+  // A YouTube video key.
+  string trailer_key = 12;
+}
+
+// The title page's data. The same on both surfaces.
+message TitleView {
+  LibraryMediaKind kind = 1;
+  int32 tmdb_id = 2;
+  string name = 3;
+  int32 year = 4;
+  string poster_path = 5;
+  string backdrop_path = 6;
+  string certification = 7;
+  int32 runtime_minutes = 8;
+  repeated string genres = 9;
+  // ISO 639-1.
+  string original_language = 10;
+  // Out of 10; 0 with no votes.
+  float rating = 11;
+  int32 votes = 12;
+  bool in_library = 13;
+  // Unspecified outside the library.
+  LibraryAvailability availability = 14;
+  // A request for the title waits.
+  bool requested = 15;
+  string tagline = 16;
+  string overview = 17;
+  // Up to six.
+  repeated TitleCrewMember crew = 18;
+  // Empty for a movie, and for a series TMDB links to no TVDB id.
+  repeated TitleSeason seasons = 19;
+  TitleDetails details = 20;
+  repeated TitleCastMember cast = 21;
+  repeated DiscoverTitle recommendations = 22;
+  repeated DiscoverTitle similar = 23;
+}
+
+message GetTitleRequest {
+  LibraryMediaKind kind = 1;
+  int32 tmdb_id = 2;
+  // The person's interface locale, "en" or "fr"; empty reads as "en".
+  string locale = 3;
+}
+message GetTitleResponse {
+  TitleView title = 1;
+}
+
+enum RequestStatus {
+  REQUEST_STATUS_UNSPECIFIED = 0;
+  REQUEST_STATUS_PENDING = 1;
+  REQUEST_STATUS_APPROVED = 2;
+  REQUEST_STATUS_DECLINED = 3;
+}
+
+message MediaRequest {
+  int32 id = 1;
+  LibraryMediaKind kind = 2;
+  int32 tmdb_id = 3;
+  string name = 4;
+  int32 year = 5;
+  string poster_path = 6;
+  // TVDB aired-order season numbers; empty for a movie.
+  repeated int32 seasons = 7;
+  RequestStatus status = 8;
+  google.protobuf.Timestamp requested_at = 9;
+  optional google.protobuf.Timestamp decided_at = 10;
+  bool in_library = 11;
+  // Unspecified outside the library.
+  LibraryAvailability availability = 12;
+}
+
+// A request as the admin sees it.
+message AdminMediaRequest {
+  MediaRequest request = 1;
+  // An email, or a Tailscale login that is not one.
+  string requester = 2;
+  // The deciding admin's login; empty while pending or for an auto-approval.
+  string decided_by = 3;
+}
+
+message CreateRequestRequest {
+  LibraryMediaKind kind = 1;
+  int32 tmdb_id = 2;
+  repeated int32 seasons = 3;
+}
+message CreateRequestResponse {
+  MediaRequest request = 1;
+}
+
+message ListMyRequestsRequest {}
+message ListMyRequestsResponse {
+  // Newest first.
+  repeated MediaRequest requests = 1;
+}
+
+message WithdrawRequestRequest {
+  int32 id = 1;
+}
+message WithdrawRequestResponse {}
+
+enum SearchKind {
+  SEARCH_KIND_UNSPECIFIED = 0;
+  SEARCH_KIND_MOVIE = 1;
+  SEARCH_KIND_SERIES = 2;
+  SEARCH_KIND_PERSON = 3;
+}
+
+message SearchRow {
+  SearchKind kind = 1;
+  int32 tmdb_id = 2;
+  // The title, or the person's name.
+  string name = 3;
+  // Release or first-air year; 0 for a person or an undated title.
+  int32 year = 4;
+  // TMDB poster or profile path; empty without one.
+  string image_path = 5;
+  // A catalog match; false for a person.
+  bool in_library = 6;
+}
+
+message SearchGlobalRequest {
+  string query = 1;
+}
+message SearchGlobalResponse {
+  repeated SearchRow rows = 1;
+}
+
+message ListPersonTitlesRequest {
+  int32 person_id = 1;
+}
+message ListPersonTitlesResponse {
+  string name = 1;
+  repeated SearchRow titles = 2;
+}
+
+message TitlePlacement {
+  int32 root_folder_id = 1;
+  int32 quality_profile_id = 2;
+}
+
+message GetPlacementRequest {
+  LibraryMediaKind kind = 1;
+  int32 tmdb_id = 2;
+}
+message GetPlacementResponse {
+  oneof placement {
+    // The title is in the library.
+    int32 library_id = 1;
+    // The add defaults for a title outside it.
+    TitlePlacement defaults = 2;
+  }
+}
+
+message CreateApprovedRequestRequest {
+  LibraryMediaKind kind = 1;
+  int32 tmdb_id = 2;
+  repeated int32 seasons = 3;
+  // 0 takes the add default.
+  int32 root_folder_id = 4;
+  int32 quality_profile_id = 5;
+}
+message CreateApprovedRequestResponse {
+  MediaRequest request = 1;
+}
+
+message ListRequestsRequest {}
+message ListRequestsResponse {
+  // Newest first.
+  repeated AdminMediaRequest requests = 1;
+}
+
+message ApproveRequestRequest {
+  int32 id = 1;
+  // 0 takes the add default.
+  int32 root_folder_id = 2;
+  int32 quality_profile_id = 3;
+}
+message ApproveRequestResponse {}
+
+message DeclineRequestRequest {
+  int32 id = 1;
+}
+message DeclineRequestResponse {}
+
+message RequestUser {
+  int32 id = 1;
+  string email = 2;
+  google.protobuf.Timestamp created_at = 3;
+  bool auto_approve = 4;
+  int32 request_count = 5;
+}
+
+message ListUsersRequest {}
+message ListUsersResponse {
+  repeated RequestUser users = 1;
+}
+
+message UpdateUserRequest {
+  int32 id = 1;
+  bool auto_approve = 2;
+}
+message UpdateUserResponse {}
+
+message RequestDefaults {
+  bool auto_approve = 1;
+}
+
+message GetRequestDefaultsRequest {}
+message GetRequestDefaultsResponse {
+  RequestDefaults defaults = 1;
+}
+
+message UpdateRequestDefaultsRequest {
+  RequestDefaults defaults = 1;
+}
+message UpdateRequestDefaultsResponse {}

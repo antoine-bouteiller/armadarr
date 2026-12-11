@@ -39,6 +39,7 @@ type AlternativeTitle struct {
 // Translation is a title's TMDB translation. Title or Name is empty when it keeps the original.
 type Translation struct {
 	Language string `json:"iso_639_1"`
+	Region   string `json:"iso_3166_1"`
 	Data     struct {
 		Title string `json:"title"`
 		Name  string `json:"name"`
@@ -52,8 +53,17 @@ type Translations struct {
 
 // ReleaseDate is the date of an individual release in a country.
 type ReleaseDate struct {
-	Date string `json:"release_date"`
-	Type int    `json:"type"`
+	Date          string `json:"release_date"`
+	Type          int    `json:"type"`
+	Certification string `json:"certification"`
+}
+
+// RegionalReleases contains the movie's release dates by country.
+type RegionalReleases struct {
+	Results []struct {
+		Region string        `json:"iso_3166_1"`
+		Dates  []ReleaseDate `json:"release_dates"`
+	} `json:"results"`
 }
 
 // MovieResult contains the movie fields returned by search and details.
@@ -85,12 +95,8 @@ type Movie struct {
 	AlternativeTitles struct {
 		Titles []AlternativeTitle `json:"titles"`
 	} `json:"alternative_titles"`
-	ReleaseDates struct {
-		Results []struct {
-			Dates []ReleaseDate `json:"release_dates"`
-		} `json:"results"`
-	} `json:"release_dates"`
-	Translations Translations `json:"translations"`
+	ReleaseDates RegionalReleases `json:"release_dates"`
+	Translations Translations     `json:"translations"`
 }
 
 // Series is a TMDB series detail record, without seasons or episodes.

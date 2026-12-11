@@ -494,17 +494,23 @@ func (q *Queries) ListCatalogFiles(ctx context.Context, arg ListCatalogFilesPara
 const listCatalogMovies = `-- name: ListCatalogMovies :many
 SELECT m.id, m.tmdb_id, m.imdb_id, m.title, m.clean_title, m.year, m.overview, m.poster_path, m.runtime_minutes, m.tmdb_rating, m.tmdb_votes, m.original_language, m.in_cinemas_on, m.digital_release_on, m.physical_release_on, m.path, m.minimum_availability, m.quality_profile_id, m.added_at, m.refreshed_at, m.metadata_language, m.original_language_override, (f.id IS NOT NULL)::boolean AS has_file
 FROM movies m LEFT JOIN media_files f ON m.id = f.movie_id
-WHERE $1::integer IS NULL OR m.id = $1::integer
+WHERE ($1::integer IS NULL OR m.id = $1::integer)
+  AND ($2::integer[] IS NULL OR m.tmdb_id = ANY($2::integer[]))
 ORDER BY m.title, m.id
 `
+
+type ListCatalogMoviesParams struct {
+	TitleID *int32
+	TmdbIds []int32
+}
 
 type ListCatalogMoviesRow struct {
 	Movie   Movie
 	HasFile bool
 }
 
-func (q *Queries) ListCatalogMovies(ctx context.Context, titleID *int32) ([]ListCatalogMoviesRow, error) {
-	rows, err := q.db.Query(ctx, listCatalogMovies, titleID)
+func (q *Queries) ListCatalogMovies(ctx context.Context, arg ListCatalogMoviesParams) ([]ListCatalogMoviesRow, error) {
+	rows, err := q.db.Query(ctx, listCatalogMovies, arg.TitleID, arg.TmdbIds)
 	if err != nil {
 		return nil, err
 	}
@@ -547,22 +553,77 @@ func (q *Queries) ListCatalogMovies(ctx context.Context, titleID *int32) ([]List
 	return items, nil
 }
 
+const listCatalogSeasonSummaries = `-- name: ListCatalogSeasonSummaries :many
+SELECT s.season_number, s.selected, count(e.id)::integer AS episode_count,
+       min(e.aired_at) FILTER (WHERE e.aired_at > $1::timestamptz)::timestamptz AS next_air_date,
+       count(e.id) FILTER (WHERE e.aired_at <= $1::timestamptz) AS aired,
+       count(e.media_file_id) FILTER (WHERE e.aired_at <= $1::timestamptz) AS with_file
+FROM seasons s LEFT JOIN episodes e USING (series_id, season_number)
+WHERE s.series_id = $2
+GROUP BY s.season_number, s.selected ORDER BY s.season_number
+`
+
+type ListCatalogSeasonSummariesParams struct {
+	AsOf     pgtype.Timestamptz
+	SeriesID int32
+}
+
+type ListCatalogSeasonSummariesRow struct {
+	SeasonNumber int32
+	Selected     bool
+	EpisodeCount int32
+	NextAirDate  pgtype.Timestamptz
+	Aired        int64
+	WithFile     int64
+}
+
+func (q *Queries) ListCatalogSeasonSummaries(ctx context.Context, arg ListCatalogSeasonSummariesParams) ([]ListCatalogSeasonSummariesRow, error) {
+	rows, err := q.db.Query(ctx, listCatalogSeasonSummaries, arg.AsOf, arg.SeriesID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListCatalogSeasonSummariesRow
+	for rows.Next() {
+		var i ListCatalogSeasonSummariesRow
+		if err := rows.Scan(
+			&i.SeasonNumber,
+			&i.Selected,
+			&i.EpisodeCount,
+			&i.NextAirDate,
+			&i.Aired,
+			&i.WithFile,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listCatalogSeries = `-- name: ListCatalogSeries :many
 WITH coverage AS (
   SELECT e.series_id, count(*) AS aired, count(e.media_file_id) AS with_file
   FROM episodes e JOIN seasons wanted ON (e.series_id, e.season_number) = (wanted.series_id, wanted.season_number)
-  WHERE wanted.selected AND e.aired_at <= $2::timestamptz
+  JOIN series show ON show.id = e.series_id
+  WHERE wanted.selected AND e.aired_at <= $3::timestamptz
     AND ($1::integer IS NULL OR e.series_id = $1::integer)
+    AND ($2::integer[] IS NULL OR show.tmdb_id = ANY($2::integer[]))
   GROUP BY e.series_id
 )
 SELECT sh.id, sh.tmdb_id, sh.tvdb_id, sh.imdb_id, sh.title, sh.clean_title, sh.year, sh.overview, sh.poster_path, sh.runtime_minutes, sh.tmdb_rating, sh.tmdb_votes, sh.original_language, sh.status, sh.series_type, sh.path, sh.season_folder, sh.quality_profile_id, sh.added_at, sh.refreshed_at, sh.metadata_language, sh.original_language_override, COALESCE(c.aired, 0)::bigint AS aired, COALESCE(c.with_file, 0)::bigint AS with_file
 FROM series sh LEFT JOIN coverage c ON sh.id = c.series_id
-WHERE $1::integer IS NULL OR sh.id = $1::integer
+WHERE ($1::integer IS NULL OR sh.id = $1::integer)
+  AND ($2::integer[] IS NULL OR sh.tmdb_id = ANY($2::integer[]))
 ORDER BY sh.title, sh.id
 `
 
 type ListCatalogSeriesParams struct {
 	TitleID *int32
+	TmdbIds []int32
 	AsOf    pgtype.Timestamptz
 }
 
@@ -573,7 +634,7 @@ type ListCatalogSeriesRow struct {
 }
 
 func (q *Queries) ListCatalogSeries(ctx context.Context, arg ListCatalogSeriesParams) ([]ListCatalogSeriesRow, error) {
-	rows, err := q.db.Query(ctx, listCatalogSeries, arg.TitleID, arg.AsOf)
+	rows, err := q.db.Query(ctx, listCatalogSeries, arg.TitleID, arg.TmdbIds, arg.AsOf)
 	if err != nil {
 		return nil, err
 	}
