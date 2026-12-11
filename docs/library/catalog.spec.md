@@ -221,7 +221,9 @@ func (l *Library) Add(ctx context.Context, req AddRequest) (id int32, err error)
 
 ### ~~[CT-4] Screens with request actions~~
 
-### [CT-4.1] Library screens
+### [CT-4.2] Library screens
+
+~~`[CT-4.1]` keyed the title pages by library id at `/movies/[id]` and `/series/[id]` and rendered them from the library's private RPCs.~~
 
 Kind: boundary · Anchor: `app/frontend/src/features/library`, `app/frontend/src/features/library-settings`, `app/frontend/src/features/issues/match-folder-dialog.svelte`
 
@@ -229,8 +231,8 @@ Kind: boundary · Anchor: `app/frontend/src/features/library`, `app/frontend/src
 | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `/movies`                 | Poster grid with All and Missing counts. Missing: available under `minimum_availability` and has no file. A poster's badge shows Available with a file, Missing, or Upcoming otherwise.                                                                                                                                                         |
 | `/series`                 | Same grid with All, Available, Partial and Missing counts (`[CT-5]`). A poster's caption shows the year and whether the series ended. Its badge shows availability.                                                                                                                                                                             |
-| `/movies/[id]`            | Metadata, file path, size and quality, container and tracks, subtitle files, quality profile, minimum availability, Refresh metadata, Delete.                                                                                                                                                                                                   |
-| `/series/[id]`            | Metadata, seasons with their episodes and files, container and tracks, subtitle files, each selected season with its availability, quality profile, series type, Remove on each selected season (`[CT-6]`), Refresh metadata, Delete.                                                                                                           |
+| `/movie/[tmdb]`           | The library block of the title page (`docs/requests.spec.md` `[KD-7]`): file path, size and quality, container and tracks, subtitle files, quality profile, minimum availability, Refresh metadata, Delete.                                                                                                                                     |
+| `/tv/[tmdb]`              | The library block of the title page: episodes and files, container and tracks, subtitle files, quality profile, series type, Remove on each selected season (`[CT-6]`), Refresh metadata, Delete. Each selected season shows its availability.                                                                                                  |
 | `/issues`                 | A `library.scan` issue with reason `unmatched_folder` offers Match folder. The dialog shows the folder path, preselects the first TMDB result, and lets the operator search for another. It prefills the quality profile from `[CT-2]` and sends `MatchFolder` on confirmation. A `library.scan` issue that `[KD-8]` covers offers Delete file. |
 | Delete title confirmation | Names the folder path and states that the folder and every file in it are deleted.                                                                                                                                                                                                                                                              |
 | Delete file confirmation  | Names the file path and states that the file is deleted from disk.                                                                                                                                                                                                                                                                              |
@@ -239,7 +241,7 @@ Kind: boundary · Anchor: `app/frontend/src/features/library`, `app/frontend/src
 `/settings/library` also edits the native and foreign languages (`[CT-10]`), each from the
 offered codes shown by name, with one line stating what each language controls.
 
-`/movies/[id]` and `/series/[id]` also edit the original language (`[KD-9.1]`) beside the quality
+`/movie/[tmdb]` and `/tv/[tmdb]` also edit the original language (`[KD-9.1]`) beside the quality
 profile. The first option follows TMDB and names TMDB's language. The others are the `language`
 codes shown by name. The header shows the effective original language.
 
@@ -265,10 +267,9 @@ under it. Refresh and season removal issues match the title's scope. The card li
 in `/issues`.
 Browse filters read file availability independently of issues. Missing is not itself an issue.
 
-~~The title pages render the title component of `docs/requests.spec.md` `[KD-7]` with the library
-block.~~ Until Requests ships, the library renders these pages from its private RPCs without
-Discover links or request actions. `docs/requests.spec.md` owns their integration with Discover
-and Requests.
+Grid posters, issue links, download rows and the `/subtitles` screen link to `/movie/[tmdb]` and
+`/tv/[tmdb]`. `docs/requests.spec.md` `[KD-7]` owns the page, its other blocks and its request
+actions. `GetMovie`, `GetSeries` and every mutation keep library ids, which the library block carries.
 
 Movie files and expanded episode files use the same Svelte component for the entire file detail
 card. Its Subtitles section lists embedded tracks and sidecar files by language, format and

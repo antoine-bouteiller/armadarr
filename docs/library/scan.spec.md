@@ -203,7 +203,7 @@ poster.jpg                            → unexpected_file
   root folder. It ignores names starting with `.`, `Thumbs.db` and `desktop.ini`. Video files in
   title folders keep the reasons of `[CT-1]`.
 - `GetMovie` and `GetSeries` return each file's subtitle files with path, language, flags and
-  origin. Title pages list them with the file's tracks (`docs/library/catalog.spec.md` `[CT-4.1]`).
+  origin. Title pages list them with the file's tracks (`docs/library/catalog.spec.md` `[CT-4.2]`).
 
 ### [CT-4] Scanned file columns
 

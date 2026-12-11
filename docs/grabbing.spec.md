@@ -92,7 +92,7 @@ Kind: boundary · Anchor: `app/backend/internal/core/grabbing/automatic.go#searc
 
 ```text
 searchMissing(ctx)
-  uncovered := catalog.Missing()          # docs/library/catalog.spec.md [CT-4.1], [CT-5]; not "no file"
+  uncovered := catalog.Missing()          # docs/library/catalog.spec.md [CT-4.2], [CT-5]; not "no file"
   for tier in [Regular, LastResort]:
     offers  := ∪ Search(Automatic, tier, query(t)) ∀ t ∈ uncovered   # season: packs + gap releases
     winners := choose(evaluate(offers))                               # [CT-3]

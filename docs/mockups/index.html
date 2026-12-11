@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
 <meta name="description" content="Armadarr UI mockup: shell, Today, Movies, Series, title pages, Downloads, Indexers, Issues and Settings." />
 <title>Armadarr · UI mockup</title>
 <link rel="icon" type="image/svg+xml" href="../../app/frontend/static/icon.svg" />
@@ -83,6 +83,26 @@ a { color: inherit; text-decoration: none; }
 .search:focus-within { border-color: var(--line-strong); background: var(--surface-1); }
 .search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: var(--text); }
 .search input::placeholder { color: var(--text-faint); }
+.global-search { position: relative; flex: 1; max-width: 520px; min-width: 0; margin: 0 auto; }
+#search-trigger, #search-close { display: none; }
+.search-tools { display: flex; align-items: center; gap: var(--s-2); }
+.search-group h2 { padding: var(--s-2); font: var(--t-footnote); color: var(--text-muted); }
+.search-group + .search-group { margin-top: var(--s-2); padding-top: var(--s-2); border-top: 1px solid var(--line); }
+.global-search .search:has(input:focus-visible) { box-shadow: var(--focus-ring); }
+.global-search input:focus-visible { box-shadow: none; }
+.search-results { position: absolute; inset: calc(100% + var(--s-2)) 0 auto; max-height: min(480px, 65dvh); overflow-y: auto; overscroll-behavior: contain; padding: var(--s-2); border: 1px solid var(--line-strong); border-radius: var(--r-panel); background: var(--surface-1); box-shadow: var(--shadow-modal); }
+.search-summary, .search-row { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-2); }
+.search-summary { justify-content: space-between; color: var(--text-muted); font: var(--t-footnote); }
+.search-summary .back { margin: 0; }
+.search-row { width: 100%; min-height: 48px; border-radius: var(--r-btn); text-align: left; }
+.search-row:hover, .search-row:focus-visible { background: var(--surface-2); }
+.search-thumb { width: 32px; height: 40px; display: grid; place-items: center; flex: none; position: relative; overflow: hidden; border-radius: var(--r-sm); background: var(--surface-3); color: var(--text-muted); }
+.search-thumb img { position: absolute; width: 100%; height: 100%; object-fit: cover; }
+.search-thumb.person { height: 32px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font: var(--t-caption); }
+.search-caption { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.search-caption small, .search-hint { color: var(--text-muted); font: var(--t-footnote); }
+.search-hint { padding: var(--s-2); }
+#discover-rows .section-title:first-child { margin-top: 0; }
 .kbd { font: var(--t-caption); padding: 2px 6px; border-radius: 5px; border: 1px solid var(--line-strong); color: var(--text-faint); }
 
 .view { padding: var(--s-8) var(--gutter) var(--s-16, 64px); max-width: 1480px; width: 100%; display: none; }
@@ -203,7 +223,7 @@ input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var
 .poster .name { font: var(--t-subhead); font-weight: 600; }
 .poster .meta { font: var(--t-footnote); color: var(--text-muted); }
 .badge { position: absolute; top: 8px; right: 8px; z-index: 1; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; box-shadow: 0 0 0 2px rgb(0 0 0 / 25%); }
-.badge.have { background: #1f9d48; } .badge.dl { background: #2f6fe4; } .badge.miss { background: #d92d20; } .badge.wait { background: #f0a020; color: #2a1a00; } .badge.part { background: #e8590c; }
+.badge.have { background: #1f9d48; } .badge.dl { background: #2f6fe4; } .badge.miss { background: #d92d20; } .badge.wait { background: #f0a020; color: #2a1a00; } .badge.part { background: #e8590c; } .badge.req { background: #7048e8; }
 .badge .icon { width: 13px; height: 13px; stroke-width: 2.4; }
 
 /* ---------- Downloads ---------- */
@@ -513,21 +533,50 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
   .release-result .btn { width: 44px; height: 44px; padding: 0; }
   .release-result .btn span { display: none; }
   .release-tools label { min-height: 44px; }
-  .season-row:has(.release-trigger) .season-actions { flex-wrap: wrap; justify-content: flex-end; gap: 0; }
-  .season-row:has(.release-trigger) .season-actions .status { flex-basis: 100%; justify-content: flex-end; }
 }
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); min-width: 0; padding-bottom: var(--s-12); }
 .back { display: inline-flex; align-items: center; gap: 4px; margin-bottom: var(--s-4); font: var(--t-subhead); color: var(--text-muted); }
 .back:hover { color: var(--text); }
 .back .icon { transform: rotate(180deg); }
-.title-head { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: var(--s-6); align-items: start; margin-bottom: var(--s-6); }
-.title-head .poster:hover .art { transform: none; box-shadow: 0 0 0 1px var(--line); }
-.title-head h1 { font: var(--t-title1); letter-spacing: var(--t-title1-track); }
-.title-facts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-top: var(--s-2); color: var(--text-muted); font: var(--t-subhead); }
-.title-head .overview { margin-top: var(--s-4); max-width: 68ch; }
+.title-head { display: grid; grid-template-areas: 'poster intro' 'poster body'; grid-template-rows: auto 1fr; grid-template-columns: 180px minmax(0, 1fr); gap: 0 var(--s-6); align-items: start; }
+.title-poster { grid-area: poster; position: relative; aspect-ratio: var(--poster-ratio); overflow: hidden; border-radius: var(--r-card); background: var(--surface-2); box-shadow: 0 0 0 1px var(--line); }
+.title-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.title-poster .fallback { position: absolute; inset: 0; display: flex; align-items: flex-end; padding: var(--s-3); font: 600 15px / 1.2 var(--font-display); color: var(--text-muted); }
+.title-intro { grid-area: intro; }
+.title-text { grid-area: body; margin-top: var(--s-4); }
+.title-head h1 { font: var(--t-title1); letter-spacing: var(--t-title1-track); overflow-wrap: anywhere; }
+.title-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); margin-top: var(--s-2); color: var(--text-muted); font: var(--t-subhead); }
+.title-facts, .title-signals { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); }
+/* Each separator sits in the gap before its fact, so the one starting a wrapped line falls outside and is clipped. */
+.title-facts { column-gap: calc(var(--s-3) * 2); overflow: hidden; }
+.title-facts .fact { position: relative; }
+.title-facts .fact::before { content: '·'; position: absolute; left: calc(-1 * var(--s-3)); color: var(--text-faint); transform: translateX(-50%); }
+.title-signals.after::before { content: '·'; color: var(--text-faint); }
+.title-signals .dot { color: var(--text-faint); }
+.cert { padding: 0 5px; border: 1px solid var(--line-strong); border-radius: 4px; font: var(--t-caption); color: var(--text-muted); }
+.tmdb-rating { display: inline-flex; align-items: center; gap: var(--s-2); }
+.tmdb-rating svg { flex: none; height: .75em; width: auto; }
+.tmdb-rating b { color: var(--text); font-weight: 400; font-variant-numeric: tabular-nums; }
+.tagline { margin-bottom: var(--s-2); color: var(--text-muted); font-style: italic; }
+.title-text .overview { max-width: 68ch; }
+.overview-more { margin-top: var(--s-1); color: var(--accent-text); font: var(--t-subhead); font-weight: 600; }
+.crew { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: var(--s-3) var(--s-5); max-width: 68ch; margin-top: var(--s-4); }
+.crew dt { font: var(--t-footnote); color: var(--text-muted); }
+.crew dd { font: var(--t-subhead); font-weight: 600; }
 .title-head .actions { display: flex; flex-wrap: wrap; gap: var(--s-2); margin-top: var(--s-5); }
-.title-issues { display: grid; gap: var(--s-2); margin-bottom: var(--s-5); }
+#title-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s-5); min-width: 0; padding-bottom: var(--s-12); }
+#title-page .back { justify-self: start; margin-bottom: 0; }
+.title-issues { display: grid; gap: var(--s-2); }
+.title-side { display: grid; gap: var(--s-5); min-width: 0; }
+.title-row .section-title { margin: var(--s-4) 0 var(--s-4); }
+.shelf.people { grid-auto-columns: minmax(112px, 1fr); }
+.cast-card { display: grid; justify-items: center; gap: 2px; text-align: center; min-width: 0; }
+.cast-card .face { width: 88px; aspect-ratio: 1; margin-bottom: var(--s-2); display: grid; place-items: center; border-radius: 50%; background: var(--accent-soft); color: var(--accent-text); font: 600 22px / 1 var(--font-display); }
+.cast-card b { font: var(--t-subhead); font-weight: 600; }
+.cast-card small { font: var(--t-footnote); color: var(--text-muted); }
+.season-hint { padding: var(--s-3) var(--s-5); }
 .title-body { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr); gap: var(--s-5); align-items: start; }
+.title-body.solo { grid-template-columns: minmax(0, 560px); }
 .kv { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s-2) var(--s-5); padding: var(--s-4) var(--s-5); }
 .kv dt { font: var(--t-footnote); color: var(--text-muted); padding-top: 2px; }
 .kv dd { font: var(--t-subhead); overflow-wrap: anywhere; }
@@ -549,9 +598,10 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
 .edit-fields { display: grid; gap: var(--s-4); padding: var(--s-4) var(--s-5) var(--s-5); }
 .edit-fields h3 { font: var(--t-subhead); font-weight: 600; }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s-3); align-items: end; }
-.season + .season { border-top: 1px solid var(--line); }
-.season-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s-3); padding-right: var(--s-5); }
+.season { border-top: 1px solid var(--line); }
+.season-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--s-2); padding-right: var(--s-5); }
 .season-actions { display: flex; align-items: center; gap: var(--s-2); }
+.season-actions .faint { font: var(--t-footnote); }
 .confirm-files { display: grid; gap: var(--s-2); max-height: min(240px, 34dvh); overflow: auto; overflow-wrap: anywhere; padding: var(--s-3); border-radius: var(--r-btn); background: var(--surface-2); }
 .season-toggle { display: flex; align-items: center; gap: var(--s-3); width: 100%; min-height: 60px; padding: var(--s-2) 0 var(--s-2) var(--s-5); text-align: left; border-radius: 0; }
 .season-toggle:disabled { opacity: 1; cursor: default; }
@@ -609,6 +659,19 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
   .dl-head { grid-template-columns: 1fr; }
   .title-body { grid-template-columns: 1fr; }
 }
+html:has(#view-search.active) { scrollbar-gutter: auto; }
+body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
+#view-search { max-width: none; height: 100dvh; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
+#view-search .global-search { display: flex; flex-direction: column; height: 100%; max-width: none; }
+#view-search .search-tools { padding: var(--s-2) var(--gutter); border-bottom: 1px solid var(--line); }
+#view-search .search { height: 44px; min-width: 0; max-width: none; }
+#view-search input { font-size: 16px; }
+#view-search .kbd { display: none; }
+#view-search #search-close { display: inline-flex; min-height: 44px; color: var(--accent-text); }
+#view-search .search-results { position: static; flex: 1; min-height: 0; max-height: none; padding: var(--s-3) var(--gutter); border: 0; border-radius: 0; background: none; box-shadow: none; }
+#view-search .search-group h2 { font: var(--t-title3); color: var(--text); }
+#view-search .search-row { min-height: 58px; }
+#view-search .search-summary .back { min-height: 44px; }
 /* Narrow screens: the sidebar gives way to a bottom tab bar. */
 @media (max-width: 860px) {
   :root { --tabbar: 60px; }
@@ -617,8 +680,9 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
   .topbar { gap: var(--s-3); }
   .topbar-brand { display: flex; }
   .topbar-brand svg { width: 28px; height: 28px; border-radius: 7px; }
-  .topbar .search { margin: 0; max-width: none; }
-  .topbar .kbd { display: none; }
+  .topbar > .global-search, .topbar .kbd { display: none; }
+  #search-trigger { display: flex; min-width: 0; margin: 0; max-width: none; color: var(--text-faint); }
+  #search-trigger span { text-align: left; }
   .tabbar {
     position: fixed; inset: auto 0 0; z-index: var(--z-topbar); display: grid; grid-template-columns: repeat(5, 1fr);
     height: calc(var(--tabbar) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom);
@@ -640,8 +704,17 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
   .todo li { grid-template-columns: 32px 1fr; }
   .todo li .btn { grid-column: 2; justify-self: start; }
   .todo li .issue-actions { grid-column: 2; justify-content: flex-start; }
-  .title-head { grid-template-columns: 112px minmax(0, 1fr); gap: var(--s-4); }
+  .title-head { grid-template-areas: 'poster intro' 'body body'; grid-template-rows: auto; grid-template-columns: 110px minmax(0, 1fr); gap: 0 var(--s-4); }
   .title-head h1 { font: var(--t-title2); letter-spacing: var(--t-title2-track); }
+  .title-meta { flex-direction: column; align-items: flex-start; }
+  .title-signals.after::before { content: none; }
+  .title-facts .prefix, .title-head .secondary { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .title-text .overview:not(.open) { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
+  .title-head .primary { display: flex; flex: 1; }
+  .title-head .primary > .btn { flex: 1; }
+  .season-row { grid-template-columns: minmax(0, 1fr) auto; row-gap: 0; }
+  .season-toggle { min-height: 52px; }
+  .season-actions { grid-row: 2; grid-column: 1 / -1; padding: 0 0 var(--s-3) calc(var(--s-5) + 15px + var(--s-3)); }
   .three, .match-search { grid-template-columns: 1fr; }
   .ep-row { grid-template-columns: 56px minmax(0, 1fr) auto 15px; padding-left: var(--s-5); }
   .ep-detail { margin-left: var(--s-5); }
@@ -790,7 +863,17 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
   <div class="main">
     <header class="topbar">
       <a class="topbar-brand" href="#today" aria-label="Armadarr, Today"><svg aria-hidden="true"><use href="#i-logo"/></svg></a>
-      <label class="search"><svg class="icon"><use href="#i-search"/></svg><span class="sr-only">Search</span><input placeholder="Search movies, series and people" /><span class="kbd">⌘K</span></label>
+      <a class="search" id="search-trigger" href="#discover/search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="ellipsis">Search movies, series and people</span></a>
+      <div class="global-search" role="search" aria-label="Global search">
+        <div class="search-tools">
+          <label class="search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="sr-only">Search movies, series and people</span><input id="global-query" autocomplete="off" aria-controls="global-results" placeholder="Search movies, series and people" /><span class="kbd" aria-hidden="true">⌘K</span></label>
+          <button type="button" class="btn ghost" id="search-close">Cancel</button>
+        </div>
+        <section class="search-results" id="global-results" aria-label="Search results" hidden>
+          <div class="search-summary"><button type="button" class="back" id="credits-back" hidden><svg class="icon sm" aria-hidden="true"><use href="#i-chevron"/></svg>Back to results</button><span role="status" id="search-summary"></span></div>
+          <div id="search-rows"></div>
+        </section>
+      </div>
     </header>
 
     <div id="content">
@@ -912,6 +995,14 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
       </div>
       <div class="poster-grid" id="series-grid"></div>
       <div class="empty" id="series-empty" hidden><svg class="icon"><use href="#i-check"/></svg><b>No series here</b><p>No series matches this filter.</p></div>
+    </main>
+
+    <main class="view" id="view-search" aria-labelledby="search-page-title"><h1 class="sr-only" id="search-page-title">Search</h1></main>
+    <main class="view" id="view-discover">
+      <div class="page-head">
+        <div><h1>Discover</h1><p class="lede">Find movies and series to request.</p></div>
+      </div>
+      <div id="discover-rows"></div>
     </main>
 
     <!-- Movie or series page -->
@@ -1340,8 +1431,12 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
   <form method="dialog" id="season-form">
     <div class="dlg-head"><h2 id="season-title">Request</h2><button class="btn ghost icon-only" value="cancel" formnovalidate aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button></div>
     <div class="dlg-body">
-      <div class="pick-list" id="season-list" role="group" aria-label="Seasons"></div>
-      <small class="hint">A requested season keeps getting the episodes that air later.</small>
+      <div id="season-pick">
+        <div class="pick-list" id="season-list" role="group" aria-label="Seasons"></div>
+        <small class="hint">A requested season keeps getting the episodes that air later.</small>
+      </div>
+      <p class="hint" id="request-note"></p>
+      <div class="edit-fields" id="request-placement"></div>
     </div>
     <div class="dlg-foot"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="request" id="season-submit" disabled>Request</button></div>
   </form>
@@ -1505,46 +1600,61 @@ const live = () => items.filter((i) => !stale(i))
 const totalSpeed = () => live().reduce((s, i) => s + i.speed, 0)
 
 /* ---------- Throughput wake: total speed, one sample per 2 s poll ---------- */
-const history = Array.from({ length: 60 }, (_, k) => 24 * MB + Math.sin(k / 5) * 6 * MB + (k % 7) * 0.6 * MB)
+const speedSamples = Array.from({ length: 60 }, (_, k) => 24 * MB + Math.sin(k / 5) * 6 * MB + (k % 7) * 0.6 * MB)
 function drawChart(svg, w, h) {
-  const max = Math.max(...history) * 1.15
-  const pts = history.map((v, k) => [(k / (history.length - 1)) * w, h - (v / max) * h])
+  const max = Math.max(...speedSamples) * 1.15
+  const pts = speedSamples.map((v, k) => [(k / (speedSamples.length - 1)) * w, h - (v / max) * h])
   const line = pts.map(([x, y], k) => (k ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)).join(' ')
   const [lx, ly] = pts.at(-1)
   svg.innerHTML = `<path class="area" d="${line} L ${w} ${h} L 0 ${h} Z"/><path class="line" d="${line}"/><circle class="now" cx="${lx}" cy="${ly}" r="3"/>`
 }
 
 /* ---------- Routing ---------- */
-const mocked = ['today', 'downloads', 'movies', 'series', 'indexers', 'subtitles', 'issues', 'settings']
+const mocked = ['today', 'downloads', 'movies', 'series', 'discover', 'indexers', 'subtitles', 'issues', 'settings']
+const publicPreview = new URLSearchParams(location.search).get('surface') === 'public'
+if (publicPreview) {
+  const nav = $$('.nav a').filter((a) => ['#discover', '#requests'].includes(a.hash))
+  $$('.tabbar a, .nav a, .nav-group').forEach((el) => { el.hidden = !nav.some((a) => el.contains(a)) })
+  $('.tabbar').append(...nav.map((a) => a.cloneNode(true)))
+  $('.tabbar').style.gridTemplateColumns = 'repeat(2, 1fr)'
+  $('.brand').href = $('.topbar-brand').href = '#discover'
+  $('.topbar-brand').setAttribute('aria-label', 'Armadarr, Discover')
+}
 let firstDownloads = true
 // /settings has no content of its own: it opens its first area.
 const SETTINGS_HOME = '#settings/download-clients'
 function route() {
   const [page, query] = (location.hash.slice(1) || 'today').split('?')
-  if (page === 'settings') return location.replace(SETTINGS_HOME)
   const section = page.split('/')[0]
+  const titlePage = /^(movie|tv)\/\d+/.test(page)
+  if (publicPreview && !titlePage && !['discover', 'requests'].includes(section)) return location.replace('#discover')
+  if (page === 'settings') return location.replace(SETTINGS_HOME)
+  const params = new URLSearchParams(query)
+  closeGlobalSearch()
   $$('.view').forEach((v) => v.classList.remove('active'))
-  if (['movies', 'series'].includes(section) && page.includes('/')) $('#view-title').classList.add('active')
+  if (page === SEARCH_PAGE) renderSearchPage(params)
+  else if (titlePage) $('#view-title').classList.add('active')
   else if (mocked.includes(section)) $('#view-' + section).classList.add('active')
   else { $('#ph-title').textContent = section[0].toUpperCase() + section.slice(1); $('#view-placeholder').classList.add('active') }
   $$('.nav a, .tabbar a, .sheet-nav a').forEach((a) => (a.getAttribute('href') === '#' + section ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
-  if ($$('.sheet-nav a').some((a) => a.getAttribute('href') === '#' + section)) $('#tab-more').setAttribute('aria-current', 'page')
+  if (!publicPreview && $$('.sheet-nav a').some((a) => a.getAttribute('href') === '#' + section)) $('#tab-more').setAttribute('aria-current', 'page')
   $$('.subnav a').forEach((a) => (('#' + page + '/').startsWith(a.getAttribute('href') + '/') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
   $$('[data-area]').forEach((s) => (s.hidden = page !== 'settings/' + s.dataset.area))
   $('#actionbar').hidden = page !== 'downloads' || selected.size === 0
   renderSavebar()
   if (page === 'settings/tasks') renderTasks()
   if (section === 'issues') renderIssues()
-  const episode = page.match(/^series\/([^/]+)\/(\d+)\/(\d+)$/)
-  if (episode) {
-    const [, id, season, number] = episode
-    openSeasons.add(`${id}/${season}`)
-    openEpisodes.add(`${id}/${season}/${number}`)
+  const episode = page.match(/^tv\/(\d+)\/(\d+)\/(\d+)$/)
+  const episodeOf = episode && series.find((t) => t.tmdb === +episode[1])
+  if (episodeOf) {
+    const [, , season, number] = episode
+    openSeasons.add(`${episodeOf.id}/${season}`)
+    openEpisodes.add(`${episodeOf.id}/${season}/${number}`)
   }
   renderLibraryPage(page)
-  const params = new URLSearchParams(query)
+  if (page === 'discover') renderDiscover()
   const edit = params.get('edit')
-  if (query) window.history.replaceState(null, '', '#' + page)
+  if (query && page !== SEARCH_PAGE) history.replaceState(null, '', '#' + page)
   if (page === 'settings/download-clients') {
     const client = clients.find((c) => c.id === edit)
     if (client) openClient(client)
@@ -1556,13 +1666,16 @@ function route() {
     setTimeout(() => { loading = false; render() }, 700)
   }
   const subtitles = episode ? $(`[data-file-episode="${episode[2]}/${episode[3]}"] .subtitle-files`)
-    : section === 'movies' && page.endsWith('/subtitles') ? $('#title-page .subtitle-files') : null
+    : section === 'movie' && page.endsWith('/subtitles') ? $('#title-page .subtitle-files') : null
   const indexer = page === 'indexers' && $('#indexer-' + Number(params.get('focus')))
   const target = subtitles || indexer
   if (target) { target.scrollIntoView(); target.focus({ preventScroll: true }) }
-  else window.scrollTo(0, 0)
+  else {
+    window.scrollTo(0, history.state?.pageScroll ?? 0)
+    if (history.state?.searchOpener) document.getElementById(history.state.searchOpener)?.focus({ preventScroll: true })
+  }
 }
-addEventListener('hashchange', route)
+addEventListener('popstate', route)
 
 /* ---------- Downloads ---------- */
 let filter = 'all'
@@ -1600,7 +1713,7 @@ function row(it) {
   const title = it.trackedTitleId && [...movies, ...series].find((t) => t.id === it.trackedTitleId)
   const episodes = it.coverage?.length ? `<small title="${it.coverage.join(', ')}">${it.coverage.length > 3 ? `${it.coverage.slice(0, 3).join(', ')} +${it.coverage.length - 3}` : it.coverage.join(', ')}</small>` : ''
   const tracked = title
-    ? `<td class="c-tracked"><a href="#${sectionOf(title.kind)}/${title.id}" title="${title.title}">${title.title}</a>${episodes}</td>`
+    ? `<td class="c-tracked"><a href="${titleHref(title)}" title="${title.title}">${title.title}</a>${episodes}</td>`
     : `<td class="c-tracked muted blank">—</td>`
   const note = stale(it) ? '<small>Last known state</small>' : ''
   return `<tr data-id="${it.id}" aria-selected="${selected.has(it.id)}" class="${stale(it) ? 'stale' : ''}">
@@ -1715,7 +1828,7 @@ $('#sel-all').addEventListener('change', (e) => {
 $('#btn-clear').addEventListener('click', () => { selected.clear(); renderTable() })
 addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && selected.size && !document.querySelector('dialog[open]')) { selected.clear(); renderTable() }
-  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('.topbar input').focus() }
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' && !$('dialog[open]')) { e.preventDefault(); openGlobalSearch() }
 })
 
 function toast(text, kind = '') {
@@ -2755,7 +2868,7 @@ setInterval(() => {
       if (i.progress >= 1) i.status = 'completed'
     }
   }
-  history.push(totalSpeed()); history.shift()
+  speedSamples.push(totalSpeed()); speedSamples.shift()
   if (!loading) render()
 }, 2000)
 setInterval(pump, 5000)
@@ -2893,6 +3006,8 @@ series.find((t) => t.id === 'dark').seasons[0].eps[0].file.wantedSubtitles = ['e
 
 const listOf = (kind) => (kind === 'movie' ? movies : series)
 const sectionOf = (kind) => (kind === 'movie' ? 'movies' : 'series')
+// Title pages are keyed by TMDB id on both surfaces, in the library or not, outside the grids' routes (requests.spec.md [KD-7]).
+const titleHref = (t) => `#${t.kind === 'movie' ? 'movie' : 'tv'}/${t.tmdb}`
 const isMissing = (e) => !e.file && e.airedAt !== null && e.airedAt <= NOW
 const missingEps = (t) => t.seasons.filter((s) => s.selected).flatMap((s) => s.eps).filter(isMissing).length
 // Availability counts the aired episodes of selected seasons (docs/library/catalog.spec.md [CT-5]).
@@ -2905,12 +3020,15 @@ const stateOf = (t) => (t.kind === 'movie' ? t.state : availability(t.seasons.fi
 // The caption carries facts about the title; the badge carries availability.
 const metaOf = (t) => `${t.year} · ${t.kind === 'movie' ? `${t.runtime} min` : t.status === 'ended' ? 'Ended' : 'Continuing'}`
 const badgeLabel = (t) => (t.kind === 'series' && ['part', 'miss'].includes(stateOf(t)) ? `${BADGES[stateOf(t)][1]}: ${plural(missingEps(t), 'episode')} missing` : BADGES[stateOf(t)][1])
+// A title outside the library has no availability; its badge only marks a waiting request.
 function art(t) {
-  const [icon] = BADGES[stateOf(t)]
+  const state = inLibrary(t) ? stateOf(t) : isPending(t) ? 'req' : null
+  const label = state === 'req' ? 'Requested' : state && badgeLabel(t)
   const img = t.img ? `<img src="${WP + t.img}" alt="Poster of ${t.title}" loading="lazy" onload="this.classList.add('loaded')" onerror="this.remove()" />` : ''
-  return `<div class="art"><span class="fallback">${t.title}</span>${img}<span class="badge ${stateOf(t)}" title="${badgeLabel(t)}" aria-label="${badgeLabel(t)}"><svg class="icon"><use href="#i-${icon}"/></svg></span></div>`
+  const badge = state ? `<span class="badge ${state}" title="${label}" aria-label="${label}"><svg class="icon"><use href="#i-${state === 'req' ? 'clock' : BADGES[state][0]}"/></svg></span>` : ''
+  return `<div class="art"><span class="fallback">${t.title}</span>${img}${badge}</div>`
 }
-const poster = (t, meta = metaOf(t)) => `<a class="poster" href="#${sectionOf(t.kind)}/${t.id}">${art(t)}<div><p class="name ellipsis">${t.title}</p><p class="meta">${meta}</p></div></a>`
+const poster = (t, meta = metaOf(t)) => `<a class="poster" href="${titleHref(t)}">${art(t)}<div><p class="name ellipsis">${t.title}</p><p class="meta">${meta}</p></div></a>`
 
 function renderShelf() {
   $('#shelf-recent').innerHTML = [['Past Lives', '2 h'], ['Anatomy of a Fall', '1 d'], ['Aftersun', '1 d'], ['The Zone of Interest', '3 d'], ['Conclave', '4 d'], ['Anora', '6 d'], ['The Brutalist', '1 w']]
@@ -2920,7 +3038,7 @@ function renderShelf() {
 
 /* Library issues: the scan's path subjects and the refresh's title scopes (docs/library/scan.spec.md [KD-7], docs/library/metadata.spec.md [CT-3]) */
 const titleAt = (path) => [...movies, ...series].find((t) => path === pathOf(t) || path.startsWith(pathOf(t) + '/'))
-const titleLink = (kind, id) => ({ href: `#${sectionOf(kind)}/${id}`, label: `Open ${kind}` })
+const titleLink = (kind, id) => ({ href: titleHref(listOf(kind).find((t) => t.id === id)), label: `Open ${kind}` })
 Object.assign(FIX_LINKS, {
   'library.scan/unmatched_folder': () => ({ href: '#settings/library/import', label: 'Match folder' }),
   'library.scan/root_folder_unavailable': () => ({ href: '#settings/library', label: 'Open library settings' }),
@@ -3038,9 +3156,9 @@ function subtitleGaps() {
     const missing = missingSubtitles(file)
     if (missing.length) gaps.push({ label, href, missing })
   }
-  for (const t of movies) add(t.title, `#movies/${t.id}/subtitles`, t.file)
+  for (const t of movies) add(t.title, `${titleHref(t)}/subtitles`, t.file)
   for (const t of series) for (const s of t.seasons) for (const e of s.eps) {
-    add(`${t.title} · S${pad(s.n)}E${pad(e.n)}`, `#series/${t.id}/${s.n}/${e.n}`, e.file)
+    add(`${t.title} · S${pad(s.n)}E${pad(e.n)}`, `${titleHref(t)}/${s.n}/${e.n}`, e.file)
   }
   return gaps
 }
@@ -3065,50 +3183,65 @@ function episodeRow(t, s, e) {
 }
 const SEASON_STATUS = { have: ['Available', 'st-completed'], part: ['Partial', 'st-stalled'], miss: ['Missing', 'st-failed'], wait: ['Upcoming', 'st-queued'] }
 const seasonStatus = (s) => { const [label, tone] = SEASON_STATUS[availability(s.eps)]; return `<span class="status ${tone}">${label}</span>` }
+// Mirrors app/frontend/src/features/library/season-row.svelte; without the library block a row only shows its state.
 function seasonRow(t, s) {
+  const lib = hasLibraryBlock(t)
   const files = s.eps.filter((e) => e.file).length
   const miss = s.selected ? s.eps.filter(isMissing).length : 0
   const next = s.eps.find((e) => e.airedAt > NOW)
-  const sub = s.eps.length
-    ? [`${files} of ${s.eps.length} episodes`, miss && `<span class="miss">${miss} missing</span>`, next && `next ${fmtDate(next.airedAt)}`].filter(Boolean).join(' · ')
-    : 'No episodes announced yet'
-  const name = s.n ? `Season ${s.n}` : 'Specials'
-  const open = openSeasons.has(`${t.id}/${s.n}`)
+  const sub = !s.eps.length ? 'No episodes announced yet'
+    : [lib ? `${files} of ${plural(s.eps.length, 'episode')}` : plural(s.eps.length, 'episode'), lib && miss && `${miss} missing`, next && `next ${fmtDate(next.airedAt)}`].filter(Boolean).join(' · ')
+  const name = seasonName(s)
+  const open = lib && openSeasons.has(`${t.id}/${s.n}`)
+  const state = s.selected
+    ? `${seasonStatus(s)}${lib ? `<button class="btn sm ghost" data-remove-season="${s.n}" aria-label="Remove ${name}">Remove</button>` : ''}`
+    : isPending(t, s.n) ? '<span class="status st-downloading">Requested</span>' : '<span class="faint">Not wanted</span>'
   return `<div class="season">
     <div class="season-row">
-      <button class="season-toggle" data-expand="${s.n}" aria-expanded="${open}" ${s.eps.length ? '' : 'disabled'}><svg class="icon sm chev" aria-hidden="true"><use href="#i-chevron"/></svg><span><b>${name}</b><p>${sub}</p></span></button>
-      <div class="season-actions">
-        ${s.selected ? `${seasonStatus(s)}<button class="btn sm ghost" data-remove-season="${s.n}" aria-label="Remove ${name}">Remove</button>` : '<span class="status faint">Not requested</span>'}
-        ${releaseSearchButton(s.n, name)}
-      </div>
+      <button class="season-toggle" data-expand="${s.n}" aria-expanded="${open}" ${lib && s.eps.length ? '' : 'disabled'}><svg class="icon sm chev" aria-hidden="true"><use href="#i-chevron"/></svg><span><b>${name}</b><p>${sub}</p></span></button>
+      <div class="season-actions">${state}</div>
+      ${lib ? releaseSearchButton(s.n, name) : ''}
     </div>
     ${open ? `<ul class="episodes">${s.eps.map((e) => episodeRow(t, s, e)).join('')}</ul>` : ''}
   </div>`
 }
 function seasonsPanel(t) {
   const ordered = [...t.seasons].sort((a, b) => (a.n || 1e9) - (b.n || 1e9))
-  return `<section class="panel"><div class="panel-head"><div><h2>Seasons</h2><p class="hint">A requested season keeps getting the episodes that air later.</p></div></div>
+  return `<section class="panel"><div class="panel-head"><h2>Seasons</h2></div>
+    <p class="hint season-hint">A wanted season keeps getting the episodes that air later.</p>
     ${ordered.map((s) => seasonRow(t, s)).join('')}</section>`
 }
+const languageOf = (t) => LANG[t.langOverride || t.lang][1]
+// Mirrors app/frontend/src/features/library/title-settings.svelte.
 function settingsPanel(t) {
   const second = t.kind === 'movie'
     ? `<label class="field"><span>Minimum availability</span><select class="select" data-field="minAvail">${opts(Object.keys(AVAIL), t.minAvail, (v) => AVAIL[v])}</select></label>`
     : `<label class="field"><span>Series type</span><select class="select" data-field="type">${opts(Object.keys(SERIES_TYPE), t.type, (v) => SERIES_TYPE[v])}</select></label>`
+  const languages = [['', `As on TMDB (${LANG[t.lang][1]})`], ...Object.entries(LANG).map(([code, [, name]]) => [code, name]).sort((a, b) => a[1].localeCompare(b[1]))]
   return `<section class="panel"><div class="panel-head"><h2>Settings</h2></div>
-    <div class="edit-fields"><label class="field"><span>Quality profile</span><select class="select" data-field="profile">${opts(PROFILES[t.kind], t.profile)}</select></label>${second}</div>
+    <div class="edit-fields"><label class="field"><span>Quality profile</span><select class="select" data-field="profile">${opts(PROFILES[t.kind], t.profile)}</select></label>${second}
+      <label class="field"><span>Original language</span><select class="select" data-field="langOverride">${languages.map(([code, name]) => `<option value="${code}" ${code === (t.langOverride ?? '') ? 'selected' : ''}>${name}</option>`).join('')}</select></label></div>
     <dl class="kv" style="border-top:1px solid var(--line)">
       <dt>Folder</dt><dd class="mono">${pathOf(t)}</dd>
       <dt>TMDB</dt><dd><a class="link" href="https://www.themoviedb.org/${t.kind === 'movie' ? 'movie' : 'tv'}/${t.tmdb}" target="_blank" rel="noreferrer">${t.tmdb}</a></dd>
       ${t.kind === 'series' ? `<dt>TVDB</dt><dd>${t.tvdb}</dd>` : ''}
-      <dt>Metadata</dt><dd>Refreshed ${ago(Math.round((Date.now() - t.refreshed) / 60000))}</dd>
     </dl>
   </section>`
 }
 const seasonName = (s) => (s.n ? `Season ${s.n}` : 'Specials')
-// Movies in the library and series with every season wanted have nothing left to request.
+const inLibrary = (t) => listOf(t.kind).includes(t)
+// The library block reaches only the private surface (requests.spec.md [KD-7]).
+const hasLibraryBlock = (t) => !publicPreview && inLibrary(t)
+const wanted = (t, s) => s.selected || isPending(t, s.n)
+// The only request action on a title page (requests.spec.md [KD-8]).
 function requestButton(t) {
-  if (t.kind === 'movie' || t.seasons.every((s) => s.selected)) return ''
-  return `<button class="btn sm primary" data-request-seasons><svg class="icon sm"><use href="#i-add"/></svg>${t.seasons.some((s) => s.selected) ? 'Request more' : 'Request'}</button>`
+  const icon = '<svg class="icon sm"><use href="#i-add"/></svg>'
+  if (t.kind === 'movie') {
+    if (inLibrary(t)) return ''
+    return isPending(t) ? '<button class="btn sm" disabled><svg class="icon sm"><use href="#i-clock"/></svg>Requested</button>' : `<button class="btn sm primary" data-request>${icon}Request</button>`
+  }
+  if (t.seasons.every((s) => wanted(t, s))) return ''
+  return `<button class="btn sm primary" data-request>${icon}${t.seasons.some((s) => wanted(t, s)) ? 'Request more' : 'Request'}</button>`
 }
 const episodeCode = (s, e) => `S${pad(s.n)}E${pad(e.n)}`
 function releaseSearchButton(target, label) {
@@ -3320,69 +3453,205 @@ function grabFromSearch(row, coverage, shownReasons) {
   releaseDialog.close()
   toast('Grab confirmed. See Downloads.')
 }
-function openSeasonDialog(t) {
-  const ordered = [...t.seasons].sort((a, b) => (a.n || 1e9) - (b.n || 1e9))
-  $('#season-title').textContent = t.seasons.some((s) => s.selected) ? `Request more of ${t.title}` : `Request ${t.title}`
-  $('#season-list').innerHTML = ordered.map((s) => `<label class="check-row"><input type="checkbox" value="${s.n}" ${s.selected ? 'checked disabled' : ''} /><span><b>${seasonName(s)}</b><span>${s.selected ? 'Already wanted' : s.eps.length ? plural(s.eps.length, 'episode') : 'No episodes announced yet'}</span></span></label>`).join('')
+function openRequestDialog(t) {
+  const series = t.kind === 'series'
+  const ordered = series ? [...t.seasons].sort((a, b) => (a.n || 1e9) - (b.n || 1e9)) : []
+  $('#season-title').textContent = series && t.seasons.some((s) => wanted(t, s)) ? `Request more of ${t.title}` : `Request ${t.title}`
+  $('#season-pick').hidden = !series
+  $('#season-list').innerHTML = ordered.map((s) => `<label class="check-row"><input type="checkbox" value="${s.n}" ${wanted(t, s) ? 'checked disabled' : ''} /><span><b>${seasonName(s)}</b><span>${s.selected ? 'Already wanted' : isPending(t, s.n) ? 'Already requested' : s.eps.length ? plural(s.eps.length, 'episode') : 'No episodes announced yet'}</span></span></label>`).join('')
+  $('#request-note').textContent = publicPreview ? 'Nothing downloads until the admin approves your request.' : 'Your request is approved when you submit it.'
+  // Placement exists only on the private surface, and only a title outside the library still needs one (requests.spec.md [KD-3]).
+  const d = addDefaults[t.kind]
+  const placement = !publicPreview && !inLibrary(t)
+  $('#request-placement').hidden = !placement
+  $('#request-placement').innerHTML = placement ? `
+    <label class="field"><span>Root folder</span><select class="select" id="request-root">${opts(roots.filter((r) => r.kind === t.kind).map((r) => String(r.id)), String(d.rootId), (id) => roots.find((r) => r.id === +id).path)}</select></label>
+    <label class="field"><span>Quality profile</span><select class="select" id="request-profile">${opts(PROFILES[t.kind], d.profile)}</select></label>` : ''
   seasonPicked()
   $('#season-dialog').returnValue = ''
   $('#season-dialog').showModal()
 }
 function seasonPicked() {
+  const movie = $('#season-pick').hidden
   const n = $$('#season-list input:checked:not(:disabled)').length
-  $('#season-submit').disabled = n === 0
-  $('#season-submit').textContent = n ? `Request ${plural(n, 'season')}` : 'Request'
+  $('#season-submit').disabled = !movie && n === 0
+  $('#season-submit').textContent = !movie && n ? `Request ${plural(n, 'season')}` : 'Request'
 }
 $('#season-list').addEventListener('change', seasonPicked)
+function addToLibrary(r, rootId, profile) {
+  const t = { ...r, id: slug(r.title), rootId, profile, refreshed: Date.now(), folder: `${cleanTitle(r.title)} (${r.year}) {tmdb-${r.tmdb}}` }
+  if (r.kind === 'movie') Object.assign(t, { state: r.year > new Date(NOW).getFullYear() ? 'wait' : 'miss', minAvail: addDefaults.movie.minAvail, file: null })
+  else t.type = 'standard'
+  listOf(r.kind).unshift(t)
+  return t
+}
 $('#season-dialog').addEventListener('close', () => {
   const t = currentTitle()
   if ($('#season-dialog').returnValue !== 'request' || !t) return
-  // An admin's request is approved on submit and selects its seasons (requests.spec.md [KD-2], [KD-4]).
-  const picked = $$('#season-list input:checked:not(:disabled)').map((input) => t.seasons.find((s) => s.n === +input.value))
-  for (const s of picked) s.selected = true
-  toast(`Requested ${picked.map(seasonName).join(', ')}. ${picked.length > 1 ? 'They are' : 'It is'} wanted now.`)
-  renderTitle(sectionOf(t.kind))
+  const picked = $$('#season-list input:checked:not(:disabled)').map((input) => +input.value)
+  const what = t.kind === 'movie' ? t.title : picked.map((n) => seasonName({ n })).join(', ')
+  if (publicPreview) {
+    // A user's request waits for the admin (requests.spec.md [KD-2]).
+    pendingRequests.set(searchKey(t), [...(pendingRequests.get(searchKey(t)) ?? []), ...picked])
+    toast(`Requested ${what}. It waits for approval.`)
+  } else {
+    // An admin's request is approved on submit and selects its seasons (requests.spec.md [KD-2], [KD-4]).
+    const added = inLibrary(t) ? t : addToLibrary(t, +$('#request-root').value, $('#request-profile').value)
+    for (const s of added.seasons ?? []) if (picked.includes(s.n)) s.selected = true
+    toast(`Requested ${what}. ${picked.length > 1 ? 'They are' : 'It is'} wanted now.`)
+  }
+  libraryChanged()
+  $('#title-page h1').focus({ preventScroll: true })
 })
-function currentTitle() {
-  const [section, id] = currentPage().split('/')
-  return id && listOf(section === 'movies' ? 'movie' : 'series').find((t) => t.id === id)
+function titleView(kind, tmdb) {
+  const r = searchIndex.find((x) => x.kind === kind && x.tmdb === tmdb)
+  return listOf(kind).find((t) => t.tmdb === tmdb) ?? (r && remoteView(r))
 }
-function renderTitle(section) {
+function currentTitle() {
+  const [route, id] = currentPage().split('/')
+  return id && ['movie', 'tv'].includes(route) ? titleView(route === 'movie' ? 'movie' : 'series', +id) : null
+}
+/* TMDB details beyond the library's own fields, as Seerr shows them (requests.spec.md [CT-1]). Titles without an entry show only what the catalog knows. */
+const DETAILS = {
+  'movie:693134': { cert: 'PG-13', genres: ['Science Fiction', 'Adventure'], tagline: 'Long live the fighters.', imdb: 'tt15239678',
+    crew: [['Denis Villeneuve', 'Director'], ['Denis Villeneuve', 'Screenplay'], ['Jon Spaihts', 'Screenplay'], ['Frank Herbert', 'Novel']],
+    cast: [['Timothée Chalamet', 'Paul Atreides'], ['Zendaya', 'Chani'], ['Rebecca Ferguson', 'Lady Jessica'], ['Javier Bardem', 'Stilgar'], ['Josh Brolin', 'Gurney Halleck'], ['Austin Butler', 'Feyd-Rautha Harkonnen'], ['Florence Pugh', 'Princess Irulan'], ['Stellan Skarsgård', 'Baron Harkonnen']],
+    released: [['Theatrical', '2024-03-01'], ['Digital', '2024-04-16']], budget: 190e6, revenue: 714.8e6, studios: ['Legendary Pictures'], countries: ['United States'] },
+  'movie:438631': { cert: 'PG-13', genres: ['Science Fiction', 'Adventure'], tagline: 'Beyond fear, destiny awaits.', imdb: 'tt1160419',
+    crew: [['Denis Villeneuve', 'Director'], ['Jon Spaihts', 'Screenplay'], ['Denis Villeneuve', 'Screenplay'], ['Eric Roth', 'Screenplay']],
+    cast: [['Timothée Chalamet', 'Paul Atreides'], ['Rebecca Ferguson', 'Lady Jessica'], ['Oscar Isaac', 'Duke Leto Atreides'], ['Josh Brolin', 'Gurney Halleck'], ['Zendaya', 'Chani'], ['Jason Momoa', 'Duncan Idaho']],
+    released: [['Theatrical', '2021-10-22']], budget: 165e6, revenue: 402e6, studios: ['Legendary Pictures'], countries: ['United States'] },
+  'movie:696506': { cert: 'R', genres: ['Science Fiction', 'Comedy', 'Adventure'], imdb: 'tt12299608',
+    crew: [['Bong Joon Ho', 'Director'], ['Bong Joon Ho', 'Screenplay'], ['Edward Ashton', 'Novel']],
+    cast: [['Robert Pattinson', 'Mickey Barnes'], ['Naomi Ackie', 'Nasha'], ['Steven Yeun', 'Timo'], ['Toni Collette', 'Ylfa'], ['Mark Ruffalo', 'Kenneth Marshall']],
+    released: [['Theatrical', '2025-03-07']], budget: 118e6, revenue: 133e6, studios: ['Warner Bros. Pictures', 'Plan B Entertainment'], countries: ['United States', 'South Korea'] },
+  'movie:666277': { cert: 'PG-13', genres: ['Drama', 'Romance'], imdb: 'tt13238346',
+    crew: [['Celine Song', 'Director'], ['Celine Song', 'Writer']],
+    cast: [['Greta Lee', 'Nora'], ['Teo Yoo', 'Hae Sung'], ['John Magaro', 'Arthur']],
+    released: [['Theatrical', '2023-06-02']], studios: ['A24', 'CJ ENM'], countries: ['United States', 'South Korea'] },
+  'series:95396': { cert: 'TV-MA', genres: ['Drama', 'Mystery', 'Sci-Fi & Fantasy'], imdb: 'tt11280740', crew: [['Dan Erickson', 'Creator']],
+    cast: [['Adam Scott', 'Mark Scout'], ['Britt Lower', 'Helly R.'], ['Zach Cherry', 'Dylan G.'], ['Tramell Tillman', 'Seth Milchick'], ['John Turturro', 'Irving B.'], ['Patricia Arquette', 'Harmony Cobel']],
+    firstAir: '2022-02-18', networks: ['Apple TV+'], countries: ['United States'] },
+  'series:125988': { cert: 'TV-MA', genres: ['Drama', 'Sci-Fi & Fantasy'], imdb: 'tt14688458', crew: [['Graham Yost', 'Creator']],
+    cast: [['Rebecca Ferguson', 'Juliette Nichols'], ['Common', 'Robert Sims'], ['Tim Robbins', 'Bernard Holland']],
+    firstAir: '2023-05-05', networks: ['Apple TV+'], countries: ['United States'] },
+  'series:100088': { cert: 'TV-MA', genres: ['Drama'], imdb: 'tt3581920', crew: [['Craig Mazin', 'Creator'], ['Neil Druckmann', 'Creator']],
+    cast: [['Pedro Pascal', 'Joel Miller'], ['Bella Ramsey', 'Ellie Williams'], ['Gabriel Luna', 'Tommy Miller'], ['Kaitlyn Dever', 'Abby']],
+    firstAir: '2023-01-15', networks: ['HBO'], countries: ['United States'] },
+  'series:90228': { cert: 'TV-MA', genres: ['Sci-Fi & Fantasy', 'Drama'], imdb: 'tt10466872', crew: [['Diane Ademu-John', 'Creator'], ['Alison Schapker', 'Creator']],
+    cast: [['Emily Watson', 'Valya Harkonnen'], ['Olivia Williams', 'Tula Harkonnen'], ['Travis Fimmel', 'Desmond Hart']],
+    firstAir: '2024-11-17', networks: ['HBO'], countries: ['United States'] },
+}
+const detailsOf = (t) => DETAILS[searchKey(t)] ?? {}
+const votesOf = (t) => 200 + (t.tmdb % 9000) * 3
+const ratingOf = (t) => (5.8 + (t.tmdb % 31) / 10).toFixed(1)
+const usd = (n) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+const initials = (name) => name.split(' ').map((word) => word[0]).join('').slice(0, 2)
+// The library's status of a title, as movie.svelte and series.svelte show it, or Requested while a request waits.
+function titleStatus(t) {
+  if (!inLibrary(t)) return isPending(t) ? ['Requested', 'st-downloading'] : null
+  if (t.kind === 'movie') return t.file ? ['In library', 'st-completed'] : t.state === 'miss' ? ['Missing', 'st-failed'] : ['Not available yet', 'st-queued']
+  const [label, tone] = SEASON_STATUS[stateOf(t)]
+  return [label, tone]
+}
+const TMDB_LOGO = '<svg aria-label="TMDB" role="img" viewBox="0 0 273.42 35.52"><defs><linearGradient id="tmdb-gradient" gradientUnits="userSpaceOnUse" x2="273.42" y1="17.76" y2="17.76"><stop offset="0" stop-color="#90cea1"/><stop offset="0.56" stop-color="#3cbec9"/><stop offset="1" stop-color="#00b3e5"/></linearGradient></defs><path fill="url(#tmdb-gradient)" d="M191.85,35.37h63.9A17.67,17.67,0,0,0,273.42,17.7h0A17.67,17.67,0,0,0,255.75,0h-63.9A17.67,17.67,0,0,0,174.18,17.7h0A17.67,17.67,0,0,0,191.85,35.37ZM10.1,35.42h7.8V6.92H28V0H0v6.9H10.1Zm28.1,0H46V8.25h.1L55.05,35.4h6L70.3,8.25h.1V35.4h7.8V0H66.45l-8.2,23.1h-.1L50,0H38.2ZM89.14.12h11.7a33.56,33.56,0,0,1,8.08,1,18.52,18.52,0,0,1,6.67,3.08,15.09,15.09,0,0,1,4.53,5.52,18.5,18.5,0,0,1,1.67,8.25,16.91,16.91,0,0,1-1.62,7.58,16.3,16.3,0,0,1-4.38,5.5,19.24,19.24,0,0,1-6.35,3.37,24.53,24.53,0,0,1-7.55,1.15H89.14Zm7.8,28.2h4a21.66,21.66,0,0,0,5-.55A10.58,10.58,0,0,0,110,26a8.73,8.73,0,0,0,2.68-3.35,11.9,11.9,0,0,0,1-5.08,9.87,9.87,0,0,0-1-4.52,9.17,9.17,0,0,0-2.63-3.18A11.61,11.61,0,0,0,106.22,8a17.06,17.06,0,0,0-4.68-.63h-4.6ZM133.09.12h13.2a32.87,32.87,0,0,1,4.63.33,12.66,12.66,0,0,1,4.17,1.3,7.94,7.94,0,0,1,3,2.72,8.34,8.34,0,0,1,1.15,4.65,7.48,7.48,0,0,1-1.67,5,9.13,9.13,0,0,1-4.43,2.82V17a10.28,10.28,0,0,1,3.18,1,8.51,8.51,0,0,1,2.45,1.85,7.79,7.79,0,0,1,1.57,2.62,9.16,9.16,0,0,1,.55,3.2,8.52,8.52,0,0,1-1.2,4.68,9.32,9.32,0,0,1-3.1,3A13.38,13.38,0,0,1,152.32,35a22.5,22.5,0,0,1-4.73.5h-14.5Zm7.8,14.15h5.65a7.65,7.65,0,0,0,1.78-.2,4.78,4.78,0,0,0,1.57-.65,3.43,3.43,0,0,0,1.13-1.2,3.63,3.63,0,0,0,.42-1.8A3.3,3.3,0,0,0,151,8.6a3.42,3.42,0,0,0-1.23-1.13A6.07,6.07,0,0,0,148,6.9a9.9,9.9,0,0,0-1.85-.18h-5.3Zm0,14.65h7a8.27,8.27,0,0,0,1.83-.2,4.67,4.67,0,0,0,1.67-.7,3.93,3.93,0,0,0,1.23-1.3,3.8,3.8,0,0,0,.47-1.95,3.16,3.16,0,0,0-.62-2,4,4,0,0,0-1.58-1.18,8.23,8.23,0,0,0-2-.55,15.12,15.12,0,0,0-2.05-.15h-5.9Z"/></svg>'
+function detailsPanel(t) {
+  const d = detailsOf(t)
+  const list = (items) => items?.length ? items.join(', ') : ''
+  const nextEp = t.kind === 'series' && t.seasons.flatMap((s) => s.eps).filter((e) => e.airedAt > NOW).sort((a, b) => a.airedAt - b.airedAt)[0]
+  const lastEp = t.kind === 'series' && t.seasons.flatMap((s) => s.eps).filter((e) => e.airedAt !== null && e.airedAt <= NOW).sort((a, b) => b.airedAt - a.airedAt)[0]
+  const status = t.kind === 'movie' ? (d.released?.length || t.year < new Date(NOW).getFullYear() ? 'Released' : 'In production') : t.status === 'ended' ? 'Ended' : 'Returning series'
+  const page = `https://www.themoviedb.org/${t.kind === 'movie' ? 'movie' : 'tv'}/${t.tmdb}`
+  const links = [`<a class="link" href="${page}" target="_blank" rel="noreferrer">TMDB</a>`, d.imdb && `<a class="link" href="https://www.imdb.com/title/${d.imdb}/" target="_blank" rel="noreferrer">IMDb</a>`,
+    t.tvdb && `<a class="link" href="https://thetvdb.com/dereferrer/series/${t.tvdb}" target="_blank" rel="noreferrer">TVDB</a>`, `<a class="link" href="${page}/videos" target="_blank" rel="noreferrer">Trailer</a>`]
+  const rows = [
+    ['Status', status],
+    ...(d.released ?? []).map(([kind, date]) => [`${kind} release`, fmtDate(date)]),
+    ['First aired', d.firstAir && fmtDate(d.firstAir)],
+    ['Next episode', nextEp && fmtDate(nextEp.airedAt)],
+    ['Last aired', lastEp && fmtDate(lastEp.airedAt)],
+    ['Budget', d.budget && usd(d.budget)],
+    ['Revenue', d.revenue && usd(d.revenue)],
+    ['Original language', LANG[t.lang][1]],
+    [d.countries?.length > 1 ? 'Production countries' : 'Production country', list(d.countries)],
+    [t.kind === 'movie' ? 'Studios' : 'Networks', list(t.kind === 'movie' ? d.studios : d.networks)],
+    ['Links', links.filter(Boolean).join('<span class="faint"> · </span>')],
+  ].filter(([, value]) => value)
+  return `<section class="panel"><div class="panel-head"><h2>Details</h2></div><dl class="kv">${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl></section>`
+}
+// Recommendations and similar titles come from TMDB in its order; the fixture rotates the known titles of the same kind.
+function relatedTitles(t, offset) {
+  const pool = [...new Map(searchIndex.filter((r) => r.kind === t.kind && r.tmdb !== t.tmdb).map((r) => [r.tmdb, r])).keys()]
+  const start = (t.tmdb + offset) % pool.length
+  return [...pool.slice(start), ...pool.slice(0, start)].slice(0, 8).map((tmdb) => titleView(t.kind, tmdb))
+}
+function titleRows(t) {
+  const cast = detailsOf(t).cast ?? []
+  const row = (id, label, content) => `<section class="title-row" aria-labelledby="${id}"><div class="section-title"><h2 id="${id}">${label}</h2></div>${content}</section>`
+  return (cast.length ? row('title-cast', 'Cast', `<div class="shelf people">${cast.map(([name, role]) => `<div class="cast-card"><span class="face" aria-hidden="true">${initials(name)}</span><b>${name}</b><small>${role}</small></div>`).join('')}</div>`) : '')
+    + row('title-recs', 'Recommendations', `<div class="shelf">${relatedTitles(t, 0).map((r) => poster(r)).join('')}</div>`)
+    + row('title-similar', 'Similar titles', `<div class="shelf">${relatedTitles(t, 5).map((r) => poster(r)).join('')}</div>`)
+}
+// One page per title at /movie/{tmdb} or /tv/{tmdb}, reached from the library, Discover or search. Mirrors
+// app/frontend/src/features/library/title-header.svelte; its content depends only on the blocks it receives.
+function renderTitle() {
   const t = currentTitle()
-  const back = `<a class="back" href="#${section}"><svg class="icon sm"><use href="#i-chevron"/></svg>${section === 'movies' ? 'Movies' : 'Series'}</a>`
-  if (!t) { $('#title-page').innerHTML = `${back}<div class="empty"><svg class="icon"><use href="#i-search"/></svg><b>Not in the library</b><p>It may have been deleted.</p></div>`; return }
-  const facts = [t.year, t.kind === 'movie' ? `${t.runtime} min` : t.status === 'ended' ? 'Ended' : 'Continuing', `Original language: ${LANG[t.lang][1]}`]
-  const notes = titleIssues(t).map((i) => issueNote(i, `${section}/${t.id}`)).join('')
+  const lib = t && hasLibraryBlock(t)
+  const section = t ? sectionOf(t.kind) : currentPage().startsWith('movie/') ? 'movies' : 'series'
+  const [backHref, backLabel] = lib && history.state?.from !== 'discover' ? ['#' + section, section === 'movies' ? 'Movies' : 'Series'] : ['#discover', 'Discover']
+  const back = searchReturnButton() || `<a class="back" href="${backHref}"><svg class="icon sm"><use href="#i-chevron"/></svg>${backLabel}</a>`
+  if (!t) { $('#title-page').innerHTML = `${back}<div class="empty"><svg class="icon"><use href="#i-search"/></svg><b>Title not found</b><p>TMDB has no ${section === 'movies' ? 'movie' : 'series'} with this ID.</p></div>`; return }
+  const d = detailsOf(t)
+  const facts = [d.cert && `<span class="cert">${d.cert}</span>`, t.year, t.kind === 'movie' ? `${t.runtime} min` : t.status === 'ended' ? 'Ended' : 'Continuing', d.genres?.join(', ')].filter(Boolean)
+  const status = titleStatus(t)
+  const crew = Object.entries(Object.groupBy(d.crew ?? [], ([name]) => name)).map(([name, jobs]) => [name, jobs.map(([, job]) => job).join(', ')])
+  const notes = lib ? titleIssues(t).map((i) => issueNote(i, titleHref(t).slice(1))).join('') : ''
+  const libraryActions = !lib ? '' : t.kind === 'movie'
+    ? `<span class="primary">${releaseSearchButton('movie')}</span>
+      <button class="btn sm" data-refresh title="Refresh metadata"><svg class="icon sm"><use href="#i-refresh"/></svg><span class="secondary">Refresh metadata</span></button>
+      <button class="btn sm" data-delete-title title="Delete"><svg class="icon sm"><use href="#i-trash"/></svg><span class="secondary">Delete</span></button>`
+    : `<button class="btn sm" data-refresh>Refresh metadata</button>
+      <button class="btn sm" data-delete-title><svg class="icon sm"><use href="#i-trash"/></svg>Delete</button>`
+  const actions = requestButton(t) + libraryActions
+  const main = lib ? (t.kind === 'movie' ? filePanel(t) : seasonsPanel(t)) : t.kind === 'series' ? seasonsPanel(t) : ''
+  const side = `<div class="title-side">${lib ? settingsPanel(t) : ''}${detailsPanel(t)}</div>`
+  const img = t.img ? `<img src="${WP + t.img}" alt="Poster of ${t.title}" onerror="this.remove()" />` : ''
   $('#title-page').innerHTML = `${back}
-    <div class="title-head">
-      <div class="poster">${art(t)}</div>
-      <div>
-        <h1>${t.title}</h1>
-        <p class="title-facts">${facts.map((f) => `<span>${f}</span>`).join('<span class="faint">·</span>')}<span class="tag ${['part', 'miss'].includes(stateOf(t)) ? 'accent' : ''}">${t.kind === 'movie' ? { have: 'In library', miss: 'Missing', wait: 'Not available yet' }[t.state] : BADGES[stateOf(t)][1]}</span></p>
-        ${t.overview ? `<p class="overview">${t.overview}</p>` : ''}
-        <div class="actions">
-          ${requestButton(t)}
-          ${t.kind === 'movie' ? releaseSearchButton('movie') : ''}
-          <button class="btn sm" data-refresh><svg class="icon sm"><use href="#i-refresh"/></svg>Refresh metadata</button>
-          <button class="btn sm" data-delete-title><svg class="icon sm"><use href="#i-trash"/></svg>Delete</button>
+    <header class="title-head">
+      <div class="title-poster"><span class="fallback" aria-hidden="true">${t.title}</span>${img}</div>
+      <div class="title-intro">
+        <h1 tabindex="-1">${t.title}</h1>
+        <div class="title-meta">
+          <p class="title-facts">${facts.map((f) => `<span class="fact">${f}</span>`).join('')}<span class="fact"><span class="prefix">Original language:</span> ${languageOf(t)}</span></p>
+          <p class="title-signals after"><span class="tmdb-rating" title="${votesOf(t).toLocaleString('en-US')} votes">${TMDB_LOGO}<b>${ratingOf(t)}</b></span>${status ? `<span class="dot" aria-hidden="true">·</span><span class="status ${status[1]}">${status[0]}</span>` : ''}</p>
         </div>
       </div>
-    </div>
+      <div class="title-text">
+        ${d.tagline ? `<p class="tagline">${d.tagline}</p>` : ''}
+        ${t.overview ? `<p class="overview">${t.overview}</p><button type="button" class="overview-more" data-overview-more hidden>More</button>` : ''}
+        ${crew.length ? `<dl class="crew">${crew.slice(0, 6).map(([name, job]) => `<div><dt>${job}</dt><dd>${name}</dd></div>`).join('')}</dl>` : ''}
+        ${actions.trim() ? `<div class="actions">${actions}</div>` : ''}
+      </div>
+    </header>
     ${notes ? `<div class="title-issues">${notes}</div>` : ''}
-    <div class="title-body">${t.kind === 'movie' ? filePanel(t) : seasonsPanel(t)}${settingsPanel(t)}</div>`
+    <div class="title-body ${main ? '' : 'solo'}">${main}${side}</div>
+    ${titleRows(t)}`
+  const overview = $('#title-page .overview')
+  if (overview) $('[data-overview-more]', $('#title-page')).hidden = overview.scrollHeight <= overview.clientHeight
 }
 $('#title-page').addEventListener('change', (e) => {
   const t = currentTitle()
   if (!t || !e.target.dataset.field) return
   t[e.target.dataset.field] = e.target.value
   toast('Saved')
+  if (e.target.dataset.field === 'langOverride') renderTitle()
 })
 $('#title-page').addEventListener('click', (e) => {
   const t = currentTitle()
   const b = e.target.closest('button')
   if (!t || !b) return
   const section = sectionOf(t.kind)
-  const toggle = (set, key) => { set.has(key) ? set.delete(key) : set.add(key); renderTitle(section) }
+  const toggle = (set, key) => { set.has(key) ? set.delete(key) : set.add(key); renderTitle() }
   if (b.dataset.expand !== undefined) toggle(openSeasons, `${t.id}/${b.dataset.expand}`)
   if (b.dataset.episode) toggle(openEpisodes, `${t.id}/${b.dataset.episode}`)
   if (b.dataset.searchReleases !== undefined) {
@@ -3402,13 +3671,14 @@ $('#title-page').addEventListener('click', (e) => {
     else confirmDialog({ title: 'Delete subtitle file?', text: 'Only this subtitle file is deleted. The video and its embedded tracks are unchanged.',
       path: `${pathOf(t)}/${relativeFile(file, name)}`, action: 'Delete subtitle' }, () => {
       file.subs.splice(file.subs.indexOf(sub), 1)
-      renderTitle(section)
+      renderTitle()
       renderTodo()
       toast('Subtitle file deleted')
       $(scope ? `[data-file-episode="${scope.dataset.fileEpisode}"] .subtitle-files` : '#title-page .subtitle-files')?.focus({ preventScroll: true })
     })
   }
-  if ('requestSeasons' in b.dataset) openSeasonDialog(t)
+  if ('request' in b.dataset) openRequestDialog(t)
+  if ('overviewMore' in b.dataset) b.textContent = $('#title-page .overview').classList.toggle('open') ? 'Less' : 'More'
   if (b.dataset.removeSeason !== undefined) {
     const season = t.seasons.find((s) => s.n === +b.dataset.removeSeason)
     const name = season.n ? `Season ${season.n}` : 'Specials'
@@ -3423,8 +3693,8 @@ $('#title-page').addEventListener('click', (e) => {
         openEpisodes.delete(`${t.id}/${season.n}/${e.n}`)
       }
       toast(`Removed ${name} from ${t.title}`)
-      renderTitle(section)
-      $('[data-request-seasons]', $('#title-page')).focus({ preventScroll: true })
+      renderTitle()
+      $('[data-request]', $('#title-page')).focus({ preventScroll: true })
     })
   }
   if ('refresh' in b.dataset) {
@@ -3434,7 +3704,7 @@ $('#title-page').addEventListener('click', (e) => {
       const conflict = issues.find((i) => i.source === 'library.refresh' && i.scope === `${t.kind}/${t.id}`)
       if (conflict) toast(`Not refreshed: TVDB reuses ${conflict.subject} for another episode. Nothing changed.`, 'error')
       else { t.refreshed = Date.now(); toast(`Refreshed ${t.title}`) }
-      renderTitle(section)
+      renderTitle()
     }, 900)
   }
   if ('deleteTitle' in b.dataset) {
@@ -3577,8 +3847,189 @@ const TMDB = [
   { kind: 'movie', title: "Monty Python's Life of Brian", year: 1979, tmdb: 583 },
   { kind: 'movie', title: 'Pi', year: 1998, tmdb: 473 },
   { kind: 'movie', title: 'The Life of Pi: Behind the Scenes', year: 2013, tmdb: 1015212 },
-  { kind: 'series', title: 'Fleabag', year: 2016, tmdb: 67070, tvdb: 318408 },
+  { kind: 'series', title: 'Fleabag', year: 2016, tmdb: 67070, tvdb: 318408, status: 'ended', seasons: [[1, 6, 6], [2, 6, 6]] },
 ]
+/* TMDB titles outside the library. A series lists its TVDB seasons as [number, episodes, aired] (requests.spec.md [KD-5]). */
+const [dune2021, prophecy, dune1984, ...remoteTitles] = [
+  { kind: 'movie', title: 'Dune', year: 2021, tmdb: 438631, runtime: 155, overview: 'Paul Atreides travels to Arrakis with his family, where control of the spice trade puts their lives at risk.' },
+  { kind: 'series', title: 'Dune: Prophecy', year: 2024, tmdb: 90228, tvdb: 404505, status: 'continuing', seasons: [[1, 6, 6], [2, 0, 0]], overview: 'Two sisters lay the foundations of the Bene Gesserit long before the rise of Paul Atreides.' },
+  { kind: 'movie', title: 'Dune', year: 1984, tmdb: 841, runtime: 137 },
+  { kind: 'movie', title: 'Mickey 17', year: 2025, tmdb: 696506, runtime: 137, overview: 'An expendable worker on a colony expedition is sent on the jobs too dangerous for anyone else. Each time he dies, he is printed again.' },
+  { kind: 'movie', title: 'Gladiator II', year: 2024, tmdb: 558449, runtime: 148, overview: 'Years after the death of Maximus, Lucius is forced into the Colosseum after Rome conquers his home.' },
+  { kind: 'movie', title: 'Wicked', year: 2024, tmdb: 402431, runtime: 160, overview: 'Elphaba, a misunderstood young woman, forms an unlikely friendship with Glinda at Shiz University in the Land of Oz.' },
+  { kind: 'movie', title: 'Avengers: Doomsday', year: 2026, tmdb: 1003596 },
+  { kind: 'series', title: 'The Last of Us', year: 2023, tmdb: 100088, tvdb: 392256, status: 'continuing', seasons: [[1, 9, 9], [2, 7, 7], [3, 0, 0]], overview: 'Twenty years after modern civilization has been destroyed, Joel is hired to smuggle Ellie out of a quarantine zone.' },
+  { kind: 'series', title: 'The Penguin', year: 2024, tmdb: 194764, tvdb: 418734, status: 'ended', seasons: [[1, 8, 8]], overview: 'Oz Cobb makes a play to seize the reins of Gotham’s criminal underworld.' },
+]
+/* Global search fixtures are in provider order, independent of the current library. */
+const searchIndex = [
+  dune2021, prophecy, dune1984,
+  { kind: 'person', title: 'Rebecca Ferguson', tmdb: 933238, cast: ['movie:438631', 'series:125988', 'movie:693134'], crew: ['series:125988'] },
+  { kind: 'person', title: 'Denis Villeneuve', tmdb: 137427, cast: [], crew: ['movie:438631', 'movie:693134'] },
+  ...TMDB, ...movies, ...series, ...remoteTitles,
+]
+const searchKey = (r) => `${r.kind}:${r.tmdb}`
+// Requests waiting for the admin: the movie, or the series' season numbers.
+const pendingRequests = new Map([['movie:696506', []], ['series:100088', [2]]])
+const isPending = (t, n) => pendingRequests.has(searchKey(t)) && (n === undefined || pendingRequests.get(searchKey(t)).includes(n))
+const remoteViews = new Map()
+function remoteView(r) {
+  const key = searchKey(r)
+  if (!remoteViews.has(key)) {
+    const t = { lang: 'en', img: null, status: 'continuing', runtime: 95 + (r.tmdb % 70), ...r }
+    if (r.kind === 'series') t.seasons = buildSeasons(t, (r.seasons ?? [[1, 0, 0]]).map(([n, count, aired]) => [n, count, aired, 0, false]), null)
+    remoteViews.set(key, t)
+  }
+  return remoteViews.get(key)
+}
+const catalogMatch = (r) => r.kind !== 'person' && listOf(r.kind).find((t) => t.tmdb === r.tmdb)
+const searchBox = $('.global-search'), searchInput = $('#global-query'), searchPanel = $('#global-results')
+const SEARCH_PAGE = 'discover/search'
+const searchPage = $('#view-search'), mobileSearch = matchMedia('(max-width: 860px)')
+const onSearchPage = () => searchBox.parentElement === searchPage
+let creditPerson = null, resultsScroll = 0
+
+function renderGlobalSearch() {
+  const term = cleanTitle(searchInput.value.trim()).toLowerCase()
+  const rows = creditPerson
+    ? [...new Set([...creditPerson.cast, ...creditPerson.crew])].map((key) => searchIndex.find((r) => searchKey(r) === key))
+    : term ? searchIndex.filter((r) => cleanTitle(r.title).toLowerCase().includes(term)).slice(0, 20) : []
+  $('#credits-back').hidden = !creditPerson
+  $('#search-summary').textContent = creditPerson ? `${creditPerson.title} · ${plural(rows.length, 'title')}` : term ? plural(rows.length, 'result') : 'Search movies, series and people'
+  const groups = { 'In your library': [], 'More results': [] }
+  for (const r of rows) {
+    const library = catalogMatch(r), person = r.kind === 'person'
+    const thumb = person ? r.title.split(' ').map((word) => word[0]).join('') : `<svg class="icon sm"><use href="#i-${r.kind === 'movie' ? 'film' : 'tv'}"/></svg>${r.img ? `<img alt="" loading="lazy" src="${WP + r.img}" onerror="this.remove()" />` : ''}`
+    const body = `<span class="search-thumb ${person ? 'person' : ''}" aria-hidden="true">${thumb}</span><span class="search-caption"><b class="ellipsis">${r.title}</b><small>${person ? 'Person · View titles' : `${r.kind === 'movie' ? 'Movie' : 'Series'} · ${r.year}`}</small></span><svg class="icon sm faint" aria-hidden="true"><use href="#i-chevron"/></svg>`
+    groups[library ? 'In your library' : 'More results'].push(person
+      ? `<button type="button" class="search-row" data-person="${r.tmdb}">${body}</button>`
+      : `<a class="search-row" href="${titleHref(r)}">${body}</a>`)
+  }
+  $('#search-rows').innerHTML = Object.entries(groups).filter(([, items]) => items.length).map(([label, items]) => `<section class="search-group"><h2>${label}</h2>${items.join('')}</section>`).join('') || `<p class="search-hint">${term ? 'No matches. Try another title or person.' : 'Try “Dune” or “Rebecca Ferguson”.'}</p>`
+  searchPanel.hidden = false
+  searchPanel.scrollTop = 0
+}
+function closeGlobalSearch() {
+  searchPanel.hidden = true
+  creditPerson = null
+  if (onSearchPage()) $('.topbar').append(searchBox)
+}
+function searchURL(query, person) {
+  const params = new URLSearchParams()
+  if (query) params.set('q', query)
+  if (person) params.set('person', person)
+  return '#' + SEARCH_PAGE + (params.size ? '?' + params : '')
+}
+function navigateSearch(href, state) {
+  history.pushState(state, '', href)
+  route()
+}
+function renderSearchPage(params) {
+  searchPage.classList.add('active')
+  searchPage.append(searchBox)
+  searchInput.value = params.get('q') ?? ''
+  creditPerson = searchIndex.find((r) => r.kind === 'person' && r.tmdb === Number(params.get('person')))
+  renderGlobalSearch()
+  searchPanel.scrollTop = history.state?.resultsScroll ?? 0
+  const row = $$('.search-row', searchPanel).find((el) => (el.hash || el.dataset.person) === history.state?.selectedResult)
+  const target = row || (creditPerson ? $('#credits-back') : searchInput)
+  target.focus({ preventScroll: true })
+}
+function searchReturnButton() {
+  return history.state?.searchBack ? `<button type="button" class="back" data-search-back><svg class="icon sm" aria-hidden="true"><use href="#i-chevron"/></svg>Back to ${history.state.searchBack === 'credits' ? 'credits' : 'results'}</button>` : ''
+}
+$('#content').addEventListener('click', (e) => { if (e.target.closest('[data-search-back]')) history.back() })
+function openGlobalSearch() {
+  if (mobileSearch.matches && !onSearchPage()) {
+    history.replaceState({ ...history.state, pageScroll: window.scrollY, searchOpener: 'search-trigger' }, '')
+    navigateSearch(searchURL(), { searchDepth: 1 })
+    return
+  }
+  searchInput.focus({ preventScroll: true })
+  if (searchPanel.hidden) renderGlobalSearch()
+}
+function backToResults() {
+  if (onSearchPage()) {
+    if (history.state?.fromResults) history.back()
+    else location.replace(searchURL(searchInput.value))
+    return
+  }
+  const personId = creditPerson.tmdb
+  creditPerson = null
+  renderGlobalSearch()
+  searchPanel.scrollTop = resultsScroll
+  $(`[data-person="${personId}"]`, searchPanel).focus({ preventScroll: true })
+}
+function leaveSearchPage() {
+  if (history.state?.searchDepth) history.go(-history.state.searchDepth)
+  else location.replace('#discover')
+}
+$('#search-trigger').addEventListener('click', (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  e.preventDefault(); openGlobalSearch()
+})
+$('#search-close').addEventListener('click', leaveSearchPage)
+mobileSearch.addEventListener('change', () => { if (!onSearchPage()) closeGlobalSearch() })
+searchInput.addEventListener('focus', () => { if (searchPanel.hidden) renderGlobalSearch() })
+searchInput.addEventListener('click', () => { if (searchPanel.hidden) renderGlobalSearch() })
+searchInput.addEventListener('input', () => {
+  if (onSearchPage()) history.replaceState({ searchDepth: history.state?.searchDepth }, '', searchURL(searchInput.value))
+  creditPerson = null; renderGlobalSearch()
+})
+searchPanel.addEventListener('click', (e) => {
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  const person = e.target.closest('[data-person]'), link = e.target.closest('a')
+  if (onSearchPage() && (person || link)) {
+    e.preventDefault()
+    history.replaceState({ ...history.state, resultsScroll: searchPanel.scrollTop, selectedResult: person?.dataset.person || link.hash }, '')
+    if (person) navigateSearch(searchURL(searchInput.value, person.dataset.person), { fromResults: true, searchDepth: (history.state?.searchDepth ?? 0) + 1 })
+    else navigateSearch(link.hash, { searchBack: creditPerson ? 'credits' : 'results' })
+  } else if (person) {
+    resultsScroll = searchPanel.scrollTop
+    creditPerson = searchIndex.find((r) => r.kind === 'person' && r.tmdb === +person.dataset.person)
+    renderGlobalSearch(); $('#credits-back').focus()
+  } else if (e.target.closest('#credits-back')) backToResults()
+  else if (e.target.closest('a')) closeGlobalSearch()
+})
+searchBox.addEventListener('keydown', (e) => {
+  if (searchPanel.hidden) return
+  if (e.key === 'Escape') {
+    e.stopPropagation(); e.preventDefault()
+    if (creditPerson) backToResults()
+    else if (onSearchPage()) leaveSearchPage()
+    else { searchInput.focus(); closeGlobalSearch() }
+    return
+  }
+  const rows = $$('.search-row', searchPanel), i = rows.indexOf(document.activeElement)
+  if (!rows.length) return
+  if (e.key === 'Enter' && e.target === searchInput) { e.preventDefault(); rows[0].click() }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+    e.preventDefault(); (e.key === 'ArrowDown' ? rows[Math.min(i + 1, rows.length - 1)] : rows[i - 1] || searchInput).focus()
+  }
+})
+searchBox.addEventListener('focusout', (e) => { if (!onSearchPage() && e.relatedTarget && !searchBox.contains(e.relatedTarget)) closeGlobalSearch() })
+document.addEventListener('pointerdown', (e) => { if (!onSearchPage() && !searchPanel.hidden && !searchBox.contains(e.target)) closeGlobalSearch() })
+// TMDB's first page of each list, in provider order (requests.spec.md [KD-9]).
+const DISCOVER_ROWS = [
+  ['Trending', ['movie:693134', 'movie:696506', 'series:95396', 'series:90228', 'movie:438631', 'series:100088', 'movie:1064213', 'series:225171']],
+  ['Popular movies', ['movie:696506', 'movie:558449', 'movie:402431', 'movie:792307', 'movie:974576', 'movie:438631', 'movie:872585']],
+  ['Popular series', ['series:100088', 'series:194764', 'series:126308', 'series:90228', 'series:125988', 'series:94605']],
+  ['Upcoming movies', ['movie:1170608', 'movie:1003596']],
+]
+function renderDiscover() {
+  $('#discover-rows').innerHTML = DISCOVER_ROWS.map(([label, keys], i) => `<section aria-labelledby="discover-row-${i}">
+    <div class="section-title"><h2 id="discover-row-${i}">${label}</h2></div>
+    <div class="shelf">${keys.map((key) => { const [kind, id] = key.split(':'); return poster(titleView(kind, +id)) }).join('')}</div>
+  </section>`).join('')
+}
+$('#discover-rows').addEventListener('click', (e) => {
+  const a = e.target.closest('a.poster')
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  e.preventDefault()
+  history.pushState({ from: 'discover' }, '', a.hash)
+  route()
+})
+
 const searchTmdb = (kind, query, year) => {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   return TMDB.filter((r) => r.kind === kind && words.length && words.every((w) => r.title.toLowerCase().includes(w)) && (!year || r.year === year))
@@ -3672,7 +4123,8 @@ $('#match-dialog').addEventListener('close', () => {
 function currentPage() { return (location.hash.slice(1) || 'today').split('?')[0] }
 function renderLibraryPage(page) {
   const [section, id] = page.split('/')
-  if (section === 'movies' || section === 'series') return id ? renderTitle(section) : renderGrid(section === 'movies' ? 'movie' : 'series')
+  if (section === 'movie' || section === 'tv') return renderTitle()
+  if (section === 'movies' || section === 'series') return renderGrid(section === 'movies' ? 'movie' : 'series')
   if (page === 'subtitles') renderSubtitles()
   if (page === 'settings/library') renderLibrarySettings()
   if (page === 'settings/library/import') renderImport()
