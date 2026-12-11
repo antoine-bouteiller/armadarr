@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'vite-plus/test'
 
 import { setLocale } from '@/lib/paraglide/runtime'
 
-import { dateTimeFormat, fixedNumber, languageName, numberFormat } from './format'
+import { dateTimeFormat, fixedNumber, languageName, numberFormat, regionName } from './format'
 
 afterEach(() => {
   void setLocale('en', { reload: false })
@@ -35,4 +35,13 @@ test('fixedNumber rounds as toFixed does and writes the locale decimal separator
   void setLocale('fr', { reload: false })
 
   expect(fixedNumber(1.15, 1)).toBe('1,1')
+})
+
+test('regionName names a country in the current locale and returns a code it cannot name', () => {
+  expect(regionName('US')).toBe('United States')
+  expect(regionName('not a code')).toBe('not a code')
+
+  void setLocale('fr', { reload: false })
+
+  expect(regionName('US')).toBe('États-Unis')
 })

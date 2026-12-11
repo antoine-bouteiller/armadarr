@@ -3,6 +3,7 @@
 
   import Button from '@/components/ui/actions/button/button.svelte'
   import FilterPills from '@/components/ui/actions/filter-pills/filter-pills.svelte'
+  import Add from '@/components/ui/data-display/icons/add.svelte'
   import Check from '@/components/ui/data-display/icons/check.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
@@ -10,6 +11,8 @@
   import { m } from '@/lib/paraglide/messages'
 
   interface Props {
+    /** Opens Discover, where a title is added. */
+    add: string
     /** The grid of posters. */
     children: Snippet
     /** What an empty grid says. */
@@ -26,13 +29,16 @@
     title: string
   }
 
-  let { children, empty, failure, filter = $bindable(), filters, loading, onretry, shown, title }: Props = $props()
+  let { add, children, empty, failure, filter = $bindable(), filters, loading, onretry, shown, title }: Props = $props()
 </script>
 
 <div class="page">
   <header class="head">
     <h1>{title}</h1>
     {#if !loading && failure === undefined}<FilterPills aria-label={m.library_filter_show()} options={filters} bind:value={filter} />{/if}
+    <span class="add">
+      <Button href="/discover" variant="primary"><Add size="sm" />{add}</Button>
+    </span>
   </header>
 
   {#if failure !== undefined}
@@ -71,6 +77,10 @@
   h1 {
     font: var(--t-title1);
     letter-spacing: var(--t-title1-track);
+  }
+
+  .add {
+    margin-left: auto;
   }
 
   .grid {

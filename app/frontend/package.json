@@ -8,7 +8,7 @@
     "dev": "vp dev",
     "check": "vp check --fix && vp run check:svelte",
     "check:svelte": "paraglide-js compile --project ./project.inlang && rm -rf .svelte-kit/.svelte-check && svelte-check --tsgo --fail-on-warnings --tsconfig ./tsconfig.json",
-    "test": "vp test run",
+    "test": "vp test run && node --test --test-timeout=30000 tests/client-router.test.mjs",
     "storybook": "storybook dev -p 6006",
     "storybook:build": "storybook build"
   },

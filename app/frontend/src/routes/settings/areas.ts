@@ -31,4 +31,10 @@ export const settingsAreas: readonly [SettingsArea, ...SettingsArea[]] = [
       return m.nav_settings_tasks()
     },
   },
+  {
+    href: '/settings/users',
+    get label() {
+      return m.users_title()
+    },
+  },
 ]

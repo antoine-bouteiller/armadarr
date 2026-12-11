@@ -32,6 +32,7 @@
   import Sun from './sun.svelte'
   import Trash from './trash.svelte'
   import Tv from './tv.svelte'
+  import User from './user.svelte'
 
   const { Story } = defineMeta({ title: 'Data Display/Icons' })
 
@@ -66,6 +67,7 @@
     ['sun', Sun],
     ['trash', Trash],
     ['tv', Tv],
+    ['user', User],
   ] as const
 </script>
 

@@ -5,7 +5,7 @@
   import Check from '@/components/ui/data-display/icons/check.svelte'
   import Clock from '@/components/ui/data-display/icons/clock.svelte'
   import PosterCard from '@/components/ui/data-display/poster-card/poster-card.svelte'
-  import { LibraryAvailability } from '@/gen/armadarr/v1/library_pb'
+  import { LibraryAvailability, LibraryMediaKind } from '@/gen/armadarr/v1/library_pb'
   import type { LibraryService, MovieSummary } from '@/gen/armadarr/v1/library_pb'
   import { m } from '@/lib/paraglide/messages'
 
@@ -13,6 +13,7 @@
   import BrowseFrame from './browse-frame.svelte'
   import { connectMessage } from './connect-message'
   import { posterUrl } from './poster'
+  import { titleHref } from './title-id'
 
   interface Props {
     client: Client<typeof LibraryService>
@@ -54,6 +55,7 @@
 <svelte:head><title>{m.library_page_title({ title: m.library_movies() })}</title></svelte:head>
 
 <BrowseFrame
+  add={m.discover_add_movie()}
   empty={filter === 'missing'
     ? { text: m.library_all_available_have_file(), title: m.library_nothing_missing() }
     : { text: m.library_movies_empty_text(), title: m.library_no_movies_yet() }}
@@ -73,7 +75,7 @@
     {@const presentation = availability(state)}
     <PosterCard
       badge={{ label: presentation.label, tone: presentation.badge }}
-      href="/movies/{movie.id}"
+      href={titleHref(LibraryMediaKind.MOVIE, movie.tmdbId)}
       meta={movie.year > 0 ? String(movie.year) : undefined}
       src={posterUrl(movie.posterPath)}
       title={movie.title}

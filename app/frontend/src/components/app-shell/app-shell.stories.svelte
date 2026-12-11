@@ -36,7 +36,7 @@
     await expect(sidebar.getByRole('link', { name: 'Today' })).not.toHaveAttribute('aria-current')
     await expect(canvas.queryByRole('button', { name: 'More' })).toBeNull()
     await userEvent.keyboard('{Meta>}k{/Meta}')
-    await expect(canvas.getByRole('textbox', { name: 'Search' })).toHaveFocus()
+    await expect(canvas.getByRole('combobox', { name: 'Search' })).toHaveFocus()
 
     try {
       await userEvent.click(sidebar.getByRole('button', { name: 'Dark' }))
@@ -72,7 +72,9 @@
     await expect(nav.getByRole('link', { name: 'Downloads' })).toHaveAttribute('aria-current', 'page')
     await expect(more).not.toHaveAttribute('aria-current')
     await expect(canvas.getByRole('link', { name: 'Armadarr' })).toHaveAttribute('href', '/')
-    await expect(canvas.getByText('⌘K')).not.toBeVisible()
+    // The narrow top bar's field is a link to the search page, which has no shortcut to show.
+    await expect(canvas.getByRole('link', { name: 'Search movies, series and people' })).toHaveAttribute('href', '/discover/search')
+    await expect(canvas.queryByText('⌘K')).toBeNull()
 
     await userEvent.click(more)
     const dialog = within(await canvas.findByRole('dialog', { name: 'More' }))

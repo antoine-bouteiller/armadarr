@@ -10,20 +10,39 @@
 
   interface Props {
     actions: Snippet
+    /** The age rating, shown before the facts. */
+    certification?: string
+    /** The people behind the title, each with their jobs. */
+    crew?: readonly { jobs: string; name: string }[]
     /** Short facts about the title, shown in a row after its name. */
     facts: readonly string[]
+    heading?: HTMLHeadingElement
     /** The name of the original language, or empty when unknown. */
     language: string
     overview: string
     posterPath: string
     /** Unset when TMDB has no votes for the title. */
-    rating: TitleRating | undefined
-    /** What the library holds of the title. */
-    status: { label: string; tone: ComponentProps<typeof Status>['tone'] }
+    rating: Pick<TitleRating, 'score' | 'votes'> | undefined
+    /** What the library holds of the title, or that a request waits. Unset otherwise. */
+    status?: { label: string; tone: ComponentProps<typeof Status>['tone'] }
+    tagline?: string
     title: string
   }
 
-  const { actions, facts, language, overview, posterPath, rating, status, title }: Props = $props()
+  let {
+    actions,
+    certification = '',
+    crew = [],
+    facts,
+    heading = $bindable(),
+    language,
+    overview,
+    posterPath,
+    rating,
+    status,
+    tagline = '',
+    title,
+  }: Props = $props()
 
   const src = $derived(posterUrl(posterPath))
   let failed = $state(false)
@@ -48,25 +67,38 @@
     {/if}
   </div>
   <div class="intro">
-    <h1>{title}</h1>
+    <h1 bind:this={heading} tabindex="-1">{title}</h1>
     <div class="meta">
       <p class="facts">
+        {#if certification !== ''}<span class="fact"><span class="cert">{certification}</span></span>{/if}
         {#each facts as fact, index (index)}<span class="fact">{fact}</span>{/each}
         {#if language !== ''}<span class="fact"><span class="prefix">{m.library_original_language_prefix()}</span> {language}</span>{/if}
       </p>
-      <p class={['signals', { after: facts.length > 0 || language !== '' }]}>
-        {#if rating !== undefined}<TmdbRating {rating} /><span aria-hidden="true" class="dot">·</span>{/if}
-        <Status label={status.label} tone={status.tone} />
+      <p class={['signals', { after: certification !== '' || facts.length > 0 || language !== '' }]}>
+        {#if rating !== undefined}<TmdbRating {rating} />{/if}
+        {#if rating !== undefined && status !== undefined}<span aria-hidden="true" class="dot">·</span>{/if}
+        {#if status !== undefined}<Status label={status.label} tone={status.tone} />{/if}
       </p>
     </div>
   </div>
   <div class="body">
+    {#if tagline !== ''}<p class="tagline">{tagline}</p>{/if}
     {#if overview !== ''}
       <p bind:this={overviewElement} class={['overview', { open: overviewOpen }]} bind:clientWidth={overviewWidth}>{overview}</p>
       {#if clamped || overviewOpen}
         <button class="more" onclick={() => (overviewOpen = !overviewOpen)} type="button">{overviewOpen ? m.library_less() : m.library_more()}</button
         >
       {/if}
+    {/if}
+    {#if crew.length > 0}
+      <dl class="crew">
+        {#each crew as member}
+          <div>
+            <dt>{member.jobs}</dt>
+            <dd>{member.name}</dd>
+          </div>
+        {/each}
+      </dl>
     {/if}
     <div class="actions">{@render actions()}</div>
   </div>
@@ -172,8 +204,39 @@
     color: var(--text-faint);
   }
 
+  .cert {
+    padding: 0 5px;
+    border: 1px solid var(--line-strong);
+    border-radius: 4px;
+    font: var(--t-caption);
+  }
+
+  .tagline {
+    margin-bottom: var(--s-2);
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
   .overview {
     max-width: 68ch;
+  }
+
+  .crew {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: var(--s-3) var(--s-5);
+    max-width: 68ch;
+    margin-top: var(--s-4);
+  }
+
+  .crew dt {
+    color: var(--text-muted);
+    font: var(--t-footnote);
+  }
+
+  .crew dd {
+    font: var(--t-subhead);
+    font-weight: 600;
   }
 
   .more {
@@ -187,6 +250,9 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--s-2);
+  }
+
+  .actions:has(:global(> *)) {
     margin-top: var(--s-5);
   }
 

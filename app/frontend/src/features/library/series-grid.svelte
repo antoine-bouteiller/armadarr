@@ -5,7 +5,7 @@
   import Check from '@/components/ui/data-display/icons/check.svelte'
   import Clock from '@/components/ui/data-display/icons/clock.svelte'
   import PosterCard from '@/components/ui/data-display/poster-card/poster-card.svelte'
-  import { LibraryAvailability } from '@/gen/armadarr/v1/library_pb'
+  import { LibraryAvailability, LibraryMediaKind } from '@/gen/armadarr/v1/library_pb'
   import type { LibraryService, SeriesSummary } from '@/gen/armadarr/v1/library_pb'
   import { m } from '@/lib/paraglide/messages'
 
@@ -13,6 +13,7 @@
   import BrowseFrame from './browse-frame.svelte'
   import { connectMessage } from './connect-message'
   import { posterUrl } from './poster'
+  import { titleHref } from './title-id'
 
   interface Props {
     client: Client<typeof LibraryService>
@@ -53,6 +54,7 @@
 <svelte:head><title>{m.library_page_title({ title: m.library_series() })}</title></svelte:head>
 
 <BrowseFrame
+  add={m.discover_add_series()}
   empty={filter === 'all'
     ? { text: m.library_series_empty_text(), title: m.library_no_series_yet() }
     : { text: m.library_no_series_matches(), title: m.library_no_series_here() }}
@@ -73,7 +75,7 @@
     {@const presentation = availability(series.availability)}
     <PosterCard
       badge={{ label: presentation.label, tone: presentation.badge }}
-      href="/series/{series.id}"
+      href={titleHref(LibraryMediaKind.SERIES, series.tmdbId)}
       meta={caption(series)}
       src={posterUrl(series.posterPath)}
       title={series.title}

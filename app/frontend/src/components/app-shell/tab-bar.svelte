@@ -9,11 +9,12 @@
   import ThemeSwitcher from './theme-switcher.svelte'
 
   interface Props {
+    counts: Readonly<Record<string, number | undefined>>
     currentPath: string
     surface: Surface
   }
 
-  const { currentPath, surface }: Props = $props()
+  const { counts, currentPath, surface }: Props = $props()
 
   const { more: moreItems, tabs } = $derived(tabBarItems(surface))
   const moreCurrent = $derived(moreItems.some((item) => isCurrentPath(currentPath, item.href)))
@@ -23,9 +24,11 @@
 
 <nav aria-label={m.nav_main()} class="tabbar">
   {#each tabs as item (item.href)}
+    {@const count = counts[item.href]}
     <a aria-current={isCurrentPath(currentPath, item.href) ? 'page' : undefined} class="tab" href={item.href}>
       <item.icon />
       {item.label}
+      {#if count}<b class="count">{count}</b>{/if}
     </a>
   {/each}
   <button
@@ -45,9 +48,11 @@
   {#if moreItems.length > 0}
     <nav aria-label={m.nav_more()} class="more-nav">
       {#each moreItems as item (item.href)}
+        {@const count = counts[item.href]}
         <a aria-current={isCurrentPath(currentPath, item.href) ? 'page' : undefined} href={item.href} onclick={() => (open = false)}>
           <item.icon />
           {item.label}
+          {#if count}<b class="count">{count}</b>{/if}
         </a>
       {/each}
     </nav>
@@ -73,6 +78,7 @@
   }
 
   .tab {
+    position: relative;
     display: grid;
     align-content: center;
     justify-items: center;
@@ -85,6 +91,34 @@
   .tab:hover,
   .tab[aria-current='page'] {
     color: var(--accent-text);
+  }
+
+  .tab .count {
+    position: absolute;
+    top: 4px;
+    left: calc(50% + 6px);
+    display: grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: var(--r-pill);
+    background: var(--surface-3);
+    color: var(--text-muted);
+    font: var(--t-caption);
+  }
+
+  .more-nav .count {
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    margin-left: auto;
+    padding: 0 6px;
+    border-radius: var(--r-pill);
+    background: var(--surface-3);
+    color: var(--text-muted);
+    font: var(--t-caption);
   }
 
   .more-nav a {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { Code, ConnectError } from '@connectrpc/connect'
   import type { Client } from '@connectrpc/connect'
-  import type { ComponentProps } from 'svelte'
+  import type { ComponentProps, Snippet } from 'svelte'
   import { SvelteSet } from 'svelte/reactivity'
 
   import Button from '@/components/ui/actions/button/button.svelte'
@@ -10,33 +10,39 @@
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import type { GrabbingService } from '@/gen/armadarr/v1/grabbing_pb'
-  import { LibraryAvailability, LibraryMediaKind, SeriesStatus, SeriesType } from '@/gen/armadarr/v1/library_pb'
+  import { LibraryMediaKind, SeriesType } from '@/gen/armadarr/v1/library_pb'
   import type { LibraryMediaFile, LibraryService, PreviewRemoveSeasonResponse, Series } from '@/gen/armadarr/v1/library_pb'
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import type { ProfileService, QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
   import { grabbingClient } from '@/lib/client/grabbing-api'
   import { m } from '@/lib/paraglide/messages'
 
-  import { availability, seriesStatusLabel, seriesTypeOptions } from './availability'
+  import { seriesTypeOptions } from './availability'
   import { connectMessage } from './connect-message'
   import DeleteTitleDialog from './delete-title-dialog.svelte'
   import { episodeCode, seasonName } from './format'
-  import { languageName } from './media-format'
   import ReleaseSearch from './release-search.svelte'
   import RemoveSeasonDialog from './remove-season-dialog.svelte'
   import SeasonRow from './season-row.svelte'
-  import TitleFrame from './title-frame.svelte'
-  import TitleHeader from './title-header.svelte'
   import TitleIssues from './title-issues.svelte'
+  import type { LibraryParts } from './title-parts'
   import TitleSettings from './title-settings.svelte'
+  import TitleState from './title-state.svelte'
 
   interface Props {
+    /** Places the parts of the library block in the title page. */
+    children: Snippet<[LibraryParts]>
     client: Client<typeof LibraryService>
     grabbing?: Client<typeof GrabbingService>
     id: number
+    /** Called after the series or its metadata changed, so the page can read what it shows again. */
+    onchange?: () => void
     /** Called once the series was deleted, to leave its page. */
     ondeleted: () => void
+    onmissing?: () => void
     profiles: Client<typeof ProfileService>
+    /** The seasons a request waits for. */
+    requested?: readonly number[]
   }
 
   interface Removal {
@@ -46,7 +52,7 @@
     season: number
   }
 
-  const { client, grabbing = grabbingClient, id, ondeleted, profiles }: Props = $props()
+  const { children, client, grabbing = grabbingClient, id, onchange, ondeleted, onmissing, profiles, requested = [] }: Props = $props()
 
   let series = $state.raw<Series>()
   let gone = $state(false)
@@ -64,14 +70,25 @@
   const openSeasons = new SvelteSet<number>()
   const openEpisodes = new SvelteSet<string>()
 
+  const markMissing = () => {
+    const wasGone = gone
+    series = undefined
+    gone = true
+    failure = undefined
+    if (!wasGone) {
+      onmissing?.()
+    }
+  }
+
   let latest = 0
   // An older read must not undo a newer one on screen.
   const load = async (signal?: AbortSignal) => {
     latest += 1
     const mine = latest
+    const current = () => mine === latest && !signal?.aborted
     try {
       const response = await client.getSeries({ id }, { signal })
-      if (mine === latest && !signal?.aborted) {
+      if (current()) {
         const { series: loaded } = response
         series = loaded
         gone = loaded === undefined
@@ -81,13 +98,17 @@
         languageOverride = loaded?.originalLanguageOverride ?? ''
       }
     } catch (error) {
+      if (current()) {
+        if (ConnectError.from(error).code === Code.NotFound) {
+          markMissing()
+        } else if (signal === undefined) {
+          gone = false
+          failure = connectMessage(error)
+        }
+      }
       // A read during search recovery reports its failure in the dialog, so the operator can retry it there.
       if (signal !== undefined) {
         throw error
-      }
-      if (mine === latest) {
-        gone = ConnectError.from(error).code === Code.NotFound
-        failure = gone ? undefined : connectMessage(error)
       }
     }
   }
@@ -107,9 +128,11 @@
     void loadProfiles()
   })
 
+  /** Reads the series again, as after a request that changed it. */
+  export const reload = () => load()
+
   const summary = $derived(series?.summary)
   const title = $derived(summary?.title ?? '')
-  const path = $derived(`/series/${id}`)
   // Specials sort after the numbered seasons.
   const seasons = $derived(series?.seasons.toSorted((first, second) => (first.number || Infinity) - (second.number || Infinity)) ?? [])
   const files = $derived(new Map<number, LibraryMediaFile>(series?.files.map((file) => [file.id, file])))
@@ -131,6 +154,7 @@
       showToast(m.library_not_saved({ error: connectMessage(error) }), 'error')
     }
     await load()
+    onchange?.()
   }
 
   const refresh = async () => {
@@ -142,6 +166,7 @@
       showToast(m.library_not_refreshed({ error: connectMessage(error) }), 'error')
     }
     await load()
+    onchange?.()
     refreshing = false
   }
 
@@ -211,127 +236,110 @@
       removal = undefined
     }
     await load()
+    onchange?.()
   }
-
-  const status = $derived(availability(summary?.availability ?? LibraryAvailability.UNSPECIFIED))
-  const facts = $derived(
-    series === undefined
-      ? []
-      : [
-          summary?.year ? String(summary.year) : '',
-          seriesStatusLabel(summary?.status ?? SeriesStatus.UNSPECIFIED),
-          series.runtimeMinutes > 0 ? m.library_runtime_minutes({ minutes: series.runtimeMinutes }) : '',
-        ].filter((fact) => fact !== '')
-  )
 </script>
 
-<svelte:head><title>{m.library_page_title({ title: title === '' ? m.library_series() : title })}</title></svelte:head>
-
-<TitleFrame back={{ href: '/series', label: m.library_series() }} {failure} {gone} loading={series === undefined} onretry={() => load()}>
-  {#if series !== undefined && summary !== undefined}
-    <TitleHeader
-      {facts}
-      language={series.originalLanguage === '' ? '' : languageName(series.originalLanguage)}
-      overview={series.overview}
-      posterPath={summary.posterPath}
-      rating={series.tmdbRating}
-      {status}
-      {title}
-    >
-      {#snippet actions()}
-        <Button disabled={refreshing} onclick={refresh} size="sm">{m.library_refresh_metadata()}</Button>
-        <Button onclick={() => (deleting = true)} size="sm"><Trash size="sm" />{m.common_delete()}</Button>
-      {/snippet}
-    </TitleHeader>
-    <TitleIssues here={path} issues={series.issues} />
-    <div class="body">
-      <Panel title={m.library_seasons()}>
-        <p class="hint">{m.library_wanted_season_hint()}</p>
-        {#each seasons as season (season.number)}
-          <SeasonRow
-            {files}
-            onRemove={() => startRemoval(season.number)}
-            onSearch={() =>
-              (search = {
-                label: `${title} · ${seasonName(season.number)}`,
-                target: { case: 'season', value: { seasonNumber: season.number, seriesId: id } },
-              })}
-            onSearchEpisode={(episode) =>
-              (search = {
-                label: `${title} · ${episodeCode(season.number, episode.number)} · ${episode.title}`,
-                target: { case: 'episodeId', value: episode.id },
-              })}
-            onToggleEpisode={(key) => toggle(openEpisodes, key)}
-            onToggleSeason={() => toggle(openSeasons, season.number)}
-            open={openSeasons.has(season.number)}
-            {openEpisodes}
-            previewing={previewing === season.number}
-            {season}
-          />
-        {/each}
-      </Panel>
-      <TitleSettings
-        folder={series.path}
-        bind:languageOverride
-        onchange={save}
-        {profilesFailure}
-        providers={[
-          { href: `https://www.themoviedb.org/tv/${series.tmdbId}`, label: 'TMDB', value: series.tmdbId },
-          { label: 'TVDB', value: series.tvdbId },
-        ]}
-        bind:profile
-        profiles={qualityProfiles}
-        tmdbLanguage={series.tmdbOriginalLanguage}
-      >
-        {#snippet extra()}
-          <SelectField label={m.library_series_type()} options={seriesTypeOptions()} bind:value={seriesType} />
-        {/snippet}
-      </TitleSettings>
-    </div>
-    {#if search !== undefined}
-      <ReleaseSearch
-        client={grabbing}
-        label={search.label}
-        onclose={() => (search = undefined)}
-        onreloadseasons={load}
-        {seasons}
-        target={search.target}
-      />
-    {/if}
-    {#if removal !== undefined}
-      <RemoveSeasonDialog
-        notice={removal.notice}
-        onclose={() => (removal = undefined)}
-        onconfirm={confirmRemoval}
-        paths={removal.preview.paths}
-        season={seasonName(removal.season)}
-        sharedVideo={removal.preview.sharedVideo}
-        {title}
-      />
-    {/if}
-    {#if deleting}
-      <DeleteTitleDialog onclose={() => (deleting = false)} onconfirm={confirmDelete} path={series.path} {title} />
-    {/if}
+{#snippet actions()}
+  {#if series !== undefined}
+    <Button disabled={refreshing} onclick={refresh} size="sm">{m.library_refresh_metadata()}</Button>
+    <Button onclick={() => (deleting = true)} size="sm"><Trash size="sm" />{m.common_delete()}</Button>
   {/if}
-</TitleFrame>
+{/snippet}
+
+{#snippet issues()}
+  {#if series !== undefined}<TitleIssues here="/tv/{series.tmdbId}" issues={series.issues} />{/if}
+{/snippet}
+
+{#snippet main()}
+  <TitleState
+    {failure}
+    gone={gone ? { text: m.library_may_be_deleted(), title: m.library_not_in_library() } : undefined}
+    loading={series === undefined}
+    onretry={() => load()}
+    unreadable={m.library_title_unreadable()}
+  >
+    <Panel title={m.library_seasons()}>
+      <p class="hint">{m.library_wanted_season_hint()}</p>
+      {#each seasons as season (season.number)}
+        <SeasonRow
+          {files}
+          onRemove={() => startRemoval(season.number)}
+          onSearch={() =>
+            (search = {
+              label: `${title} · ${seasonName(season.number)}`,
+              target: { case: 'season', value: { seasonNumber: season.number, seriesId: id } },
+            })}
+          onSearchEpisode={(episode) =>
+            (search = {
+              label: `${title} · ${episodeCode(season.number, episode.number)} · ${episode.title}`,
+              target: { case: 'episodeId', value: episode.id },
+            })}
+          onToggleEpisode={(key) => toggle(openEpisodes, key)}
+          onToggleSeason={() => toggle(openSeasons, season.number)}
+          open={openSeasons.has(season.number)}
+          {openEpisodes}
+          previewing={previewing === season.number}
+          requested={requested.includes(season.number)}
+          {season}
+        />
+      {/each}
+    </Panel>
+  </TitleState>
+{/snippet}
+
+{#snippet settings()}
+  {#if series !== undefined}
+    <TitleSettings
+      folder={series.path}
+      bind:languageOverride
+      onchange={save}
+      {profilesFailure}
+      providers={[
+        { href: `https://www.themoviedb.org/tv/${series.tmdbId}`, label: 'TMDB', value: series.tmdbId },
+        { label: 'TVDB', value: series.tvdbId },
+      ]}
+      bind:profile
+      profiles={qualityProfiles}
+      tmdbLanguage={series.tmdbOriginalLanguage}
+    >
+      {#snippet extra()}
+        <SelectField label={m.library_series_type()} options={seriesTypeOptions()} bind:value={seriesType} />
+      {/snippet}
+    </TitleSettings>
+  {/if}
+{/snippet}
+
+{@render children({ actions, issues, main, settings })}
+{#if search !== undefined}
+  <ReleaseSearch
+    client={grabbing}
+    label={search.label}
+    onclose={() => (search = undefined)}
+    onreloadseasons={load}
+    {seasons}
+    target={search.target}
+  />
+{/if}
+{#if removal !== undefined}
+  <RemoveSeasonDialog
+    notice={removal.notice}
+    onclose={() => (removal = undefined)}
+    onconfirm={confirmRemoval}
+    paths={removal.preview.paths}
+    season={seasonName(removal.season)}
+    sharedVideo={removal.preview.sharedVideo}
+    {title}
+  />
+{/if}
+{#if deleting && series !== undefined}
+  <DeleteTitleDialog onclose={() => (deleting = false)} onconfirm={confirmDelete} path={series.path} {title} />
+{/if}
 
 <style>
-  .body {
-    display: grid;
-    grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
-    gap: var(--s-5);
-    align-items: start;
-  }
-
   .hint {
     padding: var(--s-3) var(--s-5);
     color: var(--text-muted);
     font: var(--t-footnote);
-  }
-
-  @media (max-width: 1100px) {
-    .body {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 </style>

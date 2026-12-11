@@ -4,10 +4,13 @@ import { m } from '@/lib/paraglide/messages'
 import { navGroups, tabHrefs } from './nav-items'
 
 const requests = '/requests'
-const publicPaths = new Set(['/discover', requests])
+/** The full-screen search page, which the public surface serves with Discover. */
+export const searchPath = '/discover/search'
+const publicPaths = new Set(['/discover', searchPath, requests])
+const titlePage = /^\/(?:movie|tv)\/[1-9]\d*$/
 
 // Service access is enforced by the listener, not by the route allowlist.
-export const isVisibleOn = (surface: Surface, path: string) => surface === Surface.PRIVATE || publicPaths.has(path)
+export const isVisibleOn = (surface: Surface, path: string) => surface === Surface.PRIVATE || publicPaths.has(path) || titlePage.test(path)
 
 export const startLink = (surface: Surface) =>
   surface === Surface.PRIVATE ? { href: '/', label: m.nav_go_to_today() } : { href: requests, label: m.nav_go_to_requests() }

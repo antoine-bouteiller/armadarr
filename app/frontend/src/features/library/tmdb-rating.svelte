@@ -5,7 +5,7 @@
   import { tmdbVotes } from './format'
 
   interface Props {
-    rating: TitleRating
+    rating: Pick<TitleRating, 'score' | 'votes'>
   }
 
   const { rating }: Props = $props()

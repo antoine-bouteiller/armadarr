@@ -1,21 +1,22 @@
 <script module lang="ts">
+  import { goto } from '$app/navigation'
   import { create } from '@bufbuild/protobuf'
   import { Code, ConnectError } from '@connectrpc/connect'
   import { dayFromNow, stubLibrary } from '@storybook-helpers/library-stub'
   import type { MovieInit, SeriesInit } from '@storybook-helpers/library-stub'
+  import { stubRequests } from '@storybook-helpers/requests-stub'
   import { desktop, phone } from '@storybook-helpers/viewports'
   import { defineMeta } from '@storybook/sveltekit'
-  import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
+  import { expect, mocked, userEvent, waitFor, within } from 'storybook/test'
 
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
+  import TitlePage from '@/features/requests/title-page.svelte'
   import { IssueSchema } from '@/gen/armadarr/v1/issues_pb'
   import { LibraryAvailability, LibraryMediaKind, MinimumAvailability, SeriesStatus, SeriesType } from '@/gen/armadarr/v1/library_pb'
+  import { Surface } from '@/gen/armadarr/v1/session_pb'
   import { setLocale } from '@/lib/paraglide/runtime'
 
-  import Movie from './movie.svelte'
-  import Series from './series.svelte'
-
-  const { Story } = defineMeta({ component: Movie, parameters: { layout: 'fullscreen' }, title: 'Features/Library/Title' })
+  const { Story } = defineMeta({ component: TitlePage, parameters: { layout: 'fullscreen' }, title: 'Features/Library/Title' })
 
   const dunePath = '/mnt/media/library/movies/Dune Part Two (2024) {tmdb-693134}'
   const duneName = 'Dune Part Two (2024) {tmdb-693134}'
@@ -199,8 +200,6 @@
 
   const seasonPaths = [`${severancePath}/Season 02/Severance (2022) - S02E01.mkv`, sidecarPath]
 
-  const deleted = fn()
-
   const duneStub = stubLibrary({ movies: [dune, mickey] })
   const editing = stubLibrary({ movies: [dune] })
   const relabeling = stubLibrary({ movies: [dune] })
@@ -208,7 +207,6 @@
   const deleting = stubLibrary({ movies: [dune] })
   const moved = stubLibrary({ movies: [dune] })
   const missing = stubLibrary({ movies: [dune, mickey] })
-  const unknown = stubLibrary({ movies: [dune] })
 
   const seasons = stubLibrary({ series: [severance] })
   const localizedStub = stubLibrary({ series: [localized] })
@@ -281,6 +279,14 @@
     series: [severance],
   })
 
+  const requestStubs = new Map<ReturnType<typeof stubLibrary>, ReturnType<typeof stubRequests>>()
+  /** The request services over the library a story holds, so the title page reads its titles from it. */
+  const requestsOf = (library: ReturnType<typeof stubLibrary>) => {
+    const known = requestStubs.get(library) ?? stubRequests({ library })
+    requestStubs.set(library, known)
+    return known
+  }
+
   /** The requests a server handler received, oldest first. */
   const requests = (handler: { mock: { calls: readonly (readonly unknown[])[] } }) => handler.mock.calls.map(([request]) => request)
 
@@ -315,14 +321,27 @@
   }
 </script>
 
-{#snippet movieView(stub: ReturnType<typeof stubLibrary>, id = 1)}
-  <Movie client={stub.client} {id} ondeleted={deleted} profiles={stub.profiles} />
+{#snippet titleView(stub: ReturnType<typeof stubLibrary>, kind: LibraryMediaKind, tmdb: number)}
+  {@const requests = requestsOf(stub)}
+  <TitlePage
+    admin={requests.admin}
+    {kind}
+    library={stub.client}
+    profiles={stub.profiles}
+    requests={requests.requests}
+    settings={requests.settings}
+    surface={Surface.PRIVATE}
+    {tmdb}
+  />
   <Toaster />
 {/snippet}
 
+{#snippet movieView(stub: ReturnType<typeof stubLibrary>, id = 1)}
+  {@render titleView(stub, LibraryMediaKind.MOVIE, stub.movies.find((movie) => movie.summary?.id === id)?.tmdbId ?? 0)}
+{/snippet}
+
 {#snippet seriesView(stub: ReturnType<typeof stubLibrary>)}
-  <Series client={stub.client} id={1} ondeleted={deleted} profiles={stub.profiles} />
-  <Toaster />
+  {@render titleView(stub, LibraryMediaKind.SERIES, stub.series[0]?.tmdbId ?? 0)}
 {/snippet}
 
 <Story name="Movie" asChild globals={desktop} beforeEach={() => duneStub.reset()}>
@@ -393,8 +412,8 @@
     await expect(canvas.getByText('2024')).toBeVisible()
     await expect(canvas.getByText('167 min')).toBeVisible()
     await expect(canvas.getByText('English', { selector: '.fact' })).toHaveTextContent('Original language: English')
-    await expect(canvas.getByText('In library')).toBeVisible()
-    await expect(canvas.getByText(dunePath)).toBeVisible()
+    await expect(canvas.getByText('Available', { selector: '.status .label' })).toBeVisible()
+    await expect(await canvas.findByText(dunePath)).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'Movies' })).toHaveAttribute('href', '/movies')
 
     const media = within(canvas.getByRole('region', { name: 'Media' }))
@@ -443,26 +462,11 @@
     const canvas = within(canvasElement)
     await expect(await canvas.findByRole('heading', { name: 'Mickey 17' })).toBeVisible()
     await expect(canvas.getByText('Missing', { selector: '.status .label' })).toBeVisible()
-    await expect(canvas.getByRole('heading', { name: 'No file' })).toBeVisible()
+    await expect(await canvas.findByRole('heading', { name: 'No file' })).toBeVisible()
     await expect(canvas.queryByText('Video and audio')).toBeNull()
   }}
 >
   {@render movieView(missing, 2)}
-</Story>
-
-<Story
-  name="Movie not in the library"
-  asChild
-  tags={['!dev']}
-  globals={desktop}
-  beforeEach={() => unknown.reset()}
-  play={async ({ canvasElement }) => {
-    const canvas = within(canvasElement)
-    await expect(await canvas.findByRole('heading', { name: 'Not in the library' })).toBeVisible()
-    await expect(canvas.getByRole('link', { name: 'Movies' })).toHaveAttribute('href', '/movies')
-  }}
->
-  {@render movieView(unknown, 99)}
 </Story>
 
 <Story
@@ -557,7 +561,7 @@
   globals={desktop}
   beforeEach={() => {
     deleting.reset()
-    deleted.mockClear()
+    mocked(goto).mockClear()
   }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -567,7 +571,7 @@
     await expect(dialog.getByText(/The folder and every file in it are deleted/)).toBeVisible()
 
     await userEvent.click(dialog.getByRole('button', { name: 'Delete folder' }))
-    await waitFor(() => expect(deleted).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/movies'))
     await expect(deleting.deleteTitle).toHaveBeenCalledTimes(1)
     await expect(requests(deleting.deleteTitle)).toMatchObject([{ confirmedPath: dunePath, id: 1, mediaKind: LibraryMediaKind.MOVIE }])
   }}
@@ -582,7 +586,7 @@
   globals={desktop}
   beforeEach={() => {
     moved.reset()
-    deleted.mockClear()
+    mocked(goto).mockClear()
   }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -598,12 +602,12 @@
     }
     await userEvent.click(dialog.getByRole('button', { name: 'Delete folder' }))
     await expect(await dialog.findByRole('alert')).toHaveTextContent('The folder changed. Check its path and confirm again.')
-    await expect(deleted).not.toHaveBeenCalled()
+    await expect(goto).not.toHaveBeenCalled()
 
     // The dialog names the new folder, and only a new confirmation carries it.
     await expect(await dialog.findByText(movedPath)).toBeVisible()
     await userEvent.click(dialog.getByRole('button', { name: 'Delete folder' }))
-    await waitFor(() => expect(deleted).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/movies'))
     await expect(requests(moved.deleteTitle)).toMatchObject([
       { confirmedPath: dunePath, id: 1, mediaKind: LibraryMediaKind.MOVIE },
       { confirmedPath: movedPath, id: 1, mediaKind: LibraryMediaKind.MOVIE },
@@ -625,6 +629,7 @@
     await expect(canvas.getByText('2022')).toBeVisible()
     await expect(canvas.getByText('Continuing', { selector: 'p span:not(.label)' })).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'Series' })).toHaveAttribute('href', '/series')
+    await canvas.findByRole('button', { name: /^Season 1/ })
 
     // Specials come last, and only wanted seasons show availability and Remove.
     await expect(canvas.getAllByText(/^(Season \d|Specials)$/).map((name) => name.textContent)).toEqual([
@@ -725,7 +730,7 @@
   globals={desktop}
   beforeEach={() => {
     seriesDeleting.reset()
-    deleted.mockClear()
+    mocked(goto).mockClear()
   }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
@@ -733,7 +738,7 @@
     const dialog = await dialogOf(canvas, 'Delete Severance?')
     await expect(dialog.getByText(severancePath)).toBeVisible()
     await userEvent.click(dialog.getByRole('button', { name: 'Delete folder' }))
-    await waitFor(() => expect(deleted).toHaveBeenCalledTimes(1))
+    await waitFor(() => expect(goto).toHaveBeenCalledWith('/series'))
     await expect(requests(seriesDeleting.deleteTitle)).toMatchObject([{ confirmedPath: severancePath, id: 1, mediaKind: LibraryMediaKind.SERIES }])
   }}
 >

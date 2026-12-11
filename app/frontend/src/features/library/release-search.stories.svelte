@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { Code, ConnectError } from '@connectrpc/connect'
   import { stubGrabbing } from '@storybook-helpers/grabbing-stub'
+  import LibraryBlock from '@storybook-helpers/library-block.svelte'
   import { stubLibrary } from '@storybook-helpers/library-stub'
   import { desktop, phone } from '@storybook-helpers/viewports'
   import { defineMeta } from '@storybook/sveltekit'
@@ -8,10 +9,7 @@
 
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
 
-  import Movie from './movie.svelte'
-  import Series from './series.svelte'
-
-  const { Story } = defineMeta({ component: Movie, parameters: { layout: 'fullscreen' }, title: 'Features/Library/Interactive search' })
+  const { Story } = defineMeta({ component: LibraryBlock, parameters: { layout: 'fullscreen' }, title: 'Features/Library/Interactive search' })
 
   const movieId = 97
   const seriesId = 42
@@ -130,7 +128,7 @@
     )
   }}
 >
-  <Movie client={library.client} grabbing={movie.client} id={movieId} ondeleted={noDelete} profiles={library.profiles} />
+  <LibraryBlock client={library.client} grabbing={movie.client} id={movieId} kind="movie" ondeleted={noDelete} profiles={library.profiles} />
   <Toaster />
 </Story>
 
@@ -165,7 +163,7 @@
     ])
   }}
 >
-  <Series client={library.client} grabbing={season.client} id={seriesId} ondeleted={noDelete} profiles={library.profiles} />
+  <LibraryBlock client={library.client} grabbing={season.client} id={seriesId} kind="series" ondeleted={noDelete} profiles={library.profiles} />
 </Story>
 
 <Story
@@ -212,7 +210,7 @@
     ])
   }}
 >
-  <Series client={library.client} grabbing={stale.client} id={seriesId} ondeleted={noDelete} profiles={library.profiles} />
+  <LibraryBlock client={library.client} grabbing={stale.client} id={seriesId} kind="series" ondeleted={noDelete} profiles={library.profiles} />
 </Story>
 
 <Story
@@ -251,7 +249,7 @@
     await expect(episode.grab.mock.calls.map(([request]) => request)).toMatchObject([request, request])
   }}
 >
-  <Series client={library.client} grabbing={episode.client} id={seriesId} ondeleted={noDelete} profiles={library.profiles} />
+  <LibraryBlock client={library.client} grabbing={episode.client} id={seriesId} kind="series" ondeleted={noDelete} profiles={library.profiles} />
 </Story>
 
 <Story
@@ -282,7 +280,7 @@
     await expect(expired.grab.mock.calls.map(([request]) => request.handle)).toEqual(['ready', 'fresh-ready'])
   }}
 >
-  <Movie client={library.client} grabbing={expired.client} id={movieId} ondeleted={noDelete} profiles={library.profiles} />
+  <LibraryBlock client={library.client} grabbing={expired.client} id={movieId} kind="movie" ondeleted={noDelete} profiles={library.profiles} />
 </Story>
 
 <Story
@@ -305,7 +303,7 @@
     await expect(dialog.queryByRole('alert')).toBeNull()
   }}
 >
-  <Movie client={library.client} grabbing={unavailable.client} id={movieId} ondeleted={noDelete} profiles={library.profiles} />
+  <LibraryBlock client={library.client} grabbing={unavailable.client} id={movieId} kind="movie" ondeleted={noDelete} profiles={library.profiles} />
 </Story>
 
 <Story
@@ -333,6 +331,6 @@
     await expect(busy.grab).toHaveBeenCalledTimes(2)
   }}
 >
-  <Movie client={library.client} grabbing={busy.client} id={movieId} ondeleted={noDelete} profiles={library.profiles} />
+  <LibraryBlock client={library.client} grabbing={busy.client} id={movieId} kind="movie" ondeleted={noDelete} profiles={library.profiles} />
   <Toaster />
 </Story>

@@ -4,7 +4,7 @@
   import Search from '@/components/ui/data-display/icons/search.svelte'
   import Kbd from '@/components/ui/data-display/kbd/kbd.svelte'
 
-  type SearchInputProps = Pick<HTMLInputAttributes, 'placeholder'> & {
+  type SearchInputProps = Pick<HTMLInputAttributes, 'autocomplete' | 'placeholder'> & {
     label: string
     value?: string
     size?: 'md' | 'sm'

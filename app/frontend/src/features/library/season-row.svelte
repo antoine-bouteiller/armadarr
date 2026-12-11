@@ -24,10 +24,24 @@
     open: boolean
     /** The preview of this season's removal is being read. */
     previewing: boolean
+    /** A request waits for this season, which the catalog has not selected yet. */
+    requested?: boolean
     season: SeriesSeason
   }
 
-  const { files, onRemove, onSearch, onSearchEpisode, onToggleEpisode, onToggleSeason, open, openEpisodes, previewing, season }: Props = $props()
+  const {
+    files,
+    onRemove,
+    onSearch,
+    onSearchEpisode,
+    onToggleEpisode,
+    onToggleSeason,
+    open,
+    openEpisodes,
+    previewing,
+    requested = false,
+    season,
+  }: Props = $props()
 
   const name = $derived(seasonName(season.number))
   const withFile = $derived(season.episodes.filter((episode) => files.has(episode.fileId)).length)
@@ -64,6 +78,8 @@
         <Button aria-label={m.library_remove_named({ name })} disabled={previewing} onclick={onRemove} size="sm" variant="ghost"
           >{m.common_remove()}</Button
         >
+      {:else if requested}
+        <Status label={m.title_requested()} tone="info" />
       {:else}
         <span class="faint">{m.library_not_wanted()}</span>
       {/if}

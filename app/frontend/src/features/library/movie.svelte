@@ -1,6 +1,7 @@
 <script lang="ts">
   import { Code, ConnectError } from '@connectrpc/connect'
   import type { Client } from '@connectrpc/connect'
+  import type { Snippet } from 'svelte'
 
   import Button from '@/components/ui/actions/button/button.svelte'
   import File from '@/components/ui/data-display/icons/file.svelte'
@@ -22,23 +23,27 @@
   import { connectMessage } from './connect-message'
   import DeleteTitleDialog from './delete-title-dialog.svelte'
   import MediaFileCard from './media-file-card.svelte'
-  import { languageName } from './media-format'
   import ReleaseSearch from './release-search.svelte'
-  import TitleFrame from './title-frame.svelte'
-  import TitleHeader from './title-header.svelte'
   import TitleIssues from './title-issues.svelte'
+  import type { LibraryParts } from './title-parts'
   import TitleSettings from './title-settings.svelte'
+  import TitleState from './title-state.svelte'
 
   interface Props {
+    /** Places the parts of the library block in the title page. */
+    children: Snippet<[LibraryParts]>
     client: Client<typeof LibraryService>
     grabbing?: Client<typeof GrabbingService>
     id: number
+    /** Called after the movie or its metadata changed, so the page can read what it shows again. */
+    onchange?: () => void
     /** Called once the movie was deleted, to leave its page. */
     ondeleted: () => void
+    onmissing?: () => void
     profiles: Client<typeof ProfileService>
   }
 
-  const { client, grabbing = grabbingClient, id, ondeleted, profiles }: Props = $props()
+  const { children, client, grabbing = grabbingClient, id, onchange, ondeleted, onmissing, profiles }: Props = $props()
 
   let movie = $state.raw<Movie>()
   let gone = $state(false)
@@ -70,8 +75,15 @@
       }
     } catch (error) {
       if (mine === latest) {
+        const wasGone = gone
         gone = ConnectError.from(error).code === Code.NotFound
         failure = gone ? undefined : connectMessage(error)
+        if (gone) {
+          movie = undefined
+          if (!wasGone) {
+            onmissing?.()
+          }
+        }
       }
     }
   }
@@ -91,9 +103,11 @@
     void loadProfiles()
   })
 
+  /** Reads the movie again, as after a request that changed it. */
+  export const reload = () => load()
+
   const summary = $derived(movie?.summary)
   const title = $derived(summary?.title ?? '')
-  const path = $derived(`/movies/${id}`)
 
   // The stored values return on screen when the server refuses a change.
   const save = async () => {
@@ -112,6 +126,7 @@
       showToast(m.library_not_saved({ error: connectMessage(error) }), 'error')
     }
     await load()
+    onchange?.()
   }
 
   const refresh = async () => {
@@ -124,6 +139,7 @@
     }
     // A failed refresh reports an issue, which the page shows once it reads the movie again.
     await load()
+    onchange?.()
     refreshing = false
   }
 
@@ -149,108 +165,82 @@
     ondeleted()
     return undefined
   }
-
-  const status = $derived.by(() => {
-    if (movie?.file !== undefined) {
-      return { label: m.library_in_library(), tone: 'ok' } as const
-    }
-    return summary?.missing
-      ? ({ label: m.library_availability_missing(), tone: 'fail' } as const)
-      : ({ label: m.library_not_available_yet(), tone: 'idle' } as const)
-  })
-  const facts = $derived(
-    movie === undefined
-      ? []
-      : [
-          summary?.year ? String(summary.year) : '',
-          movie.runtimeMinutes > 0 ? m.library_runtime_minutes({ minutes: movie.runtimeMinutes }) : '',
-        ].filter((fact) => fact !== '')
-  )
 </script>
 
-<svelte:head><title>{m.library_page_title({ title: title === '' ? m.library_movie() : title })}</title></svelte:head>
-
-<TitleFrame back={{ href: '/movies', label: m.library_movies() }} {failure} {gone} loading={movie === undefined} onretry={load}>
-  {#if movie !== undefined && summary !== undefined}
-    <TitleHeader
-      {facts}
-      language={movie.originalLanguage === '' ? '' : languageName(movie.originalLanguage)}
-      overview={movie.overview}
-      posterPath={summary.posterPath}
-      rating={movie.tmdbRating}
-      {status}
-      {title}
+{#snippet actions()}
+  {#if movie !== undefined}
+    <span class="primary"><Button onclick={() => (searching = true)} size="sm"><Search size="sm" />{m.library_interactive_search()}</Button></span>
+    <Button disabled={refreshing} onclick={refresh} size="sm" title={m.library_refresh_metadata()}
+      ><Refresh size="sm" /><span class="secondary">{m.library_refresh_metadata()}</span></Button
     >
-      {#snippet actions()}
-        <span class="primary"><Button onclick={() => (searching = true)} size="sm"><Search size="sm" />{m.library_interactive_search()}</Button></span
-        >
-        <Button disabled={refreshing} onclick={refresh} size="sm" title={m.library_refresh_metadata()}
-          ><Refresh size="sm" /><span class="secondary">{m.library_refresh_metadata()}</span></Button
-        >
-        <Button onclick={() => (deleting = true)} size="sm" title={m.common_delete()}
-          ><Trash size="sm" /><span class="secondary">{m.common_delete()}</span></Button
-        >
-      {/snippet}
-    </TitleHeader>
-    <TitleIssues here={path} issues={movie.issues} />
-    <div class="body">
-      {#if movie.file !== undefined}
-        <MediaFileCard file={movie.file} />
-      {:else}
-        <section aria-label={m.library_media()} class="none">
-          <EmptyState title={m.library_no_file()}>
-            {#snippet icon()}<File />{/snippet}
-            {summary.missing ? m.library_movie_missing_hint() : m.library_movie_unavailable_hint()}
-          </EmptyState>
-        </section>
-      {/if}
-      <TitleSettings
-        folder={movie.path}
-        bind:languageOverride
-        onchange={save}
-        {profilesFailure}
-        providers={[{ href: `https://www.themoviedb.org/movie/${movie.tmdbId}`, label: 'TMDB', value: movie.tmdbId }]}
-        bind:profile
-        profiles={qualityProfiles}
-        tmdbLanguage={movie.tmdbOriginalLanguage}
-      >
-        {#snippet extra()}
-          <SelectField label={m.library_minimum_availability()} options={minimumAvailabilityOptions()} bind:value={minimum} />
-        {/snippet}
-      </TitleSettings>
-    </div>
-    {#if searching}
-      <ReleaseSearch
-        client={grabbing}
-        label={summary.year ? `${title} · ${summary.year}` : title}
-        onclose={() => (searching = false)}
-        target={{ case: 'movieId', value: id }}
-      />
-    {/if}
-    {#if deleting}
-      <DeleteTitleDialog onclose={() => (deleting = false)} onconfirm={confirmDelete} path={movie.path} {title} />
-    {/if}
+    <Button onclick={() => (deleting = true)} size="sm" title={m.common_delete()}
+      ><Trash size="sm" /><span class="secondary">{m.common_delete()}</span></Button
+    >
   {/if}
-</TitleFrame>
+{/snippet}
+
+{#snippet issues()}
+  {#if movie !== undefined}<TitleIssues here="/movie/{movie.tmdbId}" issues={movie.issues} />{/if}
+{/snippet}
+
+{#snippet main()}
+  <TitleState
+    {failure}
+    gone={gone ? { text: m.library_may_be_deleted(), title: m.library_not_in_library() } : undefined}
+    loading={movie === undefined}
+    onretry={load}
+    unreadable={m.library_title_unreadable()}
+  >
+    {#if movie?.file !== undefined}
+      <MediaFileCard file={movie.file} />
+    {:else}
+      <section aria-label={m.library_media()} class="none">
+        <EmptyState title={m.library_no_file()}>
+          {#snippet icon()}<File />{/snippet}
+          {summary?.missing ? m.library_movie_missing_hint() : m.library_movie_unavailable_hint()}
+        </EmptyState>
+      </section>
+    {/if}
+  </TitleState>
+{/snippet}
+
+{#snippet settings()}
+  {#if movie !== undefined}
+    <TitleSettings
+      folder={movie.path}
+      bind:languageOverride
+      onchange={save}
+      {profilesFailure}
+      providers={[{ href: `https://www.themoviedb.org/movie/${movie.tmdbId}`, label: 'TMDB', value: movie.tmdbId }]}
+      bind:profile
+      profiles={qualityProfiles}
+      tmdbLanguage={movie.tmdbOriginalLanguage}
+    >
+      {#snippet extra()}
+        <SelectField label={m.library_minimum_availability()} options={minimumAvailabilityOptions()} bind:value={minimum} />
+      {/snippet}
+    </TitleSettings>
+  {/if}
+{/snippet}
+
+{@render children({ actions, issues, main, settings })}
+{#if searching && summary !== undefined}
+  <ReleaseSearch
+    client={grabbing}
+    label={summary.year ? `${title} · ${summary.year}` : title}
+    onclose={() => (searching = false)}
+    target={{ case: 'movieId', value: id }}
+  />
+{/if}
+{#if deleting && movie !== undefined}
+  <DeleteTitleDialog onclose={() => (deleting = false)} onconfirm={confirmDelete} path={movie.path} {title} />
+{/if}
 
 <style>
-  .body {
-    display: grid;
-    grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
-    gap: var(--s-5);
-    align-items: start;
-  }
-
   .none {
     border: 1px solid var(--line);
     border-radius: var(--r-panel);
     background: var(--surface-1);
-  }
-
-  @media (max-width: 1100px) {
-    .body {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 
   @media (max-width: 640px) {

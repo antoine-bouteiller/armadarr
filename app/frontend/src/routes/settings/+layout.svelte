@@ -8,6 +8,7 @@
   import type { IconProps } from '@/components/ui/data-display/icons/icon-types'
   import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
   import Sliders from '@/components/ui/data-display/icons/sliders.svelte'
+  import User from '@/components/ui/data-display/icons/user.svelte'
   import { m } from '@/lib/paraglide/messages'
 
   import { settingsAreas } from './areas'
@@ -18,6 +19,7 @@
     ['/settings/profiles', Sliders],
     ['/settings/library', Film],
     ['/settings/tasks', Clock],
+    ['/settings/users', User],
   ])
 
   const { children }: { children: Snippet } = $props()

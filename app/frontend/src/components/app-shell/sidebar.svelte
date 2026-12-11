@@ -6,7 +6,14 @@
   import type { Surface } from '@/gen/armadarr/v1/session_pb'
   import { m } from '@/lib/paraglide/messages'
 
-  const { currentPath, footer, surface }: { currentPath: string; footer: Snippet; surface: Surface } = $props()
+  interface Props {
+    counts: Readonly<Record<string, number | undefined>>
+    currentPath: string
+    footer: Snippet
+    surface: Surface
+  }
+
+  const { counts, currentPath, footer, surface }: Props = $props()
 
   const groups = $derived(visibleNavGroups(surface))
 </script>
@@ -21,9 +28,11 @@
       <div class="group">
         {#if group.label}<p class="group-label">{group.label}</p>{/if}
         {#each group.items as item (item.href)}
+          {@const count = counts[item.href]}
           <a aria-current={isCurrentPath(currentPath, item.href) ? 'page' : undefined} class="item" href={item.href} title={item.label}>
             <item.icon />
             <span>{item.label}</span>
+            {#if count}<b class="count">{count}</b>{/if}
           </a>
         {/each}
       </div>
@@ -84,6 +93,19 @@
     transition:
       background-color var(--dur-fast),
       color var(--dur-fast);
+  }
+
+  .count {
+    display: grid;
+    place-items: center;
+    min-width: 20px;
+    height: 20px;
+    margin-left: auto;
+    padding: 0 6px;
+    border-radius: var(--r-pill);
+    background: var(--surface-3);
+    color: var(--text-muted);
+    font: var(--t-caption);
   }
 
   .item + .item {

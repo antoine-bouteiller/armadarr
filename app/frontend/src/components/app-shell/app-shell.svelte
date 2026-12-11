@@ -1,9 +1,14 @@
 <script lang="ts">
+  import { afterNavigate, beforeNavigate } from '$app/navigation'
+  import { page } from '$app/state'
+  import type { Client } from '@connectrpc/connect'
+  import { tick } from 'svelte'
   import type { Snippet } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
 
-  import { isVisibleOn } from '@/components/navigation/surface-routes'
+  import { isVisibleOn, searchPath } from '@/components/navigation/surface-routes'
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
+  import type { RequestService } from '@/gen/armadarr/v1/requests_pb'
   import type { Surface } from '@/gen/armadarr/v1/session_pb'
   import { m } from '@/lib/paraglide/messages'
 
@@ -15,14 +20,42 @@
 
   interface Props {
     children: Snippet
+    /** A number shown on the navigation entry of each href, left out while it is zero or unknown. */
+    counts?: Readonly<Record<string, number | undefined>>
     currentPath: string
+    /** What the top bar's search reads. */
+    search?: Client<typeof RequestService>
     surface: Surface
   }
 
-  const { children, currentPath, surface }: Props = $props()
+  const { children, counts = {}, currentPath, search, surface }: Props = $props()
 
   const visible = $derived(isVisibleOn(surface, currentPath))
+  // The search page is the whole screen: it has its own field, and the bars give way to it.
+  const fullscreen = $derived(visible && currentPath === searchPath)
   const narrow = new MediaQuery('(max-width: 860px)')
+  let topbar: ReturnType<typeof Topbar> | undefined = $state()
+  let restoreSearchFocus = false
+
+  beforeNavigate((navigation) => {
+    const { from, to } = navigation
+    const entry = page.state.search
+    restoreSearchFocus =
+      navigation.type === 'popstate' &&
+      navigation.delta < 0 &&
+      from?.url.pathname === searchPath &&
+      to?.url.pathname !== searchPath &&
+      entry !== undefined &&
+      !entry.direct
+  })
+
+  afterNavigate(async () => {
+    if (restoreSearchFocus) {
+      restoreSearchFocus = false
+      await tick()
+      topbar?.focusSearch()
+    }
+  })
 </script>
 
 <svelte:head>
@@ -30,14 +63,14 @@
 </svelte:head>
 <a class="skip" href="#content">{m.shell_skip_to_content()}</a>
 <div class="app">
-  <Sidebar {currentPath} {surface}>
+  <Sidebar {counts} {currentPath} {surface}>
     {#snippet footer()}
       <ThemeSwitcher />
     {/snippet}
   </Sidebar>
   <div class="main">
-    <Topbar {surface} />
-    <main class="content" id="content" tabindex="-1">
+    {#if !fullscreen}<Topbar {search} {surface} bind:this={topbar} />{/if}
+    <main class={['content', { fullscreen }]} id="content" tabindex="-1">
       {#if visible}
         {@render children()}
       {:else}
@@ -45,7 +78,7 @@
       {/if}
     </main>
   </div>
-  {#if narrow.current}<TabBar {currentPath} {surface} />{/if}
+  {#if narrow.current && !fullscreen}<TabBar {counts} {currentPath} {surface} />{/if}
 </div>
 <Toaster />
 
@@ -73,6 +106,11 @@
     max-width: 1480px;
     padding: var(--s-8) var(--gutter) 64px;
     outline: none;
+  }
+
+  .content.fullscreen {
+    max-width: none;
+    padding: 0;
   }
 
   .skip {

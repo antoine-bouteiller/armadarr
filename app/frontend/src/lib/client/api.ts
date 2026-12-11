@@ -4,6 +4,7 @@ import { createConnectTransport } from '@connectrpc/connect-web'
 import { IssueService } from '@/gen/armadarr/v1/issues_pb'
 import { LibraryService, LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
 import { ProfileService, ProfileSyncService } from '@/gen/armadarr/v1/profiles_pb'
+import { RequestAdminService, RequestService } from '@/gen/armadarr/v1/requests_pb'
 import { SessionService } from '@/gen/armadarr/v1/session_pb'
 import { TaskService } from '@/gen/armadarr/v1/tasks_pb'
 
@@ -16,6 +17,8 @@ export const libraryClient = createClient(LibraryService, transport)
 export const librarySettingsClient = createClient(LibrarySettingsService, transport)
 export const profileClient = createClient(ProfileService, transport)
 export const profileSyncClient = createClient(ProfileSyncService, transport)
+export const requestAdminClient = createClient(RequestAdminService, transport)
+export const requestClient = createClient(RequestService, transport)
 export const taskClient = createClient(TaskService, transport)
 
 export const getSession = (fetch: typeof globalThis.fetch) => createClient(SessionService, createConnectTransport({ baseUrl, fetch })).getSession({})

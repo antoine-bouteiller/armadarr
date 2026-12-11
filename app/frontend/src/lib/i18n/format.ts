@@ -4,6 +4,7 @@ import { getLocale } from '@/lib/paraglide/runtime'
 const dateTimeFormats = new Map<string, Intl.DateTimeFormat>()
 const numberFormats = new Map<string, Intl.NumberFormat>()
 const languageNames = new Map<string, Intl.DisplayNames>()
+const regionNames = new Map<string, Intl.DisplayNames>()
 
 const memo = <Formatter>(cache: Map<string, Formatter>, key: string, create: () => Formatter) => {
   let value = cache.get(key)
@@ -33,6 +34,16 @@ export const languageName = (code: string) => {
   const locale = getLocale()
   try {
     return memo(languageNames, locale, () => new Intl.DisplayNames([locale], { fallback: 'code', type: 'language' })).of(code) ?? code
+  } catch {
+    return code
+  }
+}
+
+/** The name of an ISO 3166-1 region code in the current locale, or the code itself when it has none. */
+export const regionName = (code: string) => {
+  const locale = getLocale()
+  try {
+    return memo(regionNames, locale, () => new Intl.DisplayNames([locale], { fallback: 'code', type: 'region' })).of(code) ?? code
   } catch {
     return code
   }
