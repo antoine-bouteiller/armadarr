@@ -11,6 +11,7 @@
   import { connectMessage } from '@/features/issues/connect-message'
   import { LibraryMediaKind } from '@/gen/armadarr/v1/library_pb'
   import type { LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   interface Props {
     /** Called after the root folder was added. */
@@ -41,7 +42,7 @@
         mediaKind: kind === 'movie' ? LibraryMediaKind.MOVIE : LibraryMediaKind.SERIES,
         path: path.trim(),
       })
-      showToast(`Added ${rootFolder?.path ?? path.trim()}. The scan adds its titles.`)
+      showToast(m.library_settings_root_folder_added({ path: rootFolder?.path ?? path.trim() }))
       onadded()
       open = false
     } catch (error) {
@@ -52,27 +53,27 @@
   }
 </script>
 
-<Dialog bind:open title="Add root folder">
+<Dialog bind:open title={m.library_settings_root_folder_add()}>
   <SegmentedControl
-    aria-label="Media kind"
+    aria-label={m.library_settings_media_kind()}
     options={[
-      { icon: Film, label: 'Movies', value: 'movie' },
-      { icon: Tv, label: 'Series', value: 'series' },
+      { icon: Film, label: m.library_settings_movies(), value: 'movie' },
+      { icon: Tv, label: m.library_settings_series(), value: 'series' },
     ]}
     bind:value={kind}
   />
   <TextField
     autocomplete="off"
     error={failure}
-    hint="An absolute path the server can write to. Every folder inside becomes a title."
-    label="Path"
+    hint={m.library_settings_path_hint()}
+    label={m.library_settings_path()}
     mono
     placeholder={kind === 'movie' ? '/mnt/media/library/movies' : '/mnt/media/library/series'}
     spellcheck={false}
     bind:value={path}
   />
   {#snippet footer()}
-    <Button onclick={() => (open = false)} variant="ghost">Cancel</Button>
-    <Button disabled={path.trim() === '' || adding} onclick={add} variant="primary">Add root folder</Button>
+    <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
+    <Button disabled={path.trim() === '' || adding} onclick={add} variant="primary">{m.library_settings_root_folder_add()}</Button>
   {/snippet}
 </Dialog>

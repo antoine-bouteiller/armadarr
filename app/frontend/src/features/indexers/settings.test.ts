@@ -1,6 +1,12 @@
-import { expect, test } from 'vite-plus/test'
+import { afterEach, expect, test } from 'vite-plus/test'
 
-import { urlError } from './settings'
+import { setLocale } from '@/lib/paraglide/runtime'
+
+import { nyaaFilters, urlError } from './settings'
+
+afterEach(() => {
+  void setLocale('en', { reload: false })
+})
 
 test.each([
   [false, 'http:///example.invalid/feed'],
@@ -19,4 +25,12 @@ test.each([
 
 test('accepts a credential-free URL with escaped query values', () => {
   expect(urlError('http://localhost:9117/feed?filter=%ff%3B%23&limit=50', true)).toBeUndefined()
+})
+
+test('localizes the URL errors and the Nyaa filters', () => {
+  expect(urlError('example', true)).toBe('Enter an absolute HTTP or HTTPS URL.')
+  expect(nyaaFilters().map(({ label }) => label)).toEqual(['None', 'No remakes', 'Trusted only'])
+  void setLocale('fr', { reload: false })
+  expect(urlError('example', true)).toBe('Saisissez une URL HTTP ou HTTPS absolue.')
+  expect(nyaaFilters().map(({ label }) => label)).toEqual(['Aucun', 'Sans remakes', 'De confiance uniquement'])
 })

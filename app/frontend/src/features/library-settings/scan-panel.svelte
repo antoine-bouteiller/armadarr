@@ -19,6 +19,7 @@
   import type { Issue, IssueService } from '@/gen/armadarr/v1/issues_pb'
   import { TaskState } from '@/gen/armadarr/v1/tasks_pb'
   import type { Task, TaskService } from '@/gen/armadarr/v1/tasks_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   const scan = 'library.scan'
   const refreshMs = 5000
@@ -107,15 +108,23 @@
       return undefined
     }
     if (task.state === TaskState.RUNNING) {
-      return { label: 'Scanning', tone: 'info' } as const
+      return { label: m.library_settings_scan_scanning(), tone: 'info' } as const
     }
     if (task.state === TaskState.PENDING) {
-      return { label: otherRunning === undefined ? 'Waiting' : `Waiting for ${sourceLabel(otherRunning.name)}`, tone: 'idle' } as const
+      return {
+        label:
+          otherRunning === undefined
+            ? m.library_settings_scan_waiting()
+            : m.library_settings_scan_waiting_for({ task: sourceLabel(otherRunning.name) }),
+        tone: 'idle',
+      } as const
     }
     if (task.failure !== undefined || task.failures > 0) {
-      return { label: 'Failed', tone: 'fail' } as const
+      return { label: m.library_settings_scan_failed(), tone: 'fail' } as const
     }
-    return task.finishedAt === undefined ? ({ label: 'Not run yet', tone: 'idle' } as const) : ({ label: 'Idle', tone: 'ok' } as const)
+    return task.finishedAt === undefined
+      ? ({ label: m.library_settings_scan_not_run(), tone: 'idle' } as const)
+      : ({ label: m.library_settings_scan_idle(), tone: 'ok' } as const)
   })
 
   const nextRun = $derived.by(() => {
@@ -123,47 +132,48 @@
       return '—'
     }
     if (task.state === TaskState.RUNNING) {
-      return 'Running now'
+      return m.library_settings_scan_running_now()
     }
     if (task.state === TaskState.PENDING) {
-      return otherRunning === undefined ? 'Due now' : `After ${sourceLabel(otherRunning.name)}`
+      return otherRunning === undefined ? m.library_settings_scan_due_now() : m.library_settings_scan_after({ task: sourceLabel(otherRunning.name) })
     }
     if (task.nextAt === undefined) {
       return '—'
     }
     const remaining = timestampDate(task.nextAt).getTime() - now
     if (remaining <= 0) {
-      return 'Due now'
+      return m.library_settings_scan_due_now()
     }
-    return `${task.failure === undefined && task.failures === 0 ? 'In' : 'Retry in'} ${until(remaining)}`
+    const duration = until(remaining)
+    return task.failure === undefined && task.failures === 0
+      ? m.library_settings_scan_in({ duration })
+      : m.library_settings_scan_retry_in({ duration })
   })
-
-  const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
 </script>
 
-<Panel title="Scan">
+<Panel title={m.library_settings_scan_title()}>
   {#snippet actions()}
     {#if status}<Status label={status.label} tone={status.tone} />{/if}
     <Button disabled={task === undefined || task.queued || task.state === TaskState.PENDING} onclick={runNow} size="sm">
-      <Play size="sm" />Scan now
+      <Play size="sm" />{m.library_settings_scan_now()}
     </Button>
   {/snippet}
   {#if taskFailure !== undefined}
     <div class="notice">
       <Banner>
-        <p><b>The scan could not be read.</b></p>
+        <p><b>{m.library_settings_scan_read_failed()}</b></p>
         <p>{taskFailure}</p>
       </Banner>
-      <span class="retry"><Button onclick={loadTasks}>Try again</Button></span>
+      <span class="retry"><Button onclick={loadTasks}>{m.library_settings_try_again()}</Button></span>
     </div>
   {:else if task !== undefined}
     <dl class="facts">
       <div>
-        <dt>Last scan</dt>
-        <dd>{task.finishedAt === undefined ? 'Never' : ago(timestampDate(task.finishedAt), now)}</dd>
+        <dt>{m.library_settings_scan_last()}</dt>
+        <dd>{task.finishedAt === undefined ? m.library_settings_scan_never() : ago(timestampDate(task.finishedAt), now)}</dd>
       </div>
       <div>
-        <dt>Took</dt>
+        <dt>{m.library_settings_scan_took()}</dt>
         <dd>
           {task.finishedAt === undefined || task.startedAt === undefined
             ? '—'
@@ -171,7 +181,7 @@
         </dd>
       </div>
       <div>
-        <dt>Next scan</dt>
+        <dt>{m.library_settings_scan_next()}</dt>
         <dd>{nextRun}</dd>
       </div>
     </dl>
@@ -183,7 +193,7 @@
     <div aria-busy="true" class="notice"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {/if}
   {#if issueFailure !== undefined}
-    <p class="error" role="alert">Issues could not be counted: {issueFailure}</p>
+    <p class="error" role="alert">{m.library_settings_scan_issues_failed({ failure: issueFailure })}</p>
   {:else if unmatched !== undefined && libraryIssues !== undefined}
     <ul class="links">
       <li class={['row', unmatched.length > 0 ? 'wait' : 'ok']}>
@@ -191,20 +201,24 @@
           >{#if unmatched.length > 0}<Search size="sm" />{:else}<Check size="sm" />{/if}</span
         >
         <div>
-          <b>{unmatched.length > 0 ? plural(unmatched.length, 'unmatched folder') : 'Every folder is matched'}</b>
-          <p>A folder without an id waits for you to pick its title.</p>
+          <b>{unmatched.length > 0 ? m.library_settings_scan_unmatched_count({ count: unmatched.length }) : m.library_settings_scan_all_matched()}</b>
+          <p>{m.library_settings_scan_unmatched_hint()}</p>
         </div>
-        <Button href="/issues" size="sm">Match folders</Button>
+        <Button href="/issues" size="sm">{m.library_settings_scan_match_folders()}</Button>
       </li>
       <li class={['row', libraryIssues.length > 0 ? 'fail' : 'ok']}>
         <span class="icon"
           >{#if libraryIssues.length > 0}<Alert size="sm" />{:else}<Check size="sm" />{/if}</span
         >
         <div>
-          <b>{libraryIssues.length > 0 ? plural(libraryIssues.length, 'library issue') : 'No library issues'}</b>
-          <p>From the scan and the metadata refresh.</p>
+          <b
+            >{libraryIssues.length > 0
+              ? m.library_settings_scan_issue_count({ count: libraryIssues.length })
+              : m.library_settings_scan_no_issues()}</b
+          >
+          <p>{m.library_settings_scan_issues_hint()}</p>
         </div>
-        <Button href="/issues" size="sm">View issues</Button>
+        <Button href="/issues" size="sm">{m.library_settings_scan_view_issues()}</Button>
       </li>
     </ul>
   {/if}

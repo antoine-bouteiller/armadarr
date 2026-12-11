@@ -10,7 +10,8 @@
   import { IndexerFailure, IndexerKind } from '@/gen/armadarr/v1/indexers_pb'
   import type { Indexer, IndexerService, IndexerStats } from '@/gen/armadarr/v1/indexers_pb'
   import type { Issue } from '@/gen/armadarr/v1/issues_pb'
-  import { dateTimeFormat, numberFormat } from '@/lib/i18n/format'
+  import { dateTimeFormat, fixedNumber, numberFormat } from '@/lib/i18n/format'
+  import { m } from '@/lib/paraglide/messages'
 
   interface Props {
     client: Client<typeof IndexerService>
@@ -30,7 +31,7 @@
       return '—'
     }
     const milliseconds = Number(elapsed.seconds) * 1000 + elapsed.nanos / 1_000_000
-    return milliseconds < 1000 ? `${Math.round(milliseconds)} ms` : `${(milliseconds / 1000).toFixed(2)} s`
+    return milliseconds < 1000 ? `${Math.round(milliseconds)} ms` : `${fixedNumber(milliseconds / 1000, 2)} s`
   }
 
   const missingPasskey = $derived(indexer.kind === IndexerKind.YGG_REBORN && !indexer.hasPasskey)
@@ -54,14 +55,31 @@
     return () => clearTimeout(timer)
   })
 
-  const failures = {
-    [IndexerFailure.UNSPECIFIED]: 'Test succeeded',
-    [IndexerFailure.BLOCKED]: 'Blocked by the indexer',
-    [IndexerFailure.INVALID_RESPONSE]: 'Invalid response',
-    [IndexerFailure.RATE_LIMITED]: 'Rate limited',
-    [IndexerFailure.UNAUTHORIZED]: 'Unauthorized',
-    [IndexerFailure.UNREACHABLE]: 'Unreachable',
-  } satisfies Record<IndexerFailure, string>
+  const failureLabel = (failure: IndexerFailure) => {
+    switch (failure) {
+      case IndexerFailure.UNSPECIFIED: {
+        return m.indexers_test_succeeded()
+      }
+      case IndexerFailure.BLOCKED: {
+        return m.indexers_failure_blocked()
+      }
+      case IndexerFailure.INVALID_RESPONSE: {
+        return m.indexers_failure_invalid_response()
+      }
+      case IndexerFailure.RATE_LIMITED: {
+        return m.indexers_failure_rate_limited()
+      }
+      case IndexerFailure.UNAUTHORIZED: {
+        return m.indexers_failure_unauthorized()
+      }
+      case IndexerFailure.UNREACHABLE: {
+        return m.indexers_failure_unreachable()
+      }
+      default: {
+        return m.indexers_test_failed()
+      }
+    }
+  }
 
   const toggle = async (event: Event & { currentTarget: HTMLInputElement }) => {
     const enabled = event.currentTarget.checked
@@ -74,7 +92,7 @@
         onupdate(response.indexer)
       }
     } catch {
-      result = { failed: true, text: 'Could not change enabled state.' }
+      result = { failed: true, text: m.indexers_toggle_failed() }
     } finally {
       pending = undefined
     }
@@ -87,22 +105,22 @@
       const { elapsed, failure } = await client.testIndexer({ id: indexer.id })
       result = {
         failed: failure !== IndexerFailure.UNSPECIFIED,
-        text: `${failures[failure] ?? 'Test failed'}${elapsed ? ` · ${duration(elapsed)}` : ''}`,
+        text: elapsed ? m.indexers_test_timed({ duration: duration(elapsed), result: failureLabel(failure) }) : failureLabel(failure),
       }
       ontested()
     } catch {
-      result = { failed: true, text: 'Could not test this indexer.' }
+      result = { failed: true, text: m.indexers_test_error() }
     } finally {
       pending = undefined
     }
   }
 
   const facts = $derived([
-    ['Queries', stats === undefined ? '—' : numberFormat().format(stats.queries)],
-    ['RSS queries', stats === undefined ? '—' : numberFormat().format(stats.rssQueries)],
-    ['Grabs', stats === undefined ? '—' : numberFormat().format(stats.grabs)],
-    ['Failures', stats === undefined ? '—' : numberFormat().format(stats.failures)],
-    ['Avg. response', stats?.meanResponse?.seconds || stats?.meanResponse?.nanos ? duration(stats.meanResponse) : '—'],
+    [m.indexers_stat_queries(), stats === undefined ? '—' : numberFormat().format(stats.queries)],
+    [m.indexers_stat_rss_queries(), stats === undefined ? '—' : numberFormat().format(stats.rssQueries)],
+    [m.indexers_stat_grabs(), stats === undefined ? '—' : numberFormat().format(stats.grabs)],
+    [m.indexers_stat_failures(), stats === undefined ? '—' : numberFormat().format(stats.failures)],
+    [m.indexers_stat_response(), stats?.meanResponse?.seconds || stats?.meanResponse?.nanos ? duration(stats.meanResponse) : '—'],
   ])
 </script>
 
@@ -112,40 +130,48 @@
       <h2 {id}>{indexer.name}</h2>
       <label class="switch">
         <input
-          aria-label="{indexer.name} enabled"
+          aria-label={m.indexers_enabled_aria({ name: indexer.name })}
           checked={indexer.enabled}
           disabled={missingPasskey || pending !== undefined}
           onchange={toggle}
           role="switch"
           type="checkbox"
         />
-        <span>Enabled</span>
+        <span>{m.indexers_enabled()}</span>
       </label>
     </div>
     <div class="state">
       {#if missingPasskey}
-        <Status label="Passkey required" tone="wait" />
+        <Status label={m.indexers_passkey_required()} tone="wait" />
       {:else if !indexer.enabled}
-        <Status label="Disabled" tone="idle" />
+        <Status label={m.indexers_disabled()} tone="idle" />
       {:else if inBackoff && retryAt}
-        <Status label="In backoff" tone="wait" />
-        <span class="hint">Until <time datetime={retryAt.toISOString()}>{dateTimeFormat({ timeStyle: 'medium' }).format(retryAt)}</time></span>
+        <Status label={m.indexers_in_backoff()} tone="wait" />
+        <span class="hint"
+          >{m.indexers_until()} <time datetime={retryAt.toISOString()}>{dateTimeFormat({ timeStyle: 'medium' }).format(retryAt)}</time></span
+        >
       {:else if issue}
-        <Status label="Needs attention" tone="fail" />
+        <Status label={m.indexers_needs_attention()} tone="fail" />
       {:else}
-        <Status label="Enabled" tone="idle" />
+        <Status label={m.indexers_enabled()} tone="idle" />
       {/if}
     </div>
     <p class="hint">
-      {indexer.kind === IndexerKind.TORZNAB ? 'Torznab · ' : ''}{indexer.kind === IndexerKind.EZTV ? 'Series only' : 'Movies and series'}
+      {indexer.kind === IndexerKind.TORZNAB ? 'Torznab · ' : ''}{indexer.kind === IndexerKind.EZTV
+        ? m.indexers_series_only()
+        : m.indexers_movies_and_series()}
     </p>
-    <div><Tag>{indexer.lastResort ? 'Last resort' : 'Regular'} · RSS {indexer.rss ? 'on' : 'off'}</Tag></div>
+    <div><Tag>{m.indexers_tier({ lastResort: indexer.lastResort ? 'true' : 'false', rss: indexer.rss ? 'true' : 'false' })}</Tag></div>
     <div class="actions">
-      <Button aria-label="Test {indexer.name}" disabled={missingPasskey || pending !== undefined} onclick={test} size="sm"
-        >{pending === 'test' ? 'Testing…' : 'Test'}</Button
+      <Button aria-label={m.indexers_test_aria({ name: indexer.name })} disabled={missingPasskey || pending !== undefined} onclick={test} size="sm"
+        >{pending === 'test' ? m.indexers_testing() : m.indexers_test()}</Button
       >
-      <Button aria-label="Advanced settings for {indexer.name}" disabled={pending !== undefined} onclick={onadvanced} size="sm" variant="ghost"
-        >Advanced</Button
+      <Button
+        aria-label={m.indexers_advanced_aria({ name: indexer.name })}
+        disabled={pending !== undefined}
+        onclick={onadvanced}
+        size="sm"
+        variant="ghost">{m.indexers_advanced()}</Button
       >
     </div>
     {#if result}<p class:error={result.failed} class="hint" role="status">{result.text}</p>{/if}

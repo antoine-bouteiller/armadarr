@@ -9,6 +9,7 @@
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import { connectMessage } from '@/features/issues/connect-message'
   import type { LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   interface Props {
     settings: Client<typeof LibrarySettingsService>
@@ -16,9 +17,9 @@
 
   const { settings }: Props = $props()
 
-  const options = [
-    { label: 'Hardlink', value: 'hardlink' },
-    { label: 'Copy', value: 'copy' },
+  const options = () => [
+    { label: m.library_settings_import_hardlink(), value: 'hardlink' },
+    { label: m.library_settings_import_copy(), value: 'copy' },
   ]
 
   let importMode = $state<string>()
@@ -47,7 +48,7 @@
       saveFailure = undefined
       try {
         await settings.updateMediaManagement({ mediaManagement: { importMode: value } })
-        showToast('Saved')
+        showToast(m.library_settings_saved())
       } catch (error) {
         saveFailure = connectMessage(error)
         await load()
@@ -56,23 +57,21 @@
   }
 </script>
 
-<Panel title="Importing">
+<Panel title={m.library_settings_importing_title()}>
   {#if loadFailure !== undefined}
     <div class="notice">
       <Banner>
-        <p><b>The import mode could not be loaded.</b></p>
+        <p><b>{m.library_settings_importing_failed()}</b></p>
         <p>{loadFailure}</p>
       </Banner>
-      <span class="retry"><Button onclick={load}>Try again</Button></span>
+      <span class="retry"><Button onclick={load}>{m.library_settings_try_again()}</Button></span>
     </div>
   {:else if importMode === undefined}
     <div aria-busy="true" class="notice"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else}
     <div class="fields">
-      <SelectField label="Import mode" {options} bind:value={() => importMode ?? 'hardlink', change} />
-      <p class="hint">
-        Hardlink publishes without using more space and fails the import when the library is on another filesystem. Copy always works.
-      </p>
+      <SelectField label={m.library_settings_import_mode()} options={options()} bind:value={() => importMode ?? 'hardlink', change} />
+      <p class="hint">{m.library_settings_importing_hint()}</p>
       {#if saveFailure !== undefined}<p class="error" role="alert">{saveFailure}</p>{/if}
     </div>
   {/if}

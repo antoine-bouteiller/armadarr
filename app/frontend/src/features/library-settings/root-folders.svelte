@@ -16,6 +16,7 @@
   import { connectMessage } from '@/features/issues/connect-message'
   import { LibraryMediaKind } from '@/gen/armadarr/v1/library_pb'
   import type { LibrarySettingsService, RootFolder } from '@/gen/armadarr/v1/library_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import AddRootDialog from './add-root-dialog.svelte'
   import { titles } from './titles'
@@ -51,7 +52,7 @@
     deleteFailure = undefined
     try {
       await settings.deleteRootFolder({ id: target.id })
-      showToast(`Deleted ${target.path}`)
+      showToast(m.library_settings_root_folder_deleted({ path: target.path }))
       onreload()
       confirming = false
     } catch (error) {
@@ -64,30 +65,31 @@
   const count = (root: RootFolder) => Number(root.titleCount)
 </script>
 
-<Panel title="Root folders">
+<Panel title={m.library_settings_root_folders_title()}>
   {#snippet actions()}
     {#if roots === undefined || roots.length > 0}
-      <Button onclick={() => (adding = true)} size="sm"><Add size="sm" />Add root folder</Button>
+      <Button onclick={() => (adding = true)} size="sm"><Add size="sm" />{m.library_settings_root_folder_add()}</Button>
     {/if}
   {/snippet}
   {#if failure !== undefined}
     <div class="notice">
       <Banner>
-        <p><b>Root folders could not be listed.</b></p>
+        <p><b>{m.library_settings_root_folders_failed()}</b></p>
         <p>{failure}</p>
       </Banner>
-      <span class="retry"><Button onclick={onreload}>Try again</Button></span>
+      <span class="retry"><Button onclick={onreload}>{m.library_settings_try_again()}</Button></span>
     </div>
   {:else if roots === undefined}
     <div aria-busy="true" class="notice"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else if roots.length === 0}
-    <EmptyState title="No root folder">
+    <EmptyState title={m.library_settings_root_folders_empty_title()}>
       {#snippet icon()}<Film />{/snippet}
-      Every folder inside a root folder is a title. Add the folders your movies and series live in.
-      {#snippet action()}<Button onclick={() => (adding = true)} variant="primary"><Add size="sm" />Add root folder</Button>{/snippet}
+      {m.library_settings_root_folders_empty_text()}
+      {#snippet action()}<Button onclick={() => (adding = true)} variant="primary"><Add size="sm" />{m.library_settings_root_folder_add()}</Button
+        >{/snippet}
     </EmptyState>
   {:else}
-    <p class="hint">Every folder inside is a title. Folders named with a TMDB, TVDB or IMDb id are added on the next scan.</p>
+    <p class="hint">{m.library_settings_root_folders_hint()}</p>
     <ul class="list">
       {#each roots as root (root.id)}
         <li class="row">
@@ -96,11 +98,13 @@
           </span>
           <div class="identity">
             <p class="name">
-              <b>{root.path}</b><Tag>{root.mediaKind === LibraryMediaKind.MOVIE ? 'Movies' : 'Series'}</Tag>
+              <b>{root.path}</b><Tag>{root.mediaKind === LibraryMediaKind.MOVIE ? m.library_settings_movies() : m.library_settings_series()}</Tag>
             </p>
             <p class="detail">{titles(root.mediaKind, count(root))}</p>
           </div>
-          <Button aria-label="Delete {root.path}" onclick={() => ask(root)} size="sm"><Trash size="sm" />Delete</Button>
+          <Button aria-label={m.library_settings_root_folder_delete_aria({ path: root.path })} onclick={() => ask(root)} size="sm"
+            ><Trash size="sm" />{m.common_delete()}</Button
+          >
         </li>
       {/each}
     </ul>
@@ -111,17 +115,28 @@
   <AddRootDialog onadded={onreload} onclose={() => (adding = false)} {settings} />
 {/if}
 
-<Dialog bind:open={confirming} closeButton={false} title="Delete {target?.path ?? 'root folder'}?">
+<Dialog
+  bind:open={confirming}
+  closeButton={false}
+  title={target === undefined
+    ? m.library_settings_root_folder_delete_title_fallback()
+    : m.library_settings_root_folder_delete_title({ path: target.path })}
+>
   {#if target !== undefined}
     <p class="note">
-      {count(target) === 0 ? 'No title is in it.' : `Its ${titles(target.mediaKind, count(target))} leave the library.`}
-      Nothing is deleted from disk.
+      {#if count(target) === 0}
+        {m.library_settings_root_folder_delete_note_empty()}
+      {:else if target.mediaKind === LibraryMediaKind.MOVIE}
+        {m.library_settings_root_folder_delete_note_movies({ count: count(target) })}
+      {:else}
+        {m.library_settings_root_folder_delete_note_series({ count: count(target) })}
+      {/if}
     </p>
   {/if}
   {#if deleteFailure}<p class="failure" role="alert">{deleteFailure}</p>{/if}
   {#snippet footer()}
-    <Button onclick={() => (confirming = false)} variant="ghost">Cancel</Button>
-    <Button disabled={deleting} onclick={remove} variant="danger">Delete root folder</Button>
+    <Button onclick={() => (confirming = false)} variant="ghost">{m.common_cancel()}</Button>
+    <Button disabled={deleting} onclick={remove} variant="danger">{m.library_settings_root_folder_delete_confirm()}</Button>
   {/snippet}
 </Dialog>
 

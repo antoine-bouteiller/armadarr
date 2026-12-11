@@ -22,6 +22,7 @@
     TorznabSettingsSchema,
     UpdateIndexerRequest,
   } from '@/gen/armadarr/v1/indexers_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { nyaaCategories, nyaaFilters, urlError } from './settings'
 
@@ -120,7 +121,7 @@
     ...selected
       .filter((id) => !available?.some((option) => option.id === id))
       .map((id) => ({
-        label: `${available ? 'Unavailable' : 'Saved'} category (${id})`,
+        label: available ? m.indexers_category_unavailable({ id }) : m.indexers_category_saved({ id }),
         value: id,
       })),
   ]
@@ -237,7 +238,7 @@
       }
     } catch (error) {
       if (mounted && open) {
-        failure = ConnectError.from(error).code === Code.AlreadyExists ? 'That name is already in use.' : 'Indexer settings could not be saved.'
+        failure = ConnectError.from(error).code === Code.AlreadyExists ? m.indexers_name_in_use() : m.indexers_save_failed()
       }
     } finally {
       if (mounted && open) {
@@ -275,15 +276,15 @@
   }
 </script>
 
-<Dialog bind:open title={initial ? `${initial.name} advanced settings` : 'Add Torznab indexer'}>
+<Dialog bind:open title={initial ? m.indexers_advanced_title({ name: initial.name }) : m.indexers_add_torznab()}>
   <fieldset class="fields" disabled={saving}>
     {#if torznab}
-      <TextField autocomplete="off" label="Name" bind:value={name} />
+      <TextField autocomplete="off" label={m.common_name()} bind:value={name} />
       <TextField
         {...{ type: 'url' }}
         autocomplete="off"
         error={trimmedUrl ? invalidUrl : undefined}
-        label="Torznab feed URL"
+        label={m.indexers_feed_url()}
         mono
         placeholder="http://localhost:9117/torznab/feed"
         spellcheck={false}
@@ -294,16 +295,16 @@
         {...{ type: 'url' }}
         autocomplete="off"
         error={invalidUrl}
-        hint="Leave blank to use the built-in URL."
-        label="Base URL override"
+        hint={m.indexers_base_url_hint()}
+        label={m.indexers_base_url()}
         mono
         spellcheck={false}
         bind:value={() => url, changeUrl}
       />
       {#if nyaa}
         <div class="two">
-          <SelectField label="Category" options={nyaaCategories} bind:value={category} />
-          <SelectField label="Filter" options={nyaaFilters} bind:value={filter} />
+          <SelectField label={m.indexers_category()} options={nyaaCategories()} bind:value={category} />
+          <SelectField label={m.indexers_filter()} options={nyaaFilters()} bind:value={filter} />
         </div>
       {/if}
     {/if}
@@ -311,73 +312,71 @@
       <TextField
         {...{ type: 'password' }}
         autocomplete="new-password"
-        label={ygg ? 'Passkey' : 'API key (optional)'}
-        placeholder={hasSecret && !changedUrl ? 'Set · leave blank to keep it' : ''}
+        label={ygg ? m.indexers_passkey() : m.indexers_api_key_optional()}
+        placeholder={hasSecret && !changedUrl ? m.indexers_secret_kept() : ''}
         bind:value={() => secret, changeSecret}
       />
       {#if hasSecret && !changedUrl}
         <CheckRow
-          title={ygg ? 'Remove saved passkey' : 'Remove saved API key'}
-          description={ygg ? 'This also turns off YggReborn.' : undefined}
+          title={ygg ? m.indexers_remove_passkey() : m.indexers_remove_api_key()}
+          description={ygg ? m.indexers_ygg_off() : undefined}
           bind:checked={() => clearSecret, changeClear}
         />
       {/if}
     {/if}
     {#if ygg}
-      <p class="hint">A saved passkey is required to enable or test YggReborn.</p>
+      <p class="hint">{m.indexers_ygg_required()}</p>
     {:else if torznab}
-      {#if hasSecret && changedUrl}<p class="hint">Saving a new URL removes the saved API key unless you enter a replacement.</p>{/if}
-      <CheckRow
-        title="Solve challenges with Byparr"
-        description="When the feed answers with a Cloudflare challenge, Byparr receives the feed URL with its API key."
-        bind:checked={() => useByparr, changeByparr}
-      />
+      {#if hasSecret && changedUrl}<p class="hint">{m.indexers_url_removes_key()}</p>{/if}
+      <CheckRow title={m.indexers_byparr()} description={m.indexers_byparr_hint()} bind:checked={() => useByparr, changeByparr} />
       <div class="actions">
-        <Button disabled={invalidUrl !== undefined || loadingCategories} onclick={loadCategories} size="sm">Load categories</Button>
+        <Button disabled={invalidUrl !== undefined || loadingCategories} onclick={loadCategories} size="sm">{m.indexers_load_categories()}</Button>
         <p class:failure={categoriesFailed} class="hint" role="status">
-          {loadingCategories ? 'Loading categories…' : categoriesFailed ? 'Categories could not be loaded.' : ''}
+          {loadingCategories ? m.indexers_loading_categories() : categoriesFailed ? m.indexers_categories_failed() : ''}
         </p>
       </div>
       <div class="two">
         <Combobox
           disabled={!categories}
-          emptyLabel="All categories"
-          label="Movie categories"
+          emptyLabel={m.indexers_all_categories()}
+          label={m.indexers_movie_categories()}
           options={toOptions(categories?.movies, movieCategories)}
           bind:value={movieCategories}
         />
         <Combobox
           disabled={!categories}
-          emptyLabel="All categories"
-          label="Series categories"
+          emptyLabel={m.indexers_all_categories()}
+          label={m.indexers_series_categories()}
           options={toOptions(categories?.series, seriesCategories)}
           bind:value={seriesCategories}
         />
       </div>
     {/if}
     <div class="two">
-      <label class="check"><input aria-describedby={tierHint} bind:checked={() => lastResort, setTier} type="checkbox" /> Last resort</label>
+      <label class="check"
+        ><input aria-describedby={tierHint} bind:checked={() => lastResort, setTier} type="checkbox" /> {m.indexers_last_resort()}</label
+      >
       <label class="check"><input aria-describedby={tierHint} bind:checked={rss} disabled={lastResort} type="checkbox" /> RSS</label>
     </div>
-    <p class="hint" id={tierHint}>Last-resort indexers run only after regular automatic search finds no acceptable release. They can’t use RSS.</p>
+    <p class="hint" id={tierHint}>{m.indexers_tier_hint()}</p>
   </fieldset>
   {#if failure}<p class="failure" role="alert">{failure}</p>{/if}
   {#snippet footer()}
     {#if torznab && initial}
-      <span class="start"><Button disabled={saving || deleting} onclick={askRemove} variant="ghost">Remove</Button></span>
+      <span class="start"><Button disabled={saving || deleting} onclick={askRemove} variant="ghost">{m.common_remove()}</Button></span>
     {/if}
-    <Button onclick={() => (open = false)} variant="ghost">Cancel</Button>
-    <Button disabled={!valid || saving || deleting} onclick={save} variant="primary">{initial ? 'Save' : 'Add indexer'}</Button>
+    <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
+    <Button disabled={!valid || saving || deleting} onclick={save} variant="primary">{initial ? m.common_save() : m.indexers_add_indexer()}</Button>
   {/snippet}
 </Dialog>
 
 {#if torznab && initial}
-  <Dialog bind:open={confirming} closeButton={false} title="Remove Torznab indexer?">
-    <p class="hint">This deletes its settings and statistics. Existing downloads are not affected.</p>
-    {#if deleteFailed}<p class="failure" role="alert">The indexer could not be removed.</p>{/if}
+  <Dialog bind:open={confirming} closeButton={false} title={m.indexers_remove_title()}>
+    <p class="hint">{m.indexers_remove_hint()}</p>
+    {#if deleteFailed}<p class="failure" role="alert">{m.indexers_remove_failed()}</p>{/if}
     {#snippet footer()}
-      <Button onclick={() => (confirming = false)} variant="ghost">Cancel</Button>
-      <Button disabled={deleting} onclick={remove} variant="danger">Remove</Button>
+      <Button onclick={() => (confirming = false)} variant="ghost">{m.common_cancel()}</Button>
+      <Button disabled={deleting} onclick={remove} variant="danger">{m.common_remove()}</Button>
     {/snippet}
   </Dialog>
 {/if}

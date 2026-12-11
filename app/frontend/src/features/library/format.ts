@@ -12,8 +12,6 @@ export const episodeCode = (season: number, episode: number) => `S${String(seaso
 
 export const seasonName = (season: number) => (season === 0 ? m.library_specials() : m.library_season_name({ number: season }))
 
-export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
-
 /** `12,345 votes`. */
 export const tmdbVotes = (votes: number) => m.library_votes({ count: votes })
 

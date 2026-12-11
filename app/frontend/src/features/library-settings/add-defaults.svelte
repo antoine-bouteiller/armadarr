@@ -20,6 +20,7 @@
   import type { LibraryAddDefaults, LibrarySettingsService, MovieAddDefaults, RootFolder, SeriesAddDefaults } from '@/gen/armadarr/v1/library_pb'
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import type { ProfileService, QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   interface Props {
     profiles: Client<typeof ProfileService>
@@ -30,11 +31,12 @@
   const { profiles, roots, settings }: Props = $props()
 
   // Unset values stay unset until the operator changes them: the server falls back to the values shown.
-  const unset = { label: 'Not set', value: '0' }
-  const availabilities = [
-    { label: 'Announced', value: MinimumAvailability.ANNOUNCED },
-    { label: 'In cinemas', value: MinimumAvailability.IN_CINEMAS },
-    { label: 'Released', value: MinimumAvailability.RELEASED },
+  const unsetValue = '0'
+  const unset = () => ({ label: m.library_settings_defaults_not_set(), value: unsetValue })
+  const availabilities = () => [
+    { label: m.library_settings_defaults_announced(), value: MinimumAvailability.ANNOUNCED },
+    { label: m.library_settings_defaults_in_cinemas(), value: MinimumAvailability.IN_CINEMAS },
+    { label: m.library_settings_defaults_released(), value: MinimumAvailability.RELEASED },
   ]
 
   let draft = $state.raw<LibraryAddDefaults>()
@@ -67,7 +69,7 @@
     saveFailure = undefined
     try {
       await settings.updateAddDefaults({ defaults })
-      showToast('Saved')
+      showToast(m.library_settings_saved())
     } catch (error) {
       saveFailure = connectMessage(error)
       await load()
@@ -89,15 +91,15 @@
   }
 
   const rootOptions = (kind: LibraryMediaKind) => [
-    unset,
+    unset(),
     ...roots.filter((root) => root.mediaKind === kind).map((root) => ({ label: root.path, value: String(root.id) })),
   ]
   const profileOptions = (available: readonly QualityProfileSummary[]) => [
-    unset,
+    unset(),
     ...available.map((profile) => ({ label: profile.name, value: String(profile.id) })),
   ]
   const selected = (options: readonly { value: string }[], id: number | undefined) =>
-    options.find(({ value }) => value === String(id))?.value ?? unset.value
+    options.find(({ value }) => value === String(id))?.value ?? unsetValue
 
   const movieRoots = $derived(rootOptions(LibraryMediaKind.MOVIE))
   const seriesRoots = $derived(rootOptions(LibraryMediaKind.SERIES))
@@ -108,59 +110,59 @@
   const series = $derived(draft?.series)
 </script>
 
-<Panel title="Defaults for new titles">
+<Panel title={m.library_settings_defaults_title()}>
   {#if loadFailure !== undefined}
     <div class="notice">
       <Banner>
-        <p><b>The defaults could not be loaded.</b></p>
+        <p><b>{m.library_settings_defaults_failed()}</b></p>
         <p>{loadFailure}</p>
       </Banner>
-      <span class="retry"><Button onclick={load}>Try again</Button></span>
+      <span class="retry"><Button onclick={load}>{m.library_settings_try_again()}</Button></span>
     </div>
   {:else if draft === undefined || choices === undefined}
     <div aria-busy="true" class="notice"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else}
     <div class="fields">
-      <p class="hint">A title found by a scan keeps the root folder it is in and takes the other values.</p>
-      <h3>Movies</h3>
+      <p class="hint">{m.library_settings_defaults_hint()}</p>
+      <h3>{m.library_settings_movies()}</h3>
       <div class="three">
         <SelectField
-          label="Movie root folder"
+          label={m.library_settings_defaults_movie_root()}
           options={movieRoots}
           bind:value={() => selected(movieRoots, movie?.rootFolderId), (value) => change((next) => (next.movie.rootFolderId = Number(value)))}
         />
         <SelectField
-          label="Movie quality profile"
+          label={m.library_settings_defaults_movie_profile()}
           options={movieProfiles}
           bind:value={
             () => selected(movieProfiles, movie?.qualityProfileId), (value) => change((next) => (next.movie.qualityProfileId = Number(value)))
           }
         />
         <SelectField
-          label="Minimum availability"
-          options={availabilities.map((option) => ({ label: option.label, value: String(option.value) }))}
+          label={m.library_settings_defaults_minimum_availability()}
+          options={availabilities().map((option) => ({ label: option.label, value: String(option.value) }))}
           bind:value={
             () => String(movie?.minimumAvailability || MinimumAvailability.RELEASED),
             (value) => change((next) => (next.movie.minimumAvailability = Number(value)))
           }
         />
       </div>
-      <h3>Series</h3>
+      <h3>{m.library_settings_series()}</h3>
       <div class="three">
         <SelectField
-          label="Series root folder"
+          label={m.library_settings_defaults_series_root()}
           options={seriesRoots}
           bind:value={() => selected(seriesRoots, series?.rootFolderId), (value) => change((next) => (next.series.rootFolderId = Number(value)))}
         />
         <SelectField
-          label="Series quality profile"
+          label={m.library_settings_defaults_series_profile()}
           options={seriesProfiles}
           bind:value={
             () => selected(seriesProfiles, series?.qualityProfileId), (value) => change((next) => (next.series.qualityProfileId = Number(value)))
           }
         />
         <CheckRow
-          title="Season folders"
+          title={m.library_settings_defaults_season_folders()}
           bind:checked={() => series?.seasonFolder ?? true, (checked) => change((next) => (next.series.seasonFolder = checked))}
         />
       </div>

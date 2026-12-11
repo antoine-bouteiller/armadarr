@@ -10,6 +10,7 @@
   import { connectMessage } from '@/features/issues/connect-message'
   import type { LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
   import { languageName } from '@/lib/i18n/format'
+  import { m } from '@/lib/paraglide/messages'
 
   interface Props {
     settings: Client<typeof LibrarySettingsService>
@@ -50,7 +51,7 @@
       saveFailure = undefined
       try {
         await settings.updateLanguages({ languages: next })
-        showToast('Saved')
+        showToast(m.library_settings_saved())
       } catch (error) {
         saveFailure = connectMessage(error)
         await load()
@@ -61,36 +62,36 @@
   const options = $derived(offered.map((code) => ({ label: languageName(code), value: code })))
 </script>
 
-<Panel title="Languages">
+<Panel title={m.library_settings_languages_title()}>
   {#if loadFailure !== undefined}
     <div class="notice">
       <Banner>
-        <p><b>The languages could not be loaded.</b></p>
+        <p><b>{m.library_settings_languages_failed()}</b></p>
         <p>{loadFailure}</p>
       </Banner>
-      <span class="retry"><Button onclick={load}>Try again</Button></span>
+      <span class="retry"><Button onclick={load}>{m.library_settings_try_again()}</Button></span>
     </div>
   {:else if draft === undefined}
     <div aria-busy="true" class="notice"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else}
     <div class="fields">
-      <p class="hint">Every title is wanted in its original audio.</p>
+      <p class="hint">{m.library_settings_languages_original()}</p>
       <div class="two">
         <div class="field">
           <SelectField
-            label="Native language"
+            label={m.library_settings_languages_native()}
             {options}
             bind:value={() => draft?.native ?? 'en', (value) => change((next) => (next.native = value))}
           />
-          <p class="hint">Titles originally in it get their details in it, and only forced subtitles.</p>
+          <p class="hint">{m.library_settings_languages_native_hint()}</p>
         </div>
         <div class="field">
           <SelectField
-            label="Foreign language"
+            label={m.library_settings_languages_foreign()}
             {options}
             bind:value={() => draft?.foreign ?? 'en', (value) => change((next) => (next.foreign = value))}
           />
-          <p class="hint">Every other title gets its details and full subtitles in it.</p>
+          <p class="hint">{m.library_settings_languages_foreign_hint()}</p>
         </div>
       </div>
       {#if saveFailure !== undefined}<p class="error" role="alert">{saveFailure}</p>{/if}

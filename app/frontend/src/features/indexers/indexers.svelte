@@ -8,6 +8,7 @@
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import type { Indexer, IndexerService, IndexerStats } from '@/gen/armadarr/v1/indexers_pb'
   import type { Issue, IssueService } from '@/gen/armadarr/v1/issues_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import IndexerDialog from './indexer-dialog.svelte'
   import IndexerRow from './indexer-row.svelte'
@@ -20,10 +21,10 @@
 
   const { client, issues, target }: Props = $props()
   const periods = [
-    { label: '1 day', value: '1' },
-    { label: '7 days', value: '7' },
-    { label: '30 days', value: '30' },
-    { label: '90 days', value: '90' },
+    { label: m.indexers_period_days({ count: 1 }), value: '1' },
+    { label: m.indexers_period_days({ count: 7 }), value: '7' },
+    { label: m.indexers_period_days({ count: 30 }), value: '30' },
+    { label: m.indexers_period_days({ count: 90 }), value: '90' },
   ] as const
   let days = $state<(typeof periods)[number]['value']>('7')
   let listed = $state.raw<Indexer[]>()
@@ -109,22 +110,22 @@
 </script>
 
 <header>
-  <h1>Indexers</h1>
-  <p>Manage built-in release sources and Torznab feeds.</p>
+  <h1>{m.indexers_title()}</h1>
+  <p>{m.indexers_intro()}</p>
 </header>
 <div class="period">
-  <span>Statistics period</span>
-  <SegmentedControl aria-label="Statistics period" options={periods} bind:value={days} />
+  <span>{m.indexers_period()}</span>
+  <SegmentedControl aria-label={m.indexers_period()} options={periods} bind:value={days} />
 </div>
 {#if listFailed}
-  <Banner>Indexers could not be listed.</Banner>
-  <Button onclick={() => (listRevision += 1)} size="sm">Retry indexers</Button>
+  <Banner>{m.indexers_list_failed()}</Banner>
+  <Button onclick={() => (listRevision += 1)} size="sm">{m.indexers_retry_list()}</Button>
 {:else if listed === undefined}
   <div aria-busy="true"><Skeleton width="60%" /></div>
 {/if}
 {#if statsFailed}
-  <Banner>Indexer statistics could not be loaded.</Banner>
-  <Button onclick={() => (statsRevision += 1)} size="sm">Retry statistics</Button>
+  <Banner>{m.indexers_stats_failed()}</Banner>
+  <Button onclick={() => (statsRevision += 1)} size="sm">{m.indexers_retry_stats()}</Button>
 {/if}
 {#if listed !== undefined}
   <ul class="grid" role="list">
@@ -140,7 +141,7 @@
       />
     {/each}
   </ul>
-  <div class="add"><Button onclick={() => (draft = {})}><Add size="sm" />Add Torznab indexer</Button></div>
+  <div class="add"><Button onclick={() => (draft = {})}><Add size="sm" />{m.indexers_add_torznab()}</Button></div>
 {/if}
 
 {#if draft}
