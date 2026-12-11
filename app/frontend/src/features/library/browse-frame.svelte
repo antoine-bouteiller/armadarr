@@ -7,6 +7,7 @@
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
+  import { m } from '@/lib/paraglide/messages'
 
   interface Props {
     /** The grid of posters. */
@@ -31,16 +32,16 @@
 <div class="page">
   <header class="head">
     <h1>{title}</h1>
-    {#if !loading && failure === undefined}<FilterPills aria-label="Show" options={filters} bind:value={filter} />{/if}
+    {#if !loading && failure === undefined}<FilterPills aria-label={m.library_filter_show()} options={filters} bind:value={filter} />{/if}
   </header>
 
   {#if failure !== undefined}
     <div class="failure">
       <Banner>
-        <p><b>{title} could not be listed.</b></p>
+        <p><b>{m.library_list_failed({ title })}</b></p>
         <p>{failure}</p>
       </Banner>
-      <span class="retry"><Button onclick={onretry}>Try again</Button></span>
+      <span class="retry"><Button onclick={onretry}>{m.library_try_again()}</Button></span>
     </div>
   {:else if loading}
     <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>

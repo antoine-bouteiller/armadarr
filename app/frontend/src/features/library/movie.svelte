@@ -16,6 +16,7 @@
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import type { ProfileService, QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
   import { grabbingClient } from '@/lib/client/grabbing-api'
+  import { m } from '@/lib/paraglide/messages'
 
   import { minimumAvailabilityOptions } from './availability'
   import { connectMessage } from './connect-message'
@@ -106,9 +107,9 @@
         originalLanguageOverride: languageOverride,
         qualityProfileId: Number(profile),
       })
-      showToast('Saved')
+      showToast(m.library_saved())
     } catch (error) {
-      showToast(`Not saved: ${connectMessage(error)}`, 'error')
+      showToast(m.library_not_saved({ error: connectMessage(error) }), 'error')
     }
     await load()
   }
@@ -117,9 +118,9 @@
     refreshing = true
     try {
       await client.refreshTitle({ id, mediaKind: LibraryMediaKind.MOVIE })
-      showToast(`Refreshed ${title}`)
+      showToast(m.library_refreshed({ title }))
     } catch (error) {
-      showToast(`Not refreshed: ${connectMessage(error)}`, 'error')
+      showToast(m.library_not_refreshed({ error: connectMessage(error) }), 'error')
     }
     // A failed refresh reports an issue, which the page shows once it reads the movie again.
     await load()
@@ -140,31 +141,36 @@
       if (code === Code.FailedPrecondition) {
         // The folder moved since the dialog opened. The dialog now names the new path.
         await load()
-        return movie?.path === confirmedPath ? connectMessage(error) : 'The folder changed. Check its path and confirm again.'
+        return movie?.path === confirmedPath ? connectMessage(error) : m.library_folder_changed()
       }
       return connectMessage(error)
     }
-    showToast(`Deleted ${title}`)
+    showToast(m.library_deleted({ title }))
     ondeleted()
     return undefined
   }
 
   const status = $derived.by(() => {
     if (movie?.file !== undefined) {
-      return { label: 'In library', tone: 'ok' } as const
+      return { label: m.library_in_library(), tone: 'ok' } as const
     }
-    return summary?.missing ? ({ label: 'Missing', tone: 'fail' } as const) : ({ label: 'Not available yet', tone: 'idle' } as const)
+    return summary?.missing
+      ? ({ label: m.library_availability_missing(), tone: 'fail' } as const)
+      : ({ label: m.library_not_available_yet(), tone: 'idle' } as const)
   })
   const facts = $derived(
     movie === undefined
       ? []
-      : [summary?.year ? String(summary.year) : '', movie.runtimeMinutes > 0 ? `${movie.runtimeMinutes} min` : ''].filter((fact) => fact !== '')
+      : [
+          summary?.year ? String(summary.year) : '',
+          movie.runtimeMinutes > 0 ? m.library_runtime_minutes({ minutes: movie.runtimeMinutes }) : '',
+        ].filter((fact) => fact !== '')
   )
 </script>
 
-<svelte:head><title>{title === '' ? 'Movie' : title} · Armadarr</title></svelte:head>
+<svelte:head><title>{m.library_page_title({ title: title === '' ? m.library_movie() : title })}</title></svelte:head>
 
-<TitleFrame back={{ href: '/movies', label: 'Movies' }} {failure} {gone} loading={movie === undefined} onretry={load}>
+<TitleFrame back={{ href: '/movies', label: m.library_movies() }} {failure} {gone} loading={movie === undefined} onretry={load}>
   {#if movie !== undefined && summary !== undefined}
     <TitleHeader
       {facts}
@@ -176,11 +182,14 @@
       {title}
     >
       {#snippet actions()}
-        <span class="primary"><Button onclick={() => (searching = true)} size="sm"><Search size="sm" />Interactive search</Button></span>
-        <Button disabled={refreshing} onclick={refresh} size="sm" title="Refresh metadata"
-          ><Refresh size="sm" /><span class="secondary">Refresh metadata</span></Button
+        <span class="primary"><Button onclick={() => (searching = true)} size="sm"><Search size="sm" />{m.library_interactive_search()}</Button></span
         >
-        <Button onclick={() => (deleting = true)} size="sm" title="Delete"><Trash size="sm" /><span class="secondary">Delete</span></Button>
+        <Button disabled={refreshing} onclick={refresh} size="sm" title={m.library_refresh_metadata()}
+          ><Refresh size="sm" /><span class="secondary">{m.library_refresh_metadata()}</span></Button
+        >
+        <Button onclick={() => (deleting = true)} size="sm" title={m.common_delete()}
+          ><Trash size="sm" /><span class="secondary">{m.common_delete()}</span></Button
+        >
       {/snippet}
     </TitleHeader>
     <TitleIssues here={path} issues={movie.issues} />
@@ -188,12 +197,10 @@
       {#if movie.file !== undefined}
         <MediaFileCard file={movie.file} />
       {:else}
-        <section aria-label="Media" class="none">
-          <EmptyState title="No file">
+        <section aria-label={m.library_media()} class="none">
+          <EmptyState title={m.library_no_file()}>
             {#snippet icon()}<File />{/snippet}
-            {summary.missing
-              ? 'Missing: the movie is available under its minimum availability, and its folder holds no video file.'
-              : 'Not available yet. It becomes Missing once it is available under its minimum availability.'}
+            {summary.missing ? m.library_movie_missing_hint() : m.library_movie_unavailable_hint()}
           </EmptyState>
         </section>
       {/if}
@@ -208,7 +215,7 @@
         tmdbLanguage={movie.tmdbOriginalLanguage}
       >
         {#snippet extra()}
-          <SelectField label="Minimum availability" options={minimumAvailabilityOptions} bind:value={minimum} />
+          <SelectField label={m.library_minimum_availability()} options={minimumAvailabilityOptions()} bind:value={minimum} />
         {/snippet}
       </TitleSettings>
     </div>

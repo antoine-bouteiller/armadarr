@@ -3,6 +3,7 @@
 
   import Status from '@/components/ui/data-display/status/status.svelte'
   import type { TitleRating } from '@/gen/armadarr/v1/library_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { posterUrl } from './poster'
   import TmdbRating from './tmdb-rating.svelte'
@@ -43,7 +44,7 @@
     {#if src === undefined || failed}
       <span aria-hidden="true" class="fallback">{title}</span>
     {:else}
-      <img alt="Poster of {title}" onerror={() => (failed = true)} {src} />
+      <img alt={m.library_poster_alt({ title })} onerror={() => (failed = true)} {src} />
     {/if}
   </div>
   <div class="intro">
@@ -51,7 +52,7 @@
     <div class="meta">
       <p class="facts">
         {#each facts as fact, index (index)}<span class="fact">{fact}</span>{/each}
-        {#if language !== ''}<span class="fact"><span class="prefix">Original language:</span> {language}</span>{/if}
+        {#if language !== ''}<span class="fact"><span class="prefix">{m.library_original_language_prefix()}</span> {language}</span>{/if}
       </p>
       <p class={['signals', { after: facts.length > 0 || language !== '' }]}>
         {#if rating !== undefined}<TmdbRating {rating} /><span aria-hidden="true" class="dot">·</span>{/if}
@@ -63,7 +64,8 @@
     {#if overview !== ''}
       <p bind:this={overviewElement} class={['overview', { open: overviewOpen }]} bind:clientWidth={overviewWidth}>{overview}</p>
       {#if clamped || overviewOpen}
-        <button class="more" onclick={() => (overviewOpen = !overviewOpen)} type="button">{overviewOpen ? 'Less' : 'More'}</button>
+        <button class="more" onclick={() => (overviewOpen = !overviewOpen)} type="button">{overviewOpen ? m.library_less() : m.library_more()}</button
+        >
       {/if}
     {/if}
     <div class="actions">{@render actions()}</div>

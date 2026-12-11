@@ -2,8 +2,7 @@
   import Button from '@/components/ui/actions/button/button.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
-
-  import { plural } from './format'
+  import { m } from '@/lib/paraglide/messages'
 
   interface Props {
     /** Said above the list when the files changed after the operator last saw it. */
@@ -37,28 +36,28 @@
   }
 </script>
 
-<Dialog bind:open title="Remove {season} from {title}?">
+<Dialog bind:open title={m.library_remove_season_title({ season, title })}>
   <div class="content">
     <p class="text">
       {#if paths.length > 0}
-        This deletes {plural(paths.length, 'file')} from disk and stops automatic grabs for this season.
+        {m.library_remove_season_files({ count: paths.length })}
       {:else}
-        This stops automatic grabs for this season. There are no files to delete.
+        {m.library_remove_season_no_files()}
       {/if}
     </p>
     {#if notice !== undefined}<Banner><p>{notice}</p></Banner>{/if}
     {#if sharedVideo}
-      <Banner><p>A video listed here is shared with another season. That season's episodes lose access to it.</p></Banner>
+      <Banner><p>{m.library_remove_season_shared()}</p></Banner>
     {/if}
     {#if paths.length > 0}
-      <ul aria-label="Files to delete" class="files">
+      <ul aria-label={m.library_files_to_delete()} class="files">
         {#each paths as path (path)}<li>{path}</li>{/each}
       </ul>
     {/if}
   </div>
   {#snippet footer()}
-    <Button onclick={() => (open = false)} variant="ghost">Cancel</Button>
-    <Button disabled={busy} onclick={confirm} variant="danger">Remove season</Button>
+    <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
+    <Button disabled={busy} onclick={confirm} variant="danger">{m.library_remove_season()}</Button>
   {/snippet}
 </Dialog>
 

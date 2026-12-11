@@ -14,9 +14,10 @@
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import type { GrabOffer, GrabRequestSchema, GrabbingService, SearchRequestSchema } from '@/gen/armadarr/v1/grabbing_pb'
   import type { SeriesSeason } from '@/gen/armadarr/v1/library_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { connectMessage } from './connect-message'
-  import { episodeCode, formatBytes, plural } from './format'
+  import { episodeCode, formatBytes } from './format'
   import { reasonLabel } from './reason-label'
   import { groupReleases } from './release-groups'
 
@@ -102,10 +103,10 @@
     if (row.matchedMedia.case === 'episodes') {
       const ids = row.matchedMedia.value.episodeIds
       const codes = ids.flatMap((episodeId) => episodeById.get(episodeId)?.code ?? [])
-      return codes.length === ids.length ? codes.join(', ') : plural(ids.length, 'matched episode')
+      return codes.length === ids.length ? codes.join(', ') : m.library_matched_episode_count({ count: ids.length })
     }
     if (row.matchedMedia.case === 'movieId') {
-      return row.matchesTarget ? 'Searched movie' : 'Another library movie'
+      return row.matchesTarget ? m.library_searched_movie() : m.library_other_library_movie()
     }
     return ''
   }
@@ -140,7 +141,7 @@
     try {
       const { result } = await client.grab({ acknowledgedReasons: row.reasons, correction, handle: row.handle })
       if (result.case === 'downloadId') {
-        showToast('Grab confirmed. See Downloads.')
+        showToast(m.library_grab_confirmed())
         dialog?.close()
       } else if (result.case === 'updatedOffer') {
         const updated = result.value
@@ -150,8 +151,8 @@
         }
         failure =
           hideInvalidQuality && !updated.qualityAllowed && review === undefined
-            ? 'Nothing was added. Turn off “Hide invalid quality” to review the updated reasons.'
-            : 'Nothing was added. Review the updated reasons before grabbing again.'
+            ? m.library_nothing_added_quality({ option: m.library_hide_invalid_quality() })
+            : m.library_nothing_added()
       }
     } catch (error) {
       const { code, rawMessage } = ConnectError.from(error)
@@ -203,57 +204,51 @@
 >
   <header>
     <div>
-      <small id={`${id}-kind`}>Interactive search</small>
+      <small id={`${id}-kind`}>{m.library_interactive_search()}</small>
       <h2 id={`${id}-heading`}>{label}</h2>
     </div>
-    <Button aria-label="Close" disabled={submitting} onclick={() => dialog?.close()} size="icon" variant="ghost"><Close /></Button>
+    <Button aria-label={m.common_close()} disabled={submitting} onclick={() => dialog?.close()} size="icon" variant="ghost"><Close /></Button>
   </header>
   {#if failure !== undefined}
     <p bind:this={alert} class="error" role="alert" tabindex="-1">{failure}</p>
   {/if}
   {#if needsSearch}
-    <div class="retry"><Button onclick={search} size="sm">Search again</Button></div>
+    <div class="retry"><Button onclick={search} size="sm">{m.library_search_again()}</Button></div>
   {:else if loading}
-    <p class="hint inset" role="status">Searching available indexers…</p>
+    <p class="hint inset" role="status">{m.library_searching_indexers()}</p>
   {:else if review !== undefined}
     <section class="review">
       <h3 bind:this={reviewHeading} tabindex="-1">
-        {target.case === 'season'
-          ? 'Which episodes does this release contain?'
-          : target.case === 'episodeId'
-            ? 'Use the searched episode?'
-            : 'Use the searched movie?'}
+        {target.case === 'season' ? m.library_review_season() : target.case === 'episodeId' ? m.library_review_episode() : m.library_review_movie()}
       </h3>
       <p class="release-name">{review.releaseTitle}</p>
       {#if target.case === 'season'}
         <fieldset disabled={submitting}>
-          <legend>Choose the exact episodes this release contains.</legend>
+          <legend>{m.library_choose_episodes()}</legend>
           {#each options as episode (episode.id)}
             <label><input bind:group={chosen} type="checkbox" value={episode.id} /> {episode.code} · {episode.title}</label>
           {:else}
-            <p class="hint">No episodes in this series can be confirmed.</p>
+            <p class="hint">{m.library_no_confirmable_episodes()}</p>
           {/each}
         </fieldset>
       {:else}
-        <p>Link this download to {label}.</p>
+        <p>{m.library_link_download({ label })}</p>
       {/if}
       {@render reasons(review)}
       <footer>
-        <Button disabled={submitting} onclick={back} variant="ghost">Back to results</Button>
-        <Button disabled={submitting || !canConfirm} onclick={confirm} variant="primary">Confirm grab</Button>
+        <Button disabled={submitting} onclick={back} variant="ghost">{m.library_back_to_results()}</Button>
+        <Button disabled={submitting || !canConfirm} onclick={confirm} variant="primary">{m.library_confirm_grab()}</Button>
       </footer>
     </section>
   {:else}
     <div class="tools">
-      <span class="hint" role="status">{plural(offers.length - results.hidden, 'release')} shown · {results.hidden} hidden by quality</span>
-      <label><input bind:checked={hideInvalidQuality} disabled={submitting} type="checkbox" /> Hide invalid quality</label>
+      <span class="hint" role="status">{m.library_releases_summary({ count: offers.length - results.hidden, hidden: results.hidden })}</span>
+      <label><input bind:checked={hideInvalidQuality} disabled={submitting} type="checkbox" /> {m.library_hide_invalid_quality()}</label>
     </div>
-    {#if truncated}<p class="hint inset">Some results were omitted because the search returned too many releases.</p>{/if}
+    {#if truncated}<p class="hint inset">{m.library_results_truncated()}</p>{/if}
     {#if offers.length === results.hidden}
       <p class="hint inset">
-        {results.hidden === 0
-          ? 'No releases found from available indexers.'
-          : 'All results have a disallowed quality. Turn off “Hide invalid quality” to see them.'}
+        {results.hidden === 0 ? m.library_no_releases() : m.library_all_quality_disallowed({ option: m.library_hide_invalid_quality() })}
       </p>
     {/if}
     <div class="results">
@@ -266,23 +261,27 @@
             </h3>
             <ul>
               {#each group.rows as row (row.handle)}
-                {@const action = !row.matchesTarget ? 'Review match' : row.reasons.length > 0 ? 'Grab anyway' : 'Grab'}
+                {@const action = !row.matchesTarget ? m.library_review_match() : row.reasons.length > 0 ? m.library_grab_anyway() : m.library_grab()}
                 {@const attributed = coverage(row)}
                 <li class="result">
                   <div class="score">
-                    <strong>{row.score?.toString() ?? '—'}</strong><small>{row.score === undefined ? 'Unscored' : 'Score'}</small>
+                    <strong>{row.score?.toString() ?? '—'}</strong><small>{row.score === undefined ? m.library_unscored() : m.library_score()}</small>
                   </div>
                   <div class="info">
                     <b class="release-name">{row.releaseTitle}</b>
                     <p class="meta">
-                      <span class="quality">{row.quality || 'Unknown quality'}</span>
+                      <span class="quality">{row.quality || m.library_unknown_quality()}</span>
                       <span>{row.sizeBytes === undefined ? '—' : formatBytes(row.sizeBytes)}</span>
                       <span class="peers">
-                        <span aria-label={`Seeders: ${row.seeders?.toString() ?? 'unknown'}`} class="seeders" role="img"
-                          >↑ {row.seeders?.toString() ?? '—'}</span
+                        <span
+                          aria-label={m.library_seeders({ value: row.seeders?.toString() ?? m.library_unknown_value() })}
+                          class="seeders"
+                          role="img">↑ {row.seeders?.toString() ?? '—'}</span
                         >
-                        <span aria-label={`Leechers: ${row.leechers?.toString() ?? 'unknown'}`} class="leechers" role="img"
-                          >↓ {row.leechers?.toString() ?? '—'}</span
+                        <span
+                          aria-label={m.library_leechers({ value: row.leechers?.toString() ?? m.library_unknown_value() })}
+                          class="leechers"
+                          role="img">↓ {row.leechers?.toString() ?? '—'}</span
                         >
                       </span>
                       <span>{row.indexerName}</span>
@@ -292,7 +291,7 @@
                   </div>
                   <button
                     aria-describedby={row.reasons.length > 0 ? `${id}-${row.handle}-reasons` : undefined}
-                    aria-label={`${action}: ${row.releaseTitle}`}
+                    aria-label={m.library_action_release({ action, release: row.releaseTitle })}
                     class="row-action"
                     data-offer={row.handle}
                     disabled={submitting}

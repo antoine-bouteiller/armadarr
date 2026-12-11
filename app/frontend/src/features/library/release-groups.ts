@@ -1,4 +1,5 @@
 import type { GrabOffer } from '@/gen/armadarr/v1/grabbing_pb'
+import { m } from '@/lib/paraglide/messages'
 
 export const groupReleases = (offers: readonly GrabOffer[], hideInvalidQuality: boolean) => {
   const ready: GrabOffer[] = []
@@ -17,9 +18,9 @@ export const groupReleases = (offers: readonly GrabOffer[], hideInvalidQuality: 
     }
   }
   const groups = [
-    { key: 'ready', label: 'Ready to grab', rows: ready },
-    { key: 'rejected', label: 'Matched but rejected', rows: rejected },
-    { key: 'wrong', label: 'Wrong or unmatched', rows: wrong },
+    { key: 'ready', label: m.library_group_ready(), rows: ready },
+    { key: 'rejected', label: m.library_group_rejected(), rows: rejected },
+    { key: 'wrong', label: m.library_group_wrong(), rows: wrong },
   ]
   for (const { rows } of groups) {
     rows.sort(({ score: first }, { score: second }) => {

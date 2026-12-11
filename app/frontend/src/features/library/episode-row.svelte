@@ -5,6 +5,7 @@
   import ChevronRight from '@/components/ui/data-display/icons/chevron-right.svelte'
   import Search from '@/components/ui/data-display/icons/search.svelte'
   import type { LibraryMediaFile, SeriesEpisode } from '@/gen/armadarr/v1/library_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { episodeCode, formatDate } from './format'
   import MediaFileCard from './media-file-card.svelte'
@@ -28,12 +29,12 @@
       return file.quality
     }
     if (episode.missing) {
-      return 'Missing'
+      return m.library_availability_missing()
     }
     if (episode.airedAt === undefined) {
-      return 'No air date'
+      return m.library_no_air_date()
     }
-    return aired !== undefined && aired.getTime() > Date.now() ? `Airs ${formatDate(episode.airedAt)}` : 'No file'
+    return aired !== undefined && aired.getTime() > Date.now() ? m.library_airs({ date: formatDate(episode.airedAt) }) : m.library_no_file()
   })
 </script>
 
@@ -62,8 +63,12 @@
       </button>
     {/if}
     {#if episode.id > 0}
-      <Button aria-label="Interactive search for {code}" onclick={onSearch} size="icon" title="Interactive search for {code}" variant="ghost"
-        ><Search /></Button
+      <Button
+        aria-label={m.library_interactive_search_for({ name: code })}
+        onclick={onSearch}
+        size="icon"
+        title={m.library_interactive_search_for({ name: code })}
+        variant="ghost"><Search /></Button
       >
     {/if}
   </div>

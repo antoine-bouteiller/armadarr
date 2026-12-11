@@ -4,6 +4,8 @@
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import type { QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
+  import { m } from '@/lib/paraglide/messages'
+  import { getLocale } from '@/lib/paraglide/runtime'
 
   import { languageName } from './media-format'
   import { originalLanguageCodes } from './original-languages'
@@ -40,27 +42,27 @@
 
   const options = $derived([
     ...profiles.map((candidate) => ({ label: candidate.name, value: String(candidate.id) })),
-    ...(profiles.some((candidate) => String(candidate.id) === profile) ? [] : [{ label: `Profile ${profile}`, value: profile }]),
+    ...(profiles.some((candidate) => String(candidate.id) === profile) ? [] : [{ label: m.library_profile_fallback({ profile }), value: profile }]),
   ])
 
   const languageOptions = originalLanguageCodes
     .map((code) => ({ label: languageName(code), value: code }))
-    .toSorted((left, right) => left.label.localeCompare(right.label))
+    .toSorted((left, right) => left.label.localeCompare(right.label, getLocale()))
 </script>
 
-<Panel title="Settings">
+<Panel title={m.library_settings()}>
   <form class="fields" {onchange} onsubmit={(event) => event.preventDefault()}>
-    <SelectField label="Quality profile" {options} bind:value={profile} />
+    <SelectField label={m.library_quality_profile()} {options} bind:value={profile} />
     {@render extra()}
     <SelectField
-      label="Original language"
-      options={[{ label: `As on TMDB (${languageName(tmdbLanguage)})`, value: '' }, ...languageOptions]}
+      label={m.library_original_language()}
+      options={[{ label: m.library_original_language_tmdb({ language: languageName(tmdbLanguage) }), value: '' }, ...languageOptions]}
       bind:value={languageOverride}
     />
-    {#if profilesFailure !== undefined}<p class="error" role="alert">Profiles could not be listed: {profilesFailure}</p>{/if}
+    {#if profilesFailure !== undefined}<p class="error" role="alert">{m.library_profiles_failed({ error: profilesFailure })}</p>{/if}
   </form>
   <dl class="kv">
-    <dt>Folder</dt>
+    <dt>{m.library_folder()}</dt>
     <dd class="mono">{folder}</dd>
     {#each providers as provider (provider.label)}
       <dt>{provider.label}</dt>

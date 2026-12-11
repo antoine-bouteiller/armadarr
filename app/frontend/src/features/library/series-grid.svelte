@@ -7,6 +7,7 @@
   import PosterCard from '@/components/ui/data-display/poster-card/poster-card.svelte'
   import { LibraryAvailability } from '@/gen/armadarr/v1/library_pb'
   import type { LibraryService, SeriesSummary } from '@/gen/armadarr/v1/library_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { availability, seriesStatusLabel } from './availability'
   import BrowseFrame from './browse-frame.svelte'
@@ -49,23 +50,23 @@
     [series.year > 0 ? String(series.year) : '', seriesStatusLabel(series.status)].filter(Boolean).join(' · ')
 </script>
 
-<svelte:head><title>Series · Armadarr</title></svelte:head>
+<svelte:head><title>{m.library_page_title({ title: m.library_series() })}</title></svelte:head>
 
 <BrowseFrame
   empty={filter === 'all'
-    ? { text: 'The scan adds the series folders of your root folders.', title: 'No series yet' }
-    : { text: 'No series matches this filter.', title: 'No series here' }}
+    ? { text: m.library_series_empty_text(), title: m.library_no_series_yet() }
+    : { text: m.library_no_series_matches(), title: m.library_no_series_here() }}
   {failure}
   filters={[
-    { count: listed?.length, label: 'All', value: 'all' },
-    { count: available?.length, label: 'Available', value: 'available' },
-    { count: partial?.length, label: 'Partial', value: 'partial' },
-    { count: missing?.length, label: 'Missing', value: 'missing' },
+    { count: listed?.length, label: m.library_filter_all(), value: 'all' },
+    { count: available?.length, label: m.library_availability_available(), value: 'available' },
+    { count: partial?.length, label: m.library_availability_partial(), value: 'partial' },
+    { count: missing?.length, label: m.library_availability_missing(), value: 'missing' },
   ]}
   loading={listed === undefined}
   onretry={load}
   shown={shown?.length ?? 0}
-  title="Series"
+  title={m.library_series()}
   bind:filter
 >
   {#each shown ?? [] as series (series.id)}

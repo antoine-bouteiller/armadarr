@@ -10,6 +10,7 @@
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
   import { IssueSchema } from '@/gen/armadarr/v1/issues_pb'
   import { LibraryAvailability, LibraryMediaKind, MinimumAvailability, SeriesStatus, SeriesType } from '@/gen/armadarr/v1/library_pb'
+  import { setLocale } from '@/lib/paraglide/runtime'
 
   import Movie from './movie.svelte'
   import Series from './series.svelte'
@@ -172,6 +173,20 @@
     tvdbId: 371_980,
   }
 
+  const localized: SeriesInit = {
+    ...severance,
+    files: [],
+    seasons: [
+      {
+        availability: LibraryAvailability.PARTIAL,
+        episodes: [{ airedAt: { seconds: 1_709_251_200n }, fileId: 0, missing: false, number: 1, title: 'Pilot' }],
+        number: 1,
+        selected: true,
+      },
+    ],
+    tmdbRating: { score: 8.4, votes: 1234 },
+  }
+
   const removalFailure = {
     firstSeenAt: { seconds: 1_781_524_800n },
     id: 9,
@@ -196,6 +211,7 @@
   const unknown = stubLibrary({ movies: [dune] })
 
   const seasons = stubLibrary({ series: [severance] })
+  const localizedStub = stubLibrary({ series: [localized] })
   const episodes = stubLibrary({ series: [severance] })
   const seriesEditing = stubLibrary({ series: [severance] })
   const seriesDeleting = stubLibrary({ series: [severance] })
@@ -323,6 +339,46 @@
 
 <Story name="Series on a phone" asChild globals={phone} beforeEach={() => seasons.reset()}>
   {@render seriesView(seasons)}
+</Story>
+
+<Story
+  name="Dates, votes and language in English"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  beforeEach={() => localizedStub.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /^Season 1/ }))
+    await expect(canvas.getByText(/Mar 1, 2024/)).toBeVisible()
+    await expect(canvas.getByText('(1,234 votes)')).toBeInTheDocument()
+    await expect(canvas.getByText('Original language:').parentElement).toHaveTextContent(/English$/)
+  }}
+>
+  {@render seriesView(localizedStub)}
+</Story>
+
+<Story
+  name="Dates, votes and language in French"
+  asChild
+  tags={['!dev']}
+  globals={desktop}
+  beforeEach={() => {
+    localizedStub.reset()
+    void setLocale('fr', { reload: false })
+    return () => {
+      void setLocale('en', { reload: false })
+    }
+  }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: /^Saison 1/ }))
+    await expect(canvas.getByText(/1 mars 2024/)).toBeVisible()
+    await expect(canvas.getByText('(1\u202f234 votes)', { normalizer: (text) => text.trim() })).toBeInTheDocument()
+    await expect(canvas.getByText(/^Langue d’origine\s:$/u).parentElement).toHaveTextContent(/anglais$/)
+  }}
+>
+  {@render seriesView(localizedStub)}
 </Story>
 
 <Story

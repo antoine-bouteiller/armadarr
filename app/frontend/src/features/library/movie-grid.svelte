@@ -7,6 +7,7 @@
   import PosterCard from '@/components/ui/data-display/poster-card/poster-card.svelte'
   import { LibraryAvailability } from '@/gen/armadarr/v1/library_pb'
   import type { LibraryService, MovieSummary } from '@/gen/armadarr/v1/library_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { availability } from './availability'
   import BrowseFrame from './browse-frame.svelte'
@@ -50,21 +51,21 @@
   }
 </script>
 
-<svelte:head><title>Movies · Armadarr</title></svelte:head>
+<svelte:head><title>{m.library_page_title({ title: m.library_movies() })}</title></svelte:head>
 
 <BrowseFrame
   empty={filter === 'missing'
-    ? { text: 'Every available movie has a file.', title: 'Nothing is missing' }
-    : { text: 'The scan adds the movie folders of your root folders.', title: 'No movies yet' }}
+    ? { text: m.library_all_available_have_file(), title: m.library_nothing_missing() }
+    : { text: m.library_movies_empty_text(), title: m.library_no_movies_yet() }}
   {failure}
   filters={[
-    { count: listed?.length, label: 'All', value: 'all' },
-    { count: missing?.length, label: 'Missing', value: 'missing' },
+    { count: listed?.length, label: m.library_filter_all(), value: 'all' },
+    { count: missing?.length, label: m.library_availability_missing(), value: 'missing' },
   ]}
   loading={listed === undefined}
   onretry={load}
   shown={shown?.length ?? 0}
-  title="Movies"
+  title={m.library_movies()}
   bind:filter
 >
   {#each shown ?? [] as movie (movie.id)}

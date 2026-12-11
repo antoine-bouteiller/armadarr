@@ -15,6 +15,7 @@
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import type { ProfileService, QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
   import { grabbingClient } from '@/lib/client/grabbing-api'
+  import { m } from '@/lib/paraglide/messages'
 
   import { availability, seriesStatusLabel, seriesTypeOptions } from './availability'
   import { connectMessage } from './connect-message'
@@ -125,9 +126,9 @@
     }
     try {
       await client.updateSeries({ id, originalLanguageOverride: languageOverride, qualityProfileId: Number(profile), seriesType: Number(seriesType) })
-      showToast('Saved')
+      showToast(m.library_saved())
     } catch (error) {
-      showToast(`Not saved: ${connectMessage(error)}`, 'error')
+      showToast(m.library_not_saved({ error: connectMessage(error) }), 'error')
     }
     await load()
   }
@@ -136,9 +137,9 @@
     refreshing = true
     try {
       await client.refreshTitle({ id, mediaKind: LibraryMediaKind.SERIES })
-      showToast(`Refreshed ${title}`)
+      showToast(m.library_refreshed({ title }))
     } catch (error) {
-      showToast(`Not refreshed: ${connectMessage(error)}`, 'error')
+      showToast(m.library_not_refreshed({ error: connectMessage(error) }), 'error')
     }
     await load()
     refreshing = false
@@ -158,11 +159,11 @@
       if (code === Code.FailedPrecondition) {
         // The folder moved since the dialog opened. The dialog now names the new path.
         await load()
-        return series?.path === confirmedPath ? connectMessage(error) : 'The folder changed. Check its path and confirm again.'
+        return series?.path === confirmedPath ? connectMessage(error) : m.library_folder_changed()
       }
       return connectMessage(error)
     }
-    showToast(`Deleted ${title}`)
+    showToast(m.library_deleted({ title }))
     ondeleted()
     return undefined
   }
@@ -173,7 +174,7 @@
     try {
       removal = { preview: await client.previewRemoveSeason({ seasonNumber: season, seriesId: id }), season }
     } catch (error) {
-      showToast(`Cannot remove ${seasonName(season)}: ${connectMessage(error)}`, 'error')
+      showToast(m.library_cannot_remove_season({ error: connectMessage(error), season: seasonName(season) }), 'error')
       const { code } = ConnectError.from(error)
       if (code === Code.NotFound || code === Code.FailedPrecondition) {
         await load()
@@ -189,23 +190,23 @@
     const { preview, season } = removal
     try {
       await client.removeSeason({ previewToken: preview.previewToken, seasonNumber: season, seriesId: id })
-      showToast(`Removed ${seasonName(season)} from ${title}`)
+      showToast(m.library_season_removed({ season: seasonName(season), title }))
       removal = undefined
     } catch (error) {
       if (ConnectError.from(error).code === Code.FailedPrecondition) {
         // The files changed since the preview, or the season is no longer selected. A new preview tells which.
         try {
           removal = {
-            notice: 'The files changed since this list was made. Review the new list before you confirm.',
+            notice: m.library_season_changed_notice(),
             preview: await client.previewRemoveSeason({ seasonNumber: season, seriesId: id }),
             season,
           }
           return
         } catch (previewError) {
-          showToast(`Cannot remove ${seasonName(season)}: ${connectMessage(previewError)}`, 'error')
+          showToast(m.library_cannot_remove_season({ error: connectMessage(previewError), season: seasonName(season) }), 'error')
         }
       } else {
-        showToast(`${seasonName(season)} was not fully removed: ${connectMessage(error)}`, 'error')
+        showToast(m.library_season_not_fully_removed({ error: connectMessage(error), season: seasonName(season) }), 'error')
       }
       removal = undefined
     }
@@ -219,14 +220,14 @@
       : [
           summary?.year ? String(summary.year) : '',
           seriesStatusLabel(summary?.status ?? SeriesStatus.UNSPECIFIED),
-          series.runtimeMinutes > 0 ? `${series.runtimeMinutes} min` : '',
+          series.runtimeMinutes > 0 ? m.library_runtime_minutes({ minutes: series.runtimeMinutes }) : '',
         ].filter((fact) => fact !== '')
   )
 </script>
 
-<svelte:head><title>{title === '' ? 'Series' : title} · Armadarr</title></svelte:head>
+<svelte:head><title>{m.library_page_title({ title: title === '' ? m.library_series() : title })}</title></svelte:head>
 
-<TitleFrame back={{ href: '/series', label: 'Series' }} {failure} {gone} loading={series === undefined} onretry={() => load()}>
+<TitleFrame back={{ href: '/series', label: m.library_series() }} {failure} {gone} loading={series === undefined} onretry={() => load()}>
   {#if series !== undefined && summary !== undefined}
     <TitleHeader
       {facts}
@@ -238,14 +239,14 @@
       {title}
     >
       {#snippet actions()}
-        <Button disabled={refreshing} onclick={refresh} size="sm">Refresh metadata</Button>
-        <Button onclick={() => (deleting = true)} size="sm"><Trash size="sm" />Delete</Button>
+        <Button disabled={refreshing} onclick={refresh} size="sm">{m.library_refresh_metadata()}</Button>
+        <Button onclick={() => (deleting = true)} size="sm"><Trash size="sm" />{m.common_delete()}</Button>
       {/snippet}
     </TitleHeader>
     <TitleIssues here={path} issues={series.issues} />
     <div class="body">
-      <Panel title="Seasons">
-        <p class="hint">A wanted season keeps getting the episodes that air later.</p>
+      <Panel title={m.library_seasons()}>
+        <p class="hint">{m.library_wanted_season_hint()}</p>
         {#each seasons as season (season.number)}
           <SeasonRow
             {files}
@@ -283,7 +284,7 @@
         tmdbLanguage={series.tmdbOriginalLanguage}
       >
         {#snippet extra()}
-          <SelectField label="Series type" options={seriesTypeOptions} bind:value={seriesType} />
+          <SelectField label={m.library_series_type()} options={seriesTypeOptions()} bind:value={seriesType} />
         {/snippet}
       </TitleSettings>
     </div>

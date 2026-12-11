@@ -1,9 +1,14 @@
 import { create } from '@bufbuild/protobuf'
-import { expect, test } from 'vite-plus/test'
+import { afterEach, expect, test } from 'vite-plus/test'
 
 import { GrabOfferSchema } from '@/gen/armadarr/v1/grabbing_pb'
+import { setLocale } from '@/lib/paraglide/runtime'
 
 import { groupReleases } from './release-groups'
+
+afterEach(() => {
+  void setLocale('en', { reload: false })
+})
 
 const release = (title: string, score: bigint | undefined, { matchesTarget = true, qualityAllowed = true, reasons = [] as string[] } = {}) =>
   create(GrabOfferSchema, { matchesTarget, qualityAllowed, reasons, releaseTitle: title, score })
@@ -32,5 +37,15 @@ test('ranks within each match group, filters only invalid quality, and keeps zer
     ['Eligible 40', 'Eligible 20'],
     ['Disallowed quality', 'Wrong audio', 'Zero', 'Unscored'],
     ['Wrong and disallowed', 'Wrong year'],
+  ])
+})
+
+test('labels the groups in the current locale', () => {
+  expect(groupReleases(offers, true).groups.map(({ label }) => label)).toEqual(['Ready to grab', 'Matched but rejected', 'Wrong or unmatched'])
+  void setLocale('fr', { reload: false })
+  expect(groupReleases(offers, true).groups.map(({ label }) => label)).toEqual([
+    'Prêtes à récupérer',
+    'Associées mais rejetées',
+    'Incorrectes ou non associées',
   ])
 })

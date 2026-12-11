@@ -6,10 +6,11 @@
   import Search from '@/components/ui/data-display/icons/search.svelte'
   import Status from '@/components/ui/data-display/status/status.svelte'
   import type { LibraryMediaFile, SeriesEpisode, SeriesSeason } from '@/gen/armadarr/v1/library_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { availability } from './availability'
   import EpisodeRow from './episode-row.svelte'
-  import { formatDate, plural, seasonName } from './format'
+  import { formatDate, seasonName } from './format'
 
   interface Props {
     files: ReadonlyMap<number, LibraryMediaFile>
@@ -36,11 +37,11 @@
   )
   const summary = $derived(
     season.episodes.length === 0
-      ? 'No episodes announced yet'
+      ? m.library_no_episodes_announced()
       : [
-          `${withFile} of ${plural(season.episodes.length, 'episode')}`,
-          missing > 0 ? `${missing} missing` : '',
-          next === undefined ? '' : `next ${formatDate(next)}`,
+          m.library_season_progress({ episodes: m.library_episode_count({ count: season.episodes.length }), withFile }),
+          missing > 0 ? m.library_season_missing({ count: missing }) : '',
+          next === undefined ? '' : m.library_season_next({ date: formatDate(next) }),
         ]
           .filter((part) => part !== '')
           .join(' · ')
@@ -60,13 +61,19 @@
     <div class="state">
       {#if season.selected}
         <Status label={presentation.label} tone={presentation.tone} />
-        <Button aria-label="Remove {name}" disabled={previewing} onclick={onRemove} size="sm" variant="ghost">Remove</Button>
+        <Button aria-label={m.library_remove_named({ name })} disabled={previewing} onclick={onRemove} size="sm" variant="ghost"
+          >{m.common_remove()}</Button
+        >
       {:else}
-        <span class="faint">Not wanted</span>
+        <span class="faint">{m.library_not_wanted()}</span>
       {/if}
     </div>
-    <Button aria-label="Interactive search for {name}" onclick={onSearch} size="icon" title="Interactive search for {name}" variant="ghost"
-      ><Search /></Button
+    <Button
+      aria-label={m.library_interactive_search_for({ name })}
+      onclick={onSearch}
+      size="icon"
+      title={m.library_interactive_search_for({ name })}
+      variant="ghost"><Search /></Button
     >
   </div>
   {#if open}

@@ -7,6 +7,7 @@
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
+  import { m } from '@/lib/paraglide/messages'
 
   interface Props {
     /** The screen the title belongs to, such as "Movies". */
@@ -26,17 +27,17 @@
 <div class="page">
   <a class="back" href={back.href}><ChevronRight size="sm" />{back.label}</a>
   {#if gone}
-    <EmptyState title="Not in the library">
+    <EmptyState title={m.library_not_in_library()}>
       {#snippet icon()}<Search />{/snippet}
-      It may have been deleted.
+      {m.library_may_be_deleted()}
     </EmptyState>
   {:else if failure !== undefined}
     <div class="failure">
       <Banner>
-        <p><b>The title could not be read.</b></p>
+        <p><b>{m.library_title_unreadable()}</b></p>
         <p>{failure}</p>
       </Banner>
-      <span class="retry"><Button onclick={onretry}>Try again</Button></span>
+      <span class="retry"><Button onclick={onretry}>{m.library_try_again()}</Button></span>
     </div>
   {:else if loading}
     <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import Tag from '@/components/ui/data-display/tag/tag.svelte'
   import type { LibraryMediaFile } from '@/gen/armadarr/v1/library_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { formatBytes } from './format'
   import { embeddedSubtitle, externalSubtitle, trackFlags, trackText } from './media-format'
@@ -22,53 +23,55 @@
     ].toSorted((first, second) => first.language.localeCompare(second.language) || Number(second.embedded) - Number(first.embedded))
   )
   const name = $derived(file.path.slice(file.path.lastIndexOf('/') + 1))
-  const quality = $derived(file.qualityRevision > 1 ? `${file.quality} (revision ${file.qualityRevision})` : file.quality)
+  const quality = $derived(
+    file.qualityRevision > 1 ? m.library_quality_revision({ quality: file.quality, revision: file.qualityRevision }) : file.quality
+  )
 </script>
 
-<section aria-label="Media" class={['card', variant]}>
+<section aria-label={m.library_media()} class={['card', variant]}>
   <dl class="kv">
     <div class="wide">
-      <dt>File</dt>
+      <dt>{m.library_file()}</dt>
       <dd class="mono">{name}</dd>
     </div>
     <div>
-      <dt>Size</dt>
+      <dt>{m.library_size()}</dt>
       <dd>{formatBytes(file.sizeBytes)}</dd>
     </div>
     <div>
-      <dt>Quality</dt>
+      <dt>{m.library_quality()}</dt>
       <dd>{quality}</dd>
     </div>
     {#if file.releaseGroup !== ''}
       <div>
-        <dt>Release group</dt>
+        <dt>{m.library_release_group()}</dt>
         <dd>{file.releaseGroup}</dd>
       </div>
     {/if}
     {#if file.edition !== ''}
       <div>
-        <dt>Edition</dt>
+        <dt>{m.library_edition()}</dt>
         <dd>{file.edition}</dd>
       </div>
     {/if}
     {#if info !== undefined}
       <div>
-        <dt>Container</dt>
+        <dt>{m.library_container()}</dt>
         <dd>{info.container}</dd>
       </div>
     {/if}
   </dl>
 
-  <h3 class="head">Video and audio</h3>
+  <h3 class="head">{m.library_video_and_audio()}</h3>
   {#if info === undefined}
-    <p class="none">Track information unavailable.</p>
+    <p class="none">{m.library_track_info_unavailable()}</p>
   {:else if tracks.length === 0}
-    <p class="none">No video or audio tracks.</p>
+    <p class="none">{m.library_no_tracks()}</p>
   {:else}
     <ul class="rows tracks">
       {#each tracks as track (track.index)}
         <li>
-          <span class="kind">{track.kind === 'video' ? 'Video' : 'Audio'}</span>
+          <span class="kind">{track.kind === 'video' ? m.library_kind_video() : m.library_kind_audio()}</span>
           <span class="value">
             {trackText(track)}
             {#each trackFlags(track) as flag (flag)}<Tag>{flag}</Tag>{/each}
@@ -78,9 +81,9 @@
     </ul>
   {/if}
 
-  <h3 class="head">Subtitles</h3>
+  <h3 class="head">{m.library_subtitles()}</h3>
   {#if subtitles.length === 0}
-    <p class="none">No subtitles.</p>
+    <p class="none">{m.library_no_subtitles()}</p>
   {:else}
     <ul class="rows subtitles">
       {#each subtitles as subtitle, index (index)}
@@ -89,7 +92,7 @@
           <span class="value format">
             {subtitle.format}
             {#each subtitle.flags as flag (flag)}<Tag>{flag}</Tag>{/each}
-            <Tag>{subtitle.embedded ? 'Embedded' : 'External'}</Tag>
+            <Tag>{subtitle.embedded ? m.library_subtitle_embedded() : m.library_subtitle_external()}</Tag>
             {#if subtitle.origin !== ''}<Tag>{subtitle.origin}</Tag>{/if}
           </span>
         </li>

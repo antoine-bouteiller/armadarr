@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { TitleRating } from '@/gen/armadarr/v1/library_pb'
+  import { numberFormat } from '@/lib/i18n/format'
 
   import { tmdbVotes } from './format'
 
@@ -27,7 +28,7 @@
       fill="url(#{gradient})"
     />
   </svg>
-  <span class="score">{rating.score.toFixed(1)}</span>
+  <span class="score">{numberFormat({ maximumFractionDigits: 1, minimumFractionDigits: 1 }).format(rating.score)}</span>
   <span class="visually-hidden">({votes})</span>
 </span>
 
