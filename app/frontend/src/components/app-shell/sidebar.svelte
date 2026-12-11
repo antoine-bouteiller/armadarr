@@ -4,6 +4,7 @@
   import { isCurrentPath } from '@/components/navigation/current-path'
   import { startLink, visibleNavGroups } from '@/components/navigation/surface-routes'
   import type { Surface } from '@/gen/armadarr/v1/session_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   const { currentPath, footer, surface }: { currentPath: string; footer: Snippet; surface: Surface } = $props()
 
@@ -15,7 +16,7 @@
     <img alt="" height="28" src="/icon.svg" width="28" />
     <span>Armadarr</span>
   </a>
-  <nav aria-label="Main" class="nav">
+  <nav aria-label={m.nav_main()} class="nav">
     {#each groups as group, index (index)}
       <div class="group">
         {#if group.label}<p class="group-label">{group.label}</p>{/if}

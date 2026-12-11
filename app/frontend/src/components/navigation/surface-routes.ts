@@ -1,4 +1,5 @@
 import { Surface } from '@/gen/armadarr/v1/session_pb'
+import { m } from '@/lib/paraglide/messages'
 
 import { navGroups, tabHrefs } from './nav-items'
 
@@ -9,7 +10,7 @@ const publicPaths = new Set(['/discover', requests])
 export const isVisibleOn = (surface: Surface, path: string) => surface === Surface.PRIVATE || publicPaths.has(path)
 
 export const startLink = (surface: Surface) =>
-  surface === Surface.PRIVATE ? { href: '/', label: 'Go to Today' } : { href: requests, label: 'Go to Requests' }
+  surface === Surface.PRIVATE ? { href: '/', label: m.nav_go_to_today() } : { href: requests, label: m.nav_go_to_requests() }
 
 export const visibleNavGroups = (surface: Surface) =>
   navGroups

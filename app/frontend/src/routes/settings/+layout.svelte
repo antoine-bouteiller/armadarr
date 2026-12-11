@@ -8,6 +8,7 @@
   import type { IconProps } from '@/components/ui/data-display/icons/icon-types'
   import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
   import Sliders from '@/components/ui/data-display/icons/sliders.svelte'
+  import { m } from '@/lib/paraglide/messages'
 
   import { settingsAreas } from './areas'
 
@@ -23,10 +24,10 @@
 </script>
 
 <header class="head">
-  <h1>Settings</h1>
+  <h1>{m.nav_settings()}</h1>
 </header>
 <div class="settings">
-  <nav aria-label="Settings" class="menu">
+  <nav aria-label={m.nav_settings()} class="menu">
     {#each settingsAreas as area (area.href)}
       {@const Icon = icons.get(area.href)}
       <a aria-current={isCurrentPath(page.url.pathname, area.href) ? 'page' : undefined} href={area.href}>

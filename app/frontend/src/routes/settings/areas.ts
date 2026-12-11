@@ -1,3 +1,5 @@
+import { m } from '@/lib/paraglide/messages'
+
 interface SettingsArea {
   href: `/settings/${string}`
   label: string
@@ -5,8 +7,28 @@ interface SettingsArea {
 
 /** One entry per settings area, in menu order. `/settings` opens the first. */
 export const settingsAreas: readonly [SettingsArea, ...SettingsArea[]] = [
-  { href: '/settings/download-clients', label: 'Download clients' },
-  { href: '/settings/profiles', label: 'Profiles' },
-  { href: '/settings/library', label: 'Library' },
-  { href: '/settings/tasks', label: 'Tasks' },
+  {
+    href: '/settings/download-clients',
+    get label() {
+      return m.nav_settings_download_clients()
+    },
+  },
+  {
+    href: '/settings/profiles',
+    get label() {
+      return m.nav_settings_profiles()
+    },
+  },
+  {
+    href: '/settings/library',
+    get label() {
+      return m.nav_settings_library()
+    },
+  },
+  {
+    href: '/settings/tasks',
+    get label() {
+      return m.nav_settings_tasks()
+    },
+  },
 ]

@@ -2,6 +2,7 @@
   import { startLink } from '@/components/navigation/surface-routes'
   import SearchInput from '@/components/ui/forms/search-input/search-input.svelte'
   import type { Surface } from '@/gen/armadarr/v1/session_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   const { surface }: { surface: Surface } = $props()
 
@@ -22,7 +23,7 @@
     <img alt="" height="28" src="/icon.svg" width="28" />
   </a>
   <div class="search">
-    <SearchInput label="Search" placeholder="Search movies, series and people" shortcut="⌘K" bind:ref={search} />
+    <SearchInput label={m.common_search()} placeholder={m.shell_search_placeholder()} shortcut="⌘K" bind:ref={search} />
   </div>
 </header>
 

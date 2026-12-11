@@ -5,6 +5,7 @@
   import { isVisibleOn } from '@/components/navigation/surface-routes'
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
   import type { Surface } from '@/gen/armadarr/v1/session_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import NotFound from './not-found.svelte'
   import Sidebar from './sidebar.svelte'
@@ -25,9 +26,9 @@
 </script>
 
 <svelte:head>
-  {#if !visible}<title>Not found · Armadarr</title>{/if}
+  {#if !visible}<title>{m.nav_page_title({ name: m.shell_not_found() })}</title>{/if}
 </svelte:head>
-<a class="skip" href="#content">Skip to content</a>
+<a class="skip" href="#content">{m.shell_skip_to_content()}</a>
 <div class="app">
   <Sidebar {currentPath} {surface}>
     {#snippet footer()}

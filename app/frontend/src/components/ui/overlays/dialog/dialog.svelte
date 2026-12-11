@@ -3,6 +3,7 @@
 
   import Button from '@/components/ui/actions/button/button.svelte'
   import Close from '@/components/ui/data-display/icons/close.svelte'
+  import { m } from '@/lib/paraglide/messages'
 
   interface DialogProps {
     children: Snippet
@@ -14,7 +15,7 @@
     title: string
   }
 
-  let { children, closeButton = true, closeLabel = 'Close', footer, open = $bindable(false), title }: DialogProps = $props()
+  let { children, closeButton = true, closeLabel = m.common_close(), footer, open = $bindable(false), title }: DialogProps = $props()
 
   const titleId = $props.id()
   let dialog: HTMLDialogElement | undefined = $state()

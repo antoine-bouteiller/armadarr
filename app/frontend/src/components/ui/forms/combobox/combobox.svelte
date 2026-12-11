@@ -1,6 +1,7 @@
 <script lang="ts" generics="T extends string | number">
   import Check from '@/components/ui/data-display/icons/check.svelte'
   import ChevronRight from '@/components/ui/data-display/icons/chevron-right.svelte'
+  import { m } from '@/lib/paraglide/messages'
 
   interface ComboboxProps {
     disabled?: boolean
@@ -15,7 +16,7 @@
   const id = $props.id()
   const optionsId = `${id}-options`
   const selected = $derived(options.filter((option) => value.includes(option.value)))
-  const summary = $derived(selected.length > 1 ? `${selected.length} selected` : (selected[0]?.label ?? emptyLabel))
+  const summary = $derived(selected.length > 1 ? m.ui_combobox_selected({ count: selected.length }) : (selected[0]?.label ?? emptyLabel))
 
   const toggle = (optionValue: T) => {
     value = value.includes(optionValue) ? value.filter((item) => item !== optionValue) : [...value, optionValue]

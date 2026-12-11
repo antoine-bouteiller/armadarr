@@ -12,6 +12,7 @@ import Radar from '@/components/ui/data-display/icons/radar.svelte'
 import Sliders from '@/components/ui/data-display/icons/sliders.svelte'
 import Sparkles from '@/components/ui/data-display/icons/sparkles.svelte'
 import Tv from '@/components/ui/data-display/icons/tv.svelte'
+import { m } from '@/lib/paraglide/messages'
 
 export interface NavItem {
   href: `/${string}`
@@ -25,27 +26,97 @@ export const tabHrefs: readonly NavItem['href'][] = ['/', '/movies', '/series', 
 export const navGroups: readonly { items: readonly NavItem[]; label?: string }[] = [
   {
     items: [
-      { href: '/', icon: Home, label: 'Today' },
-      { href: '/discover', icon: Sparkles, label: 'Discover' },
-      { href: '/requests', icon: Inbox, label: 'Requests' },
+      {
+        href: '/',
+        icon: Home,
+        get label() {
+          return m.nav_today()
+        },
+      },
+      {
+        href: '/discover',
+        icon: Sparkles,
+        get label() {
+          return m.nav_discover()
+        },
+      },
+      {
+        href: '/requests',
+        icon: Inbox,
+        get label() {
+          return m.nav_requests()
+        },
+      },
     ],
   },
   {
     items: [
-      { href: '/movies', icon: Film, label: 'Movies' },
-      { href: '/series', icon: Tv, label: 'Series' },
+      {
+        href: '/movies',
+        icon: Film,
+        get label() {
+          return m.nav_movies()
+        },
+      },
+      {
+        href: '/series',
+        icon: Tv,
+        get label() {
+          return m.nav_series()
+        },
+      },
     ],
-    label: 'Library',
+    get label() {
+      return m.nav_library()
+    },
   },
   {
     items: [
-      { href: '/downloads', icon: Download, label: 'Downloads' },
-      { href: '/subtitles', icon: Captions, label: 'Subtitles' },
-      { href: '/indexers', icon: Radar, label: 'Indexers' },
-      { href: '/activity', icon: History, label: 'Activity' },
-      { href: '/issues', icon: Alert, label: 'Issues' },
-      { href: '/settings', icon: Sliders, label: 'Settings' },
+      {
+        href: '/downloads',
+        icon: Download,
+        get label() {
+          return m.nav_downloads()
+        },
+      },
+      {
+        href: '/subtitles',
+        icon: Captions,
+        get label() {
+          return m.nav_subtitles()
+        },
+      },
+      {
+        href: '/indexers',
+        icon: Radar,
+        get label() {
+          return m.nav_indexers()
+        },
+      },
+      {
+        href: '/activity',
+        icon: History,
+        get label() {
+          return m.nav_activity()
+        },
+      },
+      {
+        href: '/issues',
+        icon: Alert,
+        get label() {
+          return m.nav_issues()
+        },
+      },
+      {
+        href: '/settings',
+        icon: Sliders,
+        get label() {
+          return m.nav_settings()
+        },
+      },
     ],
-    label: 'Manage',
+    get label() {
+      return m.nav_manage()
+    },
   },
 ]

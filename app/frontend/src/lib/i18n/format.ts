@@ -24,6 +24,10 @@ export const numberFormat = (options: Intl.NumberFormatOptions = {}) => {
   return memo(numberFormats, `${locale} ${JSON.stringify(options)}`, () => new Intl.NumberFormat(locale, options))
 }
 
+/** `value` with exactly `digits` decimals, rounded as `toFixed` rounds, without grouping. */
+export const fixedNumber = (value: number, digits: number) =>
+  numberFormat({ maximumFractionDigits: digits, minimumFractionDigits: digits, useGrouping: false }).format(Number(value.toFixed(digits)))
+
 /** The name of an ISO 639 code, with or without a region, in the current locale, or the code itself when it has none. */
 export const languageName = (code: string) => {
   const locale = getLocale()

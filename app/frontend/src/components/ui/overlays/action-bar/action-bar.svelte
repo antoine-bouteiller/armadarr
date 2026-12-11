@@ -3,6 +3,7 @@
   import type { HTMLAttributes } from 'svelte/elements'
 
   import Button from '@/components/ui/actions/button/button.svelte'
+  import { m } from '@/lib/paraglide/messages'
 
   /** Fixed at the bottom of the content area, offset by the shell insets if present. */
   type ActionBarProps = Pick<HTMLAttributes<HTMLDivElement>, 'aria-label'> & {
@@ -13,7 +14,7 @@
     visible?: boolean
   }
 
-  const { 'aria-label': ariaLabel, children, dismissLabel = 'Clear', label, onDismiss, visible = false }: ActionBarProps = $props()
+  const { 'aria-label': ariaLabel, children, dismissLabel = m.ui_action_bar_clear(), label, onDismiss, visible = false }: ActionBarProps = $props()
 </script>
 
 <div aria-hidden={visible ? undefined : true} aria-label={ariaLabel} class={['actionbar', { hidden: !visible }]} inert={!visible} role="toolbar">

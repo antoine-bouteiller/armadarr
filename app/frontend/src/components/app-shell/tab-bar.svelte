@@ -4,6 +4,7 @@
   import Menu from '@/components/ui/data-display/icons/menu.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
   import type { Surface } from '@/gen/armadarr/v1/session_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import ThemeSwitcher from './theme-switcher.svelte'
 
@@ -20,7 +21,7 @@
   let open = $state(false)
 </script>
 
-<nav aria-label="Main" class="tabbar">
+<nav aria-label={m.nav_main()} class="tabbar">
   {#each tabs as item (item.href)}
     <a aria-current={isCurrentPath(currentPath, item.href) ? 'page' : undefined} class="tab" href={item.href}>
       <item.icon />
@@ -36,13 +37,13 @@
     type="button"
   >
     <Menu />
-    More
+    {m.nav_more()}
   </button>
 </nav>
 
-<Dialog bind:open title="More">
+<Dialog bind:open title={m.nav_more()}>
   {#if moreItems.length > 0}
-    <nav aria-label="More" class="more-nav">
+    <nav aria-label={m.nav_more()} class="more-nav">
       {#each moreItems as item (item.href)}
         <a aria-current={isCurrentPath(currentPath, item.href) ? 'page' : undefined} href={item.href} onclick={() => (open = false)}>
           <item.icon />

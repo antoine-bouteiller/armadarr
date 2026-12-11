@@ -16,6 +16,7 @@
   import type { HTMLTableAttributes } from 'svelte/elements'
 
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
+  import { m } from '@/lib/paraglide/messages'
 
   type TableProps = Required<Pick<HTMLTableAttributes, 'aria-label'>> & {
     cell: Snippet<[T, TableColumn]>
@@ -78,14 +79,14 @@
           <th class="check" role="columnheader" scope="col">
             <label class="select-all">
               <input
-                aria-label="Select all"
+                aria-label={m.ui_table_select_all()}
                 checked={allSelected}
                 disabled={loading || selectableKeys.length === 0}
                 indeterminate={selectedCount > 0 && !allSelected}
                 onchange={toggleAll}
                 type="checkbox"
               />
-              <span>Select all</span>
+              <span>{m.ui_table_select_all()}</span>
             </label>
           </th>
         {/if}
@@ -129,7 +130,13 @@
           >
             {#if selected !== undefined}
               <td class="check" role="cell">
-                <input aria-label="Select {rowLabel(row)}" checked={isSelected} disabled={!selectable} onchange={() => toggle(key)} type="checkbox" />
+                <input
+                  aria-label={m.ui_table_select_row({ name: rowLabel(row) })}
+                  checked={isSelected}
+                  disabled={!selectable}
+                  onchange={() => toggle(key)}
+                  type="checkbox"
+                />
               </td>
             {/if}
             {#each columns as column (column.key)}

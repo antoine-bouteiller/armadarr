@@ -2,6 +2,8 @@
   import type { HTMLInputAttributes } from 'svelte/elements'
 
   import FileIcon from '@/components/ui/data-display/icons/file.svelte'
+  import { numberFormat } from '@/lib/i18n/format'
+  import { m } from '@/lib/paraglide/messages'
 
   type FileDropProps = Pick<HTMLInputAttributes, 'accept'> & {
     file?: File | null
@@ -18,7 +20,9 @@
 
   const formatBytes = (bytes: number) => {
     const mib = bytes / 1024 / 1024
-    return mib >= 1 ? `${Number(mib.toFixed(1))} MiB` : `${Math.ceil(bytes / 1024)} KiB`
+    return mib >= 1
+      ? m.ui_size_mib({ value: numberFormat({ maximumFractionDigits: 1, useGrouping: false }).format(mib) })
+      : m.ui_size_kib({ value: Math.ceil(bytes / 1024) })
   }
 
   const pick = (picked: File | undefined) => {
@@ -28,7 +32,9 @@
   }
 
   const error = $derived(
-    oversized && maxBytes !== undefined ? `${oversized.name} is ${formatBytes(oversized.size)}, above the ${formatBytes(maxBytes)} limit.` : undefined
+    oversized && maxBytes !== undefined
+      ? m.ui_file_drop_too_large({ limit: formatBytes(maxBytes), name: oversized.name, size: formatBytes(oversized.size) })
+      : undefined
   )
 </script>
 
@@ -55,8 +61,8 @@
 >
   <FileIcon size="lg" />
   <span
-    >{file ? file.name : 'Drop a file here or'}
-    {#if !file}<u>browse</u>{/if}</span
+    >{file ? file.name : m.ui_file_drop_prompt()}
+    {#if !file}<u>{m.ui_file_drop_browse()}</u>{/if}</span
   >
   {#if error}
     <small id="{id}-hint" class="hint error" role="alert">{error}</small>
