@@ -1,0 +1,24 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "common_add": "Add",
+  "common_cancel": "Cancel",
+  "common_close": "Close",
+  "common_delete": "Delete",
+  "common_edit": "Edit",
+  "common_name": "Name",
+  "common_refresh": "Refresh",
+  "common_remove": "Remove",
+  "common_retry": "Retry",
+  "common_save": "Save",
+  "common_search": "Search",
+  "library_episode_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} episode",
+        "countPlural=*": "{count} episodes"
+      }
+    }
+  ]
+}

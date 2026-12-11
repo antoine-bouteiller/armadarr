@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url'
 
+import { paraglideVitePlugin } from '@inlang/paraglide-js'
 import { storybookTest } from '@storybook/addon-vitest/vitest-plugin'
 import adapter from '@sveltejs/adapter-static'
 import { sveltekit } from '@sveltejs/kit/vite'
@@ -9,6 +10,7 @@ import { playwright } from 'vite-plus/test/browser-playwright'
 export default defineConfig({
   optimizeDeps: { include: ['@bufbuild/protobuf/wkt'] },
   plugins: [
+    paraglideVitePlugin({ project: './project.inlang' }),
     sveltekit({
       // The fallback page answers every client route; the Go server serves it for paths that are not files.
       adapter: adapter({ fallback: 'index.html', pages: 'dist/client' }),
@@ -34,7 +36,8 @@ export default defineConfig({
             headless: true,
             instances: [{ browser: 'chromium' }],
             // The dev shell provides full Chromium only, without Playwright's separate headless shell.
-            provider: playwright({ contextOptions: { reducedMotion: 'reduce' }, launchOptions: { channel: 'chromium' } }),
+            // Stories run in English unless one sets another locale.
+            provider: playwright({ contextOptions: { locale: 'en-US', reducedMotion: 'reduce' }, launchOptions: { channel: 'chromium' } }),
           },
           name: 'storybook',
         },

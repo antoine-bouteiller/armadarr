@@ -1,4 +1,5 @@
 import type { LibrarySubtitleFile, MediaTrack } from '@/gen/armadarr/v1/library_pb'
+import { languageName as localeLanguageName } from '@/lib/i18n/format'
 
 const codecs = new Map([
   ['aac', 'AAC'],
@@ -19,19 +20,8 @@ const codecs = new Map([
 
 const codecLabel = (codec: string) => codecs.get(codec) ?? codec.toUpperCase()
 
-const languageNames = new Intl.DisplayNames(['en'], { fallback: 'code', type: 'language' })
-
-/** The English name of an ISO 639 code, with or without a region, or the code itself when it has no name. */
-export const languageName = (code: string) => {
-  if (code === '') {
-    return 'Unknown language'
-  }
-  try {
-    return languageNames.of(code) ?? code
-  } catch {
-    return code
-  }
-}
+/** The name of an ISO 639 code in the current locale, or the code itself when it has no name. */
+export const languageName = (code: string) => (code === '' ? 'Unknown language' : localeLanguageName(code))
 
 const hdrOf = (track: MediaTrack) => {
   const formats = [

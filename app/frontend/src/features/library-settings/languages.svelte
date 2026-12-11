@@ -9,14 +9,13 @@
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import { connectMessage } from '@/features/issues/connect-message'
   import type { LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
+  import { languageName } from '@/lib/i18n/format'
 
   interface Props {
     settings: Client<typeof LibrarySettingsService>
   }
 
   const { settings }: Props = $props()
-
-  const names = new Intl.DisplayNames(['en'], { type: 'language' })
 
   let draft = $state.raw<{ foreign: string; native: string }>()
   let offered = $state.raw<readonly string[]>([])
@@ -59,7 +58,7 @@
     })
   }
 
-  const options = $derived(offered.map((code) => ({ label: names.of(code) ?? code, value: code })))
+  const options = $derived(offered.map((code) => ({ label: languageName(code), value: code })))
 </script>
 
 <Panel title="Languages">

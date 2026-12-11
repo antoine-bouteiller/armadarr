@@ -9,8 +9,8 @@ export default defineKnipConfig({
   workspaces: {
     'app/frontend': {
       ignore: ['src/gen/**'],
-      // Root tooling runs this: buf.gen.yaml calls protoc-gen-es.
-      ignoreDependencies: ['@typescript/native', '@bufbuild/protoc-gen-es'],
+      // Root tooling runs this: buf.gen.yaml calls protoc-gen-es. project.inlang/settings.json loads the message format plugin.
+      ignoreDependencies: ['@typescript/native', '@bufbuild/protoc-gen-es', '@inlang/plugin-message-format'],
       project: ['src/**/*.{ts,svelte}!', '!**/*.stories.svelte!'],
     },
   },

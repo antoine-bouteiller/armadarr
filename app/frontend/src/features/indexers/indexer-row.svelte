@@ -10,6 +10,7 @@
   import { IndexerFailure, IndexerKind } from '@/gen/armadarr/v1/indexers_pb'
   import type { Indexer, IndexerService, IndexerStats } from '@/gen/armadarr/v1/indexers_pb'
   import type { Issue } from '@/gen/armadarr/v1/issues_pb'
+  import { dateTimeFormat, numberFormat } from '@/lib/i18n/format'
 
   interface Props {
     client: Client<typeof IndexerService>
@@ -23,7 +24,6 @@
 
   const { client, indexer, issue, onadvanced, ontested, onupdate, stats }: Props = $props()
   const id = $props.id()
-  const count = new Intl.NumberFormat()
 
   const duration = (elapsed?: Duration) => {
     if (elapsed === undefined) {
@@ -98,10 +98,10 @@
   }
 
   const facts = $derived([
-    ['Queries', stats === undefined ? '—' : count.format(stats.queries)],
-    ['RSS queries', stats === undefined ? '—' : count.format(stats.rssQueries)],
-    ['Grabs', stats === undefined ? '—' : count.format(stats.grabs)],
-    ['Failures', stats === undefined ? '—' : count.format(stats.failures)],
+    ['Queries', stats === undefined ? '—' : numberFormat().format(stats.queries)],
+    ['RSS queries', stats === undefined ? '—' : numberFormat().format(stats.rssQueries)],
+    ['Grabs', stats === undefined ? '—' : numberFormat().format(stats.grabs)],
+    ['Failures', stats === undefined ? '—' : numberFormat().format(stats.failures)],
     ['Avg. response', stats?.meanResponse?.seconds || stats?.meanResponse?.nanos ? duration(stats.meanResponse) : '—'],
   ])
 </script>
@@ -129,7 +129,7 @@
         <Status label="Disabled" tone="idle" />
       {:else if inBackoff && retryAt}
         <Status label="In backoff" tone="wait" />
-        <span class="hint">Until <time datetime={retryAt.toISOString()}>{retryAt.toLocaleTimeString()}</time></span>
+        <span class="hint">Until <time datetime={retryAt.toISOString()}>{dateTimeFormat({ timeStyle: 'medium' }).format(retryAt)}</time></span>
       {:else if issue}
         <Status label="Needs attention" tone="fail" />
       {:else}

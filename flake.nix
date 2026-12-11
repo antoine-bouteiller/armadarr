@@ -119,6 +119,8 @@
               ./app/frontend/package.json
               ./app/frontend/tsconfig.json
               ./app/frontend/vite.config.ts
+              ./app/frontend/project.inlang
+              ./app/frontend/messages
               ./app/frontend/static
               ./app/frontend/src
             ];
