@@ -8,6 +8,7 @@
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
   import { connectMessage } from '@/features/issues/connect-message'
   import type { ProfileService, QualityProfile } from '@/gen/armadarr/v1/profiles_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   interface Props {
     client: Client<typeof ProfileService>
@@ -55,41 +56,41 @@
   {:else}
     <dl class="facts">
       <div>
-        <dt>Minimum score</dt>
+        <dt>{m.profiles_view_min()}</dt>
         <dd>{profile.minFormatScore}</dd>
       </div>
       <div>
-        <dt>Upgrade until</dt>
+        <dt>{m.profiles_view_cutoff()}</dt>
         <dd>{profile.cutoffFormatScore}</dd>
       </div>
       <div>
-        <dt>Upgrade step</dt>
+        <dt>{m.profiles_view_step()}</dt>
         <dd>{profile.minUpgradeFormatScore}</dd>
       </div>
       <div>
-        <dt>Upgrades</dt>
-        <dd>{profile.upgradeAllowed ? 'On' : 'Off'}</dd>
+        <dt>{m.profiles_upgrades()}</dt>
+        <dd>{profile.upgradeAllowed ? m.profiles_on() : m.profiles_off()}</dd>
       </div>
     </dl>
     <div class="columns">
       <section>
-        <h3 id="ladder-title">Qualities, highest first</h3>
+        <h3 id="ladder-title">{m.profiles_view_ladder()}</h3>
         <ol aria-labelledby="ladder-title" class="ladder">
           {#each profile.items as item (item.name)}
             <li class={{ no: !item.allowed }}>
               {#if item.allowed}<Check size="sm" />{:else}<Close size="sm" />{/if}
-              <span class="sr">{item.allowed ? 'Allowed' : 'Not allowed'}</span>
+              <span class="sr">{item.allowed ? m.profiles_view_allowed() : m.profiles_view_not_allowed()}</span>
               <span>
                 {item.name}
                 {#if item.qualities.length > 0}<small>{item.qualities.join(' · ')}</small>{/if}
               </span>
-              {#if item.name === profile.cutoff}<span class="cutoff"><Tag>Cutoff</Tag></span>{/if}
+              {#if item.name === profile.cutoff}<span class="cutoff"><Tag>{m.profiles_view_cutoff_tag()}</Tag></span>{/if}
             </li>
           {/each}
         </ol>
       </section>
       <section>
-        <h3 id="scores-title">Custom format scores</h3>
+        <h3 id="scores-title">{m.profiles_view_scores()}</h3>
         <ul aria-labelledby="scores-title" class="scores">
           {#each scores as score (score.trashId)}
             <li>

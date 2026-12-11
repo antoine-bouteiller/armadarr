@@ -12,6 +12,7 @@
   import type { GetSyncStatusResponse } from '@/gen/armadarr/v1/profiles_pb'
   import { TaskState } from '@/gen/armadarr/v1/tasks_pb'
   import type { Task } from '@/gen/armadarr/v1/tasks_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   interface Props {
     /** Why the last Sync now or status read failed. */
@@ -31,42 +32,47 @@
 
   const stateOf = (current: Task) => {
     if (current.state === TaskState.RUNNING) {
-      return { label: current.queued ? 'Syncing · 1 more queued' : 'Syncing', tone: 'info' } as const
+      return { label: current.queued ? m.profiles_sync_state_syncing_queued() : m.profiles_sync_state_syncing(), tone: 'info' } as const
     }
     if (current.state === TaskState.PENDING) {
-      return { label: 'Waiting', tone: 'idle' } as const
+      return { label: m.profiles_sync_waiting(), tone: 'idle' } as const
     }
     if (failed) {
-      return { label: 'Download failed', tone: 'fail' } as const
+      return { label: m.profiles_sync_state_download_failed(), tone: 'fail' } as const
     }
-    return current.finishedAt === undefined ? ({ label: 'Not synced yet', tone: 'idle' } as const) : ({ label: 'Synced', tone: 'ok' } as const)
+    return current.finishedAt === undefined
+      ? ({ label: m.profiles_sync_state_never(), tone: 'idle' } as const)
+      : ({ label: m.profiles_sync_state_synced(), tone: 'ok' } as const)
   }
 
   const nextSync = (current: Task) => {
     if (current.state === TaskState.RUNNING) {
-      return 'Running'
+      return m.profiles_sync_next_running()
     }
     if (current.state === TaskState.PENDING) {
-      return 'Waiting'
+      return m.profiles_sync_waiting()
     }
     if (current.nextAt === undefined) {
       return '—'
     }
     const remaining = timestampDate(current.nextAt).getTime() - now
-    return remaining <= 0 ? 'Due now' : `${failed ? 'Retry in' : 'In'} ${until(remaining)}`
+    if (remaining <= 0) {
+      return m.profiles_sync_next_due()
+    }
+    return failed ? m.profiles_sync_next_retry({ duration: until(remaining) }) : m.profiles_sync_next_in({ duration: until(remaining) })
   }
 
   const commitUrl = (commit: string) => `https://github.com/TRaSH-Guides/Guides/commit/${commit}`
 </script>
 
-<Panel title="TRaSH guide">
+<Panel title={m.profiles_sync_title()}>
   {#snippet actions()}
     {#if task !== undefined}
       {@const state = stateOf(task)}
       <Status label={state.label} tone={state.tone} />
     {/if}
     <Button disabled={syncing || task?.queued === true || task?.state === TaskState.PENDING} onclick={onsync} size="sm">
-      <Play size="sm" />Sync now
+      <Play size="sm" />{m.profiles_sync_now()}
     </Button>
   {/snippet}
   {#if error !== undefined}
@@ -77,27 +83,29 @@
   {#if task !== undefined && status !== undefined}
     <dl class="facts">
       <div>
-        <dt>Last sync</dt>
+        <dt>{m.profiles_sync_last()}</dt>
         <dd>
           {#if task.finishedAt === undefined}
-            Never
+            {m.profiles_sync_never()}
           {:else}
-            {failed ? 'Failed ' : ''}<time datetime={timestampDate(task.finishedAt).toISOString()}>{ago(timestampDate(task.finishedAt), now)}</time>
+            {failed ? `${m.profiles_sync_failed()} ` : ''}<time datetime={timestampDate(task.finishedAt).toISOString()}
+              >{ago(timestampDate(task.finishedAt), now)}</time
+            >
           {/if}
         </dd>
       </div>
       <div>
-        <dt>Guide commit</dt>
+        <dt>{m.profiles_sync_commit()}</dt>
         <dd>
           {#if status.guideCommit === ''}
-            <span class="none">None yet</span>
+            <span class="none">{m.profiles_sync_commit_none()}</span>
           {:else}
             <a class="mono" href={commitUrl(status.guideCommit)} rel="noreferrer" target="_blank">{status.guideCommit.slice(0, 7)}</a>
           {/if}
         </dd>
       </div>
       <div>
-        <dt>Next sync</dt>
+        <dt>{m.profiles_sync_next()}</dt>
         <dd>{nextSync(task)}</dd>
       </div>
     </dl>

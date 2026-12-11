@@ -5,6 +5,7 @@
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import { SelectedEpisodeNamingSchema, SelectedMediaNamingSchema } from '@/gen/armadarr/v1/profiles_pb'
   import type { GuideKind, SelectedMediaNaming } from '@/gen/armadarr/v1/profiles_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { namingPreview } from './naming-preview'
 
@@ -17,14 +18,34 @@
 
   const { guide, kind, onchange, selection }: Props = $props()
 
-  const movies = [{ id: 'movie', label: 'Movie files' }] as const
+  const movies = [{ id: 'movie' }] as const
   const series = [
-    { id: 'season', label: 'Season folders' },
-    { episode: 'standard', id: 'episodes.standard', label: 'Standard episodes' },
-    { episode: 'daily', id: 'episodes.daily', label: 'Daily episodes' },
-    { episode: 'anime', id: 'episodes.anime', label: 'Anime episodes' },
+    { id: 'season' },
+    { episode: 'standard', id: 'episodes.standard' },
+    { episode: 'daily', id: 'episodes.daily' },
+    { episode: 'anime', id: 'episodes.anime' },
   ] as const
   type Slot = (typeof movies)[number] | (typeof series)[number]
+
+  const labelOf = (slot: Slot) => {
+    switch (slot.id) {
+      case 'movie': {
+        return m.profiles_naming_movie_files()
+      }
+      case 'season': {
+        return m.profiles_naming_season_folders()
+      }
+      case 'episodes.standard': {
+        return m.profiles_naming_standard_episodes()
+      }
+      case 'episodes.daily': {
+        return m.profiles_naming_daily_episodes()
+      }
+      default: {
+        return m.profiles_naming_anime_episodes()
+      }
+    }
+  }
   const slots = $derived(kind === 'movie' ? movies : series)
 
   const picked = (slot: Slot) => {
@@ -47,9 +68,9 @@
   }
 </script>
 
-<Panel title="Naming">
+<Panel title={m.profiles_naming_title()}>
   <div class="slots">
-    <p class="hint">Choose guide templates for new imports. Existing names stay unchanged.</p>
+    <p class="hint">{m.profiles_naming_hint()}</p>
     {#each slots as slot (slot.id)}
       {@const templates = guide.naming[slot.id]?.templates ?? {}}
       {@const key = picked(slot)}
@@ -57,9 +78,9 @@
       {@const preview = template ? namingPreview(template, slot.id) : undefined}
       <div class="slot">
         <SelectField
-          label={slot.label}
+          label={labelOf(slot)}
           options={[
-            ...(template ? [] : [{ label: `${key} (no longer in the guide)`, value: key }]),
+            ...(template ? [] : [{ label: m.profiles_naming_missing_option({ key }), value: key }]),
             ...Object.keys(templates)
               .filter((value) => templates[value])
               .sort()
@@ -69,11 +90,11 @@
         />
         <p class="hint" aria-live="polite">
           {#if preview !== undefined}
-            Example: <code>{preview}</code>
+            {m.profiles_naming_example()} <code>{preview}</code>
           {:else if template}
-            No preview is available for this template.
+            {m.profiles_naming_no_preview()}
           {:else}
-            This key is missing from the guide. Choose another template to use this slot.
+            {m.profiles_naming_missing_key()}
           {/if}
         </p>
       </div>

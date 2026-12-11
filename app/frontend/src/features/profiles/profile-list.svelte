@@ -9,6 +9,7 @@
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import type { GuideKind, ProfileKindSelection, ProfileService, QualityProfileSummary, SelectedQualityProfile } from '@/gen/armadarr/v1/profiles_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import ProfileDialog from './profile-dialog.svelte'
   import ProfileView from './profile-view.svelte'
@@ -53,29 +54,36 @@
   const nameOf = (trashId: string) =>
     synced.find((profile) => profile.trashId === trashId)?.name ?? guide.profiles.find((entry) => entry.trashId === trashId)?.name ?? trashId
 
+  const upgradesOf = (allowed: boolean | undefined) => {
+    if (allowed === undefined) {
+      return undefined
+    }
+    return allowed ? m.profiles_override_upgrades_on() : m.profiles_override_upgrades_off()
+  }
+
   // Only the overrides, as the guide's values are not part of the index.
   const overridesOf = (profile: SelectedQualityProfile) =>
     [
-      profile.minFormatScore === undefined ? undefined : `Minimum score ${profile.minFormatScore}`,
-      profile.cutoffFormatScore === undefined ? undefined : `Upgrade until ${profile.cutoffFormatScore}`,
-      profile.minUpgradeFormatScore === undefined ? undefined : `Upgrade step ${profile.minUpgradeFormatScore}`,
-      profile.upgradeAllowed === undefined ? undefined : `Upgrades ${profile.upgradeAllowed ? 'on' : 'off'}`,
+      profile.minFormatScore === undefined ? undefined : m.profiles_override_min({ value: profile.minFormatScore }),
+      profile.cutoffFormatScore === undefined ? undefined : m.profiles_override_cutoff({ value: profile.cutoffFormatScore }),
+      profile.minUpgradeFormatScore === undefined ? undefined : m.profiles_override_step({ value: profile.minUpgradeFormatScore }),
+      upgradesOf(profile.upgradeAllowed),
     ].filter((text) => text !== undefined)
 
-  const titlesOf = (count: number) => `${count} ${count === 1 ? kind.one : kind.many}`
+  const titlesOf = (count: number) => (kind.value === 'movie' ? m.profiles_movie_count({ count }) : m.profiles_series_count({ count }))
 </script>
 
-<Panel title="Quality profiles">
+<Panel title={m.profiles_list_title()}>
   {#snippet actions()}
     {#if rows.length > 0}
-      <Button onclick={() => openDialog()} size="sm"><Add size="sm" />Add profile</Button>
+      <Button onclick={() => openDialog()} size="sm"><Add size="sm" />{m.profiles_list_add()}</Button>
     {/if}
   {/snippet}
   {#if rows.length === 0}
-    <EmptyState title="No profile for {kind.many}">
+    <EmptyState title={m.profiles_list_empty_title({ kinds: kind.many })}>
       {#snippet icon()}<Sliders />{/snippet}
-      A profile is needed before {kind.many} can be added to the library.
-      {#snippet action()}<Button onclick={() => openDialog()} variant="primary"><Add size="sm" />Add profile</Button>{/snippet}
+      {m.profiles_list_empty_body({ kinds: kind.many })}
+      {#snippet action()}<Button onclick={() => openDialog()} variant="primary"><Add size="sm" />{m.profiles_list_add()}</Button>{/snippet}
     </EmptyState>
   {:else}
     <ul class="list">
@@ -96,26 +104,26 @@
                 }}
                 type="button">{name}</button
               >
-              {#if summary === undefined}<Tag>Not synced yet</Tag>{/if}
-              {#if profile === undefined}<Tag>Not in the selection</Tag>{/if}
+              {#if summary === undefined}<Tag>{m.profiles_not_synced()}</Tag>{/if}
+              {#if profile === undefined}<Tag>{m.profiles_not_in_selection()}</Tag>{/if}
             </p>
             <p class="detail">
               {#if profile === undefined}
-                Stays available until a sync applies the saved selection.
+                {m.profiles_list_stays()}
               {:else}
-                {overrides.length > 0 ? overrides.join(' · ') : 'Follows the guide'}
+                {overrides.length > 0 ? overrides.join(' · ') : m.profiles_list_follows_guide()}
               {/if}
             </p>
           </div>
-          <span class="used">{used > 0 ? `Used by ${titlesOf(used)}` : 'Not used'}</span>
+          <span class="used">{used > 0 ? m.profiles_used_by({ titles: titlesOf(used) }) : m.profiles_not_used()}</span>
           {#if profile !== undefined}
-            <Button aria-label="Edit {name}" onclick={() => openDialog(profile)} size="sm">Edit</Button>
+            <Button aria-label={m.profiles_edit_named({ name })} onclick={() => openDialog(profile)} size="sm">{m.common_edit()}</Button>
             <Button
-              aria-label="Remove {name}"
+              aria-label={m.profiles_remove_named({ name })}
               disabled={used > 0}
               onclick={() => onchange(removeProfile(guide, selection, trashId))}
               size="icon"
-              title={used > 0 ? `Used by ${titlesOf(used)}. Move them to another profile first.` : 'Remove'}
+              title={used > 0 ? m.profiles_used_by_blocked({ titles: titlesOf(used) }) : m.common_remove()}
               variant="ghost"
             >
               <Trash size="sm" />

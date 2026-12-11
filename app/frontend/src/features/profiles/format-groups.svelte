@@ -4,6 +4,7 @@
   import Checkbox from '@/components/ui/forms/checkbox/checkbox.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import type { GuideKind, ProfileKindSelection } from '@/gen/armadarr/v1/profiles_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { applicableGroups, isFormatSynced, isGroupOn, isSelectAll, setAllFormats, setFormat, setGroupOn } from './selection'
 
@@ -26,9 +27,9 @@
   }
 </script>
 
-<Panel title="Custom formats">
+<Panel title={m.profiles_formats_title()}>
   {#if groups.length === 0}
-    <p class="none">Add a profile to see its groups.</p>
+    <p class="none">{m.profiles_formats_none()}</p>
   {:else}
     <ul>
       {#each groups as group (group.entry?.trashId)}
@@ -43,13 +44,16 @@
         )}
         <li class={['group', { off: !on }]}>
           <div class="head">
-            <Checkbox aria-label="Sync {name}" bind:checked={() => on, (checked) => onchange(setGroupOn(selection, group, checked))} />
+            <Checkbox
+              aria-label={m.profiles_formats_sync_group({ name })}
+              bind:checked={() => on, (checked) => onchange(setGroupOn(selection, group, checked))}
+            />
             <button aria-controls="body-{id}" aria-expanded={open} class="toggle" onclick={() => toggle(id)} type="button">
               <span class="title">
                 <b>{name}</b>
                 {#if group.default || showApplies}
                   <span class="tags">
-                    {#if group.default}<span class="accent"><Tag>On by default</Tag></span>{/if}
+                    {#if group.default}<span class="accent"><Tag>{m.profiles_formats_default()}</Tag></span>{/if}
                     {#if showApplies}
                       {#each applies as profile (profile.trashId)}<Tag>{profile.name}</Tag>{/each}
                     {/if}
@@ -58,10 +62,10 @@
               </span>
               <span class="count">
                 {#if on}
-                  <span class="long">{count} of {group.formats.length} {group.formats.length === 1 ? 'format' : 'formats'}</span>
+                  <span class="long">{m.profiles_formats_count({ count, total: group.formats.length })}</span>
                   <span class="short">{count}/{group.formats.length}</span>
                 {:else}
-                  {group.default ? 'Skipped' : 'Off'}
+                  {group.default ? m.profiles_formats_skipped() : m.profiles_off()}
                 {/if}
               </span>
               <span class={['chevron', { open }]}><Chevron size="sm" /></span>
@@ -73,7 +77,7 @@
                 bind:checked={() => isSelectAll(group, selection), (checked) => onchange(setAllFormats(selection, group, checked))}
                 disabled={!on}
               />
-              All formats, including those the guide adds later
+              {m.profiles_formats_all()}
             </label>
             <ul class="formats">
               {#each group.formats as format (format.trashId)}
@@ -86,7 +90,7 @@
                       disabled={!on || format.required}
                     />
                     {nameOf(guide.formats, format.trashId)}
-                    {#if format.required}<Tag>Required</Tag>{/if}
+                    {#if format.required}<Tag>{m.profiles_required()}</Tag>{/if}
                   </label>
                 </li>
               {/each}

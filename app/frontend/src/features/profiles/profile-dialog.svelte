@@ -7,6 +7,7 @@
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
   import { SelectedQualityProfileSchema } from '@/gen/armadarr/v1/profiles_pb'
   import type { GuideEntry, SelectedQualityProfile } from '@/gen/armadarr/v1/profiles_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { parseScore } from './parse-score'
 
@@ -49,7 +50,7 @@
   const cutoff = $derived(parseScore(cutoffScore))
   const step = $derived(parseScore(upgradeStep))
   const valid = $derived(picked !== '' && min.ok && cutoff.ok && step.ok)
-  const invalidMessage = 'Scores are whole numbers, and may be negative.'
+  const invalidMessage = () => m.profiles_dialog_invalid_score()
 
   const shown = $derived(
     candidates.filter((candidate) => `${candidate.name} ${candidate.description}`.toLowerCase().includes(filter.trim().toLowerCase()))
@@ -72,11 +73,11 @@
   }
 </script>
 
-<Dialog bind:open title={editing === undefined ? 'Add profile' : `Edit ${name ?? editing.trashId}`}>
+<Dialog bind:open title={editing === undefined ? m.profiles_list_add() : m.profiles_edit_named({ name: name ?? editing.trashId })}>
   {#if editing === undefined}
     <div class="pick">
-      <TextField autocomplete="off" label="Filter profiles" bind:value={filter} />
-      <div aria-label="TRaSH profile" class="list" role="radiogroup">
+      <TextField autocomplete="off" label={m.profiles_dialog_filter()} bind:value={filter} />
+      <div aria-label={m.profiles_dialog_group()} class="list" role="radiogroup">
         {#each shown as candidate (candidate.trashId)}
           <label class="option">
             <input name={group} type="radio" value={candidate.trashId} bind:group={picked} />
@@ -86,41 +87,47 @@
             </span>
           </label>
         {:else}
-          <p class="note">{filter.trim() === '' ? 'Every guide profile is selected.' : 'No guide profile matches.'}</p>
+          <p class="note">{filter.trim() === '' ? m.profiles_dialog_all_selected() : m.profiles_dialog_no_match()}</p>
         {/each}
       </div>
     </div>
   {/if}
   <div class="scores">
-    <TextField autocomplete="off" error={min.ok ? undefined : invalidMessage} label="Minimum score" placeholder="Guide" bind:value={minScore} />
     <TextField
       autocomplete="off"
-      error={cutoff.ok ? undefined : invalidMessage}
-      label="Upgrade until score"
-      placeholder="Guide"
+      error={min.ok ? undefined : invalidMessage()}
+      label={m.profiles_view_min()}
+      placeholder={m.profiles_guide()}
+      bind:value={minScore}
+    />
+    <TextField
+      autocomplete="off"
+      error={cutoff.ok ? undefined : invalidMessage()}
+      label={m.profiles_dialog_cutoff()}
+      placeholder={m.profiles_guide()}
       bind:value={cutoffScore}
     />
     <TextField
       autocomplete="off"
-      error={step.ok ? undefined : invalidMessage}
-      label="Minimum upgrade step"
-      placeholder="Guide"
+      error={step.ok ? undefined : invalidMessage()}
+      label={m.profiles_dialog_step()}
+      placeholder={m.profiles_guide()}
       bind:value={upgradeStep}
     />
     <SelectField
-      label="Upgrades"
+      label={m.profiles_upgrades()}
       options={[
-        { label: 'Guide', value: '' },
-        { label: 'On', value: 'true' },
-        { label: 'Off', value: 'false' },
+        { label: m.profiles_guide(), value: '' },
+        { label: m.profiles_on(), value: 'true' },
+        { label: m.profiles_off(), value: 'false' },
       ]}
       bind:value={upgrade}
     />
   </div>
-  <p class="note">Empty fields follow the guide.</p>
+  <p class="note">{m.profiles_dialog_empty_follows()}</p>
   {#snippet footer()}
-    <Button onclick={() => (open = false)} variant="ghost">Cancel</Button>
-    <Button disabled={!valid} onclick={submit} variant="primary">{editing === undefined ? 'Add profile' : 'Done'}</Button>
+    <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
+    <Button disabled={!valid} onclick={submit} variant="primary">{editing === undefined ? m.profiles_list_add() : m.profiles_done()}</Button>
   {/snippet}
 </Dialog>
 

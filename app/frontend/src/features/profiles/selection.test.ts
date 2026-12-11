@@ -1,6 +1,6 @@
 import { create, equals } from '@bufbuild/protobuf'
 import type { MessageInitShape } from '@bufbuild/protobuf'
-import { expect, test } from 'vite-plus/test'
+import { afterEach, expect, test } from 'vite-plus/test'
 
 import {
   AddedFormatGroupSchema,
@@ -12,8 +12,9 @@ import {
   SelectedQualityDefinitionSchema,
 } from '@/gen/armadarr/v1/profiles_pb'
 import type { ProfileKindSelection } from '@/gen/armadarr/v1/profiles_pb'
+import { setLocale } from '@/lib/paraglide/runtime'
 
-import { applicableGroups, isFormatSynced, isGroupOn, removeProfile, setAllFormats, setFormat, setGroupOn, withoutObsolete } from './selection'
+import { applicableGroups, isFormatSynced, isGroupOn, kinds, removeProfile, setAllFormats, setFormat, setGroupOn, withoutObsolete } from './selection'
 
 const format = (trashId: string, flags: { default?: boolean; required?: boolean } = {}) => ({ default: false, required: false, trashId, ...flags })
 
@@ -197,4 +198,15 @@ test('removes an added group no selected profile includes, and a preset the guid
 test('a selection without obsolete choices is unchanged', () => {
   const fine = withGroups(selected('sqp'), { add: [{ select: ['scene'], trashId: 'unwanted' }], skip: ['extra'] })
   expect(equals(ProfileKindSelectionSchema, withoutObsolete(guide, fine), fine)).toBe(true)
+})
+
+afterEach(() => {
+  void setLocale('en', { reload: false })
+})
+
+test('the media kind labels follow the locale', () => {
+  const [movie] = kinds
+  expect([movie.label, movie.many]).toEqual(['Movies', 'movies'])
+  void setLocale('fr', { reload: false })
+  expect([movie.label, movie.many]).toEqual(['Films', 'films'])
 })

@@ -19,11 +19,30 @@ import type {
   SelectedQualityDefinition,
   SelectedQualityProfile,
 } from '@/gen/armadarr/v1/profiles_pb'
+import { m } from '@/lib/paraglide/messages'
 
 /** What differs between the media kinds on screen. */
 export const kinds = [
-  { label: 'Movies', many: 'movies', mediaKind: ProfileMediaKind.MOVIE, one: 'movie', value: 'movie' },
-  { label: 'Series', many: 'series', mediaKind: ProfileMediaKind.SERIES, one: 'series', value: 'series' },
+  {
+    get label() {
+      return m.profiles_kind_movies()
+    },
+    get many() {
+      return m.profiles_kind_movies_lower()
+    },
+    mediaKind: ProfileMediaKind.MOVIE,
+    value: 'movie',
+  },
+  {
+    get label() {
+      return m.profiles_kind_series()
+    },
+    get many() {
+      return m.profiles_kind_series_lower()
+    },
+    mediaKind: ProfileMediaKind.SERIES,
+    value: 'series',
+  },
 ] as const
 
 export type Kind = (typeof kinds)[number]

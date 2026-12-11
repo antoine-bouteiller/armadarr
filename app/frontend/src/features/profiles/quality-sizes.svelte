@@ -7,6 +7,7 @@
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import { SelectedQualityDefinitionSchema } from '@/gen/armadarr/v1/profiles_pb'
   import type { GuideKind, SelectedQualityDefinition } from '@/gen/armadarr/v1/profiles_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import { overrideText, parseRatio, parseSize, putSize } from './size-input'
   import type { SizeField } from './size-input'
@@ -26,6 +27,20 @@
   const fields = ['min', 'preferred', 'max'] as const
 
   const cell = (name: string, field: SizeField) => `${field}/${name}`
+
+  const cellLabel = (name: string, field: SizeField) => {
+    switch (field) {
+      case 'min': {
+        return m.profiles_sizes_cell_min({ name })
+      }
+      case 'preferred': {
+        return m.profiles_sizes_cell_preferred({ name })
+      }
+      default: {
+        return m.profiles_sizes_cell_max({ name })
+      }
+    }
+  }
 
   const initial = untrack(() => definition)
   let ratioText = $state(initial?.preferredRatio === undefined ? '' : String(initial.preferredRatio))
@@ -75,20 +90,20 @@
   }
 </script>
 
-<Panel title="Quality sizes">
+<Panel title={m.profiles_sizes_title()}>
   <div class="tools">
     <SelectField
-      label="Preset"
+      label={m.profiles_sizes_preset()}
       options={[
-        { label: 'None', value: '' },
+        { label: m.profiles_sizes_preset_none(), value: '' },
         ...guide.presets.map((candidate) => ({ label: candidate.entry?.name || candidate.type, value: candidate.type })),
       ]}
       bind:value={() => definition?.type ?? '', selectPreset}
     />
     <TextField
-      error={badRatio ? 'The preferred ratio is a number from 0 to 1.' : undefined}
-      label="Preferred ratio"
-      placeholder="Off"
+      error={badRatio ? m.profiles_sizes_ratio_error() : undefined}
+      label={m.profiles_sizes_ratio()}
+      placeholder={m.profiles_off()}
       bind:value={() => ratioText, setRatio}
       {...definition === undefined ? { disabled: true } : {}}
     />
@@ -97,7 +112,11 @@
     <div class="wrap">
       <table>
         <thead>
-          <tr><th>Quality</th><th>Min</th><th>Preferred</th><th>Max</th></tr>
+          <tr
+            ><th>{m.profiles_sizes_quality()}</th><th>{m.profiles_sizes_min()}</th><th>{m.profiles_sizes_preferred()}</th><th
+              >{m.profiles_sizes_max()}</th
+            ></tr
+          >
         </thead>
         <tbody>
           {#each preset.qualities as quality (quality.name)}
@@ -107,12 +126,12 @@
                 <td>
                   <input
                     aria-invalid={badCell(quality.name, field) ? true : undefined}
-                    aria-label="{quality.name} {field}"
+                    aria-label={cellLabel(quality.name, field)}
                     autocomplete="off"
                     class="cell"
                     disabled={field === 'preferred' && hasRatio}
                     oninput={(event) => setSize(quality.name, field, event.currentTarget.value)}
-                    placeholder={field === 'preferred' && hasRatio ? 'Ratio' : String(quality[field])}
+                    placeholder={field === 'preferred' && hasRatio ? m.profiles_sizes_ratio_placeholder() : String(quality[field])}
                     type="text"
                     value={cells[cell(quality.name, field)] ?? ''}
                   />
@@ -126,11 +145,11 @@
   {/if}
   <p class={['hint', { error: hasBadCell }]}>
     {#if preset === undefined}
-      No preset: every quality accepts any size.
+      {m.profiles_sizes_no_preset()}
     {:else if hasBadCell}
-      Sizes are numbers, or unlimited for preferred and max.
+      {m.profiles_sizes_invalid()}
     {:else}
-      MB per minute. Empty follows the guide.
+      {m.profiles_sizes_unit()}
     {/if}
   </p>
 </Panel>

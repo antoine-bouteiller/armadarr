@@ -23,6 +23,7 @@
     ProfileSyncSettings,
     QualityProfileSummary,
   } from '@/gen/armadarr/v1/profiles_pb'
+  import { m } from '@/lib/paraglide/messages'
 
   import FormatGroups from './format-groups.svelte'
   import MediaNaming from './media-naming.svelte'
@@ -214,24 +215,24 @@
   {#if loadFailure !== undefined}
     <div class="notice">
       <Banner>
-        <p><b>The guide could not be loaded.</b></p>
+        <p><b>{m.profiles_guide_load_failed()}</b></p>
         <p>{loadFailure}</p>
       </Banner>
-      <span class="retry"><Button onclick={loadSelection}>Try again</Button></span>
+      <span class="retry"><Button onclick={loadSelection}>{m.profiles_try_again()}</Button></span>
     </div>
   {:else if guide === undefined}
     <div aria-busy="true" class="notice"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else if guide === 'unavailable'}
-    <EmptyState title="The guide isn’t downloaded yet">It retries on its own, or use Sync now.</EmptyState>
+    <EmptyState title={m.profiles_guide_missing_title()}>{m.profiles_guide_missing_body()}</EmptyState>
   {:else if draft !== undefined && synced !== undefined}
     <SegmentedControl
-      aria-label="Media kind"
+      aria-label={m.profiles_media_kind()}
       options={kinds.map((each) => ({ icon: icons[each.value], label: each.label, value: each.value }))}
       bind:value={kind}
     />
     {#if saveFailure !== undefined}
       <Banner>
-        <p><b>The selection could not be saved.</b></p>
+        <p><b>{m.profiles_save_failed()}</b></p>
         <p>{saveFailure}</p>
       </Banner>
     {/if}
@@ -242,9 +243,9 @@
         {#if !equals(ProfileKindSelectionSchema, current, withoutObsolete(guideKind, current))}
           <div class="notice">
             <Banner>
-              <p><b>Some choices no longer exist in the guide.</b></p>
+              <p><b>{m.profiles_choices_obsolete()}</b></p>
             </Banner>
-            <span class="retry"><Button onclick={() => removeObsolete(each, guideKind, current)}>Remove unavailable choices</Button></span>
+            <span class="retry"><Button onclick={() => removeObsolete(each, guideKind, current)}>{m.profiles_remove_unavailable()}</Button></span>
           </div>
         {/if}
         <ProfileList
@@ -276,12 +277,12 @@
 </div>
 
 <ActionBar
-  aria-label="Unsaved profile selection"
-  label="Unsaved changes to {changed.map((each) => each.many).join(' and ')}"
+  aria-label={m.profiles_unsaved_label()}
+  label={changed.length === 2 ? m.profiles_unsaved_both() : m.profiles_unsaved_one({ kind: changed[0]?.many ?? '' })}
   visible={changed.length > 0}
 >
-  <Button onclick={discard} size="sm" variant="ghost">Discard</Button>
-  <Button disabled={saving || invalid.movie || invalid.series} onclick={save} size="sm" variant="primary">Save</Button>
+  <Button onclick={discard} size="sm" variant="ghost">{m.profiles_discard()}</Button>
+  <Button disabled={saving || invalid.movie || invalid.series} onclick={save} size="sm" variant="primary">{m.common_save()}</Button>
 </ActionBar>
 
 <style>
