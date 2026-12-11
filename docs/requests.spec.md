@@ -1,6 +1,6 @@
 ---
 title: Discover and Requests
-status: review
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-11
 module:
@@ -88,7 +88,7 @@ flows that both pick a title and its seasons would diverge, so there is one, on 
 
 ### [CT-1] Title page
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/frontend/src/features/requests/title-page.svelte`, `app/frontend/src/routes/movie/[tmdb]`, `app/frontend/src/routes/tv/[tmdb]`
 
 ```text
 library block   = private surface and GetPlacement names a library id
@@ -117,7 +117,7 @@ URL renders with the library block.
 
 ### [CT-2] Discover rows
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/requests/discover.go#ListDiscover`, `app/frontend/src/features/requests/discover.svelte`
 
 ```text
 Trending         → GET /3/trending/all/week?page=1&language=L   movies and series only
@@ -136,7 +136,7 @@ and returns no library ids.
 
 ### [CT-3] Title details
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/requests/title.go#GetTitle`, `app/backend/internal/core/requests/credits.go`
 
 ```text
 movie   → GET /3/movie/{tmdb}?language=L&include_video_language=l,en&append_to_response=credits,release_dates,external_ids,recommendations,similar,videos,translations
@@ -172,7 +172,7 @@ fields for a library title, or an error with Try again for any other title.
 
 ### [CT-4] Request API
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `proto/armadarr/v1/requests.proto`, `app/backend/internal/core/requests/mutations.go`, `app/backend/internal/services/requests/service.go`
 
 ```proto
 // proto/armadarr/v1/requests.proto
@@ -238,7 +238,7 @@ stateDiagram-v2
 
 ### [CT-5] Request defaults
 
-Kind: config · Anchor: null
+Kind: config · Anchor: `app/backend/internal/core/requests/requests.go#defaultsKey`
 
 ```json
 { "auto_approve": false }
@@ -326,3 +326,11 @@ whichever feature meets the email first (`[KD-6]`, `docs/localization.spec.md` `
   TVDB's series and every page of its episodes.
 - `[C-3]` With `requests.defaults` `auto_approve` true, anyone the Access policy admits adds
   titles without the admin (`docs/authentication.spec.md` `[KD-3]`, `[C-2]`).
+- `[C-4]` Today is still a placeholder, so only the navigation entry counts pending requests
+  (`[KD-11]`). Today's count ships with Today.
+- `[C-5]` The catalog does not store an overview per interface locale yet
+  (`docs/localization.spec.md` `[CT-3]`). Until it does, a library title's page shows the
+  catalog's overview when the locale's TMDB language is the title's metadata language, and the
+  TMDB response's otherwise (`[CT-3]`).
+- `[C-6]` `/movies/[id]` and `/series/[id]` redirect to the title page, so links that still name a
+  library id, such as those in downloads and issues, keep working (`[C-1]`).

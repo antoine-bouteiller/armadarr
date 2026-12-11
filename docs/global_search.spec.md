@@ -1,6 +1,6 @@
 ---
 title: Global Search
-status: review
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-11
 module:
@@ -47,7 +47,7 @@ know whether to start in the library or Discover.
 
 ### [CT-1] Result ordering
 
-Kind: invariant · Anchor: null
+Kind: invariant · Anchor: `app/backend/internal/core/requests/discover.go#SearchGlobal`, `app/backend/internal/core/requests/discover.go#ListPersonTitles`, `app/frontend/src/features/search/search-rows.ts`
 
 ```text
 search(query)   → GET /3/search/multi?query=…&page=1&language=L
@@ -70,7 +70,7 @@ matching (`docs/library/catalog.spec.md` `[CT-3]`).
 
 ### [CT-2] Title selection
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/frontend/src/features/search/search-results.svelte`
 
 Selecting a movie or series opens its title page, `/movie/[tmdb]` or `/tv/[tmdb]`
 (`docs/requests.spec.md` `[KD-7]`), on both surfaces and whether or not the library holds it.
@@ -80,7 +80,7 @@ follows `[CT-4]`.
 
 ### [CT-3] Search reads
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `proto/armadarr/v1/requests.proto`, `app/backend/internal/services/requests/service.go`
 
 ```proto
 // proto/armadarr/v1/requests.proto
@@ -127,7 +127,7 @@ Both reads belong to Discover’s request service, allowlisted on the public lis
 
 ### [CT-4] Search page
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/frontend/src/features/search/search-page.svelte`, `app/frontend/src/features/search/search-url.ts`
 
 ```text
 /discover/search?q=<query>&person=<TMDB person id>      at 860 px and below, on both surfaces
@@ -164,4 +164,4 @@ page is a Discover route, which the public surface serves (`docs/authentication.
 
 ## Caveats
 
-- `[C-1]` The title page and the request service are still a draft (`docs/requests.spec.md` `[KD-7]`). They are dependencies for `[CT-2]`, `[CT-3]` and `[CT-4]`, not a reason to expose the private library API or build a second title page.
+- ~~`[C-1]` The title page and the request service are still a draft (`docs/requests.spec.md` `[KD-7]`). They are dependencies for `[CT-2]`, `[CT-3]` and `[CT-4]`, not a reason to expose the private library API or build a second title page.~~ The title page and the request service shipped with this spec.
