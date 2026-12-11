@@ -148,7 +148,7 @@ Kind: boundary · Anchor: null
 | `activity`                             | `activity`                                 | `history`, `release_blocklist`                                                                                                                  | types, library, indexers    |
 | `subtitles`                            | `subtitles`                                | `subtitle_providers`, `subtitle_provider_calls`, `subtitle_blocklist`, the provider and verdict columns of `subtitle_files`                     | types, library, tasks       |
 | `users`                                | `users`                                    | `users`                                                                                                                                         | —                           |
-| `requests`                             | `requests`                                 | `media_requests`, `media_request_seasons`                                                                                                       | types, users                |
+| `requests`                             | `requests`                                 | `media_requests`, `media_request_seasons`, the `requests.defaults` key                                                                          | types, users, settings      |
 | `plex`                                 | `plex`                                     | `plex_items` (`[CT-15]`)                                                                                                                        | types, library, tasks       |
 
 `download_client_kind` converts the shipped `download_clients.kind` to an enum (`[KD-4]`).
@@ -180,7 +180,7 @@ Kind: schema · Anchor: null
 ```sql
 CREATE TYPE setting_key AS ENUM (
   'library.naming', 'library.media_management', 'library.add_defaults', 'profiles.trash_sync',
-  'library.languages', 'plex.link');
+  'library.languages', 'plex.link', 'requests.defaults');
 
 CREATE TABLE settings (
   key   setting_key PRIMARY KEY,
@@ -197,6 +197,7 @@ CREATE TABLE settings (
 | `library.languages`        | library  | the native and foreign languages of the title languages rule (`docs/library/catalog.spec.md` `[CT-10]`)                                    |
 | `profiles.trash_sync`      | profiles | per media kind: the TRaSH guide profiles, custom-format groups and quality-definition preset to sync, and the selected `media_naming` keys |
 | `plex.link`                | plex     | `{"auth_token", "client_identifier", "linked_at"}`, Autoscan's single `plex_tokens` row                                                    |
+| `requests.defaults`        | requests | `{"auto_approve"}` that a new `users` row takes (`docs/requests.spec.md` `[CT-5]`)                                                         |
 
 The `settings` domain owns the table and gives typed access per key. Only the owner writes a key.
 A key added later arrives as a `setting_key` value in its owner's migration.
@@ -618,7 +619,7 @@ CREATE TABLE users (
 ```
 
 A row is a person who signs in to the public surface (`docs/authentication.spec.md` `[KD-3]`). A
-row created on first sign-in has `auto_approve` false.
+row takes `auto_approve` from the `requests.defaults` setting, false when unset.
 An admin is a Tailscale login. An admin whose login is an email shares the row of that email
 (`docs/requests.spec.md` `[KD-6]`). The row grants no admin rights. Cloudflare Access replaces Plex sign-in and issues the
 session, which removes `plex_account_id`, `avatar_url`, `is_admin` and the `user_sessions` table.

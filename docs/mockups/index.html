@@ -414,6 +414,10 @@ dialog::backdrop { background: var(--scrim); }
 .issue-list b { overflow-wrap: anywhere; }
 .issue-list p { font: var(--t-footnote); overflow-wrap: anywhere; }
 .issue-list li.target { background: var(--accent-soft); }
+.request-list li, .user-list li { grid-template-columns: 32px minmax(0, 1fr) auto; }
+.request-list b a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.request-list .status { margin-top: var(--s-1); }
+@media (max-width: 640px) { .request-list .issue-actions:not(:empty) { grid-column: 2 / -1; justify-content: flex-start; } }
 /* One look for an issue wherever it shows: a row in a list, a note on the thing it concerns. */
 .issue-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s-2); }
 .issue-note { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s-2) var(--s-4); padding: var(--s-2) var(--s-3); border-radius: var(--r-btn); background: var(--fail-soft); }
@@ -822,6 +826,7 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
   <symbol id="i-sun" viewBox="0 0 24 24"><path d="M17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12Z"/><path d="M12 2V3.5M12 20.5V22M19.0708 19.0713L18.0101 18.0106M5.98926 5.98926L4.9286 4.9286M22 12H20.5M3.5 12H2M19.0713 4.92871L18.0106 5.98937M5.98975 18.0107L4.92909 19.0714"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M18.8516 16.3743L19.5 6H4.5L5.14839 16.3743C5.315 19.0401 5.39831 20.373 6.26426 21.1865C7.13021 22 8.46571 22 11.1367 22H12.8633C15.5343 22 16.8698 22 17.7357 21.1865C18.6017 20.373 18.685 19.0401 18.8516 16.3743Z"/><path d="M16 6H21M16 6L15.3778 4.34082C15.0007 3.33524 14.8122 2.83245 14.4402 2.50292C14.3213 2.39765 14.1904 2.3069 14.0501 2.2326C13.6109 2 13.074 2 12 2C10.926 2 10.3891 2 9.9499 2.2326C9.8096 2.3069 9.67865 2.39765 9.55982 2.50292C9.18783 2.83245 8.99928 3.33524 8.62219 4.34082L8 6M16 6H8M3 6H8"/><path d="M9.5 11V17M14.5 11V17"/></symbol>
   <symbol id="i-tv" viewBox="0 0 24 24"><path d="M2 14C2 10.2288 2 8.34315 3.17157 7.17157C4.34315 6 6.22876 6 10 6H14C17.7712 6 19.6569 6 20.8284 7.17157C22 8.34315 22 10.2288 22 14C22 17.7712 22 19.6569 20.8284 20.8284C19.6569 22 17.7712 22 14 22H10C6.22876 22 4.34315 22 3.17157 20.8284C2 19.6569 2 17.7712 2 14Z"/><path d="M9 3L12 6L16 2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M17 8.5C17 11.2614 14.7614 13.5 12 13.5C9.23858 13.5 7 11.2614 7 8.5C7 5.73858 9.23858 3.5 12 3.5C14.7614 3.5 17 5.73858 17 8.5Z"/><path d="M19 20.5C19 17.4624 15.866 15 12 15C8.13401 15 5 17.4624 5 20.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18.9991 19L5 5.00098"/><path d="M19 5L5.00092 18.999"/></symbol>
   <!-- hugeicons:end -->
 </svg>
@@ -833,7 +838,7 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
       <div class="nav-group">
         <a href="#today"><svg class="icon"><use href="#i-home"/></svg><span>Today</span></a>
         <a href="#discover"><svg class="icon"><use href="#i-sparkles"/></svg><span>Discover</span></a>
-        <a href="#requests"><svg class="icon"><use href="#i-inbox"/></svg><span>Requests</span><b class="count">3</b></a>
+        <a href="#requests"><svg class="icon"><use href="#i-inbox"/></svg><span>Requests</span><b class="count" data-request-count hidden></b></a>
       </div>
       <div class="nav-group">
         <p class="nav-label">Library</p>
@@ -1005,6 +1010,19 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
       <div id="discover-rows"></div>
     </main>
 
+    <!-- Requests (requests.spec.md [KD-11]) -->
+    <main class="view" id="view-requests">
+      <div class="page-head">
+        <div><h1>Requests</h1><p class="lede" id="requests-lede"></p></div>
+        <span class="spacer"></span>
+        <div class="pills" role="group" aria-label="Show" id="request-pills"></div>
+      </div>
+      <section class="panel" aria-labelledby="requests-lede">
+        <ul class="client-list issue-list request-list" id="request-list" role="list"></ul>
+        <div class="empty" id="requests-empty" hidden><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg><b id="requests-empty-title"></b><p id="requests-empty-text"></p></div>
+      </section>
+    </main>
+
     <!-- Movie or series page -->
     <main class="view" id="view-title">
       <div id="title-page"></div>
@@ -1038,6 +1056,7 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
           <a href="#settings/profiles"><svg class="icon sm"><use href="#i-ranking"/></svg>Profiles</a>
           <a href="#settings/library"><svg class="icon sm"><use href="#i-film"/></svg>Library</a>
           <a href="#settings/tasks"><svg class="icon sm"><use href="#i-clock"/></svg>Tasks</a>
+          <a href="#settings/users"><svg class="icon sm"><use href="#i-user"/></svg>Users</a>
         </nav>
         <section class="panel" aria-labelledby="dc-title" data-area="download-clients">
           <div class="panel-head"><h2 id="dc-title">Download clients</h2><span class="spacer"></span><button class="btn sm" id="btn-add-client"><svg class="icon sm"><use href="#i-add"/></svg>Add client</button></div>
@@ -1150,6 +1169,21 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
           </div>
         </div>
 
+        <!-- requests.defaults and users.auto_approve (requests.spec.md [KD-12]) -->
+        <div class="stack" data-area="users">
+          <section class="panel" aria-labelledby="new-users-title">
+            <div class="panel-head"><div><h2 id="new-users-title">New users</h2><p class="hint">Applies to people who sign in for the first time. Change an existing user below.</p></div></div>
+            <div class="edit-fields">
+              <label class="check-row"><input type="checkbox" id="default-auto-approve" /><span><b>Approve their requests automatically</b><span>Anyone your Cloudflare Access policy admits can then add titles without you.</span></span></label>
+            </div>
+          </section>
+          <section class="panel" aria-labelledby="users-title">
+            <div class="panel-head"><div><h2 id="users-title">Users</h2><p class="hint">People who signed in through Cloudflare Access. Admins on the tailnet are always approved.</p></div></div>
+            <ul class="client-list user-list" id="user-list" role="list"></ul>
+            <div class="empty" id="users-empty" hidden><svg class="icon" aria-hidden="true"><use href="#i-user"/></svg><b>No users yet</b><p>A person appears here after their first sign-in.</p></div>
+          </section>
+        </div>
+
         <section class="panel tasks" aria-labelledby="tasks-title" data-area="tasks">
           <div class="panel-head"><div><h2 id="tasks-title">Tasks</h2><p class="hint">One task runs at a time. Manual runs take priority over scheduled runs that haven’t started.</p></div></div>
           <ul class="task-list" id="task-list" role="list"></ul>
@@ -1184,7 +1218,7 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
     </main>
 
     <main class="view" id="view-placeholder">
-      <div class="placeholder"><svg class="icon"><use href="#i-sliders"/></svg><h1 id="ph-title"></h1><p>Not mocked yet. Today, Movies, Series, Downloads, Indexers, Subtitles, Issues and Settings are.</p></div>
+      <div class="placeholder"><svg class="icon"><use href="#i-sliders"/></svg><h1 id="ph-title"></h1><p>Not mocked yet. Today, Discover, Requests, Movies, Series, Downloads, Indexers, Subtitles, Issues and Settings are.</p></div>
     </main>
     </div>
   </div>
@@ -1442,6 +1476,18 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
   </form>
 </dialog>
 
+<!-- Approving a request for a title outside the library chooses where it goes (requests.spec.md [KD-3]). -->
+<dialog id="approve-dialog" aria-labelledby="approve-title">
+  <form method="dialog">
+    <div class="dlg-head"><h2 id="approve-title">Approve</h2><button class="btn ghost icon-only" value="cancel" formnovalidate aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <p class="hint" id="approve-note"></p>
+      <div class="edit-fields" id="approve-placement"></div>
+    </div>
+    <div class="dlg-foot"><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button class="btn primary" value="approve">Approve</button></div>
+  </form>
+</dialog>
+
 <dialog id="root-dialog" aria-labelledby="root-title">
   <form method="dialog" id="root-form">
     <div class="dlg-head"><h2 id="root-title">Add root folder</h2><button class="btn ghost icon-only" value="cancel" formnovalidate aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button></div>
@@ -1484,7 +1530,7 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
   <div class="dlg-body">
     <nav class="sheet-nav" aria-label="More">
       <a href="#discover"><svg class="icon"><use href="#i-sparkles"/></svg>Discover</a>
-      <a href="#requests"><svg class="icon"><use href="#i-inbox"/></svg>Requests<b class="count">3</b></a>
+      <a href="#requests"><svg class="icon"><use href="#i-inbox"/></svg>Requests<b class="count" data-request-count hidden></b></a>
       <a href="#subtitles"><svg class="icon"><use href="#i-captions"/></svg>Subtitles<b class="count alert" data-subtitle-count hidden></b></a>
       <a href="#indexers"><svg class="icon"><use href="#i-radar"/></svg>Indexers</a>
       <a href="#activity"><svg class="icon"><use href="#i-history"/></svg>Activity</a>
@@ -1610,7 +1656,7 @@ function drawChart(svg, w, h) {
 }
 
 /* ---------- Routing ---------- */
-const mocked = ['today', 'downloads', 'movies', 'series', 'discover', 'indexers', 'subtitles', 'issues', 'settings']
+const mocked = ['today', 'downloads', 'movies', 'series', 'discover', 'requests', 'indexers', 'subtitles', 'issues', 'settings']
 const publicPreview = new URLSearchParams(location.search).get('surface') === 'public'
 if (publicPreview) {
   const nav = $$('.nav a').filter((a) => ['#discover', '#requests'].includes(a.hash))
@@ -1643,6 +1689,8 @@ function route() {
   $('#actionbar').hidden = page !== 'downloads' || selected.size === 0
   renderSavebar()
   if (page === 'settings/tasks') renderTasks()
+  if (page === 'settings/users') renderUsers()
+  if (page === 'requests') renderRequests()
   if (section === 'issues') renderIssues()
   const episode = page.match(/^tv\/(\d+)\/(\d+)\/(\d+)$/)
   const episodeOf = episode && series.find((t) => t.tmdb === +episode[1])
@@ -1783,7 +1831,7 @@ function renderTodo() {
   const todo = [
     ...items.filter((i) => i.status === 'failed').map((i) => ({ st: 'failed', icon: 'alert', title: `${i.name.split('.').slice(0, 3).join(' ')} failed`, text: `${i.message}. ${clientOf(i).name} stopped it at ${Math.round(i.progress * 100)}%.`, action: 'Open', href: '#downloads' })),
     ...items.filter((i) => i.status === 'stalled').map((i) => ({ st: 'stalled', icon: 'clock', title: `${i.name.split('.').slice(0, 3).join(' ')} is stalled`, text: `No peers at ${Math.round(i.progress * 100)}% on ${clientOf(i).name}. ${i.trackedTitleId ? 'Cleanup deletes and blocklists it after five stalled samples.' : 'Cleanup leaves this unlinked torrent alone.'}`, action: 'Open', href: '#downloads' })),
-    { st: 'checking', icon: 'inbox', title: '3 requests to approve', text: 'Léa asked for Mickey 17 and The Brutalist, Hugo for Silo season 2. The oldest is 2 days old.', action: 'Review', href: '#requests' },
+    ...requestTodo(),
     ...(gaps.length ? [{ st: 'stalled', icon: 'captions', title: 'Missing subtitles', text: `${plural(gaps.length, 'video')} with missing subtitle files or tracks.`, action: 'Review', href: '#subtitles' }] : []),
   ]
   const open = issues.filter((i) => !i.dismissed).sort(newestFirst)
@@ -3490,17 +3538,19 @@ $('#season-dialog').addEventListener('close', () => {
   if ($('#season-dialog').returnValue !== 'request' || !t) return
   const picked = $$('#season-list input:checked:not(:disabled)').map((input) => +input.value)
   const what = t.kind === 'movie' ? t.title : picked.map((n) => seasonName({ n })).join(', ')
+  const request = { id: Math.max(...REQUESTS.map((r) => r.id)) + 1, key: searchKey(t), seasons: picked, by: publicPreview ? ME : ADMIN, at: Date.now(), status: 'pending' }
+  REQUESTS.push(request)
   if (publicPreview) {
     // A user's request waits for the admin (requests.spec.md [KD-2]).
-    pendingRequests.set(searchKey(t), [...(pendingRequests.get(searchKey(t)) ?? []), ...picked])
     toast(`Requested ${what}. It waits for approval.`)
   } else {
+    Object.assign(request, { status: 'approved', decidedBy: ADMIN, decidedAt: Date.now() })
     // An admin's request is approved on submit and selects its seasons (requests.spec.md [KD-2], [KD-4]).
     const added = inLibrary(t) ? t : addToLibrary(t, +$('#request-root').value, $('#request-profile').value)
     for (const s of added.seasons ?? []) if (picked.includes(s.n)) s.selected = true
     toast(`Requested ${what}. ${picked.length > 1 ? 'They are' : 'It is'} wanted now.`)
   }
-  libraryChanged()
+  requestsChanged()
   $('#title-page h1').focus({ preventScroll: true })
 })
 function titleView(kind, tmdb) {
@@ -3869,9 +3919,27 @@ const searchIndex = [
   ...TMDB, ...movies, ...series, ...remoteTitles,
 ]
 const searchKey = (r) => `${r.kind}:${r.tmdb}`
-// Requests waiting for the admin: the movie, or the series' season numbers.
-const pendingRequests = new Map([['movie:696506', []], ['series:100088', [2]]])
-const isPending = (t, n) => pendingRequests.has(searchKey(t)) && (n === undefined || pendingRequests.get(searchKey(t)).includes(n))
+// The private preview's Tailscale login, which is not an email, and the public preview's user (requests.spec.md [KD-6]).
+const ADMIN = 'owner@github'
+const ME = 'lea@example.com'
+// `by` is the requester. `decidedBy` is null for an auto-approval.
+const REQUESTS = [
+  { id: 1, key: 'movie:696506', seasons: [], by: 'lea@example.com', at: NOW - 2 * DAY, status: 'pending' },
+  { id: 2, key: 'series:100088', seasons: [2], by: 'hugo@example.com', at: NOW - 5 * HOUR, status: 'pending' },
+  { id: 3, key: 'movie:402431', seasons: [], by: 'hugo@example.com', at: NOW - 40 * 60000, status: 'pending' },
+  { id: 4, key: 'series:125988', seasons: [3], by: 'lea@example.com', at: NOW - 9 * DAY, status: 'approved', decidedBy: ADMIN, decidedAt: NOW - 8 * DAY },
+  { id: 5, key: 'movie:840430', seasons: [], by: 'nina@example.com', at: NOW - 6 * DAY, status: 'approved', decidedBy: null, decidedAt: NOW - 6 * DAY },
+  { id: 6, key: 'series:194764', seasons: [1], by: 'lea@example.com', at: NOW - 4 * DAY, status: 'declined', decidedBy: ADMIN, decidedAt: NOW - 3 * DAY },
+  { id: 7, key: 'movie:872585', seasons: [], by: ADMIN, at: NOW - 20 * DAY, status: 'approved', decidedBy: ADMIN, decidedAt: NOW - 20 * DAY },
+]
+const USERS = [
+  { email: 'hugo@example.com', joined: NOW - 120 * DAY, autoApprove: false },
+  { email: 'lea@example.com', joined: NOW - 200 * DAY, autoApprove: false },
+  { email: 'nina@example.com', joined: NOW - 30 * DAY, autoApprove: true },
+]
+let defaultAutoApprove = false
+const pendingOf = (t) => REQUESTS.filter((r) => r.status === 'pending' && r.key === searchKey(t))
+const isPending = (t, n) => pendingOf(t).some((r) => n === undefined || r.seasons.includes(n))
 const remoteViews = new Map()
 function remoteView(r) {
   const key = searchKey(r)
@@ -4028,6 +4096,140 @@ $('#discover-rows').addEventListener('click', (e) => {
   e.preventDefault()
   history.pushState({ from: 'discover' }, '', a.hash)
   route()
+})
+
+/* ---------- Requests (requests.spec.md [KD-11], [CT-4]) ---------- */
+// The public surface lists only the caller's requests. The private one lists everyone's.
+const visibleRequests = () => REQUESTS.filter((r) => !publicPreview || r.by === ME)
+const titleOfRequest = (r) => { const [kind, id] = r.key.split(':'); return titleView(kind, +id) }
+const requestWhat = (r, t = titleOfRequest(r)) => t.kind === 'movie' ? t.title : `${t.title} ${r.seasons.map((n) => seasonName({ n }).toLowerCase()).join(', ')}`
+const sinceMin = (at) => ago(Math.round((Date.now() - at) / 60000))
+const REQUEST_FILTERS = [['pending', 'Pending'], ['approved', 'Approved'], ['declined', 'Declined'], ['all', 'All']]
+let requestFilter = null
+function requestTodo() {
+  const pending = REQUESTS.filter((r) => r.status === 'pending').sort((a, b) => a.at - b.at)
+  if (!pending.length) return []
+  const names = pending.slice(0, 3).map((r) => requestWhat(r))
+  const list = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]
+  return [{ st: 'checking', icon: 'inbox', title: `${plural(pending.length, 'request')} to approve`, text: `${list}${pending.length > 3 ? ' and more' : ''}. The oldest is ${sinceMin(pending[0].at).replace(' ago', '')} old.`, action: 'Review', href: '#requests' }]
+}
+function requestStatus(r, t) {
+  if (r.status === 'pending') return ['Pending', 'st-queued']
+  if (r.status === 'declined') return ['Declined', 'st-failed']
+  return titleStatus(t) ?? ['Approved', 'st-completed']
+}
+function requestLine(r) {
+  const asked = publicPreview ? `Requested ${sinceMin(r.at)}` : `${r.by} · ${sinceMin(r.at)}`
+  if (r.status === 'pending') return asked
+  const verb = r.status === 'approved' ? 'Approved' : 'Declined'
+  const by = r.decidedBy === null ? 'automatically' : r.decidedBy === r.by ? 'on submit' : publicPreview ? sinceMin(r.decidedAt) : `by ${r.decidedBy} · ${sinceMin(r.decidedAt)}`
+  return `${asked} · ${verb} ${by}`
+}
+function renderRequests() {
+  const all = visibleRequests()
+  const filter = requestFilter ?? (all.some((r) => r.status === 'pending') ? 'pending' : 'all')
+  const count = (f) => all.filter((r) => f === 'all' || r.status === f).length
+  $('#requests-lede').textContent = publicPreview ? 'Your requests, newest first.' : 'Everyone’s requests, newest first.'
+  $('#request-pills').innerHTML = REQUEST_FILTERS.map(([f, label]) => `<button class="pill" data-request-filter="${f}" aria-pressed="${filter === f}">${label} <span class="n">${count(f)}</span></button>`).join('')
+  const rows = all.filter((r) => filter === 'all' || r.status === filter).sort((a, b) => b.at - a.at)
+  $('#request-list').innerHTML = rows.map((r) => {
+    const t = titleOfRequest(r)
+    const [label, tone] = requestStatus(r, t)
+    const thumb = `<svg class="icon sm"><use href="#i-${t.kind === 'movie' ? 'film' : 'tv'}"/></svg>${t.img ? `<img alt="" loading="lazy" src="${WP + t.img}" onerror="this.remove()" />` : ''}`
+    const what = t.kind === 'movie' ? `Movie · ${t.year}` : `Series · ${t.year} · ${r.seasons.map((n) => seasonName({ n })).join(', ')}`
+    const actions = r.status !== 'pending' ? ''
+      : publicPreview ? '<button class="btn sm" data-withdraw>Withdraw</button>'
+      : '<button class="btn sm" data-decline>Decline</button><button class="btn sm primary" data-approve>Approve</button>'
+    return `<li data-request="${r.id}">
+      <span class="search-thumb" aria-hidden="true">${thumb}</span>
+      <div><b><a href="${titleHref(t)}">${t.title}</a></b><p>${what}</p><p>${requestLine(r)}</p><span class="status ${tone}">${label}</span></div>
+      <div class="issue-actions">${actions}</div>
+    </li>`
+  }).join('')
+  $('#request-list').hidden = !rows.length
+  $('#requests-empty').hidden = !!rows.length
+  $('#requests-empty-title').textContent = filter === 'pending' ? 'Nothing to approve' : 'No requests'
+  $('#requests-empty-text').textContent = publicPreview ? 'Find something in Discover, then request it from its page.' : 'Requests from Discover and search land here.'
+}
+function renderRequestCount() {
+  const n = REQUESTS.filter((r) => r.status === 'pending').length
+  $$('[data-request-count]').forEach((b) => { b.hidden = publicPreview || !n; b.textContent = n })
+}
+function requestsChanged() {
+  renderRequestCount()
+  renderTodo()
+  libraryChanged()
+  if (currentPage() === 'requests') renderRequests()
+}
+// Approval adds the title with the request's seasons, then records the decision (requests.spec.md [CT-4]).
+function approve(r, rootId, profile) {
+  const t = titleOfRequest(r)
+  const added = inLibrary(t) ? t : addToLibrary(t, rootId, profile)
+  for (const s of added.seasons ?? []) if (r.seasons.includes(s.n)) s.selected = true
+  Object.assign(r, { status: 'approved', decidedBy: ADMIN, decidedAt: Date.now() })
+  toast(`Approved ${requestWhat(r, t)}. ${inLibrary(t) ? 'It is wanted now.' : 'It is in the library now.'}`)
+  requestsChanged()
+}
+let approving = null
+$('#request-pills').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-request-filter]')
+  if (b) { requestFilter = b.dataset.requestFilter; renderRequests() }
+})
+$('#request-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button')
+  const li = e.target.closest('[data-request]')
+  if (!b || !li) return
+  const r = REQUESTS.find((x) => x.id === +li.dataset.request)
+  const t = titleOfRequest(r)
+  if ('withdraw' in b.dataset) {
+    REQUESTS.splice(REQUESTS.indexOf(r), 1)
+    toast(`Withdrew your request for ${requestWhat(r, t)}.`)
+    return requestsChanged()
+  }
+  if ('decline' in b.dataset) {
+    Object.assign(r, { status: 'declined', decidedBy: ADMIN, decidedAt: Date.now() })
+    toast(`Declined ${requestWhat(r, t)}. ${r.by} can request it again.`)
+    return requestsChanged()
+  }
+  if (inLibrary(t)) return approve(r)
+  approving = r
+  const d = addDefaults[t.kind]
+  $('#approve-title').textContent = `Approve ${requestWhat(r, t)}`
+  $('#approve-note').textContent = `Requested by ${r.by}. Approving adds it to the library.`
+  $('#approve-placement').innerHTML = `
+    <label class="field"><span>Root folder</span><select class="select" id="approve-root">${opts(roots.filter((x) => x.kind === t.kind).map((x) => String(x.id)), String(d.rootId), (id) => roots.find((x) => x.id === +id).path)}</select></label>
+    <label class="field"><span>Quality profile</span><select class="select" id="approve-profile">${opts(PROFILES[t.kind], d.profile)}</select></label>`
+  $('#approve-dialog').returnValue = ''
+  $('#approve-dialog').showModal()
+})
+$('#approve-dialog').addEventListener('close', () => {
+  if ($('#approve-dialog').returnValue === 'approve') approve(approving, +$('#approve-root').value, $('#approve-profile').value)
+  approving = null
+})
+
+/* ---------- Settings: users (requests.spec.md [KD-12]) ---------- */
+function renderUsers() {
+  $('#default-auto-approve').checked = defaultAutoApprove
+  const rows = [...USERS].sort((a, b) => a.email.localeCompare(b.email))
+  $('#user-list').innerHTML = rows.map((u) => {
+    const n = REQUESTS.filter((r) => r.by === u.email).length
+    return `<li data-user="${u.email}">
+      <span class="search-thumb person" aria-hidden="true">${u.email.slice(0, 2).toUpperCase()}</span>
+      <div><b>${u.email}</b><p>Joined ${sinceMin(u.joined)} · ${plural(n, 'request')}</p></div>
+      <label class="issue-filter"><input type="checkbox" data-auto-approve ${u.autoApprove ? 'checked' : ''} />Auto-approve</label>
+    </li>`
+  }).join('')
+  $('#user-list').hidden = !rows.length
+  $('#users-empty').hidden = !!rows.length
+}
+$('#default-auto-approve').addEventListener('change', (e) => {
+  defaultAutoApprove = e.target.checked
+  toast(defaultAutoApprove ? 'New users’ requests are approved automatically.' : 'New users’ requests wait for you.')
+})
+$('#user-list').addEventListener('change', (e) => {
+  const u = USERS.find((x) => x.email === e.target.closest('[data-user]').dataset.user)
+  u.autoApprove = e.target.checked
+  toast(u.autoApprove ? `${u.email}’s requests are approved automatically.` : `${u.email}’s requests wait for you.`)
 })
 
 const searchTmdb = (kind, query, year) => {
@@ -4463,6 +4665,7 @@ $('#indexer-period').addEventListener('click', (e) => {
 })
 
 renderShelf()
+renderRequestCount()
 
 renderClients()
 render()
