@@ -288,6 +288,18 @@
       white-space: nowrap;
     }
 
+    .crew {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--s-3) var(--s-4);
+    }
+
+    .crew dt,
+    .crew dd {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
     .actions :global(.primary) {
       display: flex;
       flex: 1;
