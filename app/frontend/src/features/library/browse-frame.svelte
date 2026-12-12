@@ -112,4 +112,11 @@
       order: 1;
     }
   }
+
+  @media (max-width: 640px) {
+    .grid {
+      gap: var(--s-5) var(--s-3);
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
 </style>
