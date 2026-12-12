@@ -31,7 +31,7 @@ func TestInteractiveDistinguishesOutagesFromEmptyAndPartialSearches(t *testing.T
 			fixture.domain.sources = selectionSources{fixture.source, func(context.Context, indexers.SearchKind, indexers.Tier, indexers.Query) (indexers.SearchResult, error) {
 				return tc.result, tc.search
 			}}
-			offers, err := fixture.domain.Interactive(t.Context(), Target{MovieID: 1})
+			offers, err := fixture.domain.Interactive(t.Context(), Target{MovieID: 1}, nil)
 			if !errors.Is(err, tc.wantErr) || len(offers) != tc.count {
 				t.Fatalf("got %d offers, error %v; want %d offers, error %v", len(offers), err, tc.count, tc.wantErr)
 			}
@@ -54,7 +54,7 @@ func TestInteractiveSuggestsNamedEpisodeInAnotherSeason(t *testing.T) {
 		t.Fatal(err)
 	}
 	season := int32(1)
-	offers, err := fixture.domain.Interactive(ctx, Target{SeriesID: 1, Season: &season})
+	offers, err := fixture.domain.Interactive(ctx, Target{SeriesID: 1, Season: &season}, nil)
 	if err != nil || len(offers) != 1 {
 		t.Fatalf("interactive search = %v, %v", offers, err)
 	}

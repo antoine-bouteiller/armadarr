@@ -20,7 +20,7 @@ type selectionSources struct {
 	search func(context.Context, indexers.SearchKind, indexers.Tier, indexers.Query) (indexers.SearchResult, error)
 }
 
-func (s selectionSources) Search(ctx context.Context, kind indexers.SearchKind, tier indexers.Tier, query indexers.Query) (indexers.SearchResult, error) {
+func (s selectionSources) Search(ctx context.Context, kind indexers.SearchKind, tier indexers.Tier, query indexers.Query, _ indexers.Progress) (indexers.SearchResult, error) {
 	return s.search(ctx, kind, tier, query)
 }
 
@@ -116,7 +116,7 @@ func TestSearchMissingKeepsTimeoutAcrossTiersAndAssessmentWorkflows(t *testing.T
 		t.Fatalf("after regular timeout and clean last resort: issues = %v, error = %v", issues, err)
 	}
 	season := int32(1)
-	if _, err := fixture.domain.Interactive(ctx, Target{SeriesID: 1, Season: &season}); err != nil {
+	if _, err := fixture.domain.Interactive(ctx, Target{SeriesID: 1, Season: &season}, nil); err != nil {
 		t.Fatal(err)
 	}
 	if err := fixture.domain.Evaluate(ctx, []indexers.Release{fixture.source.release(clean)}); err != nil {

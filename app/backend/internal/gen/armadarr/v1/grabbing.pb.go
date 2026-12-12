@@ -172,9 +172,13 @@ func (x *GrabSeasonTarget) GetSeasonNumber() int32 {
 }
 
 type SearchResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Offers        []*GrabOffer           `protobuf:"bytes,1,rep,name=offers,proto3" json:"offers,omitempty"`
-	Truncated     bool                   `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Event:
+	//
+	//	*SearchResponse_Started
+	//	*SearchResponse_IndexerSearched
+	//	*SearchResponse_Results
+	Event         isSearchResponse_Event `protobuf_oneof:"event"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -209,14 +213,256 @@ func (*SearchResponse) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *SearchResponse) GetOffers() []*GrabOffer {
+func (x *SearchResponse) GetEvent() isSearchResponse_Event {
+	if x != nil {
+		return x.Event
+	}
+	return nil
+}
+
+func (x *SearchResponse) GetStarted() *SearchStarted {
+	if x != nil {
+		if x, ok := x.Event.(*SearchResponse_Started); ok {
+			return x.Started
+		}
+	}
+	return nil
+}
+
+func (x *SearchResponse) GetIndexerSearched() *SearchIndexerSearched {
+	if x != nil {
+		if x, ok := x.Event.(*SearchResponse_IndexerSearched); ok {
+			return x.IndexerSearched
+		}
+	}
+	return nil
+}
+
+func (x *SearchResponse) GetResults() *SearchResults {
+	if x != nil {
+		if x, ok := x.Event.(*SearchResponse_Results); ok {
+			return x.Results
+		}
+	}
+	return nil
+}
+
+type isSearchResponse_Event interface {
+	isSearchResponse_Event()
+}
+
+type SearchResponse_Started struct {
+	Started *SearchStarted `protobuf:"bytes,1,opt,name=started,proto3,oneof"`
+}
+
+type SearchResponse_IndexerSearched struct {
+	IndexerSearched *SearchIndexerSearched `protobuf:"bytes,2,opt,name=indexer_searched,json=indexerSearched,proto3,oneof"`
+}
+
+type SearchResponse_Results struct {
+	Results *SearchResults `protobuf:"bytes,3,opt,name=results,proto3,oneof"`
+}
+
+func (*SearchResponse_Started) isSearchResponse_Event() {}
+
+func (*SearchResponse_IndexerSearched) isSearchResponse_Event() {}
+
+func (*SearchResponse_Results) isSearchResponse_Event() {}
+
+type SearchStarted struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Indexers      []*SearchIndexer       `protobuf:"bytes,1,rep,name=indexers,proto3" json:"indexers,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchStarted) Reset() {
+	*x = SearchStarted{}
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchStarted) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchStarted) ProtoMessage() {}
+
+func (x *SearchStarted) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchStarted.ProtoReflect.Descriptor instead.
+func (*SearchStarted) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *SearchStarted) GetIndexers() []*SearchIndexer {
+	if x != nil {
+		return x.Indexers
+	}
+	return nil
+}
+
+type SearchIndexer struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name          string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchIndexer) Reset() {
+	*x = SearchIndexer{}
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchIndexer) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchIndexer) ProtoMessage() {}
+
+func (x *SearchIndexer) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchIndexer.ProtoReflect.Descriptor instead.
+func (*SearchIndexer) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *SearchIndexer) GetId() int32 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *SearchIndexer) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+type SearchIndexerSearched struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	IndexerId     int32                  `protobuf:"varint,1,opt,name=indexer_id,json=indexerId,proto3" json:"indexer_id,omitempty"`
+	Failure       IndexerFailure         `protobuf:"varint,2,opt,name=failure,proto3,enum=armadarr.v1.IndexerFailure" json:"failure,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchIndexerSearched) Reset() {
+	*x = SearchIndexerSearched{}
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchIndexerSearched) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchIndexerSearched) ProtoMessage() {}
+
+func (x *SearchIndexerSearched) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchIndexerSearched.ProtoReflect.Descriptor instead.
+func (*SearchIndexerSearched) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *SearchIndexerSearched) GetIndexerId() int32 {
+	if x != nil {
+		return x.IndexerId
+	}
+	return 0
+}
+
+func (x *SearchIndexerSearched) GetFailure() IndexerFailure {
+	if x != nil {
+		return x.Failure
+	}
+	return IndexerFailure_INDEXER_FAILURE_UNSPECIFIED
+}
+
+type SearchResults struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Offers        []*GrabOffer           `protobuf:"bytes,1,rep,name=offers,proto3" json:"offers,omitempty"`
+	Truncated     bool                   `protobuf:"varint,2,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SearchResults) Reset() {
+	*x = SearchResults{}
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SearchResults) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SearchResults) ProtoMessage() {}
+
+func (x *SearchResults) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SearchResults.ProtoReflect.Descriptor instead.
+func (*SearchResults) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *SearchResults) GetOffers() []*GrabOffer {
 	if x != nil {
 		return x.Offers
 	}
 	return nil
 }
 
-func (x *SearchResponse) GetTruncated() bool {
+func (x *SearchResults) GetTruncated() bool {
 	if x != nil {
 		return x.Truncated
 	}
@@ -252,7 +498,7 @@ type GrabOffer struct {
 
 func (x *GrabOffer) Reset() {
 	*x = GrabOffer{}
-	mi := &file_armadarr_v1_grabbing_proto_msgTypes[3]
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -264,7 +510,7 @@ func (x *GrabOffer) String() string {
 func (*GrabOffer) ProtoMessage() {}
 
 func (x *GrabOffer) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_grabbing_proto_msgTypes[3]
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -277,7 +523,7 @@ func (x *GrabOffer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrabOffer.ProtoReflect.Descriptor instead.
 func (*GrabOffer) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{3}
+	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GrabOffer) GetHandle() string {
@@ -429,7 +675,7 @@ type GrabMatchedFormat struct {
 
 func (x *GrabMatchedFormat) Reset() {
 	*x = GrabMatchedFormat{}
-	mi := &file_armadarr_v1_grabbing_proto_msgTypes[4]
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -441,7 +687,7 @@ func (x *GrabMatchedFormat) String() string {
 func (*GrabMatchedFormat) ProtoMessage() {}
 
 func (x *GrabMatchedFormat) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_grabbing_proto_msgTypes[4]
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -454,7 +700,7 @@ func (x *GrabMatchedFormat) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrabMatchedFormat.ProtoReflect.Descriptor instead.
 func (*GrabMatchedFormat) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{4}
+	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *GrabMatchedFormat) GetName() string {
@@ -481,7 +727,7 @@ type GrabMatchedEpisodes struct {
 
 func (x *GrabMatchedEpisodes) Reset() {
 	*x = GrabMatchedEpisodes{}
-	mi := &file_armadarr_v1_grabbing_proto_msgTypes[5]
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -493,7 +739,7 @@ func (x *GrabMatchedEpisodes) String() string {
 func (*GrabMatchedEpisodes) ProtoMessage() {}
 
 func (x *GrabMatchedEpisodes) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_grabbing_proto_msgTypes[5]
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -506,7 +752,7 @@ func (x *GrabMatchedEpisodes) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrabMatchedEpisodes.ProtoReflect.Descriptor instead.
 func (*GrabMatchedEpisodes) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{5}
+	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *GrabMatchedEpisodes) GetSeriesId() int32 {
@@ -532,7 +778,7 @@ type GrabEpisodeCorrection struct {
 
 func (x *GrabEpisodeCorrection) Reset() {
 	*x = GrabEpisodeCorrection{}
-	mi := &file_armadarr_v1_grabbing_proto_msgTypes[6]
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -544,7 +790,7 @@ func (x *GrabEpisodeCorrection) String() string {
 func (*GrabEpisodeCorrection) ProtoMessage() {}
 
 func (x *GrabEpisodeCorrection) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_grabbing_proto_msgTypes[6]
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -557,7 +803,7 @@ func (x *GrabEpisodeCorrection) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrabEpisodeCorrection.ProtoReflect.Descriptor instead.
 func (*GrabEpisodeCorrection) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{6}
+	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *GrabEpisodeCorrection) GetEpisodeIds() []int32 {
@@ -582,7 +828,7 @@ type GrabRequest struct {
 
 func (x *GrabRequest) Reset() {
 	*x = GrabRequest{}
-	mi := &file_armadarr_v1_grabbing_proto_msgTypes[7]
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -594,7 +840,7 @@ func (x *GrabRequest) String() string {
 func (*GrabRequest) ProtoMessage() {}
 
 func (x *GrabRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_grabbing_proto_msgTypes[7]
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -607,7 +853,7 @@ func (x *GrabRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrabRequest.ProtoReflect.Descriptor instead.
 func (*GrabRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{7}
+	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *GrabRequest) GetHandle() string {
@@ -678,7 +924,7 @@ type GrabResponse struct {
 
 func (x *GrabResponse) Reset() {
 	*x = GrabResponse{}
-	mi := &file_armadarr_v1_grabbing_proto_msgTypes[8]
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -690,7 +936,7 @@ func (x *GrabResponse) String() string {
 func (*GrabResponse) ProtoMessage() {}
 
 func (x *GrabResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_grabbing_proto_msgTypes[8]
+	mi := &file_armadarr_v1_grabbing_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -703,7 +949,7 @@ func (x *GrabResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GrabResponse.ProtoReflect.Descriptor instead.
 func (*GrabResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{8}
+	return file_armadarr_v1_grabbing_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *GrabResponse) GetResult() isGrabResponse_Result {
@@ -752,7 +998,7 @@ var File_armadarr_v1_grabbing_proto protoreflect.FileDescriptor
 
 const file_armadarr_v1_grabbing_proto_rawDesc = "" +
 	"\n" +
-	"\x1aarmadarr/v1/grabbing.proto\x12\varmadarr.v1\"\x90\x01\n" +
+	"\x1aarmadarr/v1/grabbing.proto\x12\varmadarr.v1\x1a\x1aarmadarr/v1/indexers.proto\"\x90\x01\n" +
 	"\rSearchRequest\x12\x1b\n" +
 	"\bmovie_id\x18\x01 \x01(\x05H\x00R\amovieId\x127\n" +
 	"\x06season\x18\x02 \x01(\v2\x1d.armadarr.v1.GrabSeasonTargetH\x00R\x06season\x12\x1f\n" +
@@ -761,8 +1007,22 @@ const file_armadarr_v1_grabbing_proto_rawDesc = "" +
 	"\x06target\"T\n" +
 	"\x10GrabSeasonTarget\x12\x1b\n" +
 	"\tseries_id\x18\x01 \x01(\x05R\bseriesId\x12#\n" +
-	"\rseason_number\x18\x02 \x01(\x05R\fseasonNumber\"^\n" +
-	"\x0eSearchResponse\x12.\n" +
+	"\rseason_number\x18\x02 \x01(\x05R\fseasonNumber\"\xda\x01\n" +
+	"\x0eSearchResponse\x126\n" +
+	"\astarted\x18\x01 \x01(\v2\x1a.armadarr.v1.SearchStartedH\x00R\astarted\x12O\n" +
+	"\x10indexer_searched\x18\x02 \x01(\v2\".armadarr.v1.SearchIndexerSearchedH\x00R\x0findexerSearched\x126\n" +
+	"\aresults\x18\x03 \x01(\v2\x1a.armadarr.v1.SearchResultsH\x00R\aresultsB\a\n" +
+	"\x05event\"G\n" +
+	"\rSearchStarted\x126\n" +
+	"\bindexers\x18\x01 \x03(\v2\x1a.armadarr.v1.SearchIndexerR\bindexers\"3\n" +
+	"\rSearchIndexer\x12\x0e\n" +
+	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\"m\n" +
+	"\x15SearchIndexerSearched\x12\x1d\n" +
+	"\n" +
+	"indexer_id\x18\x01 \x01(\x05R\tindexerId\x125\n" +
+	"\afailure\x18\x02 \x01(\x0e2\x1b.armadarr.v1.IndexerFailureR\afailure\"]\n" +
+	"\rSearchResults\x12.\n" +
 	"\x06offers\x18\x01 \x03(\v2\x16.armadarr.v1.GrabOfferR\x06offers\x12\x1c\n" +
 	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"\xb1\x05\n" +
 	"\tGrabOffer\x12\x16\n" +
@@ -811,9 +1071,9 @@ const file_armadarr_v1_grabbing_proto_rawDesc = "" +
 	"\vdownload_id\x18\x01 \x01(\tH\x00R\n" +
 	"downloadId\x12=\n" +
 	"\rupdated_offer\x18\x02 \x01(\v2\x16.armadarr.v1.GrabOfferH\x00R\fupdatedOfferB\b\n" +
-	"\x06result2\x91\x01\n" +
-	"\x0fGrabbingService\x12A\n" +
-	"\x06Search\x12\x1a.armadarr.v1.SearchRequest\x1a\x1b.armadarr.v1.SearchResponse\x12;\n" +
+	"\x06result2\x93\x01\n" +
+	"\x0fGrabbingService\x12C\n" +
+	"\x06Search\x12\x1a.armadarr.v1.SearchRequest\x1a\x1b.armadarr.v1.SearchResponse0\x01\x12;\n" +
 	"\x04Grab\x12\x18.armadarr.v1.GrabRequest\x1a\x19.armadarr.v1.GrabResponseB\xc5\x01\n" +
 	"\x0fcom.armadarr.v1B\rGrabbingProtoP\x01ZVgithub.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1;armadarrv1\xa2\x02\x03AXX\xaa\x02\vArmadarr.V1\xca\x02\vArmadarr\\V1\xe2\x02\x17Armadarr\\V1\\GPBMetadata\xea\x02\fArmadarr::V1b\x06proto3"
 
@@ -829,34 +1089,44 @@ func file_armadarr_v1_grabbing_proto_rawDescGZIP() []byte {
 	return file_armadarr_v1_grabbing_proto_rawDescData
 }
 
-var file_armadarr_v1_grabbing_proto_msgTypes = make([]protoimpl.MessageInfo, 9)
+var file_armadarr_v1_grabbing_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_armadarr_v1_grabbing_proto_goTypes = []any{
 	(*SearchRequest)(nil),         // 0: armadarr.v1.SearchRequest
 	(*GrabSeasonTarget)(nil),      // 1: armadarr.v1.GrabSeasonTarget
 	(*SearchResponse)(nil),        // 2: armadarr.v1.SearchResponse
-	(*GrabOffer)(nil),             // 3: armadarr.v1.GrabOffer
-	(*GrabMatchedFormat)(nil),     // 4: armadarr.v1.GrabMatchedFormat
-	(*GrabMatchedEpisodes)(nil),   // 5: armadarr.v1.GrabMatchedEpisodes
-	(*GrabEpisodeCorrection)(nil), // 6: armadarr.v1.GrabEpisodeCorrection
-	(*GrabRequest)(nil),           // 7: armadarr.v1.GrabRequest
-	(*GrabResponse)(nil),          // 8: armadarr.v1.GrabResponse
+	(*SearchStarted)(nil),         // 3: armadarr.v1.SearchStarted
+	(*SearchIndexer)(nil),         // 4: armadarr.v1.SearchIndexer
+	(*SearchIndexerSearched)(nil), // 5: armadarr.v1.SearchIndexerSearched
+	(*SearchResults)(nil),         // 6: armadarr.v1.SearchResults
+	(*GrabOffer)(nil),             // 7: armadarr.v1.GrabOffer
+	(*GrabMatchedFormat)(nil),     // 8: armadarr.v1.GrabMatchedFormat
+	(*GrabMatchedEpisodes)(nil),   // 9: armadarr.v1.GrabMatchedEpisodes
+	(*GrabEpisodeCorrection)(nil), // 10: armadarr.v1.GrabEpisodeCorrection
+	(*GrabRequest)(nil),           // 11: armadarr.v1.GrabRequest
+	(*GrabResponse)(nil),          // 12: armadarr.v1.GrabResponse
+	(IndexerFailure)(0),           // 13: armadarr.v1.IndexerFailure
 }
 var file_armadarr_v1_grabbing_proto_depIdxs = []int32{
-	1, // 0: armadarr.v1.SearchRequest.season:type_name -> armadarr.v1.GrabSeasonTarget
-	3, // 1: armadarr.v1.SearchResponse.offers:type_name -> armadarr.v1.GrabOffer
-	4, // 2: armadarr.v1.GrabOffer.matched_formats:type_name -> armadarr.v1.GrabMatchedFormat
-	5, // 3: armadarr.v1.GrabOffer.episodes:type_name -> armadarr.v1.GrabMatchedEpisodes
-	6, // 4: armadarr.v1.GrabRequest.episodes:type_name -> armadarr.v1.GrabEpisodeCorrection
-	3, // 5: armadarr.v1.GrabResponse.updated_offer:type_name -> armadarr.v1.GrabOffer
-	0, // 6: armadarr.v1.GrabbingService.Search:input_type -> armadarr.v1.SearchRequest
-	7, // 7: armadarr.v1.GrabbingService.Grab:input_type -> armadarr.v1.GrabRequest
-	2, // 8: armadarr.v1.GrabbingService.Search:output_type -> armadarr.v1.SearchResponse
-	8, // 9: armadarr.v1.GrabbingService.Grab:output_type -> armadarr.v1.GrabResponse
-	8, // [8:10] is the sub-list for method output_type
-	6, // [6:8] is the sub-list for method input_type
-	6, // [6:6] is the sub-list for extension type_name
-	6, // [6:6] is the sub-list for extension extendee
-	0, // [0:6] is the sub-list for field type_name
+	1,  // 0: armadarr.v1.SearchRequest.season:type_name -> armadarr.v1.GrabSeasonTarget
+	3,  // 1: armadarr.v1.SearchResponse.started:type_name -> armadarr.v1.SearchStarted
+	5,  // 2: armadarr.v1.SearchResponse.indexer_searched:type_name -> armadarr.v1.SearchIndexerSearched
+	6,  // 3: armadarr.v1.SearchResponse.results:type_name -> armadarr.v1.SearchResults
+	4,  // 4: armadarr.v1.SearchStarted.indexers:type_name -> armadarr.v1.SearchIndexer
+	13, // 5: armadarr.v1.SearchIndexerSearched.failure:type_name -> armadarr.v1.IndexerFailure
+	7,  // 6: armadarr.v1.SearchResults.offers:type_name -> armadarr.v1.GrabOffer
+	8,  // 7: armadarr.v1.GrabOffer.matched_formats:type_name -> armadarr.v1.GrabMatchedFormat
+	9,  // 8: armadarr.v1.GrabOffer.episodes:type_name -> armadarr.v1.GrabMatchedEpisodes
+	10, // 9: armadarr.v1.GrabRequest.episodes:type_name -> armadarr.v1.GrabEpisodeCorrection
+	7,  // 10: armadarr.v1.GrabResponse.updated_offer:type_name -> armadarr.v1.GrabOffer
+	0,  // 11: armadarr.v1.GrabbingService.Search:input_type -> armadarr.v1.SearchRequest
+	11, // 12: armadarr.v1.GrabbingService.Grab:input_type -> armadarr.v1.GrabRequest
+	2,  // 13: armadarr.v1.GrabbingService.Search:output_type -> armadarr.v1.SearchResponse
+	12, // 14: armadarr.v1.GrabbingService.Grab:output_type -> armadarr.v1.GrabResponse
+	13, // [13:15] is the sub-list for method output_type
+	11, // [11:13] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_armadarr_v1_grabbing_proto_init() }
@@ -864,20 +1134,26 @@ func file_armadarr_v1_grabbing_proto_init() {
 	if File_armadarr_v1_grabbing_proto != nil {
 		return
 	}
+	file_armadarr_v1_indexers_proto_init()
 	file_armadarr_v1_grabbing_proto_msgTypes[0].OneofWrappers = []any{
 		(*SearchRequest_MovieId)(nil),
 		(*SearchRequest_Season)(nil),
 		(*SearchRequest_EpisodeId)(nil),
 	}
-	file_armadarr_v1_grabbing_proto_msgTypes[3].OneofWrappers = []any{
+	file_armadarr_v1_grabbing_proto_msgTypes[2].OneofWrappers = []any{
+		(*SearchResponse_Started)(nil),
+		(*SearchResponse_IndexerSearched)(nil),
+		(*SearchResponse_Results)(nil),
+	}
+	file_armadarr_v1_grabbing_proto_msgTypes[7].OneofWrappers = []any{
 		(*GrabOffer_MovieId)(nil),
 		(*GrabOffer_Episodes)(nil),
 	}
-	file_armadarr_v1_grabbing_proto_msgTypes[7].OneofWrappers = []any{
+	file_armadarr_v1_grabbing_proto_msgTypes[11].OneofWrappers = []any{
 		(*GrabRequest_MovieId)(nil),
 		(*GrabRequest_Episodes)(nil),
 	}
-	file_armadarr_v1_grabbing_proto_msgTypes[8].OneofWrappers = []any{
+	file_armadarr_v1_grabbing_proto_msgTypes[12].OneofWrappers = []any{
 		(*GrabResponse_DownloadId)(nil),
 		(*GrabResponse_UpdatedOffer)(nil),
 	}
@@ -887,7 +1163,7 @@ func file_armadarr_v1_grabbing_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_armadarr_v1_grabbing_proto_rawDesc), len(file_armadarr_v1_grabbing_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   9,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

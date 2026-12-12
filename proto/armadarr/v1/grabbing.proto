@@ -2,9 +2,12 @@ syntax = "proto3";
 
 package armadarr.v1;
 
+import "armadarr/v1/indexers.proto";
+
 // Private interactive search and manual submission. No torrent source is accepted or returned.
 service GrabbingService {
-  rpc Search(SearchRequest) returns (SearchResponse);
+  // Sends started, then indexer_searched as each indexer answers, then results.
+  rpc Search(SearchRequest) returns (stream SearchResponse);
   rpc Grab(GrabRequest) returns (GrabResponse);
 }
 
@@ -22,6 +25,28 @@ message GrabSeasonTarget {
 }
 
 message SearchResponse {
+  oneof event {
+    SearchStarted started = 1;
+    SearchIndexerSearched indexer_searched = 2;
+    SearchResults results = 3;
+  }
+}
+
+message SearchStarted {
+  repeated SearchIndexer indexers = 1;
+}
+
+message SearchIndexer {
+  int32 id = 1;
+  string name = 2;
+}
+
+message SearchIndexerSearched {
+  int32 indexer_id = 1;
+  IndexerFailure failure = 2;
+}
+
+message SearchResults {
   repeated GrabOffer offers = 1;
   bool truncated = 2;
 }

@@ -224,7 +224,7 @@ func (d *Domain) collectMissing(ctx context.Context, catalog *Catalog, offers []
 		query.Episode = int(episode.Number)
 		searched = Target{EpisodeID: episode.ID}
 	}
-	result, err := d.sources.Search(ctx, indexers.Automatic, tier, query)
+	result, err := d.sources.Search(ctx, indexers.Automatic, tier, query, nil)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}

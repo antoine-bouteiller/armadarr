@@ -157,7 +157,7 @@ func TestSubmissionReturnsFreshWrongMatchBeforeFetching(t *testing.T) {
 	release := submissionHashRelease(arrivalTitle, "a")
 	source.offers = []indexers.Release{release}
 	target := Target{MovieID: 1}
-	offers, err := domain.Interactive(t.Context(), target)
+	offers, err := domain.Interactive(t.Context(), target, nil)
 	if err != nil || len(offers) != 1 || !offers[0].MatchesTarget {
 		t.Fatalf("initial match: %v, %v", offers, err)
 	}
@@ -220,7 +220,7 @@ func TestInteractiveWrongRowUsesSearchedProfileAndFiles(t *testing.T) {
 		)
 		INSERT INTO quality_profile_scores SELECT 1,id,100 FROM format;`)
 	source.offers = []indexers.Release{submissionHashRelease("Alien.1979.1080p.BluRay.x264-GRP", "a")}
-	offers, err := domain.Interactive(t.Context(), Target{MovieID: 1})
+	offers, err := domain.Interactive(t.Context(), Target{MovieID: 1}, nil)
 	if err != nil || len(offers) != 1 {
 		t.Fatalf("interactive: %v, %v", offers, err)
 	}
@@ -245,7 +245,7 @@ func TestInteractiveReportsProfileTimeoutsFromWholeBatch(t *testing.T) {
 	}
 	ctx := t.Context()
 	target := Target{MovieID: 1}
-	if offers, err := domain.Interactive(ctx, target); err != nil || len(offers) != 2 {
+	if offers, err := domain.Interactive(ctx, target, nil); err != nil || len(offers) != 2 {
 		t.Fatalf("search = %v, %v", offers, err)
 	} else if slices.ContainsFunc(offers, func(offer Offer) bool { return len(offer.Verdict.Score.Issues) != 0 }) {
 		t.Fatal("offer returned internal pattern diagnostics")
@@ -267,7 +267,7 @@ func TestInteractiveReportsProfileTimeoutsFromWholeBatch(t *testing.T) {
 		t.Fatal(err)
 	}
 	source.offers[0], source.offers[1] = source.offers[1], source.offers[0]
-	if _, err := domain.Interactive(ctx, target); err != nil {
+	if _, err := domain.Interactive(ctx, target, nil); err != nil {
 		t.Fatal(err)
 	}
 	pending, err := store.ListIssues(ctx, false)
@@ -275,7 +275,7 @@ func TestInteractiveReportsProfileTimeoutsFromWholeBatch(t *testing.T) {
 		t.Fatalf("repeated assessment republished dismissed issue: %v, %v", pending, err)
 	}
 	source.offers = []indexers.Release{submissionHashRelease(arrivalTitle, "d")}
-	if _, err := domain.Interactive(ctx, target); err != nil {
+	if _, err := domain.Interactive(ctx, target, nil); err != nil {
 		t.Fatal(err)
 	}
 	issues, err = store.ListIssues(ctx, true)

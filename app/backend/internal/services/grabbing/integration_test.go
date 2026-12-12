@@ -32,7 +32,7 @@ func (s *localSource) List(context.Context) ([]indexers.Config, error) {
 	return []indexers.Config{{ID: s.release.IndexerID, Name: "Fixture indexer", Enabled: true}}, nil
 }
 
-func (s *localSource) Search(context.Context, indexers.SearchKind, indexers.Tier, indexers.Query) (indexers.SearchResult, error) {
+func (s *localSource) Search(context.Context, indexers.SearchKind, indexers.Tier, indexers.Query, indexers.Progress) (indexers.SearchResult, error) {
 	return indexers.SearchResult{Releases: []indexers.Release{s.release}}, nil
 }
 
@@ -106,7 +106,7 @@ func TestCorrectionRPCRecordsOnlyConfirmedEpisodes(t *testing.T) {
 	}
 	destination := localDestination{client: config, session: session, adds: make(chan downloadclients.Addition, 8)}
 	client := localClient(t, New(core.New(pool, source, clients, destination, tracker)))
-	search, err := client.Search(ctx, &pb.SearchRequest{Target: &pb.SearchRequest_Season{Season: &pb.GrabSeasonTarget{SeriesId: seriesID, SeasonNumber: season}}})
+	search, err := collectSearch(ctx, client, &pb.SearchRequest{Target: &pb.SearchRequest_Season{Season: &pb.GrabSeasonTarget{SeriesId: seriesID, SeasonNumber: season}}})
 	if err != nil || len(search.GetOffers()) != 1 || search.Offers[0].MatchesTarget || source.fetches.Load() != 0 {
 		t.Fatalf("expected one unmatched offer without fetching: %v, %v", search, err)
 	}
@@ -147,7 +147,7 @@ func TestCorrectionRPCRecordsOnlyConfirmedEpisodes(t *testing.T) {
 		Magnet: "magnet:?xt=urn:btih:" + episodeHash, InfoHash: episodeHash,
 	}}
 	episodeClient := localClient(t, New(core.New(pool, episodeSource, clients, destination, tracker)))
-	episodeSearch, err := episodeClient.Search(ctx, &pb.SearchRequest{Target: &pb.SearchRequest_EpisodeId{EpisodeId: first}})
+	episodeSearch, err := collectSearch(ctx, episodeClient, &pb.SearchRequest{Target: &pb.SearchRequest_EpisodeId{EpisodeId: first}})
 	if err != nil || len(episodeSearch.GetOffers()) != 1 || episodeSearch.Offers[0].MatchesTarget {
 		t.Fatalf("expected one unmatched episode offer: %v, %v", episodeSearch, err)
 	}

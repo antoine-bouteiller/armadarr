@@ -217,7 +217,7 @@ func TestYggRebornPasskeyIsRequiredAndDoesNotReachStoredCall(t *testing.T) {
 	}
 	_, err = domain.Update(t.Context(), row.ID, indexers.Change{Enabled: &enabled})
 	must(t, err)
-	result, err := domain.Search(t.Context(), indexers.Automatic, indexers.LastResort, indexers.Query{MediaKind: indexers.Movie, Titles: []string{"A movie"}})
+	result, err := domain.Search(t.Context(), indexers.Automatic, indexers.LastResort, indexers.Query{MediaKind: indexers.Movie, Titles: []string{"A movie"}}, nil)
 	must(t, err)
 	if len(result.Releases) != 1 || result.Releases[0].TorrentURL != target {
 		t.Fatal("the server-side release lost its torrent URL")
@@ -260,10 +260,10 @@ func TestTierChangesDoNotResumeRSSImplicitly(t *testing.T) {
 		t.Errorf("last-resort RSS call produced err = %v and %d records; want no call", err, fixture.callCount(t))
 	}
 	q := indexers.Query{MediaKind: indexers.Movie}
-	if _, err := domain.Search(t.Context(), indexers.Automatic, indexers.Regular, q); err == nil {
+	if _, err := domain.Search(t.Context(), indexers.Automatic, indexers.Regular, q, nil); err == nil {
 		t.Error("regular search without eligible sources did not return an error")
 	}
-	result, err := domain.Search(t.Context(), indexers.Automatic, indexers.LastResort, q)
+	result, err := domain.Search(t.Context(), indexers.Automatic, indexers.LastResort, q, nil)
 	must(t, err)
 	if len(result.Outcomes) != 1 || result.Outcomes[0].IndexerID != row.ID {
 		t.Errorf("last-resort search outcomes = %+v; want Knaben", result.Outcomes)

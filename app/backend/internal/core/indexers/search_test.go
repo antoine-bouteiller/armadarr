@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"slices"
 	"testing"
@@ -77,7 +78,7 @@ func TestSearchSelectsEligibleSourcesAndRecordsPartialResults(t *testing.T) {
 	}
 	domain := fixture.new(drivers...)
 	query := indexers.Query{MediaKind: indexers.Movie, Titles: []string{"A searchable movie"}}
-	regular, err := domain.Search(t.Context(), indexers.Automatic, indexers.Regular, query)
+	regular, err := domain.Search(t.Context(), indexers.Automatic, indexers.Regular, query, nil)
 	must(t, err)
 	if got := outcomesByID(regular); len(got) != 3 || got[preferredID] != "" || got[other.ID] != "" || got[unavailable.ID] != indexers.Unreachable {
 		t.Fatalf("regular outcomes = %v", got)
@@ -97,16 +98,38 @@ func TestSearchSelectsEligibleSourcesAndRecordsPartialResults(t *testing.T) {
 	if rows != 3 || fixture.callCount(t) != 3 {
 		t.Fatalf("persisted %d matching search rows, %d total; want 3 of 3", rows, fixture.callCount(t))
 	}
-	last, err := domain.Search(t.Context(), indexers.Automatic, indexers.LastResort, query)
+	last, err := domain.Search(t.Context(), indexers.Automatic, indexers.LastResort, query, nil)
 	must(t, err)
 	if len(last.Outcomes) != 1 || last.Outcomes[0].IndexerID != fallback.ID || len(last.Releases) != 1 || last.Releases[0].IndexerID != fallback.ID {
 		t.Errorf("last-resort result = %+v; want only indexer %d", last, fallback.ID)
 	}
-	interactive, err := domain.Search(t.Context(), indexers.Interactive, indexers.LastResort, query)
+	progress := &progressRecorder{searched: make(map[int32]indexers.Failure)}
+	interactive, err := domain.Search(t.Context(), indexers.Interactive, indexers.LastResort, query, progress)
 	must(t, err)
 	if got := outcomesByID(interactive); len(got) != 4 || got[unavailable.ID] != indexers.Unreachable {
 		t.Errorf("interactive outcomes = %v; want both tiers and the recorded failure", got)
 	}
+	slices.Sort(progress.searching)
+	want := []int32{other.ID, preferredID, unavailable.ID, fallback.ID}
+	slices.Sort(want)
+	if !slices.Equal(progress.searching, want) || !maps.Equal(progress.searched, outcomesByID(interactive)) {
+		t.Errorf("progress listed %v and reported %v; want %v and the outcomes", progress.searching, progress.searched, want)
+	}
+}
+
+type progressRecorder struct {
+	searching []int32
+	searched  map[int32]indexers.Failure
+}
+
+func (p *progressRecorder) Searching(configs []indexers.Config) {
+	for _, config := range configs {
+		p.searching = append(p.searching, config.ID)
+	}
+}
+
+func (p *progressRecorder) Searched(outcome indexers.Outcome) {
+	p.searched[outcome.IndexerID] = outcome.Failure
 }
 
 func TestSearchReturnsStorageReadFailuresWithoutMarkingSourceUnhealthy(t *testing.T) {
@@ -136,7 +159,7 @@ func TestSearchReturnsStorageReadFailuresWithoutMarkingSourceUnhealthy(t *testin
 			domain := fixture.new(driverWithSession(indexers.YggReborn, stubSession{search: func(context.Context, indexers.Query) ([]indexers.Release, error) {
 				return nil, errors.New("driver unexpectedly called during storage failure")
 			}}))
-			result, err := domain.Search(t.Context(), indexers.Automatic, indexers.LastResort, indexers.Query{MediaKind: indexers.Movie})
+			result, err := domain.Search(t.Context(), indexers.Automatic, indexers.LastResort, indexers.Query{MediaKind: indexers.Movie}, nil)
 			var pgErr *pgconn.PgError
 			if !errors.As(err, &pgErr) || pgErr.Code != "40001" || len(result.Outcomes) != 0 {
 				t.Errorf("search = %+v, %v; want the storage error and no site outcome", result, err)
@@ -186,7 +209,7 @@ func TestSearchHasAtMostFiveRequestsInFlightAndBreaksPriorityTiesByID(t *testing
 		}
 		done := make(chan result, 1)
 		go func() {
-			search, err := domain.Search(t.Context(), indexers.Automatic, indexers.Regular, indexers.Query{MediaKind: indexers.Movie})
+			search, err := domain.Search(t.Context(), indexers.Automatic, indexers.Regular, indexers.Query{MediaKind: indexers.Movie}, nil)
 			done <- result{search, err}
 		}()
 		synctest.Wait()

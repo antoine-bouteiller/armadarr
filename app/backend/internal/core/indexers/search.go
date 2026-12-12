@@ -43,11 +43,19 @@ type SearchResult struct {
 	Outcomes []Outcome
 }
 
+// Progress observes a search. Its calls never overlap.
+type Progress interface {
+	// Searching lists the eligible sources before any is queried.
+	Searching([]Config)
+	// Searched reports each source that answered.
+	Searched(Outcome)
+}
+
 const searchConcurrency = 5
 
 // Search queries enabled sources that carry q.MediaKind. Interactive searches ignore tier and backoff.
-// Source failures are outcomes; storage read failures are returned as errors.
-func (x *Indexers) Search(ctx context.Context, kind SearchKind, tier Tier, q Query) (SearchResult, error) {
+// Source failures are outcomes; storage read failures are returned as errors. progress may be nil.
+func (x *Indexers) Search(ctx context.Context, kind SearchKind, tier Tier, q Query, progress Progress) (SearchResult, error) {
 	name := automaticSearch
 	if kind == Interactive {
 		name = interactiveSearch
@@ -63,11 +71,15 @@ func (x *Indexers) Search(ctx context.Context, kind SearchKind, tier Tier, q Que
 	configs = slices.DeleteFunc(configs, func(config Config) bool {
 		return !searchEligible(config, x.drivers[config.Kind], req)
 	})
+	if progress != nil {
+		progress.Searching(configs)
+	}
 
 	replies := make([]reply, len(configs))
 	readErrors := make([]error, len(configs))
 	jobs := make(chan int)
 	var wg sync.WaitGroup
+	var reporting sync.Mutex
 	for range min(len(configs), searchConcurrency) {
 		wg.Go(func() {
 			for i := range jobs {
@@ -81,6 +93,11 @@ func (x *Indexers) Search(ctx context.Context, kind SearchKind, tier Tier, q Que
 					continue
 				}
 				replies[i] = result
+				if progress != nil {
+					reporting.Lock()
+					progress.Searched(result.Outcome)
+					reporting.Unlock()
+				}
 			}
 		})
 	}

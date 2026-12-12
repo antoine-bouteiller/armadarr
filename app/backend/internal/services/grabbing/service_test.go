@@ -1,8 +1,12 @@
 package grabbing
 
 import (
+	"bytes"
 	"context"
+	"encoding/binary"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -28,11 +32,15 @@ import (
 )
 
 type domainFixture struct {
+	report func(indexers.Progress)
 	search func(core.Target) ([]core.Offer, error)
 	grab   func(core.Target, indexers.Release, []string, *activity.Media) (string, *core.Offer, error)
 }
 
-func (d domainFixture) Interactive(_ context.Context, target core.Target) ([]core.Offer, error) {
+func (d domainFixture) Interactive(_ context.Context, target core.Target, progress indexers.Progress) ([]core.Offer, error) {
+	if d.report != nil {
+		d.report(progress)
+	}
 	return d.search(target)
 }
 
@@ -53,6 +61,46 @@ func localClient(t *testing.T, service *Service) armadarrv1connect.GrabbingServi
 	httpServer := httptest.NewServer(handler(service))
 	t.Cleanup(httpServer.Close)
 	return armadarrv1connect.NewGrabbingServiceClient(connect.NewClient(connecthttp.NewTransport(httpServer.Client(), httpServer.URL)))
+}
+
+// collectSearch returns the final results of a streamed search.
+func collectSearch(ctx context.Context, client armadarrv1connect.GrabbingServiceClient, req *pb.SearchRequest) (*pb.SearchResults, error) {
+	results, _, err := searchEvents(ctx, client, req)
+	return results, err
+}
+
+func searchEvents(ctx context.Context, client armadarrv1connect.GrabbingServiceClient, req *pb.SearchRequest) (*pb.SearchResults, []*pb.SearchResponse, error) {
+	stream, err := client.Search(ctx, req)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer func() { _ = stream.Close() }()
+	var progress []*pb.SearchResponse
+	for {
+		event, err := stream.Receive()
+		if errors.Is(err, io.EOF) {
+			return nil, progress, errors.New("search ended without results")
+		}
+		if err != nil {
+			return nil, progress, err
+		}
+		if results := event.GetResults(); results != nil {
+			return results, progress, nil
+		}
+		progress = append(progress, event)
+	}
+}
+
+// searchDirect calls the handler without a transport, for tests on a fake clock.
+func searchDirect(ctx context.Context, service *Service, req *pb.SearchRequest) (*pb.SearchResults, error) {
+	var results *pb.SearchResults
+	err := service.search(ctx, req, func(event *pb.SearchResponse) error {
+		if event.GetResults() != nil {
+			results = event.GetResults()
+		}
+		return nil
+	})
+	return results, err
 }
 
 func TestSearchRPCExposesOnlyDisplayFields(t *testing.T) {
@@ -78,18 +126,33 @@ func TestSearchRPCExposesOnlyDisplayFields(t *testing.T) {
 		unsafe.AlsoListedBy = []string{"Mirror secret"}
 		return []core.Offer{offer, unsafe}, nil
 	}})
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, armadarrv1connect.GrabbingServiceSearchProcedure, strings.NewReader(`{"movieId":7}`))
-	req.Header.Set("Content-Type", "application/json")
+	envelope := "\x00\x00\x00\x00\x0d" + `{"movieId":7}` // Connect envelope: no flags, 13-byte message
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, armadarrv1connect.GrabbingServiceSearchProcedure, strings.NewReader(envelope))
+	req.Header.Set("Content-Type", "application/connect+json")
 	recorder := httptest.NewRecorder()
 	handler(service).ServeHTTP(recorder, req)
-	body := recorder.Body.String()
-	if strings.Contains(body, "secret") || strings.Contains(body, "fixture.invalid") {
+	raw := recorder.Body.Bytes()
+	if bytes.Contains(raw, []byte("secret")) || bytes.Contains(raw, []byte("fixture.invalid")) {
 		t.Fatal("search response contains private source material")
 	}
-	var response pb.SearchResponse
-	if err := protojson.Unmarshal(recorder.Body.Bytes(), &response); err != nil || recorder.Code != http.StatusOK || len(response.Offers) != 2 {
-		t.Fatalf("search response: status=%d, offers=%d, err=%v", recorder.Code, len(response.Offers), err)
+	var results *pb.SearchResults
+	for len(raw) >= 5 && recorder.Code == http.StatusOK {
+		flags, size := raw[0], binary.BigEndian.Uint32(raw[1:5])
+		payload := raw[5 : 5+size]
+		raw = raw[5+size:]
+		if flags&0x02 != 0 { // end of stream
+			continue
+		}
+		var event pb.SearchResponse
+		if err := protojson.Unmarshal(payload, &event); err != nil {
+			t.Fatal(err)
+		}
+		results = event.GetResults()
 	}
+	if len(results.GetOffers()) != 2 {
+		t.Fatalf("search response: status=%d, results=%v", recorder.Code, results)
+	}
+	response := results
 	row := response.Offers[0]
 	if row.Handle == "" || row.ReleaseTitle != "Release" || row.IndexerName != "Indexer" || row.Quality != "WEBDL-1080p" || row.GetSizeBytes() != 1024 || row.Seeders == nil || *row.Seeders != 0 || row.Leechers != nil || row.Score == nil || *row.Score != 0 || !row.MatchesTarget || !row.QualityAllowed || row.GetMovieId() != movieID || len(row.MatchedFormats) != 1 || row.MatchedFormats[0].Name != "Format" {
 		t.Fatalf("unexpected row: %v", row)
@@ -99,6 +162,51 @@ func TestSearchRPCExposesOnlyDisplayFields(t *testing.T) {
 	}
 	if row.Handle == response.Offers[1].Handle {
 		t.Fatal("distinct offers share a handle")
+	}
+}
+
+func TestSearchRPCStreamsIndexerProgressBeforeResults(t *testing.T) {
+	received := make(chan struct{})
+	client := localClient(t, New(domainFixture{
+		report: func(progress indexers.Progress) {
+			progress.Searching([]indexers.Config{{ID: 1, Name: "Alpha"}, {ID: 2, Name: "Beta"}})
+			<-received // the first event must reach the client while the search runs
+			progress.Searched(indexers.Outcome{IndexerID: 2, Failure: indexers.Unreachable})
+			progress.Searched(indexers.Outcome{IndexerID: 1})
+		},
+		search: func(core.Target) ([]core.Offer, error) { return []core.Offer{{MatchesTarget: true}}, nil },
+	}))
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	stream, err := client.Search(ctx, movieSearch(7))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = stream.Close() }()
+	first, err := stream.Receive()
+	if err != nil {
+		t.Fatalf("first event: %v", err)
+	}
+	close(received)
+	var events []string
+	for _, indexer := range first.GetStarted().GetIndexers() {
+		events = append(events, fmt.Sprintf("started %d %s", indexer.GetId(), indexer.GetName()))
+	}
+	for {
+		event, err := stream.Receive()
+		if err != nil {
+			t.Fatalf("stream ended before results: %v", err)
+		}
+		if searched := event.GetIndexerSearched(); searched != nil {
+			events = append(events, fmt.Sprintf("searched %d %v", searched.GetIndexerId(), searched.GetFailure()))
+			continue
+		}
+		events = append(events, fmt.Sprintf("results %d", len(event.GetResults().GetOffers())))
+		break
+	}
+	want := []string{"started 1 Alpha", "started 2 Beta", "searched 2 INDEXER_FAILURE_UNREACHABLE", "searched 1 INDEXER_FAILURE_UNSPECIFIED", "results 1"}
+	if !slices.Equal(events, want) {
+		t.Fatalf("events = %q; want %q", events, want)
 	}
 }
 
@@ -133,7 +241,7 @@ func TestGrabRPCRechecksWithOnlyAcknowledgedDisplayedReasons(t *testing.T) {
 			return "queue-id", nil, nil
 		},
 	}))
-	search, err := client.Search(t.Context(), movieSearch(movieID))
+	search, err := collectSearch(t.Context(), client, movieSearch(movieID))
 	if err != nil || len(search.GetOffers()) != 1 {
 		t.Fatal("could not search for fixture offer", err)
 	}
@@ -170,7 +278,7 @@ func TestConcurrentGrabCannotReuseAnInFlightHandle(t *testing.T) {
 			return "queue-id", nil, nil
 		},
 	})
-	rows, err := service.Search(t.Context(), movieSearch(7))
+	rows, err := searchDirect(t.Context(), service, movieSearch(7))
 	if err != nil || len(rows.GetOffers()) != 1 {
 		t.Fatal("could not search for fixture offer", err)
 	}
@@ -238,7 +346,7 @@ func TestGrabRPCRequiresExactCorrection(t *testing.T) {
 					return "queue-id", nil, nil
 				},
 			}))
-			search, err := client.Search(t.Context(), fixture.search)
+			search, err := collectSearch(t.Context(), client, fixture.search)
 			if err != nil || len(search.GetOffers()) != 1 {
 				t.Fatal("could not search for fixture offer", err)
 			}
@@ -267,7 +375,7 @@ func TestReplacementHandleExpiresAtOriginalDeadline(t *testing.T) {
 				return "", &core.Offer{MatchesTarget: true, Reasons: []string{"blocklisted"}}, nil
 			},
 		})
-		search, err := service.Search(t.Context(), movieSearch(7))
+		search, err := searchDirect(t.Context(), service, movieSearch(7))
 		if err != nil || len(search.GetOffers()) != 1 {
 			t.Fatal("could not search for fixture offer", err)
 		}
@@ -293,12 +401,12 @@ func TestNewSearchEvictsOldHandlesAtCapacity(t *testing.T) {
 			return "", nil, nil
 		},
 	})
-	first, err := service.Search(t.Context(), movieSearch(7))
+	first, err := searchDirect(t.Context(), service, movieSearch(7))
 	if err != nil || len(first.GetOffers()) != 1 {
 		t.Fatal("could not search for fixture offer", err)
 	}
 	offers = make([]core.Offer, maxHandles+1)
-	search, err := service.Search(t.Context(), movieSearch(9))
+	search, err := searchDirect(t.Context(), service, movieSearch(9))
 	if err != nil || len(search.GetOffers()) != maxHandles || !search.GetTruncated() {
 		t.Fatalf("oversized search did not publish a bounded batch: %d rows, truncated=%t, %v", len(search.GetOffers()), search.GetTruncated(), err)
 	}
@@ -316,7 +424,7 @@ func TestSearchRPCReportsSourceOutageAsUnavailable(t *testing.T) {
 	client := localClient(t, New(domainFixture{search: func(core.Target) ([]core.Offer, error) {
 		return nil, core.ErrSearchFailed
 	}}))
-	_, err := client.Search(t.Context(), movieSearch(7))
+	_, err := collectSearch(t.Context(), client, movieSearch(7))
 	if connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("source outage: got %v, want Unavailable", err)
 	}
@@ -329,7 +437,7 @@ func TestGrabRPCRequestsNewSearchForAnObsoleteCorrection(t *testing.T) {
 			return "", nil, core.ErrCorrectionRequired
 		},
 	}))
-	search, err := client.Search(t.Context(), movieSearch(7))
+	search, err := collectSearch(t.Context(), client, movieSearch(7))
 	if err != nil || len(search.GetOffers()) != 1 {
 		t.Fatal("could not search for fixture offer", err)
 	}
@@ -352,7 +460,7 @@ func TestGrabRPCSanitizesOperationalErrors(t *testing.T) {
 			return "", nil, downstream
 		},
 	}))
-	result, err := client.Search(t.Context(), movieSearch(7))
+	result, err := collectSearch(t.Context(), client, movieSearch(7))
 	if err != nil || len(result.GetOffers()) != 1 {
 		t.Fatal("could not search for fixture offer", err)
 	}

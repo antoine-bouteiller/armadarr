@@ -13,10 +13,11 @@ import (
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/internal/indexerwire"
 )
 
 type interactiveDomain interface {
-	Interactive(context.Context, core.Target) ([]core.Offer, error)
+	Interactive(context.Context, core.Target, indexers.Progress) ([]core.Offer, error)
 	SubmitManual(context.Context, core.Target, indexers.Release, []string, *activity.Media) (string, *core.Offer, error)
 }
 
@@ -38,24 +39,58 @@ func (s *Service) Register(server *connect.Server) {
 	armadarrv1connect.RegisterGrabbingServiceHandler(server, s)
 }
 
-// Search scores offers without fetching any torrent and publishes only display fields.
-func (s *Service) Search(ctx context.Context, req *pb.SearchRequest) (*pb.SearchResponse, error) {
+// Search streams indexer progress, then scores offers without fetching any torrent and publishes only display fields.
+func (s *Service) Search(ctx context.Context, req *pb.SearchRequest, stream armadarrv1connect.GrabbingServiceSearchServerStream) error {
+	return s.search(ctx, req, stream.Send)
+}
+
+func (s *Service) search(ctx context.Context, req *pb.SearchRequest, send func(*pb.SearchResponse) error) error {
 	target, err := decodeTarget(req)
 	if err != nil {
-		return nil, err
+		return err
 	}
-	offers, err := s.domain.Interactive(ctx, target)
+	progress := &searchProgress{send: send}
+	offers, err := s.domain.Interactive(ctx, target, progress)
 	if err != nil || ctx.Err() != nil {
-		return nil, rpcError(ctx, err, "Could not search for releases. Check Issues and try again.")
+		return rpcError(ctx, err, "Could not search for releases. Check Issues and try again.")
 	}
-	response := &pb.SearchResponse{Truncated: len(offers) > maxHandles}
+	if progress.err != nil {
+		return progress.err
+	}
+	results := &pb.SearchResults{Truncated: len(offers) > maxHandles}
 	offers = offers[:min(len(offers), maxHandles)]
 	handles := s.cache.add(target, offers)
-	response.Offers = make([]*pb.GrabOffer, len(offers))
+	results.Offers = make([]*pb.GrabOffer, len(offers))
 	for i := range offers {
-		response.Offers[i] = encodeOffer(handles[i], &offers[i])
+		results.Offers[i] = encodeOffer(handles[i], &offers[i])
 	}
-	return response, nil
+	return send(&pb.SearchResponse{Event: &pb.SearchResponse_Results{Results: results}})
+}
+
+// searchProgress keeps the first send error; a gone client also cancels the search context.
+type searchProgress struct {
+	send func(*pb.SearchResponse) error
+	err  error
+}
+
+func (p *searchProgress) Searching(configs []indexers.Config) {
+	started := &pb.SearchStarted{Indexers: make([]*pb.SearchIndexer, len(configs))}
+	for i, config := range configs {
+		started.Indexers[i] = &pb.SearchIndexer{Id: config.ID, Name: config.Name}
+	}
+	p.emit(&pb.SearchResponse{Event: &pb.SearchResponse_Started{Started: started}})
+}
+
+func (p *searchProgress) Searched(outcome indexers.Outcome) {
+	p.emit(&pb.SearchResponse{Event: &pb.SearchResponse_IndexerSearched{IndexerSearched: &pb.SearchIndexerSearched{
+		IndexerId: outcome.IndexerID, Failure: indexerwire.EncodeFailure(outcome.Failure),
+	}}})
+}
+
+func (p *searchProgress) emit(event *pb.SearchResponse) {
+	if p.err == nil {
+		p.err = p.send(event)
+	}
 }
 
 // Grab re-evaluates and submits the cached release, never a source supplied by the caller.

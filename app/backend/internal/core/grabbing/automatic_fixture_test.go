@@ -171,7 +171,7 @@ type automaticSource struct {
 	fetched     []string
 }
 
-func (s *automaticSource) Search(_ context.Context, kind indexers.SearchKind, tier indexers.Tier, query indexers.Query) (indexers.SearchResult, error) {
+func (s *automaticSource) Search(_ context.Context, kind indexers.SearchKind, tier indexers.Tier, query indexers.Query, _ indexers.Progress) (indexers.SearchResult, error) {
 	i := s.searched
 	s.searched++
 	if i >= len(s.searches) {

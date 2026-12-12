@@ -25,7 +25,12 @@ func TestStartsPrivateServices(t *testing.T) {
 	})
 	t.Run("grabbing", func(t *testing.T) {
 		api := armadarrv1connect.NewGrabbingServiceClient(client)
-		if _, err := api.Search(t.Context(), &pb.SearchRequest{}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		stream, err := api.Search(t.Context(), &pb.SearchRequest{})
+		if err == nil {
+			defer func() { _ = stream.Close() }()
+			_, err = stream.Receive()
+		}
+		if connect.CodeOf(err) != connect.CodeInvalidArgument {
 			t.Fatalf("Search without a target: got %v, want InvalidArgument", err)
 		}
 	})

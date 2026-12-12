@@ -24,7 +24,7 @@ func (f *listingFixture) List(context.Context) ([]indexers.Config, error) {
 	return []indexers.Config{{ID: 1, Name: "Source", Enabled: true}}, nil
 }
 
-func (f *listingFixture) Search(_ context.Context, _ indexers.SearchKind, _ indexers.Tier, query indexers.Query) (indexers.SearchResult, error) {
+func (f *listingFixture) Search(_ context.Context, _ indexers.SearchKind, _ indexers.Tier, query indexers.Query, _ indexers.Progress) (indexers.SearchResult, error) {
 	f.queries = append(f.queries, query)
 	return indexers.SearchResult{Releases: f.offers}, nil
 }
@@ -68,7 +68,7 @@ func TestManualSubmissionRechecksBeforeFetching(t *testing.T) {
 	hash := release.InfoHash
 	source.offers = []indexers.Release{release}
 	target := Target{MovieID: 1}
-	rows, err := domain.Interactive(ctx, target)
+	rows, err := domain.Interactive(ctx, target, nil)
 	if err != nil || len(rows) != 1 || !rows[0].MatchesTarget || len(rows[0].Reasons) != 0 || source.fetches != 0 {
 		t.Fatalf("search rows=%+v error=%v fetches=%d", rows, err, source.fetches)
 	}
@@ -104,7 +104,7 @@ func TestInteractiveSearchKeepsSpecialSeasonInQueries(t *testing.T) {
 		VALUES(1,0,1,65,'Special','','2020-01-01')`)
 	season := int32(0)
 	for i, target := range []Target{{SeriesID: 1, Season: &season}, {EpisodeID: 5}} {
-		if _, err := domain.Interactive(t.Context(), target); err != nil {
+		if _, err := domain.Interactive(t.Context(), target, nil); err != nil {
 			t.Fatal(err)
 		}
 		if query := source.queries[i]; !query.HasSeason || query.Season != 0 || query.Episode != i {

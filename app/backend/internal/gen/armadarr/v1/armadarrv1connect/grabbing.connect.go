@@ -33,7 +33,7 @@ const (
 var (
 	grabbingServiceSearchSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
+			StreamType: connect.StreamTypeServer,
 			Schema:     v1.File_armadarr_v1_grabbing_proto.Services().ByName("GrabbingService").Methods().ByName("Search"),
 			Procedure:  GrabbingServiceSearchProcedure,
 		}
@@ -49,7 +49,8 @@ var (
 
 // GrabbingServiceClient is a client for the armadarr.v1.GrabbingService service.
 type GrabbingServiceClient interface {
-	Search(context.Context, *v1.SearchRequest) (*v1.SearchResponse, error)
+	// Sends started, then indexer_searched as each indexer answers, then results.
+	Search(context.Context, *v1.SearchRequest) (GrabbingServiceSearchClientStream, error)
 	Grab(context.Context, *v1.GrabRequest) (*v1.GrabResponse, error)
 }
 
@@ -59,9 +60,30 @@ func NewGrabbingServiceClient(client *connect.Client) GrabbingServiceClient {
 	return &grabbingServiceClient{client: client}
 }
 
+// GrabbingServiceSearchClientStream is the client stream for the GrabbingService's Search RPC.
+type GrabbingServiceSearchClientStream struct {
+	stream connect.ClientStream
+}
+
+// Receive returns the next response message from the server.
+func (s GrabbingServiceSearchClientStream) Receive() (*v1.SearchResponse, error) {
+	var res v1.SearchResponse
+	if err := s.stream.Receive(&res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+// Close releases the stream's resources. It is idempotent and is typically deferred to clean up a
+// stream abandoned before io.EOF.
+func (s GrabbingServiceSearchClientStream) Close() error {
+	return s.stream.Close()
+}
+
 // GrabbingServiceHandler is an implementation of the armadarr.v1.GrabbingService service.
 type GrabbingServiceHandler interface {
-	Search(context.Context, *v1.SearchRequest) (*v1.SearchResponse, error)
+	// Sends started, then indexer_searched as each indexer answers, then results.
+	Search(context.Context, *v1.SearchRequest, GrabbingServiceSearchServerStream) error
 	Grab(context.Context, *v1.GrabRequest) (*v1.GrabResponse, error)
 }
 
@@ -75,11 +97,26 @@ func RegisterGrabbingServiceHandler(server *connect.Server, svc GrabbingServiceH
 	)
 }
 
+// GrabbingServiceSearchServerStream is the server stream for the GrabbingService's Search RPC.
+type GrabbingServiceSearchServerStream struct {
+	stream connect.ServerStream
+}
+
+// SendHeaders flushes the response headers without a message. The first Send does this implicitly.
+func (s GrabbingServiceSearchServerStream) SendHeaders() error {
+	return s.stream.SendHeaders()
+}
+
+// Send sends a response message to the client.
+func (s GrabbingServiceSearchServerStream) Send(res *v1.SearchResponse) error {
+	return s.stream.Send(res)
+}
+
 // UnimplementedGrabbingServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedGrabbingServiceHandler struct{}
 
-func (UnimplementedGrabbingServiceHandler) Search(context.Context, *v1.SearchRequest) (*v1.SearchResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.GrabbingService.Search is not implemented")
+func (UnimplementedGrabbingServiceHandler) Search(context.Context, *v1.SearchRequest, GrabbingServiceSearchServerStream) error {
+	return connect.NewError(connect.CodeUnimplemented, "armadarr.v1.GrabbingService.Search is not implemented")
 }
 
 func (UnimplementedGrabbingServiceHandler) Grab(context.Context, *v1.GrabRequest) (*v1.GrabResponse, error) {
@@ -90,12 +127,12 @@ type grabbingServiceClient struct {
 	client *connect.Client
 }
 
-func (c *grabbingServiceClient) Search(ctx context.Context, req *v1.SearchRequest) (*v1.SearchResponse, error) {
-	var res v1.SearchResponse
-	if err := c.client.CallUnary(ctx, grabbingServiceSearchSpec(), req, &res); err != nil {
-		return nil, err
+func (c *grabbingServiceClient) Search(ctx context.Context, req *v1.SearchRequest) (GrabbingServiceSearchClientStream, error) {
+	stream, err := c.client.CallServerStream(ctx, grabbingServiceSearchSpec(), req)
+	if err != nil {
+		return GrabbingServiceSearchClientStream{}, err
 	}
-	return &res, nil
+	return GrabbingServiceSearchClientStream{stream: stream}, nil
 }
 
 func (c *grabbingServiceClient) Grab(ctx context.Context, req *v1.GrabRequest) (*v1.GrabResponse, error) {
@@ -113,11 +150,7 @@ func (h grabbingServiceHandler) search(ctx context.Context, _ connect.Spec, stre
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.Search(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
+	return h.svc.Search(ctx, &req, GrabbingServiceSearchServerStream{stream: stream})
 }
 
 func (h grabbingServiceHandler) grab(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {

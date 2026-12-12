@@ -4,13 +4,15 @@
 
 import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { IndexerFailure } from "./indexers_pb";
+import { file_armadarr_v1_indexers } from "./indexers_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file armadarr/v1/grabbing.proto.
  */
 export const file_armadarr_v1_grabbing: GenFile = /*@__PURE__*/
-  fileDesc("Chphcm1hZGFyci92MS9ncmFiYmluZy5wcm90bxILYXJtYWRhcnIudjEidAoNU2VhcmNoUmVxdWVzdBISCghtb3ZpZV9pZBgBIAEoBUgAEi8KBnNlYXNvbhgCIAEoCzIdLmFybWFkYXJyLnYxLkdyYWJTZWFzb25UYXJnZXRIABIUCgplcGlzb2RlX2lkGAMgASgFSABCCAoGdGFyZ2V0IjwKEEdyYWJTZWFzb25UYXJnZXQSEQoJc2VyaWVzX2lkGAEgASgFEhUKDXNlYXNvbl9udW1iZXIYAiABKAUiSwoOU2VhcmNoUmVzcG9uc2USJgoGb2ZmZXJzGAEgAygLMhYuYXJtYWRhcnIudjEuR3JhYk9mZmVyEhEKCXRydW5jYXRlZBgCIAEoCCLyAwoJR3JhYk9mZmVyEg4KBmhhbmRsZRgBIAEoCRIVCg1yZWxlYXNlX3RpdGxlGAIgASgJEhQKDGluZGV4ZXJfbmFtZRgDIAEoCRIPCgdxdWFsaXR5GAQgASgJEhcKCnNpemVfYnl0ZXMYBSABKANIAYgBARIUCgdzZWVkZXJzGAYgASgDSAKIAQESFQoIbGVlY2hlcnMYByABKANIA4gBARISCgVzY29yZRgIIAEoA0gEiAEBEjcKD21hdGNoZWRfZm9ybWF0cxgJIAMoCzIeLmFybWFkYXJyLnYxLkdyYWJNYXRjaGVkRm9ybWF0EhIKCG1vdmllX2lkGAogASgFSAASNAoIZXBpc29kZXMYCyABKAsyIC5hcm1hZGFyci52MS5HcmFiTWF0Y2hlZEVwaXNvZGVzSAASFgoObWF0Y2hlc190YXJnZXQYDCABKAgSFwoPcXVhbGl0eV9hbGxvd2VkGA0gASgIEg8KB3JlYXNvbnMYDiADKAkSHQoVc3VnZ2VzdGVkX2VwaXNvZGVfaWRzGA8gAygFEhYKDmFsc29fbGlzdGVkX2J5GBAgAygJQg8KDW1hdGNoZWRfbWVkaWFCDQoLX3NpemVfYnl0ZXNCCgoIX3NlZWRlcnNCCwoJX2xlZWNoZXJzQggKBl9zY29yZSIwChFHcmFiTWF0Y2hlZEZvcm1hdBIMCgRuYW1lGAEgASgJEg0KBXZhbHVlGAIgASgFIj0KE0dyYWJNYXRjaGVkRXBpc29kZXMSEQoJc2VyaWVzX2lkGAEgASgFEhMKC2VwaXNvZGVfaWRzGAIgAygFIiwKFUdyYWJFcGlzb2RlQ29ycmVjdGlvbhITCgtlcGlzb2RlX2lkcxgBIAMoBSKVAQoLR3JhYlJlcXVlc3QSDgoGaGFuZGxlGAEgASgJEhwKFGFja25vd2xlZGdlZF9yZWFzb25zGAIgAygJEhIKCG1vdmllX2lkGAMgASgFSAASNgoIZXBpc29kZXMYBCABKAsyIi5hcm1hZGFyci52MS5HcmFiRXBpc29kZUNvcnJlY3Rpb25IAEIMCgpjb3JyZWN0aW9uImAKDEdyYWJSZXNwb25zZRIVCgtkb3dubG9hZF9pZBgBIAEoCUgAEi8KDXVwZGF0ZWRfb2ZmZXIYAiABKAsyFi5hcm1hZGFyci52MS5HcmFiT2ZmZXJIAEIICgZyZXN1bHQykQEKD0dyYWJiaW5nU2VydmljZRJBCgZTZWFyY2gSGi5hcm1hZGFyci52MS5TZWFyY2hSZXF1ZXN0GhsuYXJtYWRhcnIudjEuU2VhcmNoUmVzcG9uc2USOwoER3JhYhIYLmFybWFkYXJyLnYxLkdyYWJSZXF1ZXN0GhkuYXJtYWRhcnIudjEuR3JhYlJlc3BvbnNlQsUBCg9jb20uYXJtYWRhcnIudjFCDUdyYWJiaW5nUHJvdG9QAVpWZ2l0aHViLmNvbS9hbnRvaW5lLWJvdXRlaWxsZXIvYXJtYWRhcnIvYXBwL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2FybWFkYXJyL3YxO2FybWFkYXJydjGiAgNBWFiqAgtBcm1hZGFyci5WMcoCC0FybWFkYXJyXFYx4gIXQXJtYWRhcnJcVjFcR1BCTWV0YWRhdGHqAgxBcm1hZGFycjo6VjFiBnByb3RvMw");
+  fileDesc("Chphcm1hZGFyci92MS9ncmFiYmluZy5wcm90bxILYXJtYWRhcnIudjEidAoNU2VhcmNoUmVxdWVzdBISCghtb3ZpZV9pZBgBIAEoBUgAEi8KBnNlYXNvbhgCIAEoCzIdLmFybWFkYXJyLnYxLkdyYWJTZWFzb25UYXJnZXRIABIUCgplcGlzb2RlX2lkGAMgASgFSABCCAoGdGFyZ2V0IjwKEEdyYWJTZWFzb25UYXJnZXQSEQoJc2VyaWVzX2lkGAEgASgFEhUKDXNlYXNvbl9udW1iZXIYAiABKAUitwEKDlNlYXJjaFJlc3BvbnNlEi0KB3N0YXJ0ZWQYASABKAsyGi5hcm1hZGFyci52MS5TZWFyY2hTdGFydGVkSAASPgoQaW5kZXhlcl9zZWFyY2hlZBgCIAEoCzIiLmFybWFkYXJyLnYxLlNlYXJjaEluZGV4ZXJTZWFyY2hlZEgAEi0KB3Jlc3VsdHMYAyABKAsyGi5hcm1hZGFyci52MS5TZWFyY2hSZXN1bHRzSABCBwoFZXZlbnQiPQoNU2VhcmNoU3RhcnRlZBIsCghpbmRleGVycxgBIAMoCzIaLmFybWFkYXJyLnYxLlNlYXJjaEluZGV4ZXIiKQoNU2VhcmNoSW5kZXhlchIKCgJpZBgBIAEoBRIMCgRuYW1lGAIgASgJIlkKFVNlYXJjaEluZGV4ZXJTZWFyY2hlZBISCgppbmRleGVyX2lkGAEgASgFEiwKB2ZhaWx1cmUYAiABKA4yGy5hcm1hZGFyci52MS5JbmRleGVyRmFpbHVyZSJKCg1TZWFyY2hSZXN1bHRzEiYKBm9mZmVycxgBIAMoCzIWLmFybWFkYXJyLnYxLkdyYWJPZmZlchIRCgl0cnVuY2F0ZWQYAiABKAgi8gMKCUdyYWJPZmZlchIOCgZoYW5kbGUYASABKAkSFQoNcmVsZWFzZV90aXRsZRgCIAEoCRIUCgxpbmRleGVyX25hbWUYAyABKAkSDwoHcXVhbGl0eRgEIAEoCRIXCgpzaXplX2J5dGVzGAUgASgDSAGIAQESFAoHc2VlZGVycxgGIAEoA0gCiAEBEhUKCGxlZWNoZXJzGAcgASgDSAOIAQESEgoFc2NvcmUYCCABKANIBIgBARI3Cg9tYXRjaGVkX2Zvcm1hdHMYCSADKAsyHi5hcm1hZGFyci52MS5HcmFiTWF0Y2hlZEZvcm1hdBISCghtb3ZpZV9pZBgKIAEoBUgAEjQKCGVwaXNvZGVzGAsgASgLMiAuYXJtYWRhcnIudjEuR3JhYk1hdGNoZWRFcGlzb2Rlc0gAEhYKDm1hdGNoZXNfdGFyZ2V0GAwgASgIEhcKD3F1YWxpdHlfYWxsb3dlZBgNIAEoCBIPCgdyZWFzb25zGA4gAygJEh0KFXN1Z2dlc3RlZF9lcGlzb2RlX2lkcxgPIAMoBRIWCg5hbHNvX2xpc3RlZF9ieRgQIAMoCUIPCg1tYXRjaGVkX21lZGlhQg0KC19zaXplX2J5dGVzQgoKCF9zZWVkZXJzQgsKCV9sZWVjaGVyc0IICgZfc2NvcmUiMAoRR3JhYk1hdGNoZWRGb3JtYXQSDAoEbmFtZRgBIAEoCRINCgV2YWx1ZRgCIAEoBSI9ChNHcmFiTWF0Y2hlZEVwaXNvZGVzEhEKCXNlcmllc19pZBgBIAEoBRITCgtlcGlzb2RlX2lkcxgCIAMoBSIsChVHcmFiRXBpc29kZUNvcnJlY3Rpb24SEwoLZXBpc29kZV9pZHMYASADKAUilQEKC0dyYWJSZXF1ZXN0Eg4KBmhhbmRsZRgBIAEoCRIcChRhY2tub3dsZWRnZWRfcmVhc29ucxgCIAMoCRISCghtb3ZpZV9pZBgDIAEoBUgAEjYKCGVwaXNvZGVzGAQgASgLMiIuYXJtYWRhcnIudjEuR3JhYkVwaXNvZGVDb3JyZWN0aW9uSABCDAoKY29ycmVjdGlvbiJgCgxHcmFiUmVzcG9uc2USFQoLZG93bmxvYWRfaWQYASABKAlIABIvCg11cGRhdGVkX29mZmVyGAIgASgLMhYuYXJtYWRhcnIudjEuR3JhYk9mZmVySABCCAoGcmVzdWx0MpMBCg9HcmFiYmluZ1NlcnZpY2USQwoGU2VhcmNoEhouYXJtYWRhcnIudjEuU2VhcmNoUmVxdWVzdBobLmFybWFkYXJyLnYxLlNlYXJjaFJlc3BvbnNlMAESOwoER3JhYhIYLmFybWFkYXJyLnYxLkdyYWJSZXF1ZXN0GhkuYXJtYWRhcnIudjEuR3JhYlJlc3BvbnNlQsUBCg9jb20uYXJtYWRhcnIudjFCDUdyYWJiaW5nUHJvdG9QAVpWZ2l0aHViLmNvbS9hbnRvaW5lLWJvdXRlaWxsZXIvYXJtYWRhcnIvYXBwL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2FybWFkYXJyL3YxO2FybWFkYXJydjGiAgNBWFiqAgtBcm1hZGFyci5WMcoCC0FybWFkYXJyXFYx4gIXQXJtYWRhcnJcVjFcR1BCTWV0YWRhdGHqAgxBcm1hZGFycjo6VjFiBnByb3RvMw", [file_armadarr_v1_indexers]);
 
 /**
  * @generated from message armadarr.v1.SearchRequest
@@ -74,6 +76,102 @@ export const GrabSeasonTargetSchema: GenMessage<GrabSeasonTarget> = /*@__PURE__*
  */
 export type SearchResponse = Message<"armadarr.v1.SearchResponse"> & {
   /**
+   * @generated from oneof armadarr.v1.SearchResponse.event
+   */
+  event: {
+    /**
+     * @generated from field: armadarr.v1.SearchStarted started = 1;
+     */
+    value: SearchStarted;
+    case: "started";
+  } | {
+    /**
+     * @generated from field: armadarr.v1.SearchIndexerSearched indexer_searched = 2;
+     */
+    value: SearchIndexerSearched;
+    case: "indexerSearched";
+  } | {
+    /**
+     * @generated from field: armadarr.v1.SearchResults results = 3;
+     */
+    value: SearchResults;
+    case: "results";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message armadarr.v1.SearchResponse.
+ * Use `create(SearchResponseSchema)` to create a new message.
+ */
+export const SearchResponseSchema: GenMessage<SearchResponse> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_grabbing, 2);
+
+/**
+ * @generated from message armadarr.v1.SearchStarted
+ */
+export type SearchStarted = Message<"armadarr.v1.SearchStarted"> & {
+  /**
+   * @generated from field: repeated armadarr.v1.SearchIndexer indexers = 1;
+   */
+  indexers: SearchIndexer[];
+};
+
+/**
+ * Describes the message armadarr.v1.SearchStarted.
+ * Use `create(SearchStartedSchema)` to create a new message.
+ */
+export const SearchStartedSchema: GenMessage<SearchStarted> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_grabbing, 3);
+
+/**
+ * @generated from message armadarr.v1.SearchIndexer
+ */
+export type SearchIndexer = Message<"armadarr.v1.SearchIndexer"> & {
+  /**
+   * @generated from field: int32 id = 1;
+   */
+  id: number;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message armadarr.v1.SearchIndexer.
+ * Use `create(SearchIndexerSchema)` to create a new message.
+ */
+export const SearchIndexerSchema: GenMessage<SearchIndexer> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_grabbing, 4);
+
+/**
+ * @generated from message armadarr.v1.SearchIndexerSearched
+ */
+export type SearchIndexerSearched = Message<"armadarr.v1.SearchIndexerSearched"> & {
+  /**
+   * @generated from field: int32 indexer_id = 1;
+   */
+  indexerId: number;
+
+  /**
+   * @generated from field: armadarr.v1.IndexerFailure failure = 2;
+   */
+  failure: IndexerFailure;
+};
+
+/**
+ * Describes the message armadarr.v1.SearchIndexerSearched.
+ * Use `create(SearchIndexerSearchedSchema)` to create a new message.
+ */
+export const SearchIndexerSearchedSchema: GenMessage<SearchIndexerSearched> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_grabbing, 5);
+
+/**
+ * @generated from message armadarr.v1.SearchResults
+ */
+export type SearchResults = Message<"armadarr.v1.SearchResults"> & {
+  /**
    * @generated from field: repeated armadarr.v1.GrabOffer offers = 1;
    */
   offers: GrabOffer[];
@@ -85,11 +183,11 @@ export type SearchResponse = Message<"armadarr.v1.SearchResponse"> & {
 };
 
 /**
- * Describes the message armadarr.v1.SearchResponse.
- * Use `create(SearchResponseSchema)` to create a new message.
+ * Describes the message armadarr.v1.SearchResults.
+ * Use `create(SearchResultsSchema)` to create a new message.
  */
-export const SearchResponseSchema: GenMessage<SearchResponse> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_grabbing, 2);
+export const SearchResultsSchema: GenMessage<SearchResults> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_grabbing, 6);
 
 /**
  * @generated from message armadarr.v1.GrabOffer
@@ -192,7 +290,7 @@ export type GrabOffer = Message<"armadarr.v1.GrabOffer"> & {
  * Use `create(GrabOfferSchema)` to create a new message.
  */
 export const GrabOfferSchema: GenMessage<GrabOffer> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_grabbing, 3);
+  messageDesc(file_armadarr_v1_grabbing, 7);
 
 /**
  * @generated from message armadarr.v1.GrabMatchedFormat
@@ -214,7 +312,7 @@ export type GrabMatchedFormat = Message<"armadarr.v1.GrabMatchedFormat"> & {
  * Use `create(GrabMatchedFormatSchema)` to create a new message.
  */
 export const GrabMatchedFormatSchema: GenMessage<GrabMatchedFormat> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_grabbing, 4);
+  messageDesc(file_armadarr_v1_grabbing, 8);
 
 /**
  * @generated from message armadarr.v1.GrabMatchedEpisodes
@@ -236,7 +334,7 @@ export type GrabMatchedEpisodes = Message<"armadarr.v1.GrabMatchedEpisodes"> & {
  * Use `create(GrabMatchedEpisodesSchema)` to create a new message.
  */
 export const GrabMatchedEpisodesSchema: GenMessage<GrabMatchedEpisodes> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_grabbing, 5);
+  messageDesc(file_armadarr_v1_grabbing, 9);
 
 /**
  * @generated from message armadarr.v1.GrabEpisodeCorrection
@@ -253,7 +351,7 @@ export type GrabEpisodeCorrection = Message<"armadarr.v1.GrabEpisodeCorrection">
  * Use `create(GrabEpisodeCorrectionSchema)` to create a new message.
  */
 export const GrabEpisodeCorrectionSchema: GenMessage<GrabEpisodeCorrection> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_grabbing, 6);
+  messageDesc(file_armadarr_v1_grabbing, 10);
 
 /**
  * @generated from message armadarr.v1.GrabRequest
@@ -292,7 +390,7 @@ export type GrabRequest = Message<"armadarr.v1.GrabRequest"> & {
  * Use `create(GrabRequestSchema)` to create a new message.
  */
 export const GrabRequestSchema: GenMessage<GrabRequest> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_grabbing, 7);
+  messageDesc(file_armadarr_v1_grabbing, 11);
 
 /**
  * @generated from message armadarr.v1.GrabResponse
@@ -323,7 +421,7 @@ export type GrabResponse = Message<"armadarr.v1.GrabResponse"> & {
  * Use `create(GrabResponseSchema)` to create a new message.
  */
 export const GrabResponseSchema: GenMessage<GrabResponse> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_grabbing, 8);
+  messageDesc(file_armadarr_v1_grabbing, 12);
 
 /**
  * Private interactive search and manual submission. No torrent source is accepted or returned.
@@ -332,10 +430,12 @@ export const GrabResponseSchema: GenMessage<GrabResponse> = /*@__PURE__*/
  */
 export const GrabbingService: GenService<{
   /**
+   * Sends started, then indexer_searched as each indexer answers, then results.
+   *
    * @generated from rpc armadarr.v1.GrabbingService.Search
    */
   search: {
-    methodKind: "unary";
+    methodKind: "server_streaming";
     input: typeof SearchRequestSchema;
     output: typeof SearchResponseSchema;
   },

@@ -231,9 +231,12 @@ Kind: boundary · Anchor: `proto/armadarr/v1/grabbing.proto`, `app/backend/inter
 ```text
 # private listener only
 Search(target: movie ID | series ID + season | episode ID)
-  → rows[{handle, release title, indexer, quality, size, seeders, leechers, score,
-          matched formats, matched movie | episodes, matches target,
-          quality allowed by profile, rejection reasons}]
+  → stream:
+      started{eligible indexers[{ID, name}]}
+      indexer searched{indexer ID, failure?}     # once per indexer that answered, in answer order
+      results{rows[{handle, release title, indexer, quality, size, seeders, leechers, score,
+                    matched formats, matched movie | episodes, matches target,
+                    quality allowed by profile, rejection reasons}], truncated}
 Grab(handle, acknowledged rejection reasons, corrected movie ID | episode IDs?)
   → download ID | submission error
 ```
@@ -254,6 +257,9 @@ within a group: score desc, unscored last; no row preselected; show score, not m
 | -------- | ------------------------ | ------- | ---- |
 | Seeders  | green ↑ + count, labeled | `—`     | `0`  |
 | Leechers | red ↓ + count, labeled   | `—`     | `0`  |
+
+While the search runs, the dialog lists each eligible indexer as searching, answered or failed
+with its reason. With the results, it lists only the failed indexers.
 
 Handles are opaque, search-bound, held ≤ 30 min in a bounded server cache. The browser cannot
 submit a URL or magnet instead. Searching, sorting and filtering never fetch or submit. An

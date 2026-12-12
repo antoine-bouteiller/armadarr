@@ -13,6 +13,7 @@ import (
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/internal/indexerwire"
 )
 
 // Service serves the IndexerService RPCs.
@@ -130,7 +131,7 @@ func (s *Service) TestIndexer(ctx context.Context, req *pb.TestIndexerRequest) (
 	if err != nil {
 		return nil, rpcError(err, "could not test indexer", "yggreborn_passkey_required", "YggReborn requires a passkey")
 	}
-	return &pb.TestIndexerResponse{Failure: encodeFailure(outcome.Failure), Elapsed: durationpb.New(outcome.Elapsed)}, nil
+	return &pb.TestIndexerResponse{Failure: indexerwire.EncodeFailure(outcome.Failure), Elapsed: durationpb.New(outcome.Elapsed)}, nil
 }
 
 // GetIndexerStats returns statistics across indexers for the selected rolling period.
@@ -153,23 +154,6 @@ func (s *Service) GetIndexerStats(ctx context.Context, req *pb.GetIndexerStatsRe
 		})
 	}
 	return result, nil
-}
-
-func encodeFailure(failure core.Failure) pb.IndexerFailure {
-	switch failure {
-	case "":
-		return pb.IndexerFailure_INDEXER_FAILURE_UNSPECIFIED
-	case core.Unreachable:
-		return pb.IndexerFailure_INDEXER_FAILURE_UNREACHABLE
-	case core.Unauthorized:
-		return pb.IndexerFailure_INDEXER_FAILURE_UNAUTHORIZED
-	case core.RateLimited:
-		return pb.IndexerFailure_INDEXER_FAILURE_RATE_LIMITED
-	case core.Blocked:
-		return pb.IndexerFailure_INDEXER_FAILURE_BLOCKED
-	default:
-		return pb.IndexerFailure_INDEXER_FAILURE_INVALID_RESPONSE
-	}
 }
 
 // Domain errors can wrap opaque database and site errors; use only fixed response messages.

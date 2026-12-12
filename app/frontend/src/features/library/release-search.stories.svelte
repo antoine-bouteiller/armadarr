@@ -8,6 +8,7 @@
   import { expect, userEvent, waitFor, within } from 'storybook/test'
 
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
+  import { IndexerFailure } from '@/gen/armadarr/v1/indexers_pb'
 
   const { Story } = defineMeta({ component: LibraryBlock, parameters: { layout: 'fullscreen' }, title: 'Features/Library/Interactive search' })
 
@@ -91,6 +92,8 @@
   const expired = stubGrabbing({ offers: [invalid, { ...ready, handle: 'fresh-ready' }] })
   const unavailable = stubGrabbing({ offers: [] })
   const busy = stubGrabbing({ offers: [invalid, ready] })
+  const slow = stubGrabbing({ offers: [ready] })
+  let lastIndexer = Promise.withResolvers<void>()
 
   const open = async (canvas: ReturnType<typeof within>, name = 'Interactive search') => {
     await userEvent.click(await canvas.findByRole('button', { name }))
@@ -312,6 +315,50 @@
   }}
 >
   <LibraryBlock client={library.client} grabbing={unavailable.client} id={movieId} kind="movie" ondeleted={noDelete} profiles={library.profiles} />
+</Story>
+
+<Story
+  name="Indexer progress shows which indexers are still searching"
+  asChild
+  globals={desktop}
+  beforeEach={() => {
+    library.reset()
+    slow.reset()
+    lastIndexer = Promise.withResolvers<void>()
+    slow.progress.mockImplementationOnce(async function* () {
+      yield {
+        event: {
+          case: 'started',
+          value: {
+            indexers: [
+              { id: 1, name: 'Alpha' },
+              { id: 2, name: 'Beta' },
+              { id: 3, name: 'Gamma' },
+            ],
+          },
+        },
+      }
+      yield { event: { case: 'indexerSearched', value: { indexerId: 1 } } }
+      yield { event: { case: 'indexerSearched', value: { failure: IndexerFailure.UNREACHABLE, indexerId: 2 } } }
+      await lastIndexer.promise
+      yield { event: { case: 'indexerSearched', value: { indexerId: 3 } } }
+    })
+  }}
+  play={async ({ canvasElement }) => {
+    const dialog = await open(within(canvasElement))
+    const row = (name: string) => dialog.getByText(name).closest('li')
+    await expect(await dialog.findByText('2 of 3 indexers answered')).toBeVisible()
+    await expect(row('Alpha')).toHaveTextContent('Answered')
+    await expect(row('Beta')).toHaveTextContent('Unreachable')
+    await expect(row('Gamma')).toHaveTextContent('Searching…')
+    lastIndexer.resolve()
+    await expect(await dialog.findByRole('button', { name: 'Grab: Eligible' })).toBeVisible()
+    await expect(dialog.getByText('Releases from these indexers are missing:')).toBeVisible()
+    await expect(row('Beta')).toHaveTextContent('Unreachable')
+    await expect(dialog.queryByText('Alpha')).toBeNull()
+  }}
+>
+  <LibraryBlock client={library.client} grabbing={slow.client} id={movieId} kind="movie" ondeleted={noDelete} profiles={library.profiles} />
 </Story>
 
 <Story

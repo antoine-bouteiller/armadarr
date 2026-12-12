@@ -23,9 +23,18 @@ func (server *importServer) episodeHeld(t *testing.T, episode int32, offer strin
 
 func (server *importServer) checkReservation(t *testing.T, target *pb.SearchRequest, title, reason string, want bool) {
 	t.Helper()
-	res, err := rpc.NewGrabbingServiceClient(server.client).Search(t.Context(), target)
+	stream, err := rpc.NewGrabbingServiceClient(server.client).Search(t.Context(), target)
 	if err != nil {
 		t.Fatal(err)
+	}
+	defer func() { _ = stream.Close() }()
+	var res *pb.SearchResults
+	for res == nil {
+		event, err := stream.Receive()
+		if err != nil {
+			t.Fatal(err)
+		}
+		res = event.GetResults()
 	}
 	for _, offer := range res.GetOffers() {
 		if offer.GetReleaseTitle() == title && offer.GetMatchesTarget() {

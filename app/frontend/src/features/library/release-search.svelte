@@ -8,11 +8,14 @@
   import Alert from '@/components/ui/data-display/icons/alert.svelte'
   import Check from '@/components/ui/data-display/icons/check.svelte'
   import ChevronRight from '@/components/ui/data-display/icons/chevron-right.svelte'
+  import Clock from '@/components/ui/data-display/icons/clock.svelte'
   import Close from '@/components/ui/data-display/icons/close.svelte'
   import Download from '@/components/ui/data-display/icons/download.svelte'
   import Search from '@/components/ui/data-display/icons/search.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
-  import type { GrabOffer, GrabRequestSchema, GrabbingService, SearchRequestSchema } from '@/gen/armadarr/v1/grabbing_pb'
+  import { failureLabel } from '@/features/indexers/failure-label'
+  import type { GrabOffer, GrabRequestSchema, GrabbingService, SearchIndexer, SearchRequestSchema } from '@/gen/armadarr/v1/grabbing_pb'
+  import { IndexerFailure } from '@/gen/armadarr/v1/indexers_pb'
   import type { SeriesSeason } from '@/gen/armadarr/v1/library_pb'
   import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
@@ -38,6 +41,8 @@
   let alert: HTMLParagraphElement | undefined = $state()
   let reviewHeading: HTMLHeadingElement | undefined = $state()
   let offers = $state.raw<readonly GrabOffer[]>([])
+  let indexers = $state.raw<readonly SearchIndexer[]>([])
+  let searched = $state.raw<ReadonlyMap<number, IndexerFailure>>(new Map())
   let review = $state.raw<GrabOffer>()
   let chosen = $state<number[]>([])
   let hideInvalidQuality = $state(true)
@@ -48,6 +53,9 @@
   let staleCorrection = false
   let failure = $state<string>()
   const results = $derived(groupReleases(offers, hideInvalidQuality))
+  const failedIndexers = $derived(
+    indexers.filter((indexer) => (searched.get(indexer.id) ?? IndexerFailure.UNSPECIFIED) !== IndexerFailure.UNSPECIFIED)
+  )
   const episodes = $derived(
     seasons.flatMap(({ episodes: seasonEpisodes, number: season }) =>
       seasonEpisodes
@@ -66,6 +74,8 @@
     loading = true
     hideInvalidQuality = true
     offers = []
+    indexers = []
+    searched = new Map()
     review = undefined
     chosen = []
     needsSearch = false
@@ -78,9 +88,19 @@
         }
       }
       staleCorrection = false
-      const { offers: rows, truncated: limited } = await client.search({ target }, { signal: controller.signal })
-      offers = rows
-      truncated = limited
+      for await (const { event } of client.search({ target }, { signal: controller.signal })) {
+        if (event.case === 'started') {
+          const { indexers: listed } = event.value
+          indexers = listed
+        } else if (event.case === 'indexerSearched') {
+          const { failure: outcome, indexerId } = event.value
+          searched = new Map(searched).set(indexerId, outcome)
+        } else if (event.case === 'results') {
+          const { offers: rows, truncated: limited } = event.value
+          offers = rows
+          truncated = limited
+        }
+      }
     } catch (error) {
       if (!controller.signal.aborted) {
         failure = connectMessage(error)
@@ -182,6 +202,27 @@
   }
 </script>
 
+{#snippet indexerList(shown: readonly SearchIndexer[])}
+  <ul class="indexers">
+    {#each shown as indexer (indexer.id)}
+      {@const failure = searched.get(indexer.id)}
+      <li class={failure === undefined ? 'pending' : failure === IndexerFailure.UNSPECIFIED ? 'answered' : 'failed'}>
+        <span>{indexer.name}</span>
+        <small>
+          {#if failure === undefined}<Clock size="sm" />{:else if failure === IndexerFailure.UNSPECIFIED}<Check size="sm" />{:else}<Alert
+              size="sm"
+            />{/if}
+          {failure === undefined
+            ? m.library_indexer_searching()
+            : failure === IndexerFailure.UNSPECIFIED
+              ? m.library_indexer_answered()
+              : (failureLabel(failure) ?? m.indexers_failure_invalid_response())}
+        </small>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
 {#snippet reasons(row: GrabOffer)}
   {#if row.reasons.length > 0}
     <ul class="reasons" id={`${id}-${row.handle}-reasons`}>
@@ -215,7 +256,10 @@
   {#if needsSearch}
     <div class="retry"><Button onclick={search} size="sm">{m.library_search_again()}</Button></div>
   {:else if loading}
-    <p class="hint inset" role="status">{m.library_searching_indexers()}</p>
+    <p class="hint inset" role="status">
+      {indexers.length === 0 ? m.library_searching_indexers() : m.library_indexers_answered({ done: searched.size, total: indexers.length })}
+    </p>
+    {#if indexers.length > 0}{@render indexerList(indexers)}{/if}
   {:else if review !== undefined}
     <section class="review">
       <h3 bind:this={reviewHeading} tabindex="-1">
@@ -245,6 +289,10 @@
       <span class="hint" role="status">{m.library_releases_summary({ count: offers.length - results.hidden, hidden: results.hidden })}</span>
       <label><input bind:checked={hideInvalidQuality} disabled={submitting} type="checkbox" /> {m.library_hide_invalid_quality()}</label>
     </div>
+    {#if failedIndexers.length > 0}
+      <p class="hint inset">{m.library_indexers_failed()}</p>
+      {@render indexerList(failedIndexers)}
+    {/if}
     {#if truncated}<p class="hint inset">{m.library_results_truncated()}</p>{/if}
     {#if offers.length === results.hidden}
       <p class="hint inset">
@@ -376,6 +424,33 @@
   .results,
   .review {
     padding: 0 var(--s-5) var(--s-4);
+  }
+  .indexers {
+    display: grid;
+    gap: var(--s-1);
+    padding: 0 var(--s-5) var(--s-3);
+  }
+  .indexers li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+  }
+  .indexers span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .indexers small {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--s-1);
+    white-space: nowrap;
+  }
+  .answered small {
+    color: var(--ok);
+  }
+  .failed small {
+    color: var(--fail);
   }
   .review {
     display: grid;

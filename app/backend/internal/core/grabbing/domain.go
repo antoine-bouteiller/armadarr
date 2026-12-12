@@ -19,7 +19,7 @@ import (
 
 type releaseSources interface {
 	List(context.Context) ([]indexers.Config, error)
-	Search(context.Context, indexers.SearchKind, indexers.Tier, indexers.Query) (indexers.SearchResult, error)
+	Search(context.Context, indexers.SearchKind, indexers.Tier, indexers.Query, indexers.Progress) (indexers.SearchResult, error)
 	Fetch(context.Context, indexers.Release) (indexers.Torrent, error)
 }
 type destination interface {
@@ -176,8 +176,8 @@ func (d *Domain) IdentifyPoll() activity.Identify {
 	}
 }
 
-// Interactive searches and assesses release listings without fetching any torrent.
-func (d *Domain) Interactive(ctx context.Context, target Target) ([]Offer, error) {
+// Interactive searches and assesses release listings without fetching any torrent. progress may be nil.
+func (d *Domain) Interactive(ctx context.Context, target Target, progress indexers.Progress) ([]Offer, error) {
 	catalog, err := LoadCatalog(ctx, d.pool, d.now())
 	if err != nil {
 		return nil, errAutomaticStorage
@@ -186,7 +186,7 @@ func (d *Domain) Interactive(ctx context.Context, target Target) ([]Offer, error
 	if err != nil {
 		return nil, err
 	}
-	result, err := d.sources.Search(ctx, indexers.Interactive, indexers.Regular, info.query)
+	result, err := d.sources.Search(ctx, indexers.Interactive, indexers.Regular, info.query, progress)
 	if ctx.Err() != nil {
 		return nil, ctx.Err()
 	}

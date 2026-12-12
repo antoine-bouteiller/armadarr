@@ -13,6 +13,8 @@
   import { dateTimeFormat, fixedNumber, numberFormat } from '@/lib/i18n/format'
   import { m } from '@/lib/paraglide/messages'
 
+  import { failureLabel } from './failure-label'
+
   interface Props {
     client: Client<typeof IndexerService>
     indexer: Indexer
@@ -55,31 +57,8 @@
     return () => clearTimeout(timer)
   })
 
-  const failureLabel = (failure: IndexerFailure) => {
-    switch (failure) {
-      case IndexerFailure.UNSPECIFIED: {
-        return m.indexers_test_succeeded()
-      }
-      case IndexerFailure.BLOCKED: {
-        return m.indexers_failure_blocked()
-      }
-      case IndexerFailure.INVALID_RESPONSE: {
-        return m.indexers_failure_invalid_response()
-      }
-      case IndexerFailure.RATE_LIMITED: {
-        return m.indexers_failure_rate_limited()
-      }
-      case IndexerFailure.UNAUTHORIZED: {
-        return m.indexers_failure_unauthorized()
-      }
-      case IndexerFailure.UNREACHABLE: {
-        return m.indexers_failure_unreachable()
-      }
-      default: {
-        return m.indexers_test_failed()
-      }
-    }
-  }
+  const resultLabel = (failure: IndexerFailure) =>
+    failure === IndexerFailure.UNSPECIFIED ? m.indexers_test_succeeded() : (failureLabel(failure) ?? m.indexers_test_failed())
 
   const toggle = async (event: Event & { currentTarget: HTMLInputElement }) => {
     const enabled = event.currentTarget.checked
@@ -105,7 +84,7 @@
       const { elapsed, failure } = await client.testIndexer({ id: indexer.id })
       result = {
         failed: failure !== IndexerFailure.UNSPECIFIED,
-        text: elapsed ? m.indexers_test_timed({ duration: duration(elapsed), result: failureLabel(failure) }) : failureLabel(failure),
+        text: elapsed ? m.indexers_test_timed({ duration: duration(elapsed), result: resultLabel(failure) }) : resultLabel(failure),
       }
       ontested()
     } catch {

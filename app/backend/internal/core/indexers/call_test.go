@@ -45,7 +45,7 @@ func TestBackoffSkipsAutomaticAndRecentUntilAnExplicitCallRecovers(t *testing.T)
 		q := indexers.Query{MediaKind: indexers.Movie}
 		search := func(kind indexers.SearchKind) indexers.Outcome {
 			t.Helper()
-			result, err := domain.Search(t.Context(), kind, indexers.Regular, q)
+			result, err := domain.Search(t.Context(), kind, indexers.Regular, q, nil)
 			must(t, err)
 			if len(result.Outcomes) != 1 {
 				t.Fatalf("outcomes = %+v; want one for Knaben", result.Outcomes)
@@ -155,7 +155,7 @@ func TestSearchRecentAndFetchShareRequestSpacing(t *testing.T) {
 		domain := fixture.new(driver)
 		var wg sync.WaitGroup
 		wg.Go(func() {
-			if _, err := domain.Search(t.Context(), indexers.Automatic, indexers.Regular, indexers.Query{MediaKind: indexers.Movie}); err != nil {
+			if _, err := domain.Search(t.Context(), indexers.Automatic, indexers.Regular, indexers.Query{MediaKind: indexers.Movie}, nil); err != nil {
 				t.Error(err)
 			}
 		})

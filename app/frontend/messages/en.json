@@ -639,6 +639,19 @@
   "library_group_wrong": "Wrong or unmatched",
   "library_hide_invalid_quality": "Hide invalid quality",
   "library_in_library": "In library",
+  "library_indexer_answered": "Answered",
+  "library_indexer_searching": "Searching…",
+  "library_indexers_answered": [
+    {
+      "declarations": ["input done", "input total", "local totalPlural = total: plural"],
+      "selectors": ["totalPlural"],
+      "match": {
+        "totalPlural=one": "{done} of {total} indexer answered",
+        "totalPlural=*": "{done} of {total} indexers answered"
+      }
+    }
+  ],
+  "library_indexers_failed": "Releases from these indexers are missing:",
   "library_interactive_search": "Interactive search",
   "library_interactive_search_for": "Interactive search for {name}",
   "library_kind_audio": "Audio",
