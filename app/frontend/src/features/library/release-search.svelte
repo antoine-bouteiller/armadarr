@@ -337,7 +337,13 @@
     gap: var(--s-2);
   }
   header {
+    flex-wrap: nowrap;
+    align-items: flex-start;
     padding: var(--s-4) var(--s-5);
+  }
+  header > div {
+    flex: 1;
+    min-width: 0;
   }
   h2 {
     font: var(--t-title3);
