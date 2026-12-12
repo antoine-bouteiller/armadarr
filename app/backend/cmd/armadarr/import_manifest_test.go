@@ -27,6 +27,7 @@ func TestImportReadsOnlyTheSettledManifest(t *testing.T) {
 			server.show(t)
 			src := filepath.Join(server.downloads, valid)
 			makeImportMP4(t, src)
+			original := readImportFile(t, src)
 			files := []string{valid}
 			excluded := map[string]string{}
 			var moved, outside string
@@ -49,7 +50,7 @@ func TestImportReadsOnlyTheSettledManifest(t *testing.T) {
 				if err := os.Mkdir(moved, 0o700); err != nil {
 					t.Fatal(err)
 				}
-				writeImportFile(t, filepath.Join(moved, valid), readImportFile(t, src))
+				writeImportFile(t, filepath.Join(moved, valid), original)
 			}
 			server.torrent(t, testHash, "Signal.S01E01-E03.1080p.WEB-DL-NTb", "tv", "uploading", files...)
 			if moved != "" {
@@ -85,13 +86,13 @@ func TestImportReadsOnlyTheSettledManifest(t *testing.T) {
 				})
 				server.replayPolls(t)
 			} else {
-				server.wait(t, "stable valid video imported", func() bool { return server.item(t, testHash).GetLink().GetImported() })
+				server.waitDeleted(t, testHash)
 			}
 			checkE01Only := func() {
 				t.Helper()
 				server.history(t, testHash+"/S1E1")
 				paths := importInventory(t, filepath.Join(server.root, "Signal"))
-				if len(paths) != 1 || readImportFile(t, paths[0]) != readImportFile(t, src) {
+				if len(paths) != 1 || readImportFile(t, paths[0]) != original {
 					t.Fatalf("title files=%v, want only the regular E01 manifest video", paths)
 				}
 				series, err := rpc.NewLibraryServiceClient(server.client).GetSeries(t.Context(), &pb.GetSeriesRequest{Id: 1})
@@ -161,9 +162,10 @@ func TestImportReadsOnlyTheSettledManifest(t *testing.T) {
 			}); err != nil {
 				t.Fatal(err)
 			}
-			server.wait(t, "E02 credited and issue cleared after retry", func() bool {
-				return server.item(t, testHash).GetLink().GetImported() && len(server.issues(t)) == 0
-			})
+			server.waitDeleted(t, testHash)
+			if issues := server.issues(t); len(issues) != 0 {
+				t.Fatalf("retried manifest still has issues: %v", issues)
+			}
 			server.history(t, testHash+"/S1E1", testHash+"/S1E2")
 			server.episodeHeld(t, 2, failedOffer, false)
 		})

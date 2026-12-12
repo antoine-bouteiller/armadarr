@@ -1,10 +1,12 @@
 package importing
 
 import (
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"syscall"
 	"testing"
 
@@ -199,7 +201,7 @@ func TestInspectOnlyCompleteListedSidecarsBesideVideo(t *testing.T) {
 	if err := os.Symlink("X.en.srt", filepath.Join(root, "X.es.srt")); err != nil {
 		t.Fatal(err)
 	}
-	files = append(files, importManifestFile("X.es.srt", "X.en.srt"))
+	files = append(files, importManifestFile("X.es.srt", "X.en.srt"), downloadclients.ManifestFile{Name: "X.ja.srt", Size: 10, Priority: 0, Progress: 1})
 	// Assignment allows a filename without a movie parse, as in an operator-resolved item.
 	pass, err := inspectManifest(root, downloadclients.Manifest{SavePath: root, Files: files}, fileMatchCatalog(), 1, 0, map[string]int32{"X.mkv": 0})
 	if err != nil {
@@ -234,6 +236,63 @@ func TestInspectOnlyCompleteListedSidecarsBesideVideo(t *testing.T) {
 		if err != nil || string(data) != expected.name {
 			t.Fatalf("source bytes = %q, %v; want %q", data, err, expected.name)
 		}
+	}
+}
+
+func TestInspectHoldsVideosWhoseWantedSubtitleFails(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can open files without read permission")
+	}
+	root := canonicalTempDir(t)
+	files := []downloadclients.ManifestFile{
+		importManifestFile("Show.S01E04.mkv", "video bytes"),
+		importManifestFile("Show.S01E04.mp4", "other bytes"),
+		importManifestFile("Show.S01E04.en.srt", "denied subtitle"),
+		importManifestFile("Show.S01E01.mkv", "video bytes"),
+		importManifestFile("Show.S01E01.en.srt", "grown subtitle"),
+		importManifestFile("Show.S01E03.mkv", "video bytes"),
+		importManifestFile("Show.S01E03.en.srt", "vanished subtitle"),
+		importManifestFile("Show.S01E02.mkv", "video bytes"),
+	}
+	// The E03 subtitle is listed but absent from disk.
+	for name, data := range map[string]string{
+		"Show.S01E04.mkv": "video bytes", "Show.S01E04.mp4": "other bytes", "Show.S01E01.mkv": "video bytes",
+		"Show.S01E03.mkv": "video bytes", "Show.S01E02.mkv": "video bytes",
+		"Show.S01E04.en.srt": "denied subtitle", "Show.S01E01.en.srt": "grown subtitle after listing",
+	} {
+		writeImportFixture(t, filepath.Join(root, name), data)
+	}
+	if err := os.Chmod(filepath.Join(root, "Show.S01E04.en.srt"), 0o000); err != nil {
+		t.Fatal(err)
+	}
+	pass, err := inspectManifest(root, downloadclients.Manifest{SavePath: root, Files: files}, fileMatchCatalog(), 0, 10, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pass.Files) != 1 || pass.Files[0].Source.Name != "Show.S01E02.mkv" {
+		t.Errorf("publishable files = %+v, want only E02, which has no subtitle", pass.Files)
+	}
+	if !pass.Conclusive || !slices.Equal(pass.EpisodeIDs, []int32{101, 102, 103, 104}) {
+		t.Errorf("coverage = %v, conclusive = %t; want every held episode and a conclusive pass", pass.EpisodeIDs, pass.Conclusive)
+	}
+	// Each video is held under its own name, so its retry is independent of a sibling's.
+	want := []struct{ video, subtitle string }{
+		{"Show.S01E04.mkv", "Show.S01E04.en.srt"},
+		{"Show.S01E04.mp4", "Show.S01E04.en.srt"},
+		{"Show.S01E01.mkv", "Show.S01E01.en.srt"},
+		{"Show.S01E03.mkv", "Show.S01E03.en.srt"},
+	}
+	if len(pass.Issues) != len(want) {
+		t.Fatalf("issues = %+v, want %d", pass.Issues, len(want))
+	}
+	for i, expected := range want {
+		issue := pass.Issues[i]
+		if issue.Name != expected.video || issue.Reason != "import_failed" || issue.Err == nil || !strings.Contains(issue.Err.Error(), expected.subtitle) {
+			t.Errorf("issue %d = %+v, want import failure for %q caused by %q", i, issue, expected.video, expected.subtitle)
+		}
+	}
+	if !os.IsPermission(pass.Issues[0].Err) && !errors.Is(pass.Issues[0].Err, os.ErrPermission) {
+		t.Errorf("issue 0 error = %v, want a permission error", pass.Issues[0].Err)
 	}
 }
 

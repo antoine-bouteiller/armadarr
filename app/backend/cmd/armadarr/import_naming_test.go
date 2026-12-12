@@ -36,7 +36,7 @@ func TestImportUsesSelectedNamingAndRenamesOnlyAssociatedSubtitles(t *testing.T)
 	}
 	server.torrent(t, testHash, stem, "movies", "uploading", files...)
 	server.enable(t)
-	server.wait(t, "first movie imported under the default naming key", func() bool { return server.item(t, testHash).GetLink().GetImported() })
+	server.wait(t, "first movie published under the default naming key", func() bool { return server.movieFile(t, first) != nil })
 	file := server.movieFile(t, first)
 	const outputStem = "Sundial (2020) - [Bluray-1080p][AAC 1.0][x264]-GRP"
 	originalPath := filepath.Join(dir, outputStem+".mp4")
@@ -83,7 +83,7 @@ func TestImportUsesSelectedNamingAndRenamesOnlyAssociatedSubtitles(t *testing.T)
 	const next = "Waypoint.2020.1080p.BluRay.x264-GRP.mp4"
 	importFFmpeg(t, filepath.Join(server.downloads, next), "-c:v", "libx264", "-c:a", "aac", "-metadata:s:a", "language=eng")
 	server.torrent(t, nextHash, next, "movies", "uploading", next)
-	server.wait(t, "later movie using the original key", func() bool { return server.item(t, nextHash).GetLink().GetImported() })
+	server.wait(t, "second movie published under the original naming key", func() bool { return server.movieFile(t, second) != nil })
 	if got := server.movieFile(t, second).GetPath(); got != filepath.Join(other, next) {
 		t.Fatalf("pinned original movie name=%q, want %q", got, next)
 	}

@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -25,8 +26,8 @@ import (
 	qb "github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/qbittorrent"
 )
 
-// Only qBittorrent's own state lives here. Parsing, linking, deciding whether
-// to import and all filesystem access are the running server's responsibility.
+// The peer owns torrent state and removes its listed payload files on an accepted delete.
+// Parsing, linking and publishing are the running server's responsibility.
 type importTorrent struct {
 	Hash        string           `json:"hash"`
 	Name        string           `json:"name"`
@@ -38,10 +39,13 @@ type importTorrent struct {
 	Files       []qb.TorrentFile `json:"-"`
 }
 type importPeer struct {
-	mu        sync.Mutex
-	torrents  map[string]importTorrent
-	polls     atomic.Int32
-	manifests atomic.Int32
+	mu             sync.Mutex
+	torrents       map[string]importTorrent
+	deleted        []string // "<hash> deleteFiles=<bool>"
+	refuseDeletes  bool
+	refusedDeletes int
+	polls          atomic.Int32
+	manifests      atomic.Int32
 }
 
 func (p *importPeer) serve(w http.ResponseWriter, r *http.Request) {
@@ -69,6 +73,26 @@ func (p *importPeer) serve(w http.ResponseWriter, r *http.Request) {
 			p.torrents[item.Hash] = item
 		}
 		_ = enc.Encode(item.Files)
+	case "/api/v2/torrents/delete":
+		if p.refuseDeletes {
+			p.refusedDeletes++
+			http.Error(w, "delete refused", http.StatusConflict)
+			return
+		}
+		deleteFiles := r.PostFormValue("deleteFiles")
+		for hash := range strings.SplitSeq(r.PostFormValue("hashes"), "|") {
+			if deleteFiles == "true" {
+				item := p.torrents[hash]
+				for _, file := range item.Files {
+					if err := os.Remove(filepath.Join(item.SavePath, file.Name)); err != nil && !os.IsNotExist(err) {
+						http.Error(w, err.Error(), http.StatusInternalServerError)
+						return
+					}
+				}
+			}
+			delete(p.torrents, hash)
+			p.deleted = append(p.deleted, hash+" deleteFiles="+deleteFiles)
+		}
 	default:
 		http.NotFound(w, r)
 	}
@@ -185,6 +209,17 @@ func (server *importServer) wait(t *testing.T, what string, ready func() bool) {
 			t.Fatalf("timed out waiting for %s; polls=%d manifests=%d; links=%s credits=%d (%v); issues=%v", what, server.peer.polls.Load(), server.peer.manifests.Load(), links, credits, err, server.issues(t))
 		}
 	}
+}
+
+func (server *importServer) waitDeleted(t *testing.T, id string) {
+	t.Helper()
+	server.wait(t, id+" deleted with files", func() bool {
+		server.peer.mu.Lock()
+		defer server.peer.mu.Unlock()
+		return slices.Contains(server.peer.deleted, id+" deleteFiles=true")
+	})
+	// The acknowledgement reaches the peer before the next queue snapshot.
+	server.wait(t, id+" absent from the queue", func() bool { return server.item(t, id) == nil })
 }
 
 func (server *importServer) item(t *testing.T, id string) *pb.DownloadItem {

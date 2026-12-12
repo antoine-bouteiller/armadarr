@@ -1,6 +1,6 @@
 ---
 title: Grabbing
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-09
 module:
@@ -365,7 +365,8 @@ stateDiagram-v2
   [*] --> Tracked: Add accepted, or [CT-6] link
   Tracked --> Tracked: client unreachable, stale session, failed or cancelled delete
   Tracked --> Tracked: accepted but not yet observed (up to 2 minutes)
-  Tracked --> Blocklisted: verified live, Armadarr delete acknowledged
+  Tracked --> Blocklisted: manual or stalled delete acknowledged
+  Tracked --> Released: settled import cleanup acknowledged
   Tracked --> Released: absent on a successful poll, not the first after restart
   Tracked --> Pending: absent on the first successful poll after restart, no removal recorded
   Pending --> Blocklisted: operator confirms removal with blocklist
@@ -389,7 +390,7 @@ stateDiagram-v2
 - Only an acknowledged delete of a freshly verified live item identifies an Armadarr removal.
   Items already gone are left to normal poll absence. `docs/download_clients.spec.md` `[CT-5.1]`
   keeps its session-ID check.
-- A `[CT-6]`-linked torrent blocklists for its matched title without a `grabbed` row. An unlinked
+- Manual and stalled removal blocklist a `[CT-6]`-linked torrent for its matched title without a `grabbed` row. Settled import cleanup (`docs/importing.spec.md` `[CT-8]`) does not. An unlinked
   torrent has no title to blocklist.
 - Blocklist match: either known hash of the torrent across indexers within the title. Keep the
   client's queue ID for activity correlation. Hashless listing: SHA-256 of the exact listing

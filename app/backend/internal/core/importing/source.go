@@ -21,6 +21,8 @@ type sourceFile struct {
 	savePath string
 }
 
+var errNotRegularSource = errors.New("not a regular file")
+
 func openDownloadSavePath(downloadRoot, savePath string) (*os.File, error) {
 	downloadRoot, savePath = trimDirectorySlash(downloadRoot), trimDirectorySlash(savePath)
 	if !filepath.IsAbs(downloadRoot) || filepath.Clean(downloadRoot) != downloadRoot ||
@@ -119,7 +121,7 @@ func openFileIdentity(file *os.File) (library.FileIdentity, error) {
 		return library.FileIdentity{}, err
 	}
 	if !info.Mode().IsRegular() {
-		return library.FileIdentity{}, fmt.Errorf("not a regular file: %q", file.Name())
+		return library.FileIdentity{}, fmt.Errorf("%w: %q", errNotRegularSource, file.Name())
 	}
 	return library.IdentifyFile(info), nil
 }

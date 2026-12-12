@@ -5,6 +5,11 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
 
 func release(movie, client int32, id string) Grab {
@@ -145,6 +150,160 @@ func TestImportedSeedingStillPresentButNotReservedOrFailed(t *testing.T) {
 		check(t, locked.Reconcile(ctx, testSession, "films", "tv", nil, nil))
 		test.count(t, `SELECT count(*) FROM history WHERE event='download_failed'`, 0)
 		test.count(t, `SELECT count(*) FROM media_files`, 1)
+	})
+}
+
+func assertSettledImportCoverage(t *testing.T, locked *Locked, observed Link, want Media, wantSettled bool) {
+	t.Helper()
+	got, settled, err := locked.SettledImportCoverage(t.Context(), testSession, observed)
+	check(t, err)
+	matchesMedia := got.MovieID == want.MovieID && got.SeriesID == want.SeriesID && slices.Equal(got.EpisodeIDs, want.EpisodeIDs)
+	if settled != wantSettled || (settled && !matchesMedia) {
+		t.Fatalf("SettledImportCoverage = (%+v, %t), want (%+v, %t)", got, settled, want, wantSettled)
+	}
+}
+
+func TestSettledImportCoverage(t *testing.T) {
+	test := setup(t)
+	ctx := t.Context()
+	test.lock(t, 1, func(locked *Locked) {
+		pollImport(t, locked, Item{ID: "pack", Category: "tv"}, Media{SeriesID: 1, EpisodeIDs: []int32{1, 2}})
+		observed := test.importLink(t)
+		check(t, locked.RecordInspection(ctx, testSession, observed, []int32{2, 3, 4}, true))
+		credit := func(episode int32) {
+			t.Helper()
+			check(t, pgx.BeginFunc(ctx, test.pool, func(tx pgx.Tx) error {
+				return locked.RecordImport(ctx, tx, testSession, observed, "file.mkv", ImportTarget{SeriesID: 1, EpisodeID: episode})
+			}))
+		}
+
+		credit(2)
+		t.Run("partial credit", func(t *testing.T) { assertSettledImportCoverage(t, locked, observed, Media{}, false) })
+		credit(3)
+		_, err := test.pool.Exec(ctx, `DELETE FROM episodes WHERE id=4`)
+		check(t, err)
+		t.Run("live effective coverage", func(t *testing.T) {
+			assertSettledImportCoverage(t, locked, observed, Media{SeriesID: 1, EpisodeIDs: []int32{2, 3}}, true)
+		})
+		t.Run("stale generation", func(t *testing.T) {
+			stale := observed
+			stale.LinkedAt = observed.LinkedAt.Add(-time.Second)
+			assertSettledImportCoverage(t, locked, stale, Media{}, false)
+		})
+		for _, tc := range []struct {
+			name              string
+			pending, awaiting bool
+		}{
+			{name: "pending", pending: true},
+			{name: "awaiting observation", awaiting: true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				_, err := test.pool.Exec(ctx, `UPDATE activity_links SET pending=$1, awaiting_observation=$2 WHERE client_id=1 AND item_id='pack'`, tc.pending, tc.awaiting)
+				check(t, err)
+				assertSettledImportCoverage(t, locked, observed, Media{}, false)
+			})
+		}
+		_, err = test.pool.Exec(ctx, `UPDATE activity_links SET pending=false, awaiting_observation=false WHERE client_id=1 AND item_id='pack'`)
+		check(t, err)
+		check(t, locked.ReconcileImportIssues(ctx, testSession, observed, []tasks.Issue{{Subject: "extra.mkv", Reason: ImportMultiEpisode}}))
+		t.Run("open issue", func(t *testing.T) { assertSettledImportCoverage(t, locked, observed, Media{}, false) })
+		_, err = test.pool.Exec(ctx, `UPDATE issues SET dismissed_at=now() WHERE source='downloads.import' AND scope='1/pack'`)
+		check(t, err)
+		t.Run("dismissed issue", func(t *testing.T) { assertSettledImportCoverage(t, locked, observed, Media{}, false) })
+	})
+}
+
+func TestImportSettlementRejectsCatalogDeletionOfLinkWithOpenIssue(t *testing.T) {
+	test := setup(t)
+	test.lock(t, 1, func(locked *Locked) {
+		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+		defer cancel()
+		pollImport(t, locked, Item{ID: "film", Category: "films"}, Media{MovieID: 1})
+		link := test.importLink(t)
+		check(t, pgx.BeginFunc(ctx, test.pool, func(tx pgx.Tx) error {
+			return locked.RecordImport(ctx, tx, testSession, link, "film.mkv", ImportTarget{MovieID: 1})
+		}))
+		assertSettledImportCoverage(t, locked, link, Media{MovieID: 1}, true)
+		check(t, locked.ReconcileImportIssues(ctx, testSession, link, []tasks.Issue{{Subject: "extra.mkv", Reason: ImportMultiEpisode}}))
+
+		deletion, err := test.pool.Begin(ctx)
+		check(t, err)
+		defer func() { _ = deletion.Rollback(t.Context()) }()
+		// Keep the cascade uncommitted and delay any issue read until after commit.
+		_, err = deletion.Exec(ctx, `DELETE FROM movies WHERE id=1; LOCK TABLE issues IN ACCESS EXCLUSIVE MODE`)
+		check(t, err)
+		pid := deletion.Conn().PgConn().PID()
+		type result struct {
+			settled bool
+			err     error
+		}
+		read := make(chan result, 1)
+		go func() {
+			_, settled, err := locked.SettledImportCoverage(ctx, testSession, link)
+			read <- result{settled, err}
+		}()
+
+		ticker := time.NewTicker(5 * time.Millisecond)
+		defer ticker.Stop()
+		committed := false
+		for {
+			select {
+			case got := <-read:
+				check(t, got.err)
+				if !committed {
+					t.Fatal("settlement read did not overlap the catalog deletion")
+				}
+				if got.settled {
+					t.Fatal("link with an open issue appeared settled across catalog deletion")
+				}
+				assertSettledImportCoverage(t, locked, link, Media{}, false)
+				return
+			case <-ticker.C:
+				var blocked bool
+				check(t, test.pool.QueryRow(ctx, `SELECT EXISTS (
+SELECT FROM pg_stat_activity WHERE datname=current_database() AND $1=ANY(pg_blocking_pids(pid))
+)`, pid).Scan(&blocked))
+				if blocked {
+					check(t, deletion.Commit(ctx))
+					committed = true
+					ticker.Stop()
+				}
+			case <-ctx.Done():
+				t.Fatalf("settlement read did not finish: %v", ctx.Err())
+			}
+		}
+	})
+}
+
+func TestImportedRemovalDoesNotRecordFailureAfterStorageRetry(t *testing.T) {
+	test := setup(t)
+	ctx := t.Context()
+	test.lock(t, 1, func(locked *Locked) {
+		pollImport(t, locked, Item{ID: "film", Category: "films"}, Media{MovieID: 1})
+		_, err := test.pool.Exec(ctx, `
+INSERT INTO history(occurred_at,event,movie_id,source_title,download_id,data)
+VALUES(now(),'imported',1,'file','film','{"client_id":1}');
+CREATE FUNCTION refuse_link_delete() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN RAISE EXCEPTION 'storage failure'; END;
+$$;
+CREATE TRIGGER refuse_link_delete BEFORE DELETE ON activity_links
+FOR EACH ROW EXECUTE FUNCTION refuse_link_delete();`)
+		check(t, err)
+
+		if err := locked.RemovedImported(ctx, []string{"film"}); !errors.Is(err, errData) {
+			t.Fatalf("recording acknowledged deletion: got %v, want storage error", err)
+		}
+		test.count(t, `SELECT count(*) FROM activity_links WHERE item_id='film'`, 1)
+
+		// The credit can no longer justify removal, but the acknowledged origin must survive the retry.
+		_, err = test.pool.Exec(ctx, `
+DELETE FROM history WHERE event='imported' AND download_id='film';
+DROP TRIGGER refuse_link_delete ON activity_links;`)
+		check(t, err)
+		check(t, locked.FlushDeletes(ctx))
+		test.count(t, `SELECT count(*) FROM activity_links WHERE item_id='film'`, 0)
+		test.count(t, `SELECT count(*) FROM release_blocklist`, 0)
+		test.count(t, `SELECT count(*) FROM history WHERE event='download_failed'`, 0)
 	})
 }
 

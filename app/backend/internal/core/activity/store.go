@@ -236,12 +236,16 @@ CROSS JOIN LATERAL (SELECT ARRAY(
 CROSS JOIN LATERAL (SELECT ARRAY(
   SELECT id FROM episodes WHERE series_id = l.series_id
     AND id = ANY(COALESCE(l.inspected_episode_ids, l.episode_ids)) ORDER BY id
-) AS episodes) effective
-WHERE ($1::integer IS NULL OR client_id = $1) AND ($2::text[] IS NULL OR item_id = ANY($2))
-ORDER BY client_id, item_id`
+) AS episodes) effective`
 
 func records(ctx context.Context, db reader, clientID *int32, itemIDs []string) ([]record, error) {
-	rows, err := db.Query(ctx, readLinks, clientID, itemIDs)
+	return readRecords(ctx, db, readLinks+`
+WHERE ($1::integer IS NULL OR client_id = $1) AND ($2::text[] IS NULL OR item_id = ANY($2))
+ORDER BY client_id, item_id`, clientID, itemIDs)
+}
+
+func readRecords(ctx context.Context, db reader, query string, args ...any) ([]record, error) {
+	rows, err := db.Query(ctx, query, args...)
 	if err != nil {
 		return nil, err
 	}

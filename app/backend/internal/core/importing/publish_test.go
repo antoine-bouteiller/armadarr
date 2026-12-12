@@ -43,6 +43,8 @@ func (p publishTorrent) Open(_, _ json.RawMessage) (downloadclients.Session, err
 
 func (p publishTorrent) Poll(context.Context) ([]downloadclients.Item, error) { return p.items, nil }
 
+func (p publishTorrent) Delete(context.Context, []string, bool) error { return nil }
+
 func (p publishTorrent) Files(context.Context, string) (downloadclients.Manifest, error) {
 	return *p.manifest, nil
 }
@@ -236,6 +238,75 @@ func TestPublishConformingMovie(t *testing.T) {
 			fixture.count(t, `SELECT count(*) FROM history WHERE event='imported' AND movie_id=1 AND download_id='torrent'`, 1)
 			fixture.count(t, `SELECT count(*) FROM file_publications`, 0)
 		})
+	}
+}
+
+func TestCleanupRetainsSourceWhenCreditedLibraryCopyIsGone(t *testing.T) {
+	for _, loss := range []string{"missing file", "scan removed row", "symlink to a readable file"} {
+		t.Run(loss, func(t *testing.T) {
+			const name = "Film.2000.1080p.BluRay-GRP.mp4"
+			fixture := newPublisher(t, library.MediaMovie, name)
+			ctx := t.Context()
+			encodeDownload(t, filepath.Join(fixture.downloads, name), "-c:a", "aac")
+			video := fixture.inspect(t, name)
+			reason, err := fixture.publish(ctx, fixture.w, video)
+			if reason != "" || err != nil {
+				t.Fatalf("publish = %s, %v", reason, err)
+			}
+			movie, err := fixture.catalog.GetMovie(ctx, 1)
+			pubCheck(t, err)
+			backup := filepath.Join(fixture.titlePath, ".backup.mp4")
+			pubCheck(t, os.Rename(movie.File.Path, backup))
+			switch loss {
+			case "scan removed row":
+				fixture.exec(t, `DELETE FROM media_files WHERE id=$1`, movie.File.ID)
+			case "symlink to a readable file":
+				pubCheck(t, os.Symlink(filepath.Base(backup), movie.File.Path))
+			}
+			pubCheck(t, fixture.process(ctx, fixture.w, nil))
+			if !fixture.tracker.Present(1, "torrent") {
+				t.Fatal("cleaned up the download without a readable library copy")
+			}
+			var issueID int32
+			pubCheck(t, fixture.pool.QueryRow(ctx, `SELECT id FROM issues WHERE source='downloads.import' AND scope='1/torrent' AND subject=$1 AND reason='import_file_failed'`, name).Scan(&issueID))
+			if loss == "missing file" {
+				pubCheck(t, os.Rename(backup, movie.File.Path))
+				pubCheck(t, fixture.process(ctx, fixture.w, map[int32]bool{issueID: true}))
+				if fixture.tracker.Present(1, "torrent") {
+					t.Fatal("restoring the library copy and retrying did not release the download")
+				}
+				fixture.count(t, `SELECT count(*) FROM history WHERE event='imported'`, 1)
+			}
+		})
+	}
+}
+
+func TestCleanupRetainsCatalogFileAlsoListedInTorrent(t *testing.T) {
+	const name = "Film.2000.1080p.BluRay-GRP.mp4"
+	fixture := newPublisher(t, library.MediaMovie, name)
+	fixture.exec(t, `UPDATE trash_guide_indexes SET entries='{"Naming":{"movie":{"standard":"{Original Title}"}}}' WHERE media_kind='movie'`)
+	ctx := t.Context()
+	encodeDownload(t, filepath.Join(fixture.downloads, name), "-c:a", "aac")
+	video := fixture.inspect(t, name)
+	reason, err := fixture.publish(ctx, fixture.w, video)
+	if reason != "" || err != nil {
+		t.Fatalf("publish = %s, %v", reason, err)
+	}
+	movie, err := fixture.catalog.GetMovie(ctx, 1)
+	pubCheck(t, err)
+	listed := filepath.Base(movie.File.Path)
+	// A case-insensitive volume can name the same directory entry two ways.
+	if _, err := os.Stat(filepath.Join(fixture.titlePath, strings.ToUpper(listed))); err == nil {
+		listed = strings.ToUpper(listed)
+	}
+	fixture.downloadRoot = fixture.titlePath
+	*fixture.driver.manifest = downloadclients.Manifest{SavePath: fixture.titlePath, Files: []downloadclients.ManifestFile{
+		{Name: listed, Size: movie.File.SizeBytes, Priority: 1, Progress: 1},
+	}}
+	pubCheck(t, fixture.process(ctx, fixture.w, nil))
+	fixture.count(t, `SELECT count(*) FROM issues WHERE scope='1/torrent' AND reason='import_file_failed'`, 1)
+	if !fixture.tracker.Present(1, "torrent") {
+		t.Fatal("removed a torrent that now owns the library file")
 	}
 }
 

@@ -34,7 +34,7 @@ VALUES (nullif($1,0), nullif($2,0), $3, $4, (SELECT id FROM indexers WHERE id = 
 			return err
 		}
 	}
-	if len(link.remaining) > 0 {
+	if origin != importedOrigin && len(link.remaining) > 0 {
 		if link.SeriesID != 0 {
 			link.EpisodeIDs = link.remaining
 		}
@@ -47,7 +47,10 @@ VALUES (nullif($1,0), nullif($2,0), $3, $4, (SELECT id FROM indexers WHERE id = 
 	return err
 }
 
-const stallOrigin = "stall_cleanup"
+const (
+	stallOrigin    = "stall_cleanup"
+	importedOrigin = "imported"
+)
 
 // Removed records the explicit, acknowledged delete on this client. Absence alone is never sufficient.
 func (locked *Locked) Removed(ctx context.Context, itemIDs []string) error {
@@ -57,6 +60,32 @@ func (locked *Locked) Removed(ctx context.Context, itemIDs []string) error {
 // RemovedStalled records an acknowledged automatic stalled-download delete; the reason survives storage retries.
 func (locked *Locked) RemovedStalled(ctx context.Context, itemIDs []string) error {
 	return locked.removed(ctx, itemIDs, stallOrigin)
+}
+
+// RemovedImported records an acknowledged delete of a settled download, without blocklisting or recording a failure.
+func (locked *Locked) RemovedImported(ctx context.Context, itemIDs []string) error {
+	return locked.removed(ctx, itemIDs, importedOrigin)
+}
+
+// SettledImportCoverage returns the live coverage when the observed generation imported all of it
+// and has no import issue, including dismissed ones. It does not check the library files.
+func (locked *Locked) SettledImportCoverage(ctx context.Context, session uuid.UUID, observed Link) (Media, bool, error) {
+	if err := locked.checkImportSession(session, observed); err != nil {
+		return Media{}, false, err
+	}
+	// Read the link and its issues together: catalog deletion can remove both at once.
+	rows, err := readRecords(ctx, locked.s.pool, readLinks+`
+WHERE `+liveImportLink+`
+  AND NOT EXISTS (SELECT FROM issues WHERE source=$4 AND scope=$5)`,
+		locked.id, observed.ItemID, observed.LinkedAt, ImportIssueSource, locked.importScope(observed.ItemID))
+	if err != nil || len(rows) == 0 || !rows[0].Imported {
+		return Media{}, false, safe(err)
+	}
+	live := rows[0]
+	if live.MovieID != 0 {
+		return Media{MovieID: live.MovieID}, true, nil
+	}
+	return Media{SeriesID: live.SeriesID, EpisodeIDs: live.EffectiveEpisodeIDs}, true, nil
 }
 
 func (locked *Locked) removed(ctx context.Context, itemIDs []string, origin string) error {
@@ -95,7 +124,8 @@ func (locked *Locked) storeDeletes(ctx context.Context) error {
 		}
 		for _, link := range rows {
 			if !link.Pending {
-				if err := finish(ctx, transaction, link, state.unrecordedDeletes[link.ItemID], true); err != nil {
+				origin := state.unrecordedDeletes[link.ItemID]
+				if err := finish(ctx, transaction, link, origin, origin != importedOrigin); err != nil {
 					return err
 				}
 			}

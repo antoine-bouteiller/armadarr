@@ -48,7 +48,9 @@ torrents, and add one by hand.
 - ~~`[NG-1]` Acting on downloads: removing, pausing, blocklisting or adding torrents.~~
 - ~~`[NG-1.1]` Blocklisting a download, and any action on downloads that the operator did not ask
   for.~~
-- `[NG-1.2]` Automatically removing downloads for reasons other than `[CT-10]`.
+- ~~`[NG-1.2]` Automatically removing downloads for reasons other than `[CT-10]`.~~
+- `[NG-1.3]` Automatically removing downloads for reasons other than `[CT-10]` and a settled import
+  (`docs/importing.spec.md` `[CT-8]`).
 - ~~`[NG-2]` Stall detection and cleanup. A later spec adds it on top of `[CT-5.1]`.~~
 - `[NG-2.1]` Deciding whether a download's files are safe and importable belongs to the import spec.
 - `[NG-3]` Drivers other than qBittorrent.

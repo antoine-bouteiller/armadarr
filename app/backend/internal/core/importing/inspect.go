@@ -1,10 +1,12 @@
 package importing
 
 import (
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
+	"syscall"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/grabbing"
@@ -64,6 +66,7 @@ func inspectManifest(downloadRoot string, manifest downloadclients.Manifest, cat
 		return inspection{}, err
 	}
 	result := inspection{Conclusive: true, EpisodeIDs: []int32{}}
+videoFiles:
 	for _, file := range manifest.Files {
 		if file.Priority <= 0 || !isImportVideo(file.Name) {
 			continue
@@ -101,15 +104,25 @@ func inspectManifest(downloadRoot string, manifest downloadclients.Manifest, cat
 				continue
 			}
 			src, err := captureSource(save, sidecar.Name, sidecar.Size)
-			if err == nil {
-				video.Sidecars = append(video.Sidecars, inspectedSidecar{Source: src, Language: lang, Extension: filepath.Ext(sidecar.Name), Forced: forced, HearingImpaired: hearingImpaired})
+			if err != nil {
+				if sidecar.Priority <= 0 || sidecarIsUnsafe(err) {
+					continue
+				}
+				// Retry addresses the video, not the subtitle that prevented publication.
+				result.Issues = append(result.Issues, inspectionIssue{Name: file.Name, Reason: failedFile, Err: fmt.Errorf("subtitle %q: %w", sidecar.Name, err)})
+				continue videoFiles
 			}
+			video.Sidecars = append(video.Sidecars, inspectedSidecar{Source: src, Language: lang, Extension: filepath.Ext(sidecar.Name), Forced: forced, HearingImpaired: hearingImpaired})
 		}
 		result.Files = append(result.Files, video)
 	}
 	slices.Sort(result.EpisodeIDs)
 	result.EpisodeIDs = slices.Compact(result.EpisodeIDs)
 	return result, nil
+}
+
+func sidecarIsUnsafe(err error) bool {
+	return errors.Is(err, errNotRegularSource) || errors.Is(err, syscall.ELOOP) || errors.Is(err, syscall.ENOTDIR)
 }
 
 func isImportVideo(name string) bool {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -24,13 +25,13 @@ func (l *Library) BeginImport(ctx context.Context, kind MediaKind, titlePath str
 }
 
 // importPath accepts exactly the file locations the next scan would inventory.
-func (p *Publication) importPath(title, path string) (string, error) {
+func (registered RootFolder) importPath(title, path string) (string, error) {
 	rel, err := filepath.Rel(title, path)
 	if err != nil {
 		return "", err
 	}
 	dir, name := filepath.Dir(rel), filepath.Base(rel)
-	if filepath.Dir(title) != p.registered.Path || !filepath.IsLocal(rel) || filepath.Clean(path) != path || !directName(name) || ignoredScanName(name) || dir != "." && (p.registered.Kind != MediaSeries || !directName(dir) || ignoredScanName(dir) || plexExtras(dir)) {
+	if filepath.Dir(title) != registered.Path || !filepath.IsLocal(rel) || filepath.Clean(path) != path || !directName(name) || ignoredScanName(name) || dir != "." && (registered.Kind != MediaSeries || !directName(dir) || ignoredScanName(dir) || plexExtras(dir)) {
 		return "", fmt.Errorf("outside scan inventory: %q", path)
 	}
 	return filepath.Join(filepath.Base(title), rel), nil
@@ -43,17 +44,21 @@ func (p *Publication) ImportBackups(title string, old *MediaFile) ([]Publication
 	if old == nil {
 		return nil, nil
 	}
-	if !isScanVideo(old.Path) {
-		return nil, fmt.Errorf("old file is not a library video: %q", old.Path)
-	}
 	root, err := openScanRoot(p.registered.Path)
 	if err != nil {
 		return nil, err
 	}
 	defer root.Close()
+	return p.registered.inspectRelease(root, title, old)
+}
+
+func (registered RootFolder) inspectRelease(root *os.Root, title string, old *MediaFile) ([]PublicationBackup, error) {
+	if !isScanVideo(old.Path) {
+		return nil, fmt.Errorf("not a library video: %q", old.Path)
+	}
 	var backups []PublicationBackup
 	add := func(path string, size int64, modified time.Time) error {
-		rel, err := p.importPath(title, path)
+		rel, err := registered.importPath(title, path)
 		if err != nil {
 			return err
 		}
@@ -107,7 +112,7 @@ func (p *Publication) PlanImport(release *ImportRelease, backups []PublicationBa
 		paths = append(paths, sub.Path)
 	}
 	for i, path := range paths {
-		rel, err := p.importPath(release.TitlePath, path)
+		rel, err := p.registered.importPath(release.TitlePath, path)
 		if err != nil {
 			return plan, err
 		}
@@ -163,7 +168,7 @@ func (p *Publication) WriteImport(ctx context.Context, txn pgx.Tx, release *Impo
 	}
 	defer root.Close()
 	stat := func(path string, index int) (FileIdentity, time.Time, error) {
-		rel, err := p.importPath(release.TitlePath, path)
+		rel, err := p.registered.importPath(release.TitlePath, path)
 		if err != nil {
 			return FileIdentity{}, time.Time{}, err
 		}

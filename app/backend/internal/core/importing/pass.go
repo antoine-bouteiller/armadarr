@@ -3,8 +3,10 @@ package importing
 import (
 	"context"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -95,7 +97,44 @@ func (s *Service) process(ctx context.Context, work itemWork, retryIDs map[int32
 		}
 		delete(retryIDs, old.ID)
 	}
-	return s.reconcile(ctx, work, current)
+	return s.withLive(ctx, work, func(locked *activity.Locked) error {
+		err := locked.ReconcileImportIssues(ctx, work.session, link, slices.Collect(maps.Values(current)))
+		if err != nil || len(current) != 0 || len(pass.Files) == 0 {
+			return err
+		}
+		coverage, settled, err := locked.SettledImportCoverage(ctx, work.session, link)
+		if err != nil || !settled {
+			return err
+		}
+		remove, err := s.queue.PrepareImportedRemoval(ctx, work.clientID, work.session, work.item, manifest, locked)
+		if err != nil || remove == nil {
+			return err
+		}
+		sources := make([]string, 0, len(manifest.Files))
+		for _, file := range manifest.Files {
+			if !validSourceName(file.Name) {
+				return fmt.Errorf("invalid download file path %q", file.Name)
+			}
+			sources = append(sources, filepath.Join(manifest.SavePath, file.Name))
+		}
+		problems, err := s.catalog.ImportCopyProblems(ctx, coverage.MovieID, coverage.SeriesID, coverage.EpisodeIDs, sources)
+		if err != nil {
+			return err
+		}
+		if len(problems) == 0 {
+			return remove()
+		}
+		var issues []tasks.Issue
+		for _, video := range pass.Files {
+			if problem := problems[video.target().EpisodeID]; problem != nil {
+				issues = append(issues, tasks.Issue{Subject: video.Source.Name, Reason: activity.ImportFileFailed, Params: map[string]string{"error": problem.Error()}})
+			}
+		}
+		if len(issues) == 0 {
+			return activity.ErrConflict
+		}
+		return locked.ReconcileImportIssues(ctx, work.session, link, issues)
+	})
 }
 
 func (s *Service) reconcile(ctx context.Context, w itemWork, issues map[string]tasks.Issue) error {

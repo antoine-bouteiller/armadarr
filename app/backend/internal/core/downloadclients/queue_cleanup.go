@@ -33,7 +33,7 @@ func (s *stallCleanup) observe(ctx context.Context, now time.Time, items []Item,
 	}
 	stillStalled := func(live Item) bool {
 		prior, ok := due[live.ID]
-		return ok && stalled(live) && live.AddedAt.Equal(prior.AddedAt) && live.Name == prior.Name && live.Category == prior.Category
+		return ok && stalled(live) && sameTorrent(live, prior)
 	}
 	return deleteLive(ctx, session, slices.Sorted(maps.Keys(due)), stillStalled, func(recordCtx context.Context, live []string) error {
 		for _, id := range live {

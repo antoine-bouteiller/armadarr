@@ -23,6 +23,8 @@ var (
 	ErrInvalidAddition = errors.New("invalid addition")
 	// ErrUnconfirmedAdd means an add may have changed the queue despite its response.
 	ErrUnconfirmedAdd = errors.New("torrent addition not confirmed")
+
+	errImportedDownloadChanged = errors.New("download changed before imported removal")
 )
 
 // Pause pauses the named items on the running session.
@@ -51,6 +53,66 @@ func (q *Queue) Delete(ctx context.Context, clientID int32, sessionID uuid.UUID,
 	return q.activity.WithClient(ctx, clientID, func(locked *activity.Locked) error {
 		return q.deleteFromSession(ctx, clientID, sessionID, ids, locked)
 	})
+}
+
+// PrepareImportedRemoval verifies the live torrent and manifest before a settled import's
+// deletion. Absence returns no action; a change returns an error so the importer reinspects.
+// Call after checking settlement under the client's activity gate. Use the action at most once,
+// immediately after verifying the library, while still holding the same gate.
+func (q *Queue) PrepareImportedRemoval(ctx context.Context, clientID int32, sessionID uuid.UUID, item Item, inspected Manifest, locked *activity.Locked) (func() error, error) {
+	if locked == nil {
+		return nil, nil
+	}
+	session, err := q.expectedSession(ctx, clientID, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if !locked.Ready(sessionID) {
+		return nil, ErrClientUnavailable
+	}
+	ids := []string{item.ID}
+	present, err := checkLiveImport(ctx, session, ids, item)
+	if err != nil || !present {
+		return nil, err
+	}
+	fresh, err := session.Files(ctx, item.ID)
+	if err != nil {
+		return nil, err
+	}
+	if !sameImportManifest(inspected, fresh) {
+		return nil, errImportedDownloadChanged
+	}
+	return func() error {
+		// The torrent can change while its manifest or library copies are being read.
+		present, err := checkLiveImport(ctx, session, ids, item)
+		if err != nil || !present {
+			return err
+		}
+		q.mu.Lock()
+		current := q.currentSession(clientID, sessionID)
+		q.mu.Unlock()
+		if !current {
+			return ErrSessionChanged
+		}
+		return deleteAndRecord(ctx, session, ids, locked.RemovedImported)
+	}, nil
+}
+
+func checkLiveImport(ctx context.Context, session Session, ids []string, item Item) (bool, error) {
+	items, err := liveItems(ctx, session, ids)
+	if err != nil {
+		return false, err
+	}
+	for _, live := range items {
+		if live.ID != item.ID && live.AlternateID != item.ID {
+			continue
+		}
+		if live.Status != Completed || !sameTorrent(live, item) {
+			return false, errImportedDownloadChanged
+		}
+		return true, nil
+	}
+	return false, nil
 }
 
 // currentSession is called with mu held.
@@ -91,12 +153,16 @@ func deleteLive(ctx context.Context, session Session, ids []string, eligible fun
 	if len(live) == 0 {
 		return nil
 	}
-	if err := session.Delete(ctx, live, true); err != nil {
+	return deleteAndRecord(ctx, session, live, record)
+}
+
+func deleteAndRecord(ctx context.Context, session Session, ids []string, record func(context.Context, []string) error) error {
+	if err := session.Delete(ctx, ids, true); err != nil {
 		return err
 	}
 	recordCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 	defer cancel()
-	return record(recordCtx, live)
+	return record(recordCtx, ids)
 }
 
 func liveItems(ctx context.Context, session Session, ids []string) ([]Item, error) {

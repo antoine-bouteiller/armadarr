@@ -120,12 +120,18 @@ func TestImportFailedPreparationRequiresRetryAfterRestart(t *testing.T) {
 		t.Fatalf("after restart: attempts=%d, issues=%v; want original failure only", attempts(), got)
 	}
 	assertOld()
+	if readImportFile(t, src) != source {
+		t.Fatal("failed preparation changed the original before retry")
+	}
 	api := rpc.NewDownloadActivityServiceClient(server.client)
 	req := &pb.RetryImportRequest{ClientId: server.clientID, ItemId: testHash, IssueId: issue.GetId()}
 	if _, err := api.RetryImport(t.Context(), req); err != nil {
 		t.Fatal(err)
 	}
-	server.wait(t, "successful retry credited and issue cleared", func() bool { return server.item(t, testHash).GetLink().GetImported() && len(server.issues(t)) == 0 })
+	server.waitDeleted(t, testHash)
+	if issues := server.issues(t); len(issues) != 0 {
+		t.Fatalf("successful retry left import issues: %v", issues)
+	}
 	newFile := server.movieFile(t, movie)
 	tracks := newFile.GetMediaInfo().GetTracks()
 	if len(tracks) != 2 || tracks[1].GetKind() != "audio" || tracks[1].GetCodec() != "aac" || !strings.Contains(filepath.Base(newFile.GetPath()), "[AAC ") || strings.Contains(filepath.Base(newFile.GetPath()), "DTS") {
@@ -134,16 +140,52 @@ func TestImportFailedPreparationRequiresRetryAfterRestart(t *testing.T) {
 	if files := importInventory(t, dir); !slices.Equal(files, []string{newFile.GetPath()}) {
 		t.Fatalf("library after retry = %v", files)
 	}
-	if readImportFile(t, src) != source {
-		t.Fatal("seeding original changed")
-	}
-	_, err := api.RetryImport(t.Context(), req)
-	wantImportPrecondition(t, err)
-	server.replayPolls(t)
 	if attempts() != 2 {
 		t.Fatalf("normalizations=%d, want failure and one retry", attempts())
 	}
 	server.history(t, fmt.Sprintf("%s/M%d", testHash, movie))
+}
+
+func TestImportRetriesRefusedCleanupWithoutRepublishing(t *testing.T) {
+	server := newImportServer(t, "movie")
+	movie, dir := server.movie(t, "Sundial", 123, "en")
+	const name = "Sundial.2020.1080p.BluRay-GRP.mp4"
+	src := filepath.Join(server.downloads, name)
+	makeImportMP4(t, src)
+	source := readImportFile(t, src)
+	server.torrent(t, testHash, name, "movies", "uploading", name)
+	server.peer.mu.Lock()
+	server.peer.refuseDeletes = true
+	server.peer.mu.Unlock()
+	server.enable(t)
+
+	server.wait(t, "peer refusing imported torrent deletion", func() bool {
+		server.peer.mu.Lock()
+		defer server.peer.mu.Unlock()
+		return server.peer.refusedDeletes > 0
+	})
+	server.wait(t, "credited torrent still queued after refusal", func() bool {
+		return server.item(t, testHash).GetLink().GetImported()
+	})
+	if readImportFile(t, src) != source {
+		t.Fatal("published torrent source changed before the peer accepted deletion")
+	}
+	published := server.movieFile(t, movie)
+	credit := fmt.Sprintf("%s/M%d", testHash, movie)
+	server.history(t, credit)
+
+	// The peer now accepts deletes. Do not request another pass or restart the importer.
+	server.peer.mu.Lock()
+	server.peer.refuseDeletes = false
+	server.peer.mu.Unlock()
+	server.waitDeleted(t, testHash)
+	if got := server.movieFile(t, movie); !proto.Equal(got, published) {
+		t.Fatalf("cleanup retry changed the published movie: before=%v after=%v", published, got)
+	}
+	if got := importInventory(t, dir); !slices.Equal(got, []string{published.GetPath()}) {
+		t.Fatalf("library after cleanup retry = %v", got)
+	}
+	server.history(t, credit)
 }
 
 func TestImportRetryClearsOnlyItsOwnIssueBeforeInterruptedPass(t *testing.T) {

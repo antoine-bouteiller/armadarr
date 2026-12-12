@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"testing"
@@ -29,42 +30,47 @@ func TestImportAssignUnmatchedMovie(t *testing.T) {
 	server.history(t)
 	api := rpc.NewDownloadActivityServiceClient(server.client)
 	request := &pb.AssignImportFileRequest{ClientId: server.clientID, ItemId: testHash, IssueId: issue.GetId(), File: name, Target: &pb.AssignImportFileRequest_Movie{Movie: true}}
-	for _, tc := range []struct {
-		name   string
-		change func(*pb.AssignImportFileRequest)
-	}{
-		{"episode on movie link", func(in *pb.AssignImportFileRequest) { in.Target = &pb.AssignImportFileRequest_EpisodeId{EpisodeId: 1} }},
-		{"unlisted file", func(in *pb.AssignImportFileRequest) { in.File = "missing.mkv" }},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			in := proto.CloneOf(request)
-			tc.change(in)
-			_, err := api.AssignImportFile(t.Context(), in)
-			wantImportPrecondition(t, err)
-		})
-	}
+	wrongTarget := proto.CloneOf(request)
+	wrongTarget.Target = &pb.AssignImportFileRequest_EpisodeId{EpisodeId: 1}
+	_, err := api.AssignImportFile(t.Context(), wrongTarget)
+	wantImportPrecondition(t, err)
 	// Keep the issue/dialog unchanged, but remove its file from the live manifest.
 	writeImportFile(t, filepath.Join(server.downloads, "notes.txt"), "fixture")
 	server.torrent(t, testHash, "Sundial.2020.1080p.BluRay-GRP", "movies", "uploading", "notes.txt")
 	_, gone := api.AssignImportFile(t.Context(), request)
 	wantImportPrecondition(t, gone)
 	server.torrent(t, testHash, "Sundial.2020.1080p.BluRay-GRP", "movies", "uploading", name)
-	_, err := api.RetryImport(t.Context(), &pb.RetryImportRequest{ClientId: server.clientID, ItemId: testHash, IssueId: issue.GetId()})
+	_, err = api.RetryImport(t.Context(), &pb.RetryImportRequest{ClientId: server.clientID, ItemId: testHash, IssueId: issue.GetId()})
 	wantImportPrecondition(t, err)
 	if _, err := api.AssignImportFile(t.Context(), request); err != nil {
 		t.Fatal(err)
 	}
-	server.wait(t, "assigned movie imported and issue cleared", func() bool { return server.item(t, testHash).GetLink().GetImported() && len(server.issues(t)) == 0 })
+	server.waitDeleted(t, testHash)
+	if issues := server.issues(t); len(issues) != 0 {
+		t.Fatalf("assignment left import issues: %v", issues)
+	}
 	path := server.movieFile(t, movie).GetPath()
 	if got := importInventory(t, dir); !slices.Equal(got, []string{path}) || filepath.Ext(path) != ".mp4" {
 		t.Fatalf("assigned movie path=%q; title files=%v", path, got)
 	}
-	_, err = api.AssignImportFile(t.Context(), request)
-	wantImportPrecondition(t, err)
+	if _, err := os.Lstat(filepath.Join(server.downloads, name)); !os.IsNotExist(err) {
+		t.Fatalf("source still present after peer deletion: %v", err)
+	}
+	if readImportFile(t, path) == "" {
+		t.Fatal("imported movie is empty after deleting its source")
+	}
+	var blocked, failed int
+	if err := server.row(`SELECT (SELECT count(*) FROM release_blocklist), (SELECT count(*) FROM history WHERE event='download_failed')`).Scan(&blocked, &failed); err != nil {
+		t.Fatal(err)
+	}
+	if blocked != 0 || failed != 0 {
+		t.Fatalf("imported deletion recorded %d blocklist rows and %d download failures", blocked, failed)
+	}
 	server.history(t, fmt.Sprintf("%s/M%d", testHash, movie))
-	server.restartCompleted(t)
-	if !server.item(t, testHash).GetLink().GetImported() || len(server.issues(t)) != 0 || server.movieFile(t, movie).GetPath() != path {
-		t.Fatal("assignment did not survive restart")
+	server.app.stop(t)
+	server.start(t)
+	if len(server.issues(t)) != 0 || server.movieFile(t, movie).GetPath() != path {
+		t.Fatal("assigned publication did not survive restart")
 	}
 	server.history(t, fmt.Sprintf("%s/M%d", testHash, movie))
 }

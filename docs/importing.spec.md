@@ -1,6 +1,6 @@
 ---
 title: Importing completed downloads
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-09
 module:
@@ -34,10 +34,12 @@ A completed torrent is not a library file. A grab records intended coverage, but
 omit episodes. Import must inspect the actual files and finish any required transcoding **before**
 putting them in the library or recording them as imported.
 
-- `[G-1]` Import the movies and episodes actually present in a completed, library-linked download while the original continues seeding.
+- ~~`[G-1]` Import the movies and episodes actually present in a completed, library-linked download while the original continues seeding.~~
+- `[G-1.1]` Import the movies and episodes actually present in a completed, library-linked download, then remove the download and its files once nothing in it awaits the operator.
 - `[G-2]` Name imported files with the TRaSH naming scheme selected on the profiles screen.
 - `[G-3]` As in Radarr and Sonarr, a file that cannot be imported becomes an issue. The operator resolves an unmatched file by assigning it to the linked movie or an episode.
-- `[NG-1]` Selecting releases, removing torrents and choosing streams belong to grabbing, download clients and transcoding respectively.
+- ~~`[NG-1]` Selecting releases, removing torrents and choosing streams belong to grabbing, download clients and transcoding respectively.~~
+- `[NG-1.1]` Selecting releases, removing torrents other than a settled import (`[CT-8]`) and choosing streams belong to grabbing, download clients and transcoding respectively.
 - `[NG-2]` Multi-episode files. A video naming more than one episode is reported, not imported. Multi-season packs of single-episode files are imported.
 
 ## Design
@@ -46,14 +48,18 @@ putting them in the library or recording them as imported.
 - `[KD-1]` The importer chooses the final names and requests publication. The library installs the files under its catalog lock. Transcoding prepares the media and never writes import history.
 - `[KD-2]` Name files with the TRaSH template the operator selects on the profiles screen (`docs/profiles.spec.md` `[CT-6]`) and publish them in the selected hardlink or copy mode (`[CT-5]`). Title folders keep the name the library gave them on add. MediaInfo naming tokens describe the **output**; release quality, group and edition describe the release. The profiles spec owns the naming selection; this spec renders it.
 - `[KD-3]` A file that cannot be imported waits as one issue, as in Radarr and Sonarr: an unmatched or ambiguous name until the operator assigns it (`[CT-6]`), a release that is not an upgrade, a multi-episode file, or a failed hardlink. Hardlink mode never falls back to copying.
+- `[KD-4]` The pass that settles a download removes it from the client with its files (`[CT-8]`). There is no setting and no seeding after import. A download with any import issue stays, so the operator can still assign or retry its files. A download kept by a `multi_episode_file` or `not_an_upgrade` issue leaves only when the operator removes it.
 
 ## Outcome
 
-- `[SO-1]` A partial pack fills only the episodes its published files contain. A missing episode can be grabbed elsewhere while the pack keeps seeding. Replaying the completion does not import a file twice. — demonstrated by `[VC-1]`, `[VC-5]`
-- `[SO-2]` An import never exposes an unfinished transcode, damages a seeding source or displaces a playable file with a failed upgrade. — demonstrated by `[VC-2]`, `[VC-3]`, `[VC-4]`
+- ~~`[SO-1]` A partial pack fills only the episodes its published files contain. A missing episode can be grabbed elsewhere while the pack keeps seeding. Replaying the completion does not import a file twice. — demonstrated by `[VC-1]`, `[VC-5]`~~
+- `[SO-1.1]` A partial pack fills only the episodes its published files contain. A missing episode can be grabbed elsewhere. Replaying the completion does not import a file twice. — demonstrated by `[VC-1]`, `[VC-5]`
+- ~~`[SO-2]` An import never exposes an unfinished transcode, damages a seeding source or displaces a playable file with a failed upgrade. — demonstrated by `[VC-2]`, `[VC-3]`, `[VC-4]`~~
+- `[SO-2.1]` An import never exposes an unfinished transcode, modifies a source file or displaces a playable file with a failed upgrade. — demonstrated by `[VC-2.1]`, `[VC-3]`, `[VC-4]`
 - `[SO-3]` Imported files carry the name the selected TRaSH template gives in Radarr or Sonarr. — demonstrated by `[VC-6]`
-- `[SO-4]` A file Armadarr cannot import is one issue on the Issues screen. An unmatched file imports once the operator assigns it, a failed file only when the operator retries it, and a release that is not an upgrade replaces nothing. — demonstrated by `[VC-2]`, `[VC-7]`, `[VC-8]`
+- `[SO-4]` A file Armadarr cannot import is one issue on the Issues screen. An unmatched file imports once the operator assigns it, a failed file only when the operator retries it, and a release that is not an upgrade replaces nothing. — demonstrated by `[VC-2.1]`, `[VC-7]`, `[VC-8]`
 - `[SO-5]` Subtitle files the torrent ships beside a video arrive in the library under the video's new name, without displacing a subtitle extracted from the video. — demonstrated by `[VC-9]`
+- `[SO-6]` A download whose import settled leaves the client with its files, and the library keeps its own. Its release is not blocklisted. A download with an open import issue stays in the client. — demonstrated by `[VC-10]`
 
 ## Contracts
 
@@ -131,7 +137,8 @@ inspect(item):                                      # outside the poller
   publish only single-target matches
   subtitle files: each listed, complete file beside a published video, opened as above, whose name
     is that video's stem, a dot, then one language and flags under the scan's sidecar rule
-    (docs/library/scan.spec.md [CT-3]); any other listed subtitle file is skipped silently
+    (docs/library/scan.spec.md [CT-3]); a matching wanted subtitle that is missing,
+    unreadable or the wrong size holds its video for Retry. Unsafe or unrelated sidecars are skipped.
   conclusive pass (no unmatched or ambiguous video): inspected set := matched episodes
   inconclusive pass: inspected set := (stored set, else the prediction) ∪ matched episodes
 ```
@@ -167,7 +174,7 @@ importOne(file, target, linkGeneration):            # target: the link's movie o
       journal.markCommitted(tx, op)
 ```
 
-Lock order is client gate, then catalog lock, then the database transaction. No shipped path takes the catalog lock before the gate, and scan and recovery never wait for a gate. The poller holds the gate during its remote I/O, so nothing under the gate calls the client or a gate-acquiring queue helper. `Queue.Session` reads under `q.mu` only; checking it under the gate rejects an old session that `Queue.stop` has removed but not yet cleared. A publication that passed the check finishes even if `Queue.stop` or `Queue.start` retires its session meanwhile: the stopped client's `Clear` and the new session's first poll both wait for the gate, so they observe the committed credit.
+Lock order is client gate, then catalog lock, then the database transaction. No shipped path takes the catalog lock before the gate, and scan and recovery never wait for a gate. No path under the client gate calls a queue helper that reacquires it. Publication does not call the remote client. Settled cleanup uses the gated preflight in `[CT-8]`. `Queue.Session` reads under `q.mu` only; checking it under the gate rejects an old session that `Queue.stop` has removed but not yet cleared. A publication that passed the check finishes even if `Queue.stop` or `Queue.start` retires its session meanwhile: the stopped client's `Clear` and the new session's first poll both wait for the gate, so they observe the committed credit.
 
 The scan inventory is what `inventoryTitle` in `app/backend/internal/core/library/scan_fs.go` reads: a movie video directly in its title folder, an episode video in the title folder or one subfolder that is neither dot-prefixed nor a Plex extras name, with a scan video extension. A name the scan would not inventory would be removed by the next scan while its credit stays. `activity.recordImport` writes one row under that gate; `$2` is the current queue key, `$4` is the matched episode ID or `NULL` for a movie, and `$5` is the matched movie or series ID. Require one returned row, otherwise roll back the publication.
 
@@ -382,17 +389,41 @@ message RetryImportRequest {
 
 Under the client gate, it returns `FailedPrecondition` unless `issue_id` is a current `downloads.import` issue of that item's scope with reason `transcode_failed`, `import_failed` or `import_file_failed`. It requests a new pass over the item that does not skip the issue's file. Requesting the pass does not clear the issue. A successful publication clears only that manifest subject's retryable failure in its credit transaction, so a crash after commit cannot leave the credited file waiting for Retry. The pass reconciles the rest of the scope as usual. No timer retries a failed file; a new session or a restart does not either.
 
+### [CT-8] Removing a settled download
+
+Kind: invariant · Anchor: `app/backend/internal/core/activity/removal.go#SettledImportCoverage`, `app/backend/internal/core/downloadclients/queue_actions.go#PrepareImportedRemoval`, `app/backend/internal/core/library/import_cleanup.go#ImportCopyProblems`
+
+```text
+After inspecting matched videos, under the client gate:
+  reconcile the file issues
+  in one database snapshot: require the live generation, its own full credit,
+    and no downloads.import issue in its scope (including dismissed issues)
+  preflight the client:
+    absent → stop
+    not Completed, identity changed, save path or manifest changed → retry a fresh pass
+  under the catalog lock:
+    require readable catalogued videos and sidecars outside the torrent's file list
+    missing or changed library copy → retain the torrent; report a retryable file issue
+  release the catalog lock, recheck the session and send Delete(item, deleteFiles=true)
+    acknowledged → drop the link; no blocklist entry or download_failed history
+    refused      → back off and retry without republishing credited targets
+```
+
+Identity includes the queue key, add time, torrent name and category. A priority change matters when it changes whether a file is wanted. The importer applies the same checks to completed downloads found at startup, including imports credited by older versions. A download that stays only for a `multi_episode_file` or `not_an_upgrade` issue leaves through manual removal, which blocklists its release (`docs/download_clients.spec.md` `[C-7.1]`).
+
 ## Acceptance
 
-- `[VC-1]` A download promises E01–E03 but contains E01 and E02 videos, a separate E04 of the same series, an `S01E05E06` video and a sample named `Show.S01E03.sample.mkv`. After inspection, two completion polls and a restart, E01, E02 and E04 each have their own file and one `imported` row. The E05–E06 video is not published and keeps one `multi_episode_file` issue although every matched episode is credited. With no other downloads and the pack still seeding, eligible single-episode releases for E03, E05 and E06 can be grabbed. The Downloads page lists E01, E02 and E04 as the item's coverage, imported. — demonstrates `[SO-1]`
-- `[VC-2]` Fail normalization of an upgrade, restart, then retry it with `RetryImport`, which succeeds. While normalization is blocked, the title folder holds only the old file and its sidecars. The restart starts no second normalization. `RetryImport` with an `unmatched_file` issue returns `FailedPrecondition`. Before retry, the old file and its catalog row remain, there is one `transcode_failed` issue and no credit for the upgrade. After retry the new file's name and snapshot describe the output; the client's original still has the same bytes. — demonstrates `[SO-2]`, `[SO-4]`
-- `[VC-3]` In separate runs: a flat two-file torrent, whose `content_path` is its save directory, shares that directory with another torrent whose unlisted video parses as a wanted episode, and lists one valid video and one video that is a symlink to a file outside the download root; a single-file torrent, whose `content_path` is the file itself; and a torrent whose `save_path` changes between the two `info` reads. Only the valid video and the single file are imported. The neighbor's video and the symlink target are unchanged and not imported. The moved torrent imports nothing on that pass. — demonstrates `[SO-2]`
-- `[VC-4]` For a two-file same-name upgrade, stop the process during staging, after the `prepared` commit before the first rename, after the first stage → final rename, just after the catalog commit, and during a rollback, in separate runs. Restart before cleanup. The first run leaves no orphaned stage. The second, third and fifth restore the old video and sidecars with no new credit. The fourth keeps the new files with exactly one credit per matched episode. Assert files, catalog and credit before the client reconnects. A subsequent scan sees only the recovered release. A commit whose acknowledgement is lost after it succeeds keeps the new files and one credit. A process kill does not prove fsync durability; failed `fsync` is injected separately and must roll back. — demonstrates `[SO-2]`
-- `[VC-5]` A movie download's video parses to another catalog movie, a second movie download's video names the linked title with another year, and a series pack contains an episode of another catalog series beside a matched E04 the grab did not predict. None of the three mismatched files is published or credited, each has one `unmatched_file` issue, and each link keeps its hold. E04 is reserved while the pack's unmatched file awaits assignment. — demonstrates `[SO-1]`
+- `[VC-1]` A download promises E01–E03 but contains E01 and E02 videos, a separate E04 of the same series, an `S01E05E06` video and a sample named `Show.S01E03.sample.mkv`. After inspection, two completion polls and a restart, E01, E02 and E04 each have their own file and one `imported` row. The E05–E06 video is not published and keeps one `multi_episode_file` issue although every matched episode is credited. With no other downloads and the pack not removed, eligible single-episode releases for E03, E05 and E06 can be grabbed. The Downloads page lists E01, E02 and E04 as the item's coverage, imported. — demonstrates `[SO-1.1]`
+- ~~`[VC-2]` Fail normalization of an upgrade, restart, then retry it with `RetryImport`, which succeeds. While normalization is blocked, the title folder holds only the old file and its sidecars. The restart starts no second normalization. `RetryImport` with an `unmatched_file` issue returns `FailedPrecondition`. Before retry, the old file and its catalog row remain, there is one `transcode_failed` issue and no credit for the upgrade. After retry the new file's name and snapshot describe the output; the client's original still has the same bytes. — demonstrates `[SO-2]`, `[SO-4]`~~
+- `[VC-2.1]` Fail normalization of an upgrade, restart, then retry it with `RetryImport`, which succeeds. While normalization is blocked, the title folder holds only the old file and its sidecars. The restart starts no second normalization. `RetryImport` with an `unmatched_file` issue returns `FailedPrecondition`. Before retry, the original bytes, old library file and its catalog row remain. There is one `transcode_failed` issue and no credit for the upgrade. After retry the new library file's name and snapshot describe the output, and the download is removed with its source files (`[CT-8]`). — demonstrates `[SO-2.1]`, `[SO-4]`
+- `[VC-3]` In separate runs: a flat two-file torrent, whose `content_path` is its save directory, shares that directory with another torrent whose unlisted video parses as a wanted episode, and lists one valid video and one video that is a symlink to a file outside the download root; a single-file torrent, whose `content_path` is the file itself; and a torrent whose `save_path` changes between the two `info` reads. Only the valid video and the single file are imported. The neighbor's video and the symlink target are unchanged and not imported. The moved torrent imports nothing on that pass. — demonstrates `[SO-2.1]`
+- `[VC-4]` For a two-file same-name upgrade, stop the process during staging, after the `prepared` commit before the first rename, after the first stage → final rename, just after the catalog commit, and during a rollback, in separate runs. Restart before cleanup. The first run leaves no orphaned stage. The second, third and fifth restore the old video and sidecars with no new credit. The fourth keeps the new files with exactly one credit per matched episode. Assert files, catalog and credit before the client reconnects. A subsequent scan sees only the recovered release. A commit whose acknowledgement is lost after it succeeds keeps the new files and one credit. A process kill does not prove fsync durability; failed `fsync` is injected separately and must roll back. — demonstrates `[SO-2.1]`
+- `[VC-5]` A movie download's video parses to another catalog movie, a second movie download's video names the linked title with another year, and a series pack contains an episode of another catalog series beside a matched E04 the grab did not predict. None of the three mismatched files is published or credited, each has one `unmatched_file` issue, and each link keeps its hold. E04 is reserved while the pack's unmatched file awaits assignment. — demonstrates `[SO-1.1]`
 - `[VC-6]` At a pinned guide commit, render every movie `file`, `season` and `episodes` template for fixed fixtures: a movie with an edition, a proper and a custom format with `include_in_rename`; a standard, a daily and an anime episode with `{absolute:000}`; a DTS source transcoded to AAC. Each name equals the name Radarr v5 or Sonarr v4 gives the same release and output file, recorded from those apps; the DTS source renders AAC. Importing two movies with a different selected `movie` key between them names each with its key's template and leaves the first file's path unchanged. — demonstrates `[SO-3]`
 - `[VC-7]` A movie download holds only `a1b2c3.mkv`. It gets one `unmatched_file` issue and the movie stays held. Assigning it to an episode, to a file the item does not list, with the ID of an issue the scope no longer holds, or assigning a `multi_episode_file` video, returns `FailedPrecondition`. Assigning it to the link's movie with the current issue imports it with one `imported` row and clears the issue. — demonstrates `[SO-4]`
 - `[VC-8]` In separate runs, each with a conforming MP4 that needs no preparation: the episode's current file outranks the completed release under `docs/grabbing.spec.md` `[CT-3]`; hardlink mode with the download on another filesystem; hardlink mode on the same filesystem; and copy mode. The first leaves the current file and its row unchanged with one `not_an_upgrade` issue and the episode still held. The second publishes nothing, creates no copy, and reports one `import_file_failed` issue. The third's library file has the source's inode. The fourth's has another inode and the same bytes. In both, the library file survives removing the download with its files. — demonstrates `[SO-4]`
 - `[VC-9]` For a native German movie, a completed MKV `X.mkv` with an embedded forced German SubRip track lists `X.en.srt`, `X.de.forced.srt`, `X.srt` and `Subs/X.it.srt`; an unlisted `X.fr.srt` sits in the same directory. The library holds `<stem>.en.srt` with origin `external` and the source's bytes, and `<stem>.de.forced.srt` with origin `extracted` and the embedded track's cues. No French, Italian or language-less subtitle is published, and none of them reports an issue. — demonstrates `[SO-5]`
+- `[VC-10]` A movie download holds only an unmatched video. While its `unmatched_file` issue is open, the client receives no delete. Assigning the file imports it, and the same pass deletes the torrent with `deleteFiles=true`. The queue item and its link disappear, and the library file is still readable after the source is unlinked. `release_blocklist` and `download_failed` history stay empty. A partial pack kept by a `multi_episode_file` issue is never deleted. A catalog deletion that removes both the link and an open issue cannot authorize removal. A credited movie whose library copy is missing stays queued, even after a scan drops its file row. Repairing the copy and retrying permits cleanup without another credit. A changed manifest or brief `Checking` state defers removal. A refused delete retries without another publication. — demonstrates `[SO-6]`
 
 ## Caveats
 
@@ -407,3 +438,4 @@ Under the client gate, it returns `FailedPrecondition` unless `issue_id` is a cu
 - `[C-9]` `subtitle_files` has no provider or `verdict` columns until the subtitles migration (`docs/database_schema.spec.md` `[CT-9]`). Import writes the shipped columns only. Under `docs/database_schema.spec.md` `[KD-22]`, a subtitle file the torrent brings is checked on arrival and an extracted one, from a trusted embedded track, is not: the subtitles migration's owner makes import write `verdict = 'pending'` for the first and leaves it `NULL` for the second.
 - `[C-10]` If a pending publication's root returns with a different device or inode, recovery retains the journal and reports the root unavailable. Scan and publication remain blocked for that root. Restore the original mount before restarting; deleting the journal is not a safe substitute for recovery.
 - `[C-11]` Publication does not silently shorten sidecar names or choose between two external subtitles that render to the same path. An overlong name or a collision fails the file; retry only after resolving the naming conflict.
+- `[C-12]` qBittorrent deletes by hash. Its API cannot make the manifest and identity checks atomic with the delete request. An external edit after the final check can still race dispatch. Cleanup does not inspect other torrents for shared paths; cross-seeded torrents need distinct directory entries, not two references to the same name.

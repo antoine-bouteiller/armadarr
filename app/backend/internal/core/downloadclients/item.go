@@ -50,6 +50,10 @@ func (item Item) clone() Item {
 	return item
 }
 
+func sameTorrent(left, right Item) bool {
+	return left.ID == right.ID && left.AddedAt.Equal(right.AddedAt) && left.Name == right.Name && left.Category == right.Category
+}
+
 func sameItem(left, right Item) bool {
 	if !left.AddedAt.Equal(right.AddedAt) || (left.Link == nil) != (right.Link == nil) {
 		return false

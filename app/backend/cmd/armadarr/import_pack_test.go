@@ -5,6 +5,7 @@ import (
 	"html"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -84,6 +85,12 @@ func TestImportPartialPack(t *testing.T) {
 	check()
 	server.restartCompleted(t)
 	check()
+	server.peer.mu.Lock()
+	deleted := slices.Clone(server.peer.deleted)
+	server.peer.mu.Unlock()
+	if len(deleted) != 0 {
+		t.Fatalf("pack with a multi-episode issue was deleted: %v", deleted)
+	}
 	var offers []string
 	for number := 1; number <= 6; number++ {
 		offers = append(offers, fmt.Sprintf("Signal.S01E%02d.1080p.WEB-DL-NTb", number))
@@ -97,13 +104,24 @@ func TestImportPackPredictionGrowthPreservesImport(t *testing.T) {
 	server.show(t)
 	const name = "Signal.S01.1080p.WEB-DL.x264-NTb"
 	const file = "Signal.S01E01.1080p.WEB-DL.x264-NTb.mkv"
-	importFFmpeg(t, filepath.Join(server.downloads, file), "-c:v", "libx264", "-c:a", "dca", "-strict", "-2", "-metadata:s:a", "language=eng")
+	const duplicate = "Signal.S01E01.1080p.BluRay-GRP.mkv"
+	src := filepath.Join(server.downloads, file)
+	importFFmpeg(t, src, "-c:v", "libx264", "-c:a", "dca", "-strict", "-2", "-metadata:s:a", "language=eng")
+	// A failed second copy of E01 keeps the credited pack live without expanding its effective coverage.
+	duplicatePath := filepath.Join(server.downloads, duplicate)
+	if err := os.Symlink(src, duplicatePath); err != nil {
+		t.Fatal(err)
+	}
 	arm()
-	server.torrent(t, testHash, name, "tv", "uploading", file)
+	server.torrent(t, testHash, name, "tv", "uploading", file, duplicate)
 	server.enable(t)
 	server.wait(t, "normalization entering encoder", func() bool { return attempts() > 0 })
 	release(false)
-	server.wait(t, "credited pack", func() bool { return server.item(t, testHash).GetLink().GetImported() })
+	var failure *pb.Issue
+	server.wait(t, "credited pack with a failed duplicate", func() bool {
+		failure = server.issue(t, testHash, duplicate, "import_file_failed")
+		return failure != nil && server.item(t, testHash).GetLink().GetImported()
+	})
 	server.replayPolls(t)
 
 	linkState := func() (time.Time, []int32, []int32) {
@@ -163,7 +181,7 @@ func TestImportPackPredictionGrowthPreservesImport(t *testing.T) {
 		if !link.GetImported() || !slices.Equal(link.GetCoverage().GetSeries().GetEpisodeIds(), []int32{1}) {
 			t.Errorf("wrong imported/effective queue coverage: %v", link)
 		}
-		if tries, issues := attempts(), server.issues(t); tries != 1 || len(issues) != 0 {
+		if tries, issues := attempts(), server.issues(t); tries != 1 || len(issues) != 1 || issues[0].GetId() != failure.GetId() {
 			t.Errorf("replayed import: normalization attempts=%d, issues=%v", tries, issues)
 		}
 		if got := catalogFiles(); !slices.Equal(got, []int32{fileID, 0, 0, 0, 0, 0, 0}) {
@@ -181,6 +199,24 @@ func TestImportPackPredictionGrowthPreservesImport(t *testing.T) {
 	}
 	check()
 	server.checkRSSWinners(t, []string{"Signal.S01E01.1080p.WEB-DL-NTb", "Signal.S01E07.1080p.WEB-DL-NTb"}, []string{"/2.torrent"})
+
+	if err := os.Remove(duplicatePath); err != nil {
+		t.Fatal(err)
+	}
+	writeImportFile(t, duplicatePath, readImportFile(t, src))
+	if _, err := rpc.NewDownloadActivityServiceClient(server.client).RetryImport(t.Context(), &pb.RetryImportRequest{
+		ClientId: server.clientID, ItemId: testHash, IssueId: failure.GetId(),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	server.waitDeleted(t, testHash)
+	if tries, issues := attempts(), server.issues(t); tries != 1 || len(issues) != 0 {
+		t.Fatalf("settling credited pack: normalization attempts=%d, issues=%v", tries, issues)
+	}
+	if got := catalogFiles(); !slices.Equal(got, []int32{fileID, 0, 0, 0, 0, 0, 0}) {
+		t.Errorf("episode file IDs after deletion=%v; only E01 should retain the original file %d", got, fileID)
+	}
+	server.history(t, testHash+"/S1E1")
 }
 
 // Offer the same quality single for every episode to the real RSS evaluator.

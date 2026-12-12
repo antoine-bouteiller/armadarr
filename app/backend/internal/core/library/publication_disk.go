@@ -95,7 +95,13 @@ func inspectChild(parent *os.Root, name string, sync func(*os.File) error) (File
 	if err != nil {
 		return FileIdentity{}, err
 	}
-	if !info.Mode().IsRegular() {
+	// os.Root can resolve an internal symlink even with O_NOFOLLOW. The directory
+	// entry itself must be the regular file we opened, not a link to it.
+	entry, err := parent.Lstat(name)
+	if err != nil {
+		return FileIdentity{}, err
+	}
+	if !info.Mode().IsRegular() || !os.SameFile(info, entry) {
 		return FileIdentity{}, fmt.Errorf("not a regular publication file: %q", file.Name())
 	}
 	if sync != nil {
