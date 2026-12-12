@@ -110,14 +110,9 @@ func (g *protocolGRPC) NewHandler(params *protocolHandlerParams) protocolHandler
 
 // NewClient implements protocol, so it must return an interface.
 func (g *protocolGRPC) NewClient(params *protocolClientParams) (protocolClient, error) {
-	peer := newPeerForURL(params.URL, connect.ProtocolNameGRPC)
-	if g.web {
-		peer = newPeerForURL(params.URL, connect.ProtocolNameGRPCWeb)
-	}
 	return &grpcClient{
 		protocolClientParams: *params,
 		web:                  g.web,
-		peer:                 peer,
 	}, nil
 }
 
@@ -194,17 +189,14 @@ func (g *grpcHandler) NewConn(
 	}
 	var sendStats, receiveStats *connect.MessageStats
 	if info != nil {
+		info.PeerAddr = request.RemoteAddr
+		info.Protocol = protocolName
 		info.Codec = codecName
 		info.RequestEncoding = requestCompression
 		info.ResponseEncoding = responseCompression
 		sendStats, receiveStats = &info.SendStats, &info.ReceiveStats
 	}
-	conn := wrapHandlerConnWithCodedErrors(&grpcHandlerConn{
-		spec: g.spec,
-		peer: peer{
-			Addr:     request.RemoteAddr,
-			Protocol: protocolName,
-		},
+	conn := wrapHandlerConnWithCodedErrors(ctx, &grpcHandlerConn{
 		web:      g.web,
 		protobuf: g.Codecs.Protobuf(), // for errors
 		marshaler: grpcMarshaler{
@@ -225,7 +217,7 @@ func (g *grpcHandler) NewConn(
 		unmarshaler: grpcUnmarshaler{
 			envelopeReader: envelopeReader{
 				ctx:             ctx,
-				reader:          request.Body,
+				reader:          serverRequestBody{request},
 				codec:           codec,
 				compressionPool: g.CompressionPools.Get(requestCompression),
 				readMaxBytes:    g.ReadMaxBytes,
@@ -245,12 +237,7 @@ func (g *grpcHandler) NewConn(
 type grpcClient struct {
 	protocolClientParams
 
-	web  bool
-	peer peer
-}
-
-func (g *grpcClient) Peer() peer {
-	return g.peer
+	web bool
 }
 
 func (g *grpcClient) WriteRequestHeader(_ connect.StreamType, header http.Header) {
@@ -304,8 +291,6 @@ func (g *grpcClient) NewConn(
 		sendStats, receiveStats = &info.SendStats, &info.ReceiveStats
 	}
 	conn := &grpcClientConn{
-		spec:             spec,
-		peer:             g.Peer(),
 		info:             info,
 		duplexCall:       duplexCall,
 		compressionPools: g.CompressionPools,
@@ -329,30 +314,15 @@ func (g *grpcClient) NewConn(
 				readMaxBytes: g.ReadMaxBytes,
 				stats:        receiveStats,
 			},
+			web: g.web,
 		},
-		responseHeader:  make(http.Header),
-		responseTrailer: make(http.Header),
 	}
 	duplexCall.SetValidateResponse(conn.validateResponse)
-	if g.web {
-		conn.unmarshaler.web = true
-		conn.readTrailers = func(unmarshaler *grpcUnmarshaler, _ *duplexHTTPCall) http.Header {
-			return unmarshaler.WebTrailer()
-		}
-	} else {
-		conn.readTrailers = func(_ *grpcUnmarshaler, call *duplexHTTPCall) http.Header {
-			// To access HTTP trailers, we need to read the body to EOF.
-			_, _ = discard(call)
-			return call.ResponseTrailer()
-		}
-	}
-	return wrapClientConnWithCodedErrors(conn)
+	return conn
 }
 
 // grpcClientConn works for both gRPC and gRPC-Web.
 type grpcClientConn struct {
-	spec             connect.Spec
-	peer             peer
 	info             *connect.CallInfo
 	duplexCall       *duplexHTTPCall
 	compressionPools readOnlyCompressionPools
@@ -361,19 +331,11 @@ type grpcClientConn struct {
 	unmarshaler      grpcUnmarshaler
 	responseHeader   http.Header
 	responseTrailer  http.Header
-	readTrailers     func(*grpcUnmarshaler, *duplexHTTPCall) http.Header
-}
-
-func (cc *grpcClientConn) Spec() connect.Spec {
-	return cc.spec
-}
-
-func (cc *grpcClientConn) Peer() peer {
-	return cc.peer
 }
 
 func (cc *grpcClientConn) Send(msg any) error {
 	if err := cc.marshaler.Marshal(msg); err != nil {
+		cc.duplexCall.failSend(err)
 		return err
 	}
 	return nil // must be a literal nil: nil *connect.Error is a non-nil error
@@ -402,10 +364,11 @@ func (cc *grpcClientConn) Receive(msg any) error {
 		// the client. Trailers already received at EOF are kept.
 		_ = cc.duplexCall.CloseRead()
 	}
-	mergeHeaders(
-		cc.responseTrailer,
-		cc.readTrailers(&cc.unmarshaler, cc.duplexCall),
-	)
+	if trailer := cc.readTrailers(); cc.responseTrailer == nil {
+		cc.responseTrailer = trailer
+	} else {
+		mergeHeaders(cc.responseTrailer, trailer)
+	}
 	if errors.Is(err, io.EOF) && cc.unmarshaler.bytesRead == 0 && len(cc.responseTrailer) == 0 {
 		// No body and no trailers means a trailers-only response.
 		// Note: per the specification, only the HTTP status code and Content-Type
@@ -413,6 +376,9 @@ func (cc *grpcClientConn) Receive(msg any) error {
 		// metadata. But it would be unsafe to mutate cc.responseHeader at this
 		// point. So we'll leave cc.responseHeader alone but copy the relevant
 		// metadata into cc.responseTrailer.
+		if cc.responseTrailer == nil {
+			cc.responseTrailer = make(http.Header, len(cc.responseHeader))
+		}
 		mergeHeaders(cc.responseTrailer, cc.responseHeader)
 		delHeaderCanonical(cc.responseTrailer, headerContentType)
 
@@ -475,13 +441,13 @@ func (cc *grpcClientConn) onResponseReceive(fn func(*http.Response)) {
 func (cc *grpcClientConn) validateResponse(response *http.Response) *connect.Error {
 	if err := grpcValidateResponse(
 		response,
-		cc.responseHeader,
 		cc.compressionPools,
 		cc.unmarshaler.web,
 		cc.marshaler.codec.Name(),
 	); err != nil {
 		return err
 	}
+	cc.responseHeader = response.Header
 	compression := getHeaderCanonical(response.Header, grpcHeaderCompression)
 	cc.unmarshaler.compressionPool = cc.compressionPools.Get(compression)
 	if cc.info != nil {
@@ -490,9 +456,21 @@ func (cc *grpcClientConn) validateResponse(response *http.Response) *connect.Err
 	return nil
 }
 
+func (cc *grpcClientConn) readTrailers() http.Header {
+	if cc.unmarshaler.web {
+		return cc.unmarshaler.WebTrailer()
+	}
+	trailer := cc.duplexCall.response.Trailer
+	for key, values := range trailer {
+		if len(values) == 0 {
+			// Drop keys declared in the Trailer header but never sent.
+			delete(trailer, key)
+		}
+	}
+	return trailer
+}
+
 type grpcHandlerConn struct {
-	spec            connect.Spec
-	peer            peer
 	web             bool
 	protobuf        connect.Codec // for errors
 	marshaler       grpcMarshaler
@@ -502,14 +480,6 @@ type grpcHandlerConn struct {
 	wroteToBody     bool
 	request         *http.Request
 	unmarshaler     grpcUnmarshaler
-}
-
-func (hc *grpcHandlerConn) Spec() connect.Spec {
-	return hc.spec
-}
-
-func (hc *grpcHandlerConn) Peer() peer {
-	return hc.peer
 }
 
 func (hc *grpcHandlerConn) Receive(msg any) error {
@@ -564,23 +534,19 @@ func (hc *grpcHandlerConn) Close(err error) (retErr error) {
 	// gRPC always sends the error's code, message, details, and metadata as
 	// trailing metadata. The Connect protocol doesn't do this, so we don't want
 	// to mutate the trailers map that the user sees.
-	mergedTrailers := make(
-		http.Header,
-		len(hc.responseTrailer)+2, // always make space for status & message
-	)
-	mergeHeaders(mergedTrailers, hc.responseTrailer)
-	grpcErrorToTrailer(hc.marshaler.ctx, mergedTrailers, hc.protobuf, err)
+	header := hc.responseWriter.Header()
 	if hc.web && !hc.wroteToBody && len(hc.responseHeader) == 0 {
 		// We're using gRPC-Web, we haven't yet written to the body, and there are no
 		// custom headers. That means we can send a "trailers-only" response and send
 		// trailing metadata as HTTP headers (instead of as trailers).
-		mergeHeaders(hc.responseWriter.Header(), mergedTrailers)
+		mergeHeaders(header, hc.responseTrailer)
+		grpcErrorToTrailer(hc.marshaler.ctx, header, hc.protobuf, err)
 		return nil
 	}
 	if hc.web {
 		// We're using gRPC-Web and we've already sent the headers, so we write
 		// trailing metadata to the HTTP body.
-		if err := hc.marshaler.MarshalWebTrailers(mergedTrailers); err != nil {
+		if err := hc.marshaler.MarshalWebTrailers(hc.responseTrailer, hc.protobuf, err); err != nil {
 			return err
 		}
 		return nil // must be a literal nil: nil *connect.Error is a non-nil error
@@ -598,12 +564,26 @@ func (hc *grpcHandlerConn) Close(err error) (retErr error) {
 	// Note that this is _very_ finicky and difficult to test with net/http,
 	// since correctness depends on low-level framing details. Breaking this
 	// logic breaks Envoy's gRPC-Web translation.
-	for key, values := range mergedTrailers {
-		for _, value := range values {
-			// These are potentially user-supplied, so we can't assume they're in
-			// canonical form.
-			hc.responseWriter.Header().Add(http.TrailerPrefix+key, value)
+	for key, values := range hc.responseTrailer {
+		if len(values) == 0 {
+			continue
 		}
+		// Append to trailers set by outer middleware. Otherwise reuse the
+		// slice to save an allocation.
+		trailerKey := http.TrailerPrefix + key
+		if existing := header[trailerKey]; len(existing) > 0 {
+			header[trailerKey] = append(existing, values...)
+		} else {
+			header[trailerKey] = values
+		}
+	}
+	status, message, details := grpcStatusForError(hc.marshaler.ctx, hc.protobuf, err)
+	header[http.TrailerPrefix+grpcHeaderStatus] = []string{status}
+	if err != nil {
+		header[http.TrailerPrefix+grpcHeaderMessage] = []string{message}
+	}
+	if details != "" {
+		header[http.TrailerPrefix+grpcHeaderDetails] = []string{details}
 	}
 	return nil
 }
@@ -612,48 +592,36 @@ type grpcMarshaler struct {
 	envelopeWriter
 }
 
-func (m *grpcMarshaler) MarshalWebTrailers(trailer http.Header) *connect.Error {
+// MarshalWebTrailers writes the gRPC-Web trailers frame for err and trailer.
+func (m *grpcMarshaler) MarshalWebTrailers(trailer http.Header, protobuf connect.Codec, err error) *connect.Error {
+	status, message, details := grpcStatusForError(m.ctx, protobuf, err)
 	raw := bufferpool.Get()
 	defer bufferpool.Put(raw)
-	for key, values := range trailer {
-		// Per the Go specification, keys inserted during iteration may be produced
-		// later in the iteration or may be skipped. For safety, avoid mutating the
-		// map if the key is already lower-cased.
-		lower := strings.ToLower(key)
-		if key == lower {
-			continue
+	padEnvelope(raw)
+	grpcWriteWebStatus(raw, status, message, details)
+	if len(trailer) > 0 {
+		// gRPC-Web trailer keys are lowercase. Header.Write sanitizes the rest.
+		lower := make(http.Header, len(trailer))
+		for key, values := range trailer {
+			lower[strings.ToLower(key)] = values
 		}
-		delete(trailer, key)
-		trailer[lower] = values
+		if err := lower.Write(raw); err != nil {
+			return connect.Errorf(connect.CodeInternal, "format trailers: %s", err).WithCause(err)
+		}
 	}
-	if err := trailer.Write(raw); err != nil {
-		return connect.Errorf(connect.CodeInternal, "format trailers: %s", err).WithCause(err)
-	}
-	writeErr := m.Write(&envelope{
-		Data:  raw,
-		Flags: grpcFlagEnvelopeTrailer,
-	})
+	writeErr := m.Write(grpcFlagEnvelopeTrailer, raw)
 	if writeErr == nil || writeErr.Code() != connect.CodeResourceExhausted {
 		return writeErr
 	}
 	// The trailers exceed sendMaxBytes. Rather than drop them, send only the
 	// status and message, reporting the limit if there's no error.
-	status, message := strings.ToLower(grpcHeaderStatus), strings.ToLower(grpcHeaderMessage)
-	minimal := http.Header{status: trailer[status], message: trailer[message]}
-	if code := trailer[status]; len(code) == 0 || code[0] == "0" {
-		minimal = http.Header{
-			status:  {strconv.Itoa(int(writeErr.Code()))},
-			message: {grpcPercentEncode(writeErr.Message())},
-		}
+	if status == "0" {
+		status, message = strconv.Itoa(int(writeErr.Code())), grpcPercentEncode(writeErr.Message())
 	}
 	raw.Reset()
-	if err := minimal.Write(raw); err != nil {
-		return connect.Errorf(connect.CodeInternal, "format trailers: %s", err).WithCause(err)
-	}
-	return m.write(&envelope{
-		Data:  raw,
-		Flags: grpcFlagEnvelopeTrailer,
-	})
+	padEnvelope(raw)
+	grpcWriteWebStatus(raw, status, message, "")
+	return m.write(grpcFlagEnvelopeTrailer, raw)
 }
 
 type grpcUnmarshaler struct {
@@ -664,19 +632,16 @@ type grpcUnmarshaler struct {
 }
 
 func (u *grpcUnmarshaler) Unmarshal(message any) *connect.Error {
-	err := u.envelopeReader.Unmarshal(message)
-	if err == nil {
-		return nil
-	}
-	if !errors.Is(err, errSpecialEnvelope) {
+	data, flags, err := u.Read()
+	defer bufferpool.Put(data)
+	if err != nil {
 		return err
 	}
-	env := u.last
-	data := env.Data
-	u.last.Data = nil // don't keep a reference to it
-	defer bufferpool.Put(data)
-	if !u.web || !env.IsSet(grpcFlagEnvelopeTrailer) {
-		return connect.Errorf(connect.CodeInternal, "protocol error: invalid envelope flags %d", env.Flags)
+	if flags&^flagEnvelopeCompressed == 0 {
+		return u.unmarshal(data, message)
+	}
+	if !u.web || flags&grpcFlagEnvelopeTrailer == 0 {
+		return connect.Errorf(connect.CodeInternal, "protocol error: invalid envelope flags %d", flags)
 	}
 
 	// Per the gRPC-Web specification, trailers should be encoded as an HTTP/1
@@ -705,13 +670,12 @@ func (u *grpcUnmarshaler) WebTrailer() http.Header {
 
 func grpcValidateResponse(
 	response *http.Response,
-	header http.Header,
 	availableCompressors readOnlyCompressionPools,
 	web bool,
 	codecName string,
 ) *connect.Error {
 	if response.StatusCode != http.StatusOK {
-		return connect.Errorf(httpToCode(response.StatusCode), "HTTP status %v", response.Status)
+		return connect.Errorf(httpToCode(response.StatusCode), "HTTP status %v", response.Status).WithRemote()
 	}
 	if err := grpcValidateResponseContentType(
 		web,
@@ -733,8 +697,6 @@ func grpcValidateResponse(
 			availableCompressors.CommaSeparatedNames(),
 		)
 	}
-	// The response is valid, so we should expose the headers.
-	mergeHeaders(header, response.Header)
 	return nil
 }
 
@@ -766,10 +728,7 @@ func grpcErrorForTrailer(ctx context.Context, protobuf connect.Codec, trailer ht
 	if err != nil {
 		return connect.Errorf(connect.CodeUnknown, "protocol error: invalid error code %q", codeHeader)
 	}
-	message, err := grpcPercentDecode(getHeaderCanonical(trailer, grpcHeaderMessage))
-	if err != nil {
-		return connect.Errorf(connect.CodeInternal, "protocol error: invalid error message %q", message)
-	}
+	message := grpcPercentDecode(getHeaderCanonical(trailer, grpcHeaderMessage))
 	retErr := connect.NewError(connect.Code(code), message).WithRemote()
 
 	detailsBinaryEncoded := getHeaderCanonical(trailer, grpcHeaderDetails)
@@ -780,7 +739,7 @@ func grpcErrorForTrailer(ctx context.Context, protobuf connect.Codec, trailer ht
 		}
 		statusCode, statusMessage, details, err := grpcUnmarshalStatus(ctx, protobuf, detailsBinary)
 		if err != nil {
-			return connect.Errorf(connect.CodeInternal, "server returned invalid protobuf for error details: %s", err).WithCause(err)
+			return codecError(connect.CodeInternal, "server returned invalid protobuf for error details", err)
 		}
 		// Prefer the Protobuf-encoded data to the headers (grpc-go does this too).
 		retErr = connect.NewError(connect.Code(statusCode), statusMessage).WithRemote()
@@ -974,9 +933,20 @@ func grpcContentTypeForCodecName(web bool, name string) string {
 }
 
 func grpcErrorToTrailer(ctx context.Context, trailer http.Header, protobuf connect.Codec, err error) {
+	status, message, details := grpcStatusForError(ctx, protobuf, err)
+	setHeaderCanonical(trailer, grpcHeaderStatus, status)
+	if err != nil {
+		setHeaderCanonical(trailer, grpcHeaderMessage, message)
+	}
+	if details != "" {
+		setHeaderCanonical(trailer, grpcHeaderDetails, details)
+	}
+}
+
+// grpcStatusForError returns the gRPC status, message, and details for err.
+func grpcStatusForError(ctx context.Context, protobuf connect.Codec, err error) (string, string, string) {
 	if err == nil {
-		setHeaderCanonical(trailer, grpcHeaderStatus, "0") // zero is the gRPC OK status
-		return
+		return "0", "", "" // zero is the gRPC OK status
 	}
 	var (
 		code    = uint32(connect.CodeUnknown)
@@ -1000,10 +970,28 @@ func grpcErrorToTrailer(ctx context.Context, trailer http.Header, protobuf conne
 			}
 		}
 	}
-	setHeaderCanonical(trailer, grpcHeaderStatus, strconv.Itoa(int(code)))
-	setHeaderCanonical(trailer, grpcHeaderMessage, grpcPercentEncode(message))
+	var details string
 	if len(bin) > 0 {
-		setHeaderCanonical(trailer, grpcHeaderDetails, connect.EncodeBinaryHeader(bin))
+		details = connect.EncodeBinaryHeader(bin)
+	}
+	return strconv.Itoa(int(code)), grpcPercentEncode(message), details
+}
+
+// grpcWriteWebStatus writes the gRPC status trailers. Their values are already
+// encoded. The message is trimmed as Header.Write would.
+func grpcWriteWebStatus(buffer *bytes.Buffer, status, message, details string) {
+	buffer.WriteString("grpc-status: ")
+	buffer.WriteString(status)
+	buffer.WriteString("\r\n")
+	if status != "0" {
+		buffer.WriteString("grpc-message: ")
+		buffer.WriteString(textproto.TrimString(message))
+		buffer.WriteString("\r\n")
+	}
+	if details != "" {
+		buffer.WriteString("grpc-status-details-bin: ")
+		buffer.WriteString(details)
+		buffer.WriteString("\r\n")
 	}
 }
 
@@ -1045,36 +1033,24 @@ func grpcPercentEncode(msg string) string {
 	return out.String()
 }
 
-func grpcPercentDecode(input string) (string, error) {
-	percentCount := 0
-	for i := 0; i < len(input); {
-		switch input[i] {
-		case '%':
-			percentCount++
-			if err := validateHex(input[i:]); err != nil {
-				return "", err
-			}
-			i += 3
-		default:
-			i++
-		}
+// grpcPercentDecode decodes a percent-encoded grpc-message value. The gRPC
+// spec forbids discarding a message that fails to decode, so invalid escapes
+// are kept as-is.
+func grpcPercentDecode(input string) string {
+	if strings.IndexByte(input, '%') < 0 {
+		return input
 	}
-	if percentCount == 0 {
-		return input, nil
-	}
-	// We need to unescape some characters, so we'll need to allocate a new string.
 	var out strings.Builder
-	out.Grow(len(input) - 2*percentCount)
+	out.Grow(len(input))
 	for i := 0; i < len(input); i++ {
-		switch input[i] {
-		case '%':
+		if input[i] == '%' && i+2 < len(input) && isHex(input[i+1]) && isHex(input[i+2]) {
 			out.WriteByte(unhex(input[i+1])<<4 | unhex(input[i+2]))
 			i += 2
-		default:
-			out.WriteByte(input[i])
+			continue
 		}
+		out.WriteByte(input[i])
 	}
-	return out.String(), nil
+	return out.String()
 }
 
 // Characters that need to be escaped are defined in gRPC's HTTP/2 spec.
@@ -1097,16 +1073,6 @@ func unhex(char byte) byte {
 
 func isHex(char byte) bool {
 	return ('0' <= char && char <= '9') || ('a' <= char && char <= 'f') || ('A' <= char && char <= 'F')
-}
-
-func validateHex(input string) error {
-	if len(input) < 3 || input[0] != '%' || !isHex(input[1]) || !isHex(input[2]) {
-		if len(input) > 3 {
-			input = input[:3]
-		}
-		return fmt.Errorf("invalid percent-encoded string %q", input)
-	}
-	return nil
 }
 
 func grpcValidateResponseContentType(web bool, requestCodecName string, responseContentType string) *connect.Error {

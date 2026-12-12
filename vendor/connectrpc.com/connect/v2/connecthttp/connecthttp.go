@@ -46,7 +46,9 @@ type HTTPClient interface {
 // They return zero values until the request is sent or the response arrives.
 type ClientInfo struct {
 	request  atomic.Pointer[http.Request]
-	response atomic.Pointer[clientResponseInfo]
+	response atomic.Pointer[http.Response]
+
+	websocketBody *websocketCountingBody // counts a WebSocket call's reads
 }
 
 // ClientInfoForContext returns the [*ClientInfo] carried on the client-side
@@ -65,6 +67,7 @@ func ClientInfoForContext(ctx context.Context) (*ClientInfo, bool) {
 
 // HTTPMethod is the HTTP method of the dispatched request, "POST" by
 // default, "GET" when [WithHTTPGet] upgrades a side-effect-free unary call.
+// A [WithWebSocket] call reports "GET", the handshake's method.
 func (c *ClientInfo) HTTPMethod() string {
 	request := c.loadRequest()
 	if request == nil {
@@ -91,7 +94,7 @@ func (c *ClientInfo) ResponseStatus() int {
 	if response == nil {
 		return 0
 	}
-	return response.status
+	return response.StatusCode
 }
 
 // ResponseProto is the HTTP protocol version reported on the
@@ -101,7 +104,7 @@ func (c *ClientInfo) ResponseProto() string {
 	if response == nil {
 		return ""
 	}
-	return response.proto
+	return response.Proto
 }
 
 // TLS is the TLS connection state for the response, or nil if the
@@ -111,7 +114,7 @@ func (c *ClientInfo) TLS() *tls.ConnectionState {
 	if response == nil {
 		return nil
 	}
-	return response.tls
+	return response.TLS
 }
 
 func (c *ClientInfo) loadRequest() *http.Request {
@@ -121,7 +124,7 @@ func (c *ClientInfo) loadRequest() *http.Request {
 	return c.request.Load()
 }
 
-func (c *ClientInfo) loadResponse() *clientResponseInfo {
+func (c *ClientInfo) loadResponse() *http.Response {
 	if c == nil {
 		return nil
 	}
@@ -261,7 +264,13 @@ func Mount(mux ServeMux, server *connect.Server, options ...Option) {
 	}
 	services := make(map[string]struct{})
 	for spec := range server.Specs() {
-		mux.Handle(spec.Procedure, newProcedureHandler(server, spec, &opts))
+		specOpts := opts.forSpec(spec)
+		procedureHandler := newProcedureHandler(server, spec, specOpts)
+		if spec.StreamType == connect.StreamTypeBidi {
+			procedureHandler = requireHTTP2(procedureHandler)
+		}
+		procedureHandler = newWebSocketHandler(server, spec, specOpts, procedureHandler)
+		mux.Handle(spec.Procedure, procedureHandler)
 		// "/package.Service/Method" -> subtree pattern "/package.Service/".
 		if idx := strings.LastIndexByte(spec.Procedure, '/'); idx > 0 {
 			services[spec.Procedure[:idx+1]] = struct{}{}
@@ -270,6 +279,21 @@ func Mount(mux ServeMux, server *connect.Server, options ...Option) {
 	for service := range services {
 		mux.Handle(service, newUnknownMethodHandler(server, &opts))
 	}
+}
+
+// requireHTTP2 wraps next to answer HTTP/1.x requests with 505 HTTP Version
+// Not Supported. Clients coded to expect full-duplex connections may hang if
+// they've mistakenly negotiated HTTP/1.1, so the response also closes the
+// underlying TCP connection to unblock them.
+func requireHTTP2(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(responseWriter http.ResponseWriter, request *http.Request) {
+		if request.ProtoMajor < 2 {
+			responseWriter.Header().Set("Connection", "close")
+			responseWriter.WriteHeader(http.StatusHTTPVersionNotSupported)
+			return
+		}
+		next.ServeHTTP(responseWriter, request)
+	})
 }
 
 // newUnknownMethodHandler routes RPC-shaped POST requests through
@@ -300,18 +324,16 @@ func newUnknownMethodHandler(server *connect.Server, opts *options) http.Handler
 			StreamType: streamType,
 			Procedure:  request.URL.Path,
 		}
+		// Bidi stands in for every streaming type here, so HTTP/1.x
+		// requests run in full-duplex mode to let a fallback interleave
+		// receives and sends.
+		if streamType == connect.StreamTypeBidi && request.ProtoMajor < 2 {
+			_ = http.NewResponseController(responseWriter).EnableFullDuplex()
+		}
 		// Cold path: build the handler per request to reuse the
 		// registered-procedure machinery.
-		newProcedureHandler(server, spec, opts).ServeHTTP(responseWriter, request)
+		newProcedureHandler(server, spec, opts.forSpec(spec)).ServeHTTP(responseWriter, request)
 	})
-}
-
-// clientResponseInfo is the subset of the [http.Response] that [ClientInfo]
-// exposes.
-type clientResponseInfo struct {
-	status int
-	proto  string
-	tls    *tls.ConnectionState
 }
 
 type transport struct {
@@ -321,7 +343,18 @@ type transport struct {
 	baseURLPtr *url.URL
 	baseURLErr error
 
-	procedureURLs sync.Map // procedure string -> *url.URL
+	clientStates sync.Map // procedure string -> func() *clientState
+}
+
+// clientState is the per-call-invariant client state resolved from the options
+// for a spec. A failed resolution is cached as err.
+type clientState struct {
+	opts          *options
+	sendCodecName string
+	client        protocolClient
+	url           *url.URL
+	websocket     *websocketClientConfig
+	err           error
 }
 
 // NewClientStream implements [connect.Transport].
@@ -332,46 +365,25 @@ func (t *transport) NewClientStream(ctx context.Context, spec connect.Spec) (con
 	}
 	clientInfo := &ClientInfo{}
 	info.TransportInfo = clientInfo
-	opts := t.options.forSpec(spec)
-	if opts.sendCompressor != "" && opts.sendCompressor != connect.CompressionNameIdentity {
-		if !slices.ContainsFunc(opts.compressors, func(c connect.Compressor) bool {
-			return c.Name() == opts.sendCompressor
-		}) {
-			return nil, connect.Errorf(connect.CodeUnknown, "unknown compression %q", opts.sendCompressor)
-		}
+	state := t.clientStateForSpec(spec)
+	if state.err != nil {
+		return nil, state.err // already converted by toRemoteError
 	}
-	sendCodecName := opts.getSendCodecName()
-	if sendCodecName == "" {
-		return nil, connect.Errorf(connect.CodeUnknown, "no codecs registered")
+	if state.websocket != nil {
+		return newWebSocketClientStream(ctx, spec, state.websocket, info, clientInfo), nil
 	}
-	if !slices.ContainsFunc(opts.codecs, func(c connect.Codec) bool {
-		return c.Name() == sendCodecName
-	}) {
-		return nil, connect.Errorf(connect.CodeUnknown, "unknown codec %q", sendCodecName)
-	}
-	if t.baseURLErr != nil {
-		return nil, connect.Errorf(connect.CodeUnavailable, "invalid base URL: %v", t.baseURLErr)
-	}
-	protocolClient, err := t.newProtocolClient(spec, opts)
-	if err != nil {
-		return nil, err
-	}
+	opts, sendCodecName, protocolClient := state.opts, state.sendCodecName, state.client
 	conn := protocolClient.NewConn(ctx, spec, make(http.Header, 8))
-	peer := conn.Peer()
 	info.Spec = spec
-	info.PeerAddr = peer.Addr
-	info.Protocol = peer.Protocol
+	info.PeerAddr = state.url.Host
+	info.Protocol = opts.protocol
 	info.Codec = sendCodecName
 	info.RequestEncoding = encodingOrIdentity(opts.sendCompressor)
 	conn.onRequestSend(func(request *http.Request) {
 		clientInfo.request.Store(request)
 	})
 	conn.onResponseReceive(func(response *http.Response) {
-		clientInfo.response.Store(&clientResponseInfo{
-			status: response.StatusCode,
-			proto:  response.Proto,
-			tls:    response.TLS,
-		})
+		clientInfo.response.Store(response)
 	})
 	if spec.StreamType == connect.StreamTypeUnary {
 		return &connectUnaryClientStream{conn: conn, info: info, protoClient: protocolClient, streamType: spec.StreamType}, nil
@@ -379,17 +391,54 @@ func (t *transport) NewClientStream(ctx context.Context, spec connect.Spec) (con
 	return &connectStreamingClientStream{conn: conn, info: info, protoClient: protocolClient, streamType: spec.StreamType}, nil
 }
 
-// urlForProcedure returns a cached *url.URL for the given procedure path,
-// rooted at the transport's baseURL. The returned URL must not be mutated
-// because it is shared across concurrent dispatches.
-func (t *transport) urlForProcedure(procedure string) *url.URL {
-	if v, ok := t.procedureURLs.Load(procedure); ok {
-		return v.(*url.URL) //nolint:errcheck,forcetypeassert // map only stores *url.URL
+// clientStateForSpec returns the client state for spec. It resolves on first
+// use and is keyed by procedure, because a procedure always has the same spec.
+// The resolver is only allocated on a miss, so cached calls don't allocate.
+func (t *transport) clientStateForSpec(spec connect.Spec) *clientState {
+	resolve, ok := t.clientStates.Load(spec.Procedure)
+	if !ok {
+		resolve, _ = t.clientStates.LoadOrStore(spec.Procedure, sync.OnceValue(func() *clientState {
+			state := t.newClientState(spec)
+			state.err = toRemoteError(state.err)
+			return state
+		}))
 	}
-	u := *t.baseURLPtr
-	u.Path = joinURLPath(t.baseURLPtr.Path, procedure)
-	actual, _ := t.procedureURLs.LoadOrStore(procedure, &u)
-	return actual.(*url.URL) //nolint:errcheck,forcetypeassert // map only stores *url.URL
+	return resolve.(func() *clientState)() //nolint:errcheck,forcetypeassert // map only stores func() *clientState
+}
+
+func (t *transport) newClientState(spec connect.Spec) *clientState {
+	opts := t.options.forSpec(spec)
+	if opts.sendCompressor != "" && opts.sendCompressor != connect.CompressionNameIdentity {
+		if !slices.ContainsFunc(opts.compressors, func(c connect.Compressor) bool {
+			return c.Name() == opts.sendCompressor
+		}) {
+			return &clientState{err: connect.Errorf(connect.CodeUnknown, "unknown compression %q", opts.sendCompressor)}
+		}
+	}
+	sendCodecName := opts.getSendCodecName()
+	if sendCodecName == "" {
+		return &clientState{err: connect.Errorf(connect.CodeUnknown, "no codecs registered")}
+	}
+	codecIndex := slices.IndexFunc(opts.codecs, func(c connect.Codec) bool {
+		return c.Name() == sendCodecName
+	})
+	if codecIndex < 0 {
+		return &clientState{err: connect.Errorf(connect.CodeUnknown, "unknown codec %q", sendCodecName)}
+	}
+	if t.baseURLErr != nil {
+		return &clientState{err: connect.Errorf(connect.CodeUnavailable, "invalid base URL: %v", t.baseURLErr)}
+	}
+	procedureURL := *t.baseURLPtr
+	procedureURL.Path = joinURLPath(t.baseURLPtr.Path, spec.Procedure)
+	if opts.websocket && (opts.protocol == "" || opts.protocol == connect.ProtocolNameConnect) && spec.StreamType&connect.StreamTypeClient != 0 {
+		config := newWebSocketClientConfig(t.httpClient, procedureURL, opts.codecs[codecIndex], opts)
+		return &clientState{websocket: config}
+	}
+	client, err := t.newProtocolClient(opts, &procedureURL)
+	if err != nil {
+		return &clientState{err: err}
+	}
+	return &clientState{opts: opts, sendCodecName: sendCodecName, client: client, url: &procedureURL}
 }
 
 // options holds the resolved options for a transport ([NewTransport]) or server
@@ -413,6 +462,9 @@ type options struct {
 
 	// Server-only ([NewTransport] ignores these).
 	requireConnectProtocolHeader bool
+	websocket                    bool
+	websocketAllowedHeaders      map[string]struct{} // lower-case names
+	websocketAllowedOrigins      []string
 
 	// conditional holds per-procedure option functions registered with
 	// WithConditionalOptions. They are evaluated against each spec by forSpec.

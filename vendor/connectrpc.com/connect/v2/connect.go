@@ -38,7 +38,7 @@ import (
 )
 
 // Version is the semantic version of the connect module.
-const Version = "2.0.2"
+const Version = "2.2.0"
 
 // Well-known codec names.
 const (
@@ -236,7 +236,9 @@ func (c *Client) CallUnary(ctx context.Context, spec Spec, req, res any) (err er
 	defer func() {
 		err = errors.Join(err, stream.Close())
 	}()
-	if err := stream.Send(req); err != nil {
+	// Send reports io.EOF when the server has already ended the RPC. Receive
+	// returns the server's error, so keep going instead of returning io.EOF.
+	if err := stream.Send(req); err != nil && !errors.Is(err, io.EOF) {
 		return err
 	}
 	if err := stream.CloseSend(); err != nil {
@@ -272,10 +274,18 @@ func (c *Client) CallServerStream(ctx context.Context, spec Spec, req any) (Clie
 	if err != nil {
 		return nil, err
 	}
-	if err := stream.Send(req); err != nil {
+	// Send reports io.EOF when the server has already ended the RPC. Return the
+	// stream so the caller's Receive reports the server's error.
+	if err := stream.Send(req); err != nil && !errors.Is(err, io.EOF) {
+		if closeErr := stream.Close(); closeErr != nil {
+			return nil, errors.Join(err, closeErr)
+		}
 		return nil, err
 	}
 	if err := stream.CloseSend(); err != nil {
+		if closeErr := stream.Close(); closeErr != nil {
+			return nil, errors.Join(err, closeErr)
+		}
 		return nil, err
 	}
 	return stream, nil
@@ -397,7 +407,7 @@ type Spec struct {
 //
 // A caller drives the stream by sending request messages, closing the send side
 // with CloseSend, and receiving response messages until Receive reports the end
-// of the response stream with an error matching io.EOF under [errors.Is].
+// of the response stream as io.EOF; check for it with [errors.Is].
 // Reading to io.EOF releases the stream's resources and makes the response
 // trailers available on the call's [CallInfo]. To abandon a stream before
 // io.EOF, cancel the context passed to the [Client] call: that releases
@@ -422,10 +432,11 @@ type Spec struct {
 //
 // RPC status and protocol errors returned by streams can be inspected with
 // [errors.As] into [*Error] or classified with [CodeOf]. Clean receive-side
-// completion is reported by an error that matches io.EOF under [errors.Is].
-// Context cancellation may be reported directly as [context.Canceled] or
+// completion is reported as io.EOF; check for it with [errors.Is]. Context
+// cancellation may be reported directly as [context.Canceled] or
 // [context.DeadlineExceeded], or as an [*Error] whose cause matches one of
-// those errors.
+// those errors. [*Error] values returned by the stream should be marked via
+// [Error.WithRemote] since they are the outcome of a remote call.
 //
 // The stream does not expose [Spec] or [CallInfo]. The Spec is passed
 // alongside the stream into [ClientFunc], and the CallInfo is reached through
@@ -437,14 +448,16 @@ type ClientStream interface {
 	// the server begin work, surface connection errors before the first
 	// message, or record timing. It is idempotent.
 	SendHeaders() error
-	// Send sends msg as the next request message.
+	// Send sends msg as the next request message. If the server has already
+	// ended the RPC, Send returns io.EOF; check for it with errors.Is, then
+	// call Receive to get the server's response or error.
 	Send(msg any) error
 	// CloseSend closes the request side of the stream. It is idempotent.
 	CloseSend() error
 	// Receive reads the next response message into msg. It reports clean
-	// receive-side completion with an error that matches io.EOF under errors.Is.
-	// Reading to io.EOF releases the stream's resources; to abandon a stream
-	// earlier, cancel the call's context or call Close.
+	// receive-side completion as io.EOF; check for it with errors.Is. Reading
+	// to io.EOF releases the stream's resources; to abandon a stream earlier,
+	// cancel the call's context or call Close.
 	Receive(msg any) error
 	// Close releases the stream's resources, unblocking a pending Receive and
 	// tearing the stream down. It may be called concurrently with Receive,
@@ -477,13 +490,13 @@ type ClientStream interface {
 //
 // RPC status and protocol errors returned by streams can be inspected with
 // [errors.As] into [*Error] or classified with [CodeOf]. Clean receive-side
-// completion is reported by an error that matches io.EOF under [errors.Is].
-// Context cancellation may be reported directly as [context.Canceled] or
+// completion is reported as io.EOF; check for it with [errors.Is]. Context
+// cancellation may be reported directly as [context.Canceled] or
 // [context.DeadlineExceeded], or as an [*Error] whose cause matches one of
 // those errors.
 type ServerStream interface {
 	// Receive reads the next request message into msg. It reports clean
-	// receive-side completion with an error that matches io.EOF under errors.Is.
+	// receive-side completion as io.EOF; check for it with errors.Is.
 	Receive(msg any) error
 	// SendHeaders flushes the response headers and opens the stream without
 	// sending a response message. The first Send does this implicitly; call
@@ -519,6 +532,10 @@ type ServerFunc func(ctx context.Context, spec Spec, stream ServerStream) error
 // [NewClient] applies the chain when the client is constructed, so the
 // interceptor function runs once, not once per RPC. Keep per-RPC state in the
 // returned ClientFunc or stream wrapper.
+//
+// Callers see an error an interceptor returns as the outcome of the RPC, so an
+// interceptor that creates its own errors should mark them with
+// [Error.WithRemote], as transports do.
 type ClientInterceptor func(next ClientFunc) ClientFunc
 
 // ServerInterceptor wraps a [ServerFunc]. It may return an error without
@@ -770,9 +787,11 @@ type Codec interface {
 	// directly or wrapped with %w.
 	MarshalWrite(ctx context.Context, dst io.Writer, msg any) error
 	// UnmarshalRead decodes one message from src into msg. src is bounded to
-	// that message and reports [io.EOF] once the payload is consumed. Any read
-	// error from src must be returned directly or wrapped with %w. The transport
-	// drains any unread bytes once it returns.
+	// that message and reports [io.EOF] once the payload is consumed. If the
+	// payload ends before a complete message can be unmarshaled, return an
+	// error that matches [io.ErrUnexpectedEOF]. Any other read error from src
+	// must be returned directly or wrapped with %w. The transport drains any
+	// unread bytes once it returns.
 	UnmarshalRead(ctx context.Context, src io.Reader, msg any) error
 }
 
@@ -810,7 +829,9 @@ type Compressor interface {
 	// Decompress returns a reader for the decompressed form of src. Closing
 	// the reader releases resources without closing src. Callers must close
 	// the reader exactly once, even if it was not fully consumed, and must not
-	// use it after Close.
+	// use it after Close. If src ends before the compressed data is complete,
+	// Decompress or the reader should return an error that matches
+	// [io.ErrUnexpectedEOF].
 	Decompress(src io.Reader) (io.ReadCloser, error)
 }
 
@@ -1002,9 +1023,14 @@ func (e *Error) Details() []*ErrorDetail {
 	return slices.Clone(e.details)
 }
 
-// IsRemote reports whether this error is a peer's RPC verdict rather than
-// the local handler's own. Server transports must not forward a remote Error
-// as the handler's own RPC verdict.
+// IsRemote reports whether this error is the outcome of a remote procedure
+// call, rather than one a handler created for its own RPC. That includes
+// errors the server sent and errors the client side produced for the call,
+// such as a canceled context or a failed connection. Server transports must
+// not forward a remote Error as the handler's own RPC verdict: it may not be
+// the right verdict for the handler's caller, and it may reveal internal
+// details. A handler that wants to send a remote error's code to its caller
+// must create its own Error.
 func (e *Error) IsRemote() bool {
 	return e != nil && e.remote
 }
@@ -1058,7 +1084,8 @@ func (e *Error) WithCause(err error) *Error {
 	return &clone
 }
 
-// WithRemote returns a cloned error marked as a peer's RPC verdict.
+// WithRemote returns a cloned error marked as the outcome of a remote call.
+// See [Error.IsRemote].
 func (e *Error) WithRemote() *Error {
 	if e == nil {
 		return nil

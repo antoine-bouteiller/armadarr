@@ -75,17 +75,17 @@ func (w *ErrorWriter) classifyRequest(request *http.Request) protocolType {
 	case isPost && strings.HasPrefix(ctype, connectStreamingContentTypePrefix):
 		// Streaming ignores the requireConnectProtocolHeader option as the
 		// Content-Type is enough to determine the protocol.
-		if err := connectCheckProtocolVersion(request, false /* required */); err != nil {
+		if err := connectCheckProtocolVersion(request, nil, false /* required */); err != nil {
 			return unknownProtocol
 		}
 		return connectStreamProtocol
 	case isPost && strings.HasPrefix(ctype, connectUnaryContentTypePrefix):
-		if err := connectCheckProtocolVersion(request, w.requireConnectProtocolHeader); err != nil {
+		if err := connectCheckProtocolVersion(request, nil, w.requireConnectProtocolHeader); err != nil {
 			return unknownProtocol
 		}
 		return connectUnaryProtocol
 	case isGet:
-		if err := connectCheckProtocolVersion(request, w.requireConnectProtocolHeader); err != nil {
+		if err := connectCheckProtocolVersion(request, request.URL.Query(), w.requireConnectProtocolHeader); err != nil {
 			return unknownProtocol
 		}
 		return connectUnaryProtocol
@@ -105,9 +105,15 @@ func (w *ErrorWriter) IsSupported(request *http.Request) bool {
 // of the ErrorWriter's supported RPC protocols. If the protocol is unknown,
 // Write will send the error as unprefixed, Connect-formatted JSON.
 //
+// Write scrubs err the same way handlers do. Only a locally authored
+// [*connect.Error] keeps its code, message and details. A remote error is
+// written as [connect.CodeInternal] and any other error as
+// [connect.CodeUnknown] with no message.
+//
 // Write does not read or close the request body.
 func (w *ErrorWriter) Write(response http.ResponseWriter, request *http.Request, err error) error {
 	ctx := request.Context()
+	err = scrubHandlerError(ctx, err)
 	ctype := canonicalizeContentType(getHeaderCanonical(request.Header, headerContentType))
 	switch protocolType := w.classifyRequest(request); protocolType {
 	case connectStreamProtocol:
