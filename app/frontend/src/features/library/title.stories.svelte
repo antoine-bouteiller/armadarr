@@ -303,6 +303,11 @@
     return within(dialog)
   }
 
+  const settingsOf = async (canvas: ReturnType<typeof within>) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Settings' }))
+    return dialogOf(canvas, 'Settings')
+  }
+
   const toastOf = async (canvas: ReturnType<typeof within>, text: string | RegExp) => {
     // A toast of an earlier story may still be on screen, so the newest one counts.
     const toasts = await canvas.findAllByText(text)
@@ -419,7 +424,7 @@
     await expect(canvas.getByText('167 min')).toBeVisible()
     await expect(canvas.getByText('English', { selector: '.fact' })).toHaveTextContent('Original language: English')
     await expect(canvas.getByText('Available', { selector: '.status .label' })).toBeVisible()
-    await expect(await canvas.findByText(dunePath)).toBeVisible()
+    await expect(await within(canvas.getByRole('region', { name: 'Details' })).findByText(dunePath)).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'Movies' })).toHaveAttribute('href', '/movies')
 
     const media = within(canvas.getByRole('region', { name: 'Media' }))
@@ -451,8 +456,9 @@
     // The issue is the shared display, linking to its row.
     await expect(canvas.getByText('Could not analyze the video: ffprobe failed: Invalid data found when processing input.')).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#7')
-    await expect(canvas.getByLabelText('Quality profile')).toHaveValue('2')
-    await expect(canvas.getByLabelText('Minimum availability')).toHaveDisplayValue('Released')
+    const settings = await settingsOf(canvas)
+    await expect(settings.getByLabelText('Quality profile')).toHaveValue('2')
+    await expect(settings.getByLabelText('Minimum availability')).toHaveDisplayValue('Released')
   }}
 >
   {@render movieView(duneStub)}
@@ -483,10 +489,11 @@
   beforeEach={() => editing.reset()}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByRole('option', { name: 'HD - 1080p' })).toBeInTheDocument()
-    await userEvent.selectOptions(canvas.getByLabelText('Quality profile'), 'Remux - 1080p')
+    const settings = await settingsOf(canvas)
+    await expect(await settings.findByRole('option', { name: 'HD - 1080p' })).toBeInTheDocument()
+    await userEvent.selectOptions(settings.getByLabelText('Quality profile'), 'Remux - 1080p')
     await waitFor(() => expect(requests(editing.updateMovie)).toHaveLength(1))
-    await userEvent.selectOptions(canvas.getByLabelText('Minimum availability'), 'In cinemas')
+    await userEvent.selectOptions(settings.getByLabelText('Minimum availability'), 'In cinemas')
     await waitFor(() => expect(requests(editing.updateMovie)).toHaveLength(2))
     await expect(requests(editing.updateMovie)).toMatchObject([
       { id: 1, minimumAvailability: MinimumAvailability.RELEASED, qualityProfileId: 3 },
@@ -495,7 +502,7 @@
     await expect(await canvas.findAllByText('Saved')).not.toHaveLength(0)
     // The saved values come back from the server.
     await waitFor(() => expect(editing.getMovie).toHaveBeenCalledTimes(3))
-    await expect(canvas.getByLabelText('Quality profile')).toHaveDisplayValue('Remux - 1080p')
+    await expect(settings.getByLabelText('Quality profile')).toHaveDisplayValue('Remux - 1080p')
   }}
 >
   {@render movieView(editing)}
@@ -509,7 +516,7 @@
   beforeEach={() => relabeling.reset()}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const language = await canvas.findByLabelText('Original language')
+    const language = (await settingsOf(canvas)).getByLabelText('Original language')
     await expect(language).toHaveDisplayValue('As on TMDB (English)')
     await userEvent.selectOptions(language, 'Spanish')
     await waitFor(() => expect(requests(relabeling.updateMovie)).toHaveLength(1))
@@ -714,11 +721,12 @@
   beforeEach={() => seriesEditing.reset()}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByRole('option', { name: 'HD - 1080p' })).toBeInTheDocument()
-    await expect(canvas.getByLabelText('Series type')).toHaveDisplayValue('Standard')
-    await userEvent.selectOptions(canvas.getByLabelText('Series type'), 'Anime')
+    const settings = await settingsOf(canvas)
+    await expect(await settings.findByRole('option', { name: 'HD - 1080p' })).toBeInTheDocument()
+    await expect(settings.getByLabelText('Series type')).toHaveDisplayValue('Standard')
+    await userEvent.selectOptions(settings.getByLabelText('Series type'), 'Anime')
     await waitFor(() => expect(requests(seriesEditing.updateSeries)).toHaveLength(1))
-    await userEvent.selectOptions(canvas.getByLabelText('Quality profile'), 'UHD - 2160p')
+    await userEvent.selectOptions(settings.getByLabelText('Quality profile'), 'UHD - 2160p')
     await waitFor(() => expect(requests(seriesEditing.updateSeries)).toHaveLength(2))
     await expect(requests(seriesEditing.updateSeries)).toMatchObject([
       { id: 1, qualityProfileId: 1, seriesType: SeriesType.ANIME },

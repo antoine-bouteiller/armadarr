@@ -6,19 +6,21 @@
   import { detailRows } from './details'
 
   interface Props {
+    /** The library folder, for a title in the library. */
+    folder?: string
     title: TitleView
   }
 
-  const { title }: Props = $props()
+  const { folder, title }: Props = $props()
 
-  const rows = $derived(detailRows(title))
+  const rows = $derived(detailRows(title, folder))
 </script>
 
 <Panel title={m.title_details()}>
   <dl class="kv">
     {#each rows as row (row.label)}
       <dt>{row.label}</dt>
-      <dd>
+      <dd class={{ mono: row.mono }}>
         {#if row.links !== undefined}
           {#each row.links as link, index (link.label)}
             {#if index > 0}<span aria-hidden="true" class="faint">·</span>{/if}<a href={link.href} rel="noreferrer" target="_blank">{link.label}</a>
@@ -48,6 +50,11 @@
   dd {
     font: var(--t-subhead);
     overflow-wrap: anywhere;
+  }
+
+  .mono {
+    font: var(--t-footnote);
+    font-family: var(--font-mono);
   }
 
   .faint {

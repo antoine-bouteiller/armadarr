@@ -11,6 +11,7 @@ import { isoDate, statusLabel } from './title-display'
 export interface DetailRow {
   label: string
   links?: readonly { href: string; label: string }[]
+  mono?: boolean
   value?: string
 }
 
@@ -36,8 +37,8 @@ const links = (title: TitleView, details: TitleDetails) => {
   ]
 }
 
-/** The rows of the details panel. A row TMDB has no value for is left out. */
-export const detailRows = (title: TitleView): DetailRow[] => {
+/** The rows of the details panel. A row TMDB has no value for is left out. `folder` is set for a library title. */
+export const detailRows = (title: TitleView, folder?: string): DetailRow[] => {
   const details = title.details ?? create(TitleDetailsSchema)
   const countries = details.productionCountries.map(regionName)
   const rows: DetailRow[] = [
@@ -52,5 +53,9 @@ export const detailRows = (title: TitleView): DetailRow[] => {
     { label: m.title_detail_production_countries({ count: countries.length }), value: countries.join(', ') },
     { label: title.kind === LibraryMediaKind.MOVIE ? m.title_detail_studios() : m.title_detail_networks(), value: details.companies.join(', ') },
   ]
-  return [...rows.filter((row) => row.label !== '' && row.value !== ''), { label: m.title_detail_links(), links: links(title, details) }]
+  return [
+    ...rows.filter((row) => row.label !== '' && row.value !== ''),
+    ...(folder === undefined ? [] : [{ label: m.library_folder(), mono: true, value: folder }]),
+    { label: m.title_detail_links(), links: links(title, details) },
+  ]
 }

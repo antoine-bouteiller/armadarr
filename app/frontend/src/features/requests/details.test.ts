@@ -73,6 +73,14 @@ test('a title without details keeps only its TMDB link', () => {
   expect(rows).toEqual([{ label: 'Links', links: [{ href: 'https://www.themoviedb.org/movie/7', label: 'TMDB' }] }])
 })
 
+test('a library title shows its folder before the links', () => {
+  const rows = detailRows(dune, '/mnt/media/movies/Dune Part Two (2024)')
+  expect(rows.slice(-2).map((row) => [row.label, row.value])).toEqual([
+    ['Folder', '/mnt/media/movies/Dune Part Two (2024)'],
+    ['Links', undefined],
+  ])
+})
+
 test('dates, money, language and countries follow the current locale', () => {
   void setLocale('fr', { reload: false })
   const rows = detailRows(dune)

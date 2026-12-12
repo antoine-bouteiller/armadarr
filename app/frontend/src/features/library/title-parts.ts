@@ -4,11 +4,13 @@ import type { Snippet } from 'svelte'
 export interface LibraryParts {
   /** Buttons for the header, such as Refresh metadata and Delete. */
   actions: Snippet
+  /** The title's folder, once the title is read. */
+  folder?: string
   /** The issues of the title. */
   issues: Snippet
   /** The file card of a movie, or the seasons of a series, with their loading and failure states. */
   main: Snippet
   overview?: string
-  /** The settings panel. */
+  /** The button that opens the settings dialog. */
   settings: Snippet
 }

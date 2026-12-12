@@ -206,6 +206,7 @@
 {#snippet layout(title: TitleView, parts?: LibraryParts)}
   <TitleHeader
     certification={title.certification}
+    corner={parts?.settings}
     crew={crewEntries(title.crew)}
     facts={titleFacts(title)}
     bind:heading
@@ -230,8 +231,7 @@
       <SeasonList seasons={title.seasons} />
     {/if}
     <div class="side">
-      {@render parts?.settings()}
-      <DetailsPanel {title} />
+      <DetailsPanel folder={parts?.folder} {title} />
     </div>
   </div>
   <CastRow cast={title.cast} />

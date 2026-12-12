@@ -7,6 +7,7 @@
   import File from '@/components/ui/data-display/icons/file.svelte'
   import Refresh from '@/components/ui/data-display/icons/refresh.svelte'
   import Search from '@/components/ui/data-display/icons/search.svelte'
+  import Sliders from '@/components/ui/data-display/icons/sliders.svelte'
   import Trash from '@/components/ui/data-display/icons/trash.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
@@ -57,6 +58,7 @@
   let refreshing = $state(false)
   let deleting = $state(false)
   let searching = $state(false)
+  let editing = $state(false)
 
   let latest = 0
   // An older read must not undo a newer one on screen.
@@ -207,24 +209,28 @@
 
 {#snippet settings()}
   {#if movie !== undefined}
-    <TitleSettings
-      folder={movie.path}
-      bind:languageOverride
-      onchange={save}
-      {profilesFailure}
-      providers={[{ href: `https://www.themoviedb.org/movie/${movie.tmdbId}`, label: 'TMDB', value: movie.tmdbId }]}
-      bind:profile
-      profiles={qualityProfiles}
-      tmdbLanguage={movie.tmdbOriginalLanguage}
+    <Button aria-label={m.library_settings()} onclick={() => (editing = true)} size="icon" title={m.library_settings()} variant="ghost"
+      ><Sliders /></Button
     >
-      {#snippet extra()}
-        <SelectField label={m.library_minimum_availability()} options={minimumAvailabilityOptions()} bind:value={minimum} />
-      {/snippet}
-    </TitleSettings>
   {/if}
 {/snippet}
 
-{@render children({ actions, issues, main, overview: movie?.overviews[getLocale()] || movie?.overview, settings })}
+{@render children({ actions, folder: movie?.path, issues, main, overview: movie?.overviews[getLocale()] || movie?.overview, settings })}
+{#if editing && movie !== undefined}
+  <TitleSettings
+    bind:languageOverride
+    onchange={save}
+    onclose={() => (editing = false)}
+    {profilesFailure}
+    bind:profile
+    profiles={qualityProfiles}
+    tmdbLanguage={movie.tmdbOriginalLanguage}
+  >
+    {#snippet extra()}
+      <SelectField label={m.library_minimum_availability()} options={minimumAvailabilityOptions()} bind:value={minimum} />
+    {/snippet}
+  </TitleSettings>
+{/if}
 {#if searching && summary !== undefined}
   <ReleaseSearch
     client={grabbing}

@@ -3272,7 +3272,6 @@ function settingsPanel(t) {
       <label class="field"><span>Original language</span><select class="select" data-field="langOverride">${languages.map(([code, name]) => `<option value="${code}" ${code === (t.langOverride ?? '') ? 'selected' : ''}>${name}</option>`).join('')}</select></label></div>
     <dl class="kv" style="border-top:1px solid var(--line)">
       <dt>Folder</dt><dd class="mono">${pathOf(t)}</dd>
-      <dt>TMDB</dt><dd><a class="link" href="https://www.themoviedb.org/${t.kind === 'movie' ? 'movie' : 'tv'}/${t.tmdb}" target="_blank" rel="noreferrer">${t.tmdb}</a></dd>
       ${t.kind === 'series' ? `<dt>TVDB</dt><dd>${t.tvdb}</dd>` : ''}
     </dl>
   </section>`

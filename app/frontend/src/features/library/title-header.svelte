@@ -12,6 +12,8 @@
     actions: Snippet
     /** The age rating, shown before the facts. */
     certification?: string
+    /** Controls at the top right, beside the title. */
+    corner?: Snippet
     /** The people behind the title, each with their jobs. */
     crew?: readonly { jobs: string; name: string }[]
     /** Short facts about the title, shown in a row after its name. */
@@ -32,6 +34,7 @@
   let {
     actions,
     certification = '',
+    corner,
     crew = [],
     facts,
     heading = $bindable(),
@@ -67,7 +70,10 @@
     {/if}
   </div>
   <div class="intro">
-    <h1 bind:this={heading} tabindex="-1">{title}</h1>
+    <div class="title">
+      <h1 bind:this={heading} tabindex="-1">{title}</h1>
+      {@render corner?.()}
+    </div>
     <div class="meta">
       <p class="facts">
         {#if certification !== ''}<span class="fact"><span class="cert">{certification}</span></span>{/if}
@@ -153,7 +159,15 @@
     font: 600 15px / 1.2 var(--font-display);
   }
 
+  .title {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--s-3);
+  }
+
   h1 {
+    flex: 1;
+    min-width: 0;
     font: var(--t-title1);
     letter-spacing: var(--t-title1-track);
     overflow-wrap: anywhere;

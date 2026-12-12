@@ -402,7 +402,7 @@
     await expect(canvas.queryByRole('button', { name: 'Delete' })).toBeNull()
     await expect(canvas.queryByRole('button', { name: /^Interactive search/ })).toBeNull()
     await expect(canvas.queryByRole('button', { name: /^Remove / })).toBeNull()
-    await expect(canvas.queryByRole('region', { name: 'Settings' })).toBeNull()
+    await expect(canvas.queryByRole('button', { name: 'Settings' })).toBeNull()
     await expect(canvas.queryByRole('region', { name: 'Media' })).toBeNull()
   }
 
@@ -496,7 +496,7 @@
     await expect(canvas.getByRole('button', { name: 'Request more' })).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Remove Season 1' })).toBeVisible()
     await expect(canvas.getByRole('button', { name: 'Interactive search for Season 2' })).toBeVisible()
-    await expect(canvas.getByRole('region', { name: 'Settings' })).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Settings' })).toBeVisible()
     await expect(received(publishedRequests.getPlacement)).toMatchObject([{ kind: LibraryMediaKind.SERIES, tmdbId: 95_396 }])
     await expect(received(published.getSeries)).toMatchObject([{ id: 1 }])
     // The page opened by address, and Request more does not leave it.
@@ -627,7 +627,7 @@
     // The page reads the title and its placement again, and shows the library block at the same address.
     await expect(await canvas.findByRole('button', { name: 'Refresh metadata' })).toBeVisible()
     await expect(await canvas.findByRole('button', { name: 'Remove Season 1' })).toBeVisible()
-    await expect(canvas.getByRole('region', { name: 'Settings' })).toBeVisible()
+    await expect(canvas.getByRole('button', { name: 'Settings' })).toBeVisible()
     await expect(approvingRequests.getTitle).toHaveBeenCalledTimes(2)
     await expect(approvingRequests.getPlacement).toHaveBeenCalledTimes(2)
     await expect(goto).not.toHaveBeenCalled()

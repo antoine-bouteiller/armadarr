@@ -6,6 +6,7 @@
 
   import Button from '@/components/ui/actions/button/button.svelte'
   import Refresh from '@/components/ui/data-display/icons/refresh.svelte'
+  import Sliders from '@/components/ui/data-display/icons/sliders.svelte'
   import Trash from '@/components/ui/data-display/icons/trash.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
@@ -66,6 +67,7 @@
   let languageOverride = $state('')
   let refreshing = $state(false)
   let deleting = $state(false)
+  let editing = $state(false)
   let previewing = $state<number>()
   let removal = $state.raw<Removal>()
   let search = $state.raw<Pick<ComponentProps<typeof ReleaseSearch>, 'label' | 'target'>>()
@@ -296,27 +298,28 @@
 
 {#snippet settings()}
   {#if series !== undefined}
-    <TitleSettings
-      folder={series.path}
-      bind:languageOverride
-      onchange={save}
-      {profilesFailure}
-      providers={[
-        { href: `https://www.themoviedb.org/tv/${series.tmdbId}`, label: 'TMDB', value: series.tmdbId },
-        { label: 'TVDB', value: series.tvdbId },
-      ]}
-      bind:profile
-      profiles={qualityProfiles}
-      tmdbLanguage={series.tmdbOriginalLanguage}
+    <Button aria-label={m.library_settings()} onclick={() => (editing = true)} size="icon" title={m.library_settings()} variant="ghost"
+      ><Sliders /></Button
     >
-      {#snippet extra()}
-        <SelectField label={m.library_series_type()} options={seriesTypeOptions()} bind:value={seriesType} />
-      {/snippet}
-    </TitleSettings>
   {/if}
 {/snippet}
 
-{@render children({ actions, issues, main, overview: series?.overviews[getLocale()] || series?.overview, settings })}
+{@render children({ actions, folder: series?.path, issues, main, overview: series?.overviews[getLocale()] || series?.overview, settings })}
+{#if editing && series !== undefined}
+  <TitleSettings
+    bind:languageOverride
+    onchange={save}
+    onclose={() => (editing = false)}
+    {profilesFailure}
+    bind:profile
+    profiles={qualityProfiles}
+    tmdbLanguage={series.tmdbOriginalLanguage}
+  >
+    {#snippet extra()}
+      <SelectField label={m.library_series_type()} options={seriesTypeOptions()} bind:value={seriesType} />
+    {/snippet}
+  </TitleSettings>
+{/if}
 {#if search !== undefined}
   <ReleaseSearch
     client={grabbing}
