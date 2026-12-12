@@ -243,24 +243,4 @@
     border-radius: var(--r-panel);
     background: var(--surface-1);
   }
-
-  @media (max-width: 640px) {
-    .primary {
-      display: flex;
-      flex: 1;
-    }
-
-    .primary > :global(.button) {
-      flex: 1;
-    }
-
-    .secondary {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
-  }
 </style>

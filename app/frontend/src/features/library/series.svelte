@@ -5,6 +5,7 @@
   import { SvelteSet } from 'svelte/reactivity'
 
   import Button from '@/components/ui/actions/button/button.svelte'
+  import Refresh from '@/components/ui/data-display/icons/refresh.svelte'
   import Trash from '@/components/ui/data-display/icons/trash.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
@@ -243,8 +244,12 @@
 
 {#snippet actions()}
   {#if series !== undefined}
-    <Button disabled={refreshing} onclick={refresh} size="sm">{m.library_refresh_metadata()}</Button>
-    <Button onclick={() => (deleting = true)} size="sm"><Trash size="sm" />{m.common_delete()}</Button>
+    <Button disabled={refreshing} onclick={refresh} size="sm" title={m.library_refresh_metadata()}
+      ><Refresh size="sm" /><span class="secondary">{m.library_refresh_metadata()}</span></Button
+    >
+    <Button onclick={() => (deleting = true)} size="sm" title={m.common_delete()}
+      ><Trash size="sm" /><span class="secondary">{m.common_delete()}</span></Button
+    >
   {/if}
 {/snippet}
 

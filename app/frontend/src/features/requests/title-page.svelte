@@ -193,10 +193,12 @@
 
 {#snippet requestButton()}
   {#if action === 'requested'}
-    <Button disabled size="sm"><Clock size="sm" />{m.title_requested()}</Button>
+    <span class="primary"><Button disabled size="sm"><Clock size="sm" />{m.title_requested()}</Button></span>
   {:else if action !== undefined}
-    <Button disabled={stale !== undefined || inFlight !== undefined} onclick={openRequest} size="sm" variant="primary"
-      ><Add size="sm" />{action === 'request-more' ? m.title_request_more() : m.title_request()}</Button
+    <span class="primary"
+      ><Button disabled={stale !== undefined || inFlight !== undefined} onclick={openRequest} size="sm" variant="primary"
+        ><Add size="sm" />{action === 'request-more' ? m.title_request_more() : m.title_request()}</Button
+      ></span
     >
   {/if}
 {/snippet}

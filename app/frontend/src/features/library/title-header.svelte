@@ -288,6 +288,24 @@
       white-space: nowrap;
     }
 
+    .actions :global(.primary) {
+      display: flex;
+      flex: 1;
+    }
+
+    .actions :global(.primary > .button) {
+      flex: 1;
+    }
+
+    .actions :global(.secondary) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+
     .overview:not(.open) {
       display: -webkit-box;
       overflow: hidden;
