@@ -176,7 +176,7 @@
     <SearchInput
       autocomplete="off"
       label={m.common_search()}
-      placeholder={m.shell_search_placeholder()}
+      placeholder={m.search_placeholder()}
       bind:ref={field}
       bind:value={() => session.text, typed}
     />
@@ -203,6 +203,7 @@
 
   .tools :global(.search) {
     height: 44px;
+    min-width: 0;
     max-width: none;
   }
 

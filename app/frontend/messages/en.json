@@ -1157,7 +1157,6 @@
   "search_failed": "The search failed.",
   "search_group_library": "In your library",
   "search_group_more": "More results",
-  "search_hint_idle": "Try “Dune” or “Rebecca Ferguson”.",
   "search_hint_none": "No matches. Try another title or person.",
   "search_person_failed": "The titles could not be read.",
   "search_person_titles": [
@@ -1170,6 +1169,7 @@
       }
     }
   ],
+  "search_placeholder": "Title or person",
   "search_results": "Search results",
   "search_results_count": [
     {

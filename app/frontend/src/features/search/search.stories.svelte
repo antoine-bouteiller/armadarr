@@ -188,6 +188,7 @@
       await expect(canvas.queryByRole('banner')).toBeNull()
       const field = await canvas.findByRole('textbox', { name: 'Search' })
       await expect(field).toHaveFocus()
+      await expect(canvas.queryByRole('region', { name: 'Search results' })).toBeNull()
       await userEvent.type(field, 'dune')
       await waitFor(() => expect(groupsOf(canvas)).toEqual(mixed))
       await expect(stub.searchGlobal).toHaveBeenCalledTimes(1)
@@ -383,8 +384,8 @@
     await userEvent.keyboard('{Meta>}k{/Meta}')
     const field = canvas.getByRole('combobox', { name: 'Search' })
     await expect(field).toHaveFocus()
-    await expect(field).toHaveAttribute('aria-expanded', 'true')
-    await expect(await results(canvas).findByText('Try “Dune” or “Rebecca Ferguson”.')).toBeVisible()
+    await expect(field).toHaveAttribute('aria-expanded', 'false')
+    await expect(canvas.queryByRole('listbox')).toBeNull()
 
     await userEvent.type(field, 'dune')
     await waitFor(() => expect(groupsOf(canvas)).toEqual(mixed))

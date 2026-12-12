@@ -24,7 +24,8 @@
   let root: HTMLElement | undefined = $state()
   let field: HTMLInputElement | null = $state(null)
   let results: ReturnType<typeof SearchResults> | undefined = $state()
-  let shown = $state(false)
+  let dismissed = $state(true)
+  const shown = $derived(!dismissed && !session.idle)
   let active = $state<string>()
   const combobox = $derived({
     'aria-activedescendant': shown && active !== undefined ? `${listId}-${active}` : undefined,
@@ -36,19 +37,19 @@
   let returnTo: { key: string; scroll: number } | undefined = undefined
 
   export const focus = () => {
-    shown = true
+    dismissed = false
     field?.focus()
   }
 
   const close = () => {
-    shown = false
+    dismissed = true
     active = undefined
     returnTo = undefined
     session.hidePerson()
   }
 
   const typed = (text: string) => {
-    shown = true
+    dismissed = false
     active = undefined
     returnTo = undefined
     session.input(text)
@@ -80,7 +81,7 @@
       if (key === 'ArrowUp') {
         return
       }
-      shown = true
+      dismissed = false
       await tick()
     }
     const rows = results?.rowElements() ?? []
@@ -88,6 +89,15 @@
     const next = rows[arrowTarget(key, current, rows.length)]
     active = next?.dataset['key']
     next?.scrollIntoView({ block: 'nearest' })
+  }
+
+  const activateActive = (event: KeyboardEvent) => {
+    const rows = results?.rowElements() ?? []
+    const row = rows.find((candidate) => candidate.dataset['key'] === active) ?? rows[0]
+    if (row !== undefined) {
+      event.preventDefault()
+      row.click()
+    }
   }
 
   const onkeydown = (event: KeyboardEvent) => {
@@ -105,25 +115,20 @@
       }
       return
     }
-    if (event.target !== field) {
+    if (event.target !== field || session.idle) {
       return
     }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault()
       void moveActive(event.key)
     } else if (event.key === 'Enter' && shown) {
-      const rows = results?.rowElements() ?? []
-      const row = rows.find((candidate) => candidate.dataset['key'] === active) ?? rows[0]
-      if (row !== undefined) {
-        event.preventDefault()
-        row.click()
-      }
+      activateActive(event)
     }
   }
 
   const onfocusin = (event: FocusEvent) => {
     if (within(event.target)) {
-      shown = true
+      dismissed = false
     }
   }
 
@@ -135,7 +140,7 @@
 
   const onclick = (event: MouseEvent) => {
     if (event.target === field) {
-      shown = true
+      dismissed = false
     }
   }
 

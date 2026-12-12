@@ -1157,7 +1157,6 @@
   "search_failed": "La recherche a échoué.",
   "search_group_library": "Dans votre bibliothèque",
   "search_group_more": "Autres résultats",
-  "search_hint_idle": "Essayez « Dune » ou « Rebecca Ferguson ».",
   "search_hint_none": "Aucun résultat. Essayez un autre titre ou une autre personne.",
   "search_person_failed": "Les titres n’ont pas pu être lus.",
   "search_person_titles": [
@@ -1170,6 +1169,7 @@
       }
     }
   ],
+  "search_placeholder": "Titre ou personne",
   "search_results": "Résultats de la recherche",
   "search_results_count": [
     {

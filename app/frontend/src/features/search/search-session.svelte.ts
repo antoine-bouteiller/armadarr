@@ -101,6 +101,10 @@ export class SearchSession {
     this.hidePerson()
   }
 
+  get idle() {
+    return this.person === undefined && this.#blank
+  }
+
   get #blank() {
     return this.text.trim() === ''
   }

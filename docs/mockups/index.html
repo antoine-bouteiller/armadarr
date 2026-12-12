@@ -3960,11 +3960,13 @@ let creditPerson = null, resultsScroll = 0
 
 function renderGlobalSearch() {
   const term = cleanTitle(searchInput.value.trim()).toLowerCase()
+  searchPanel.hidden = !term && !creditPerson
+  if (searchPanel.hidden) return
   const rows = creditPerson
     ? [...new Set([...creditPerson.cast, ...creditPerson.crew])].map((key) => searchIndex.find((r) => searchKey(r) === key))
-    : term ? searchIndex.filter((r) => cleanTitle(r.title).toLowerCase().includes(term)).slice(0, 20) : []
+    : searchIndex.filter((r) => cleanTitle(r.title).toLowerCase().includes(term)).slice(0, 20)
   $('#credits-back').hidden = !creditPerson
-  $('#search-summary').textContent = creditPerson ? `${creditPerson.title} · ${plural(rows.length, 'title')}` : term ? plural(rows.length, 'result') : 'Search movies, series and people'
+  $('#search-summary').textContent = creditPerson ? `${creditPerson.title} · ${plural(rows.length, 'title')}` : plural(rows.length, 'result')
   const groups = { 'In your library': [], 'More results': [] }
   for (const r of rows) {
     const library = catalogMatch(r), person = r.kind === 'person'
@@ -3974,14 +3976,16 @@ function renderGlobalSearch() {
       ? `<button type="button" class="search-row" data-person="${r.tmdb}">${body}</button>`
       : `<a class="search-row" href="${titleHref(r)}">${body}</a>`)
   }
-  $('#search-rows').innerHTML = Object.entries(groups).filter(([, items]) => items.length).map(([label, items]) => `<section class="search-group"><h2>${label}</h2>${items.join('')}</section>`).join('') || `<p class="search-hint">${term ? 'No matches. Try another title or person.' : 'Try “Dune” or “Rebecca Ferguson”.'}</p>`
-  searchPanel.hidden = false
+  $('#search-rows').innerHTML = Object.entries(groups).filter(([, items]) => items.length).map(([label, items]) => `<section class="search-group"><h2>${label}</h2>${items.join('')}</section>`).join('') || '<p class="search-hint">No matches. Try another title or person.</p>'
   searchPanel.scrollTop = 0
 }
 function closeGlobalSearch() {
   searchPanel.hidden = true
   creditPerson = null
-  if (onSearchPage()) $('.topbar').append(searchBox)
+  if (onSearchPage()) {
+    searchInput.placeholder = 'Search movies, series and people'
+    $('.topbar').append(searchBox)
+  }
 }
 function searchURL(query, person) {
   const params = new URLSearchParams()
@@ -3996,6 +4000,7 @@ function navigateSearch(href, state) {
 function renderSearchPage(params) {
   searchPage.classList.add('active')
   searchPage.append(searchBox)
+  searchInput.placeholder = 'Title or person'
   searchInput.value = params.get('q') ?? ''
   creditPerson = searchIndex.find((r) => r.kind === 'person' && r.tmdb === Number(params.get('person')))
   renderGlobalSearch()
@@ -4061,7 +4066,7 @@ searchPanel.addEventListener('click', (e) => {
   else if (e.target.closest('a')) closeGlobalSearch()
 })
 searchBox.addEventListener('keydown', (e) => {
-  if (searchPanel.hidden) return
+  if (searchPanel.hidden && !(onSearchPage() && e.key === 'Escape')) return
   if (e.key === 'Escape') {
     e.stopPropagation(); e.preventDefault()
     if (creditPerson) backToResults()

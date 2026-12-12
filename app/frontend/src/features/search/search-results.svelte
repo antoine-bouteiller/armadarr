@@ -31,7 +31,6 @@
   const rows = $derived(session.person === undefined ? session.rows : titles?.titles)
   const failure = $derived(session.person === undefined ? session.failure : session.titlesFailure)
   const pending = $derived(failure === undefined && rows === undefined)
-  const blank = $derived(session.person === undefined && session.text.trim() === '')
 
   const summary = $derived.by(() => {
     if (titles !== undefined) {
@@ -40,7 +39,7 @@
     if (pending) {
       return m.search_searching()
     }
-    return rows === undefined || blank || failure !== undefined ? '' : m.search_results_count({ count: rows.length })
+    return rows === undefined || session.idle || failure !== undefined ? '' : m.search_results_count({ count: rows.length })
   })
 
   const retry = () => {
@@ -109,7 +108,7 @@
   <span class="chevron"><ChevronRight size="sm" /></span>
 {/snippet}
 
-<section aria-label={m.search_results()} bind:this={panel} class={['results', variant]}>
+<section aria-label={m.search_results()} bind:this={panel} class={['results', variant]} hidden={session.idle}>
   <div class="summary">
     {#if session.person !== undefined}
       <button bind:this={back} class="back" onclick={onback} type="button"><ChevronRight size="sm" />{m.title_back_to_results()}</button>
@@ -122,7 +121,7 @@
       <Button onclick={retry} size="sm">{m.search_try_again()}</Button>
     </div>
   {:else if rows !== undefined && rows.length === 0}
-    <p class="hint">{blank ? m.search_hint_idle() : m.search_hint_none()}</p>
+    <p class="hint">{m.search_hint_none()}</p>
   {/if}
   <div aria-label={dropdown ? m.search_results() : undefined} {id} role={dropdown ? 'listbox' : undefined}>
     {#each groupRows(rows ?? []) as group (group.key)}
