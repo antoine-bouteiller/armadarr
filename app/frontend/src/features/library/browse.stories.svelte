@@ -153,7 +153,7 @@
   }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(await canvas.findByText('the library is busy')).toBeVisible()
+    await expect(await canvas.findByText('Something went wrong. the library is busy')).toBeVisible()
     await expect(posters(canvas)).toHaveLength(0)
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(posters(canvas)).toHaveLength(5))

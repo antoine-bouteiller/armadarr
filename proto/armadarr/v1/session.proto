@@ -7,6 +7,8 @@ service SessionService {
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
+  // Stores the caller's interface locale, creating the caller's row when missing.
+  rpc UpdateLocale(UpdateLocaleRequest) returns (UpdateLocaleResponse);
 }
 
 message GetSessionRequest {}
@@ -14,7 +16,18 @@ message GetSessionRequest {}
 message GetSessionResponse {
   Surface surface = 1;
   string login = 2;
+  // "en" or "fr"; empty to follow the browser.
+  string locale = 3;
+  // False for a private login that is not an email, which has no stored locale.
+  bool locale_editable = 4;
 }
+
+message UpdateLocaleRequest {
+  // "en", "fr", or empty to follow the browser.
+  string locale = 1;
+}
+
+message UpdateLocaleResponse {}
 
 enum Surface {
   SURFACE_UNSPECIFIED = 0;

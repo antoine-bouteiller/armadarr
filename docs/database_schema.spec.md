@@ -673,7 +673,6 @@ CREATE TABLE issues (
   scope         text         NOT NULL,
   subject       text         NOT NULL,
   reason        issue_reason NOT NULL,
-  message       text         NOT NULL,                -- English, for logs and older clients
   params        jsonb        NOT NULL DEFAULT '{}',   -- string values the client words the issue with
   first_seen_at timestamptz  NOT NULL,
   dismissed_at  timestamptz,

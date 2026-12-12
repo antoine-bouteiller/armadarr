@@ -1,0 +1,102 @@
+import { ConnectError } from '@connectrpc/connect'
+
+import { ErrorDetailSchema } from '@/gen/armadarr/v1/errors_pb'
+import { m } from '@/lib/paraglide/messages'
+
+const messages = {
+  builtin_indexer_delete_blocked: m.error_builtin_indexer_delete_blocked,
+  download_attribution_changed: m.error_download_attribution_changed,
+  download_blocklist_choice_required: m.error_download_blocklist_choice_required,
+  download_client_disabled: m.error_download_client_disabled,
+  download_client_kind_changed: m.error_download_client_kind_changed,
+  download_client_name_required: m.error_download_client_name_required,
+  download_client_name_taken: m.error_download_client_name_taken,
+  download_client_not_found: m.error_download_client_not_found,
+  download_client_request_failed: m.error_download_client_request_failed,
+  download_client_request_rejected: m.error_download_client_request_rejected,
+  download_client_settings_invalid: m.error_download_client_settings_invalid,
+  download_client_settings_required: m.error_download_client_settings_required,
+  download_client_unavailable: m.error_download_client_unavailable,
+  download_coverage_required: m.error_download_coverage_required,
+  download_default_client_disabled: m.error_download_default_client_disabled,
+  download_delete_confirmation_required: m.error_download_delete_confirmation_required,
+  download_import_changed: m.error_download_import_changed,
+  download_import_target_required: m.error_download_import_target_required,
+  download_import_unavailable: m.error_download_import_unavailable,
+  download_issue_file_required: m.error_download_issue_file_required,
+  download_issue_target_required: m.error_download_issue_target_required,
+  download_item_id_invalid: m.error_download_item_id_invalid,
+  download_session_changed: m.error_download_session_changed,
+  download_session_invalid: m.error_download_session_invalid,
+  download_source_invalid: m.error_download_source_invalid,
+  episode_number_conflict: m.error_episode_number_conflict,
+  grab_correction_unnecessary: m.error_grab_correction_unnecessary,
+  grab_coverage_confirmation_required: m.error_grab_coverage_confirmation_required,
+  grab_destination_or_release_unavailable: m.error_grab_destination_or_release_unavailable,
+  grab_match_changed: m.error_grab_match_changed,
+  grab_release_expired: m.error_grab_release_expired,
+  grab_release_pending: m.error_grab_release_pending,
+  grab_search_unavailable: m.error_grab_search_unavailable,
+  grab_target_required: m.error_grab_target_required,
+  grab_target_unavailable: m.error_grab_target_unavailable,
+  indexer_configuration_invalid: m.error_indexer_configuration_invalid,
+  indexer_name_taken: m.error_indexer_name_taken,
+  indexer_not_found: m.error_indexer_not_found,
+  indexer_settings_kind_mismatch: m.error_indexer_settings_kind_mismatch,
+  indexer_settings_kind_required: m.error_indexer_settings_kind_required,
+  indexer_stats_period_invalid: m.error_indexer_stats_period_invalid,
+  indexer_stats_unavailable: m.error_indexer_stats_unavailable,
+  indexer_unavailable: m.error_indexer_unavailable,
+  indexers_unavailable: m.error_indexers_unavailable,
+  issue_not_found: m.error_issue_not_found,
+  library_input_invalid: m.error_library_input_invalid,
+  library_item_already_exists: m.error_library_item_already_exists,
+  library_item_not_found: m.error_library_item_not_found,
+  library_metadata_unavailable: m.error_library_metadata_unavailable,
+  library_original_language_unsupported: m.error_library_original_language_unsupported,
+  library_path_access_failed: m.error_library_path_access_failed,
+  library_state_conflict: m.error_library_state_conflict,
+  locale_not_stored: m.error_locale_not_stored,
+  minimum_availability_invalid: m.error_minimum_availability_invalid,
+  no_verified_identity: m.error_no_verified_identity,
+  profile_media_kind_invalid: m.error_profile_media_kind_invalid,
+  profile_selection_invalid: m.error_profile_selection_invalid,
+  quality_profile_in_use: m.error_quality_profile_in_use,
+  quality_profile_not_found: m.error_quality_profile_not_found,
+  request_input_invalid: m.error_request_input_invalid,
+  request_item_not_found: m.error_request_item_not_found,
+  request_metadata_unavailable: m.error_request_metadata_unavailable,
+  request_state_conflict: m.error_request_state_conflict,
+  request_title_already_exists: m.error_request_title_already_exists,
+  request_user_not_found: m.error_request_user_not_found,
+  root_folder_already_registered: m.error_root_folder_already_registered,
+  series_tvdb_id_in_use: m.error_series_tvdb_id_in_use,
+  series_tvdb_id_missing: m.error_series_tvdb_id_missing,
+  task_not_found: m.error_task_not_found,
+  tmdb_title_not_found: m.error_tmdb_title_not_found,
+  torznab_categories_invalid: m.error_torznab_categories_invalid,
+  torznab_categories_load_failed: m.error_torznab_categories_load_failed,
+  torznab_categories_unavailable: m.error_torznab_categories_unavailable,
+  torznab_creation_blocked: m.error_torznab_creation_blocked,
+  torznab_credentials_rejected: m.error_torznab_credentials_rejected,
+  torznab_rate_limited: m.error_torznab_rate_limited,
+  torznab_request_blocked: m.error_torznab_request_blocked,
+  torznab_saved_credentials_unavailable: m.error_torznab_saved_credentials_unavailable,
+  torznab_settings_required: m.error_torznab_settings_required,
+  torznab_url_invalid: m.error_torznab_url_invalid,
+  trash_guide_unavailable: m.error_trash_guide_unavailable,
+  unsupported_locale: m.error_unsupported_locale,
+  yggreborn_passkey_required: m.error_yggreborn_passkey_required,
+}
+
+export const connectMessage = (error: unknown) => {
+  const connectError = ConnectError.from(error)
+  for (const { reason, params } of connectError.findDetails(ErrorDetailSchema)) {
+    if (Object.hasOwn(messages, reason)) {
+      // eslint-disable-next-line typescript/no-unsafe-type-assertion -- the key is own; the server sends each reason's params
+      const message = messages[reason as keyof typeof messages] as (inputs: Record<string, string>) => string
+      return message(params)
+    }
+  }
+  return connectError.rawMessage ? `${m.error_generic()} ${connectError.rawMessage}` : m.error_generic()
+}

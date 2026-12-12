@@ -216,7 +216,7 @@ func TestRootEmptyingAfterListingDoesNotDiscardFilesOrIssues(t *testing.T) {
 	exec(t, pool, `INSERT INTO media_files (movie_id,path,size_bytes,modified_at,quality,quality_revision,added_at)
 		VALUES ($1,$2,1,now(),'Unknown',1,now())`, movieID, filepath.Join(missing, "Film.mkv"))
 	if err := store.Reporter("library.scan").Reconcile(t.Context(), fmt.Sprintf("%d/titles", root.ID), []tasks.Issue{
-		{Subject: present, Reason: "unmatched_folder", Message: "Dismissed advice"},
+		{Subject: present, Reason: "unmatched_folder"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -234,7 +234,10 @@ func TestRootEmptyingAfterListingDoesNotDiscardFilesOrIssues(t *testing.T) {
 	if got := movieFileID(t, pool, movieID); got == 0 {
 		t.Error("a root emptied after listing lost a catalogued file")
 	}
-	checkScanIssues(t, store, root, map[string]string{"": "root_folder_unavailable", "Notes": "unmatched_folder"})
+	checkScanIssues(t, store, root, map[string]string{"": "root_folder_empty", "Notes": "unmatched_folder"})
+	if issue := scanIssueForSubject(t, store, scanTaskName, root.Path); len(issue.Params) != 0 {
+		t.Fatalf("empty root issue has params %v, want none", issue.Params)
+	}
 }
 
 func TestScanDoesNotRecreateCatalogOrIssuesAfterRootUnregistered(t *testing.T) {
@@ -250,7 +253,7 @@ func TestScanDoesNotRecreateCatalogOrIssuesAfterRootUnregistered(t *testing.T) {
 		files = append(files, writeScanFile(t, root.Path, filepath.Join(folder, "Film.mkv")))
 		id := insertMovie(t, pool, profile, tmdbID, filepath.Join(root.Path, folder))
 		if err := store.Reporter("library.refresh").Reconcile(t.Context(), fmt.Sprintf("movie/%d", id), []tasks.Issue{
-			{Subject: "metadata", Reason: "tmdb_not_found", Message: "Existing refresh issue"},
+			{Subject: "metadata", Reason: "tmdb_not_found"},
 		}); err != nil {
 			t.Fatal(err)
 		}
@@ -258,8 +261,8 @@ func TestScanDoesNotRecreateCatalogOrIssuesAfterRootUnregistered(t *testing.T) {
 	notes := writeScanFile(t, root.Path, "notes.txt")
 	reporter := store.Reporter("library.scan")
 	for scope, issue := range map[string]tasks.Issue{
-		fmt.Sprint(root.ID):               {Subject: root.Path, Reason: "root_folder_unavailable", Message: "Previous root issue"},
-		fmt.Sprintf("%d/titles", root.ID): {Subject: notes, Reason: "unexpected_file", Message: "Previous title scope issue"},
+		fmt.Sprint(root.ID):               {Subject: root.Path, Reason: "root_folder_empty"},
+		fmt.Sprintf("%d/titles", root.ID): {Subject: notes, Reason: "unexpected_file"},
 	} {
 		if err := reporter.Reconcile(t.Context(), scope, []tasks.Issue{issue}); err != nil {
 			t.Fatal(err)

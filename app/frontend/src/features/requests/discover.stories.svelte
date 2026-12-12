@@ -127,7 +127,7 @@
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('Discover could not be read.')).toBeVisible()
-    await expect(canvas.getByText('the provider is not answering')).toBeVisible()
+    await expect(canvas.getByText('Something went wrong. the provider is not answering')).toBeVisible()
     await expect(canvas.queryByRole('region')).toBeNull()
 
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }))

@@ -11,7 +11,6 @@
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import ActionBar from '@/components/ui/overlays/action-bar/action-bar.svelte'
-  import { connectMessage } from '@/features/issues/connect-message'
   import { GuideKindSchema, ProfileKindSelectionSchema, ProfileMediaKind, ProfileSyncSettingsSchema } from '@/gen/armadarr/v1/profiles_pb'
   import type {
     GetGuideResponse,
@@ -23,6 +22,7 @@
     ProfileSyncSettings,
     QualityProfileSummary,
   } from '@/gen/armadarr/v1/profiles_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   import FormatGroups from './format-groups.svelte'

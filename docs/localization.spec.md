@@ -1,6 +1,6 @@
 ---
 title: Interface Localization
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-11
 module:
@@ -11,6 +11,8 @@ module:
   - app/frontend/src/components/app-shell
   - app/frontend/src/features
   - app/backend/internal/server/session.go
+  - app/backend/internal/rpcerror
+  - app/backend/internal/core/users
   - app/backend/internal/services
   - app/backend/internal/core/tasks
   - app/backend/internal/core/library
@@ -49,8 +51,7 @@ language.
 - `[NG-3]` Translated title names and episode names. They keep following
   `docs/library/catalog.spec.md` `[CT-10]`. Episode summaries are not shown, so they are not
   translated.
-- `[NG-4]` Server-side text: logs, notifications, file and folder names, and the English message
-  stored with each issue stay English.
+- `[NG-4]` Server-side text: logs, notifications, and file and folder names stay English.
 
 ## Design
 
@@ -66,7 +67,7 @@ language.
 | `[KD-3]` Message library     | Paraglide JS compiles `app/frontend/messages/en.json` and `fr.json` into typed functions. Plurals use its variants, which follow `Intl.PluralRules`. The locale never appears in the URL.                                                                                                                                                                                        | SvelteKit's official option. A missing parameter fails the type check, and each page ships only the messages it uses.                          |
 | `[KD-4]` Names and summaries | A title's name, alternate titles and episode names keep following the title languages rule. Its summary follows the person's locale: the catalog stores one overview per interface locale beside the existing `overview` (`[CT-3]`), and the client falls back to `overview` when the locale's is empty.                                                                         | Names must match release names and folder names, which the rule governs. A summary is read, not matched.                                       |
 | `[KD-5]` Provider-read pages | The title page's TMDB details request (`docs/requests.spec.md` `[CT-3]`) uses the person's locale, so the summary, tagline, genres and certification follow it. The name still follows the title languages rule. Discover rows and search show names only and keep the foreign metadata language.                                                                                | One request per page view serves both the person's language and the rule.                                                                      |
-| `[KD-6]` Server text         | Connect errors carry an `ErrorDetail` with a reason code and parameters. Issues gain parameters beside their reason. The client words both from its messages and falls back to the server's English message for a code it does not know (`[CT-4]`). Release rejection reasons are already codes.                                                                                 | The server stays free of wording, and an older client still shows something readable.                                                          |
+| `[KD-6]` Server text         | Connect errors carry an `ErrorDetail` with a reason code and parameters. Issues carry parameters beside their reason, without server text. The client translates both, showing a generic sentence for an unknown code and appending the server message for errors only (`[CT-4]`). Release rejection reasons are already codes.                                                  | The server stays free of wording, and an older client still shows something readable.                                                          |
 | `[KD-7]` Formatting          | Every `Intl` formatter takes the current locale. No formatter is created with a fixed or browser-default locale.                                                                                                                                                                                                                                                                 | `Intl` already knows French dates, numbers and language names.                                                                                 |
 
 ## Outcome
@@ -84,7 +85,7 @@ language.
 
 ### [CT-1] Locale choice
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/server/session.go#UpdateLocale`, `app/frontend/src/lib/i18n/locale.ts`
 
 ```proto
 // proto/armadarr/v1/session.proto
@@ -130,7 +131,7 @@ locale and shows the error.
 
 ### [CT-2] Schema
 
-Kind: schema · Anchor: null
+Kind: schema · Anchor: `app/backend/internal/database/migrations/00019_users.sql`, `app/backend/internal/database/migrations/00021_localization.sql`
 
 ```sql
 CREATE TYPE interface_locale AS ENUM ('en', 'fr');
@@ -151,10 +152,14 @@ CREATE TABLE series_overviews (
   PRIMARY KEY (series_id, locale)
 );
 
+DELETE FROM issues;
+ALTER TABLE issues DROP COLUMN message;
 ALTER TABLE issues ADD COLUMN params jsonb NOT NULL DEFAULT '{}';  -- string values only
 ```
 
 `docs/database_schema.spec.md` `[CT-5]`, `[CT-10]` and `[CT-12.1]` hold these columns and tables.
+The migration clears existing issues and their dismissals. Sources report current issues again
+with params on their next run.
 
 ### [CT-3] Overviews
 
@@ -193,7 +198,7 @@ The client shows `overviews[locale]`, or `overview` when that is missing.
 
 ### [CT-4] Server text
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/rpcerror/rpcerror.go`, `app/frontend/src/lib/i18n/error-message.ts`, `app/frontend/src/features/issues/issue-message.ts`
 
 ```proto
 // proto/armadarr/v1/errors.proto
@@ -205,28 +210,30 @@ message ErrorDetail {
 
 // proto/armadarr/v1/issues.proto
 message Issue {
-  // …existing fields
+  reserved 5;
+  reserved "message";
+  // …other fields
   map<string, string> params = 9;
 }
 ```
 
 ```text
-error             → message error_<reason> exists   → it, with params
-                  → otherwise                        → error_generic, then the server's message
-issue             → message issue_<source>_<reason>  → it, with subject and params
-                    exists, dots in source as _
-                  → otherwise                        → the server's message
-release rejection → message release_reason_<code>    → it, as reason-label.ts maps codes today
+error             → error_<reason> with all its inputs → translate with params
+                  → otherwise                          → error_generic, then the server's message
+issue             → issue_<source>_<reason> exists     → translate with subject and params
+                    (dots in source as _)
+                  → otherwise                          → issue_unknown
+release rejection → release_reason_<code>              → translate, as reason-label.ts maps codes today
 ```
 
 - Every error a handler returns on purpose carries an `ErrorDetail`. `Internal`, `Unknown`,
   `Canceled` and `DeadlineExceeded` errors need not.
+- A reason always sends the same params; situations that need different wording use different reasons.
 - A parameter is data, never an English sentence. Text from a provider, a download client or the
   operating system is passed unchanged in the parameter `error` and shown untranslated.
-- `tasks.Issue` gains `Params map[string]string`. Reconcile replaces the params of a kept issue
-  as it replaces its message (`docs/tasks.spec.md` `[KD-8]`). The task failure in
+- Reconcile replaces a kept issue's params (`docs/tasks.spec.md` `[KD-8]`). The task failure in
   `ListTasksResponse` is an `Issue` and carries them too.
-- The server keeps writing an English `message`, for logs and older clients.
+- Connect errors keep their English server message. Issues have no server message.
 
 ### [CT-5] Client messages
 
@@ -277,24 +284,22 @@ app/frontend/src/lib/i18n/format.ts         date, number, plural and language-na
 - `[VC-5]` `CreateTorznabIndexer` with a taken name answers `AlreadyExists` with reason
   `indexer_name_taken` and the param `name` `Knaben`. In `fr` the toast names Knaben in French. An
   error whose reason has no message shows the French generic sentence followed by the server's
-  message. The scan reports `root_folder_unavailable` for `/mnt/usb/movies` with the param
+  message. The scan reports `root_folder_unreadable` for `/mnt/usb/movies` with the param
   `error` `permission denied`: in `fr` the issue reads in French, names the path, and keeps
-  `permission denied` as written. An issue whose reason has no message shows its English
-  message. — demonstrates `[SO-3]`
+  `permission denied` as written. An unexpectedly empty root instead reports `root_folder_empty`
+  without params. An issue with an unknown reason shows a generic localized sentence. — demonstrates `[SO-3]`
 - `[VC-6]` In `fr` a title page shows `1 mars 2024`, `1 234 votes` with a narrow no-break space,
   and the original language `anglais`. In `en` the same page shows `Mar 1, 2024`, `1,234 votes`
   and `English`. — demonstrates `[SO-4]`
 
 ## Caveats
 
-- `[C-1]` `users` does not exist yet. Whichever of this spec and `docs/requests.spec.md` ships
-  first creates it as `docs/database_schema.spec.md` `[CT-10]` defines it.
+- `[C-1]` `users`, with its `locale` column, is created by the requests migration.
 - `[C-2]` A private login that is not an email has no stored locale (`[KD-2]`). Its locale follows
   the browser on every device.
 - `[C-3]` Acceptance criteria in other specs name English labels. They run in `en`.
-- `[C-4]` Check, before relying on it, that Paraglide JS's `setLocale` can switch without a
-  reload in a static SvelteKit build. If it cannot, a choice reloads the page, and `[VC-1]`
-  expects that reload.
-- `[C-5]` TMDB answers an empty overview when a language has none. Check that its `translations`
-  carry `data.overview` and `iso_3166_1` for movies and series. If they do not, `[CT-3]` needs one
-  more details request per locale and title.
+- `[C-4]` Paraglide JS's `setLocale` switches without a reload in the static build. The root
+  layout keys the app on the locale so every message re-renders.
+- `[C-5]` TMDB answers an empty overview when a language has none. `[CT-3]` relies on its
+  `translations` carrying `data.overview` and `iso_3166_1` for movies and series. Tests stub TMDB,
+  so this is checked against its documentation only.

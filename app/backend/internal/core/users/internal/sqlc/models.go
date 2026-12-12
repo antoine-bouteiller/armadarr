@@ -3,3 +3,50 @@
 //   sqlc v1.31.1
 
 package sqlc
+
+import (
+	"database/sql/driver"
+	"fmt"
+)
+
+type InterfaceLocale string
+
+const (
+	InterfaceLocaleEn InterfaceLocale = "en"
+	InterfaceLocaleFr InterfaceLocale = "fr"
+)
+
+func (e *InterfaceLocale) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = InterfaceLocale(s)
+	case string:
+		*e = InterfaceLocale(s)
+	default:
+		return fmt.Errorf("unsupported scan type for InterfaceLocale: %T", src)
+	}
+	return nil
+}
+
+type NullInterfaceLocale struct {
+	InterfaceLocale InterfaceLocale
+	Valid           bool // Valid is true if InterfaceLocale is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullInterfaceLocale) Scan(value interface{}) error {
+	if value == nil {
+		ns.InterfaceLocale, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.InterfaceLocale.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullInterfaceLocale) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.InterfaceLocale), nil
+}

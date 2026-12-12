@@ -8,9 +8,9 @@
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import TextField from '@/components/ui/forms/text-field/text-field.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
-  import { connectMessage } from '@/features/issues/connect-message'
   import { LibraryMediaKind } from '@/gen/armadarr/v1/library_pb'
   import type { LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   interface Props {

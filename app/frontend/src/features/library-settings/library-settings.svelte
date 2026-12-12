@@ -1,11 +1,11 @@
 <script lang="ts">
   import type { Client } from '@connectrpc/connect'
 
-  import { connectMessage } from '@/features/issues/connect-message'
   import type { IssueService } from '@/gen/armadarr/v1/issues_pb'
   import type { LibrarySettingsService, RootFolder } from '@/gen/armadarr/v1/library_pb'
   import type { ProfileService } from '@/gen/armadarr/v1/profiles_pb'
   import type { TaskService } from '@/gen/armadarr/v1/tasks_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
 
   import AddDefaults from './add-defaults.svelte'
   import Importing from './importing.svelte'

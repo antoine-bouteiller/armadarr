@@ -8,6 +8,7 @@ import (
 
 	core "github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 )
 
 func encodeIndexer(config core.Config) (*pb.Indexer, error) {
@@ -65,7 +66,7 @@ func decodeSettings(settings *pb.IndexerSettings) (core.Kind, json.RawMessage, e
 	case *pb.IndexerSettings_Torznab:
 		return marshalSettings(core.Torznab, value.Torznab)
 	default:
-		return "", nil, connect.NewError(connect.CodeInvalidArgument, "an indexer settings kind is required")
+		return "", nil, rpcerror.New(connect.CodeInvalidArgument, "indexer_settings_kind_required", "an indexer settings kind is required", nil)
 	}
 }
 

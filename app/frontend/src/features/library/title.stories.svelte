@@ -11,6 +11,7 @@
 
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
   import TitlePage from '@/features/requests/title-page.svelte'
+  import { ErrorDetailSchema } from '@/gen/armadarr/v1/errors_pb'
   import { IssueSchema } from '@/gen/armadarr/v1/issues_pb'
   import { LibraryAvailability, LibraryMediaKind, MinimumAvailability, SeriesStatus, SeriesType } from '@/gen/armadarr/v1/library_pb'
   import { Surface } from '@/gen/armadarr/v1/session_pb'
@@ -68,7 +69,7 @@
   const probeFailed = {
     firstSeenAt: { seconds: 1_781_524_800n },
     id: 7,
-    message: 'ffprobe failed: Invalid data found when processing input.',
+    params: { error: 'ffprobe failed: Invalid data found when processing input.' },
     reason: 'probe_failed',
     scope: '1/titles',
     source: 'library.scan',
@@ -191,7 +192,7 @@
   const removalFailure = {
     firstSeenAt: { seconds: 1_781_524_800n },
     id: 9,
-    message: `Season 2 was not fully removed: ${sidecarPath} could not be deleted.`,
+    params: { error: 'permission denied' },
     reason: 'season_delete_failed',
     scope: 'series/1',
     source: 'library.remove_season',
@@ -220,14 +221,19 @@
         failed?.issues.push(
           create(IssueSchema, {
             id: 11,
-            message: 'TVDB now numbers episode 9101 as S01E04, but the file there belongs to episode 7104.',
+            params: { incomingId: '9101', retainedId: '7104' },
             reason: 'episode_number_conflict',
             scope: 'series/1',
             source: 'library.refresh',
             subject: 'S01E04',
           })
         )
-        throw new ConnectError('TVDB reuses S01E04 for another episode', Code.FailedPrecondition)
+        throw new ConnectError('TVDB reuses S01E04 for another episode', Code.FailedPrecondition, undefined, [
+          {
+            desc: ErrorDetailSchema,
+            value: { params: { episode: '4', incomingId: '42', retainedId: '41', season: '1' }, reason: 'episode_number_conflict' },
+          },
+        ])
       },
     },
     series: [severance],
@@ -443,7 +449,7 @@
     await expect(canvasElement.textContent).not.toContain(`${duneName}.fr`)
 
     // The issue is the shared display, linking to its row.
-    await expect(canvas.getByText(probeFailed.message)).toBeVisible()
+    await expect(canvas.getByText('Could not analyze the video: ffprobe failed: Invalid data found when processing input.')).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#7')
     await expect(canvas.getByLabelText('Quality profile')).toHaveValue('2')
     await expect(canvas.getByLabelText('Minimum availability')).toHaveDisplayValue('Released')
@@ -544,9 +550,9 @@
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: 'Refresh metadata' }))
-    await toastOf(canvas, 'Not refreshed: TVDB reuses S01E04 for another episode')
+    await toastOf(canvas, 'Not refreshed: TVDB episode 42 now uses season 1, episode 4, but episode 41 still has a file.')
     // The conflict is an issue of the title now, shown by the standard display after the reload.
-    await expect(await canvas.findByText(/TVDB now numbers episode 9101 as S01E04/)).toBeVisible()
+    await expect(await canvas.findByText('S01E04: retained TVDB episode 7104 has a file; TVDB episode 9101 now uses its number.')).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#11')
     await expect(canvas.getByRole('button', { name: 'Refresh metadata' })).toBeEnabled()
   }}
@@ -827,10 +833,13 @@
     await userEvent.click(dialog.getByRole('button', { name: 'Remove season' }))
 
     // The error shows, the dialog closes and the series is read again with its new issue.
-    await toastOf(canvas, 'Season 2 was not fully removed: could not remove every file or save the season removal; check the series and Issues')
+    await toastOf(
+      canvas,
+      'Season 2 was not fully removed: Something went wrong. could not remove every file or save the season removal; check the series and Issues'
+    )
     await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
     await waitFor(() => expect(partial.getSeries).toHaveBeenCalledTimes(2))
-    await expect(await canvas.findByText(removalFailure.message)).toBeVisible()
+    await expect(await canvas.findByText('Could not remove file: permission denied')).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#9')
     await expect(seasonOf(canvas, 'Season 2').getByText('Not wanted')).toBeVisible()
   }}
@@ -847,7 +856,7 @@
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: 'Remove Season 2' }))
-    await toastOf(canvas, 'Cannot remove Season 2: library root is unavailable')
+    await toastOf(canvas, 'Cannot remove Season 2: Something went wrong. library root is unavailable')
     await expect(canvas.queryByRole('dialog')).toBeNull()
     await expect(unpreviewable.removeSeason).not.toHaveBeenCalled()
     await expect(canvas.getByRole('button', { name: 'Remove Season 2' })).toBeEnabled()

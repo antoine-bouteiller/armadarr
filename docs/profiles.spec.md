@@ -195,18 +195,21 @@ Sync problems are issues of the job `profiles.sync` (`docs/tasks.spec.md` `[CT-3
 scopes of `[KD-12]`. The `profiles` migration adds `profiles.sync` to `task_name` and
 `issue_source`, and these reasons to `issue_reason` (`docs/database_schema.spec.md` `[CT-12.1]`).
 
-| Reason                         | Scope            | Subject                               | Raised when                                                             |
-| ------------------------------ | ---------------- | ------------------------------------- | ----------------------------------------------------------------------- |
-| `guide_unavailable`            | `run`            | `guide`                               | the tarball fails to download or decode, and the run fails              |
-| `unknown_trash_id`             | `<kind>`         | the id, preset `type` or quality name | the selection names something the guide lacks (`[CT-2]`)                |
-| `invalid_guide_profile`        | `<kind>`         | the profile `trash_id`                | a selected guide profile fails `[KD-14]`                                |
-| `profile_in_use`               | `<kind>`         | the profile `trash_id`                | the database refuses to delete a deselected profile                     |
-| `write_failed`                 | `<kind>`         | `database`                            | another write fails, with the database error as message                 |
-| `invalid_pattern`              | `<kind>/skipped` | the custom format `trash_id`          | a pattern fails to compile, and the format is skipped                   |
-| `duplicate_custom_format_name` | `<kind>/skipped` | the name                              | two synced formats share it, and both are skipped                       |
-| `required_format_excluded`     | `<kind>/skipped` | the custom format `trash_id`          | an excluded format is now `required`, and the exclusion is skipped      |
-| `group_not_applicable`         | `<kind>/skipped` | the group `trash_id`                  | an added group includes none of the selected profiles, and adds nothing |
-| `quality_size_out_of_order`    | `<kind>/skipped` | the quality name                      | a quality's sizes are out of order, and it gets no row                  |
+| Reason                          | Scope            | Subject                               | Raised when                                                             |
+| ------------------------------- | ---------------- | ------------------------------------- | ----------------------------------------------------------------------- |
+| `guide_unavailable`             | `run`            | `guide`                               | the tarball fails to download or decode, and the run fails              |
+| `unknown_trash_id`              | `<kind>`         | the id, preset `type` or quality name | the selection names something the guide lacks (`[CT-2]`)                |
+| `trash_reference_mismatch`      | `<kind>`         | the format ID or quality name         | the subject is not part of the referenced group or preset               |
+| `invalid_guide_profile`         | `<kind>`         | the profile `trash_id`                | a selected guide profile fails `[KD-14]`                                |
+| `profile_in_use`                | `<kind>`         | the profile `trash_id`                | the database refuses to delete a deselected profile                     |
+| `write_failed`                  | `<kind>`         | `database`                            | another write fails, with the database error in `error`                 |
+| `invalid_pattern`               | `<kind>/skipped` | the custom format `trash_id`          | a pattern fails to compile, and the format is skipped                   |
+| `missing_pattern`               | `<kind>/skipped` | the custom format `trash_id`          | a specification has no pattern                                          |
+| `invalid_format_specifications` | `<kind>/skipped` | the custom format `trash_id`          | the specifications cannot be decoded                                    |
+| `duplicate_custom_format_name`  | `<kind>/skipped` | the name                              | two synced formats share it, and both are skipped                       |
+| `required_format_excluded`      | `<kind>/skipped` | the custom format `trash_id`          | an excluded format is now `required`, and the exclusion is skipped      |
+| `group_not_applicable`          | `<kind>/skipped` | the group `trash_id`                  | an added group includes none of the selected profiles, and adds nothing |
+| `quality_size_out_of_order`     | `<kind>/skipped` | the quality name                      | a quality's sizes are out of order, and it gets no row                  |
 
 A sync reports each subject once per scope, with the first matching reason in this table.
 

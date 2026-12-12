@@ -126,7 +126,7 @@ inspect(item):                                      # outside the poller
       resolves to no catalog title → the link's title
     no parse or a MatchEpisodes error, including a duplicate air date → unmatched_file
     open regular file beneath trusted root; reject symlinks and size mismatches
-    if opening or validating fails → import_failed; a safely matched episode stays held, never published
+    if opening or validating fails → import_file_failed for an OS path error, otherwise import_failed; a safely matched episode stays held, never published
     on success remember (device, inode, size, mtime) of the open file
   publish only single-target matches
   subtitle files: each listed, complete file beside a published video, opened as above, whose name
@@ -147,7 +147,7 @@ importOne(file, target, linkGeneration):            # target: the link's movie o
   op := journal.beginStaging()                       # [CT-4], before any scratch file
   result := prepare(file, op)                        # docs/transcoding.spec.md [CT-1]
   failed    → report once; keep source and previous release; clean up op; return
-  unchanged → stageHardlinkOrCopy(file, library.media_management, op)  # hardlink failure → import_failed
+  unchanged → stageHardlinkOrCopy(file, library.media_management, op)  # hardlink failure → import_file_failed
   prepared  → use result.stagedMP4 and result.sidecars
   each subtitle file ([CT-1]) → stageHardlinkOrCopy(file, library.media_management, op)
     an extracted sidecar of the same language and flags wins; that subtitle file is not published
@@ -188,20 +188,22 @@ Render release quality and group from the parse, MediaInfo tokens from the **out
 ALTER TYPE issue_source ADD VALUE IF NOT EXISTS 'downloads.import';
 ALTER TYPE issue_reason ADD VALUE IF NOT EXISTS 'transcode_failed';
 ALTER TYPE issue_reason ADD VALUE IF NOT EXISTS 'import_failed';
+ALTER TYPE issue_reason ADD VALUE IF NOT EXISTS 'import_file_failed';
 ALTER TYPE issue_reason ADD VALUE IF NOT EXISTS 'not_an_upgrade';
 ALTER TYPE issue_reason ADD VALUE IF NOT EXISTS 'multi_episode_file';
 ```
 
-Import issues use a `Reporter` for `downloads.import`, scope `<client id>/<item id>` and subject the file name relative to `SavePath`. Reconcile the scope after each inspect-and-import pass over the item, and empty it once its link is gone. Full credit does not empty it: a `multi_episode_file` or `not_an_upgrade` issue stays until the download is removed. A pass skips a file with a current `transcode_failed` or `import_failed` issue, and keeps that issue, until the operator retries it (`[CT-7]`).
+Import issues use a `Reporter` for `downloads.import`, scope `<client id>/<item id>` and subject the file name relative to `SavePath`. Reconcile the scope after each inspect-and-import pass over the item, and empty it once its link is gone. Full credit does not empty it: a `multi_episode_file` or `not_an_upgrade` issue stays until the download is removed. A pass skips a file with a current `transcode_failed`, `import_failed` or `import_file_failed` issue, and keeps that issue, until the operator retries it (`[CT-7]`).
 
-| Reason               | Cause                                                               | Resolution                            |
-| -------------------- | ------------------------------------------------------------------- | ------------------------------------- |
-| `unmatched_file`     | name parses to nothing in the linked title                          | assign the file (`[CT-6]`)            |
-| `ambiguous`          | name matches several movies or episode sets                         | assign the file (`[CT-6]`)            |
-| `multi_episode_file` | name covers more than one episode                                   | remove the download                   |
-| `not_an_upgrade`     | the target's current file outranks this release                     | remove the download; nothing replaced |
-| `transcode_failed`   | preparation failed (`docs/transcoding.spec.md` `[CT-1]`)            | retry (`[CT-7]`)                      |
-| `import_failed`      | hardlink refused, name conflict, missing naming template, other I/O | retry (`[CT-7]`)                      |
+| Reason               | Cause                                                                               | Resolution                            |
+| -------------------- | ----------------------------------------------------------------------------------- | ------------------------------------- |
+| `unmatched_file`     | name parses to nothing in the linked title                                          | assign the file (`[CT-6]`)            |
+| `ambiguous`          | name matches several movies or episode sets                                         | assign the file (`[CT-6]`)            |
+| `multi_episode_file` | name covers more than one episode                                                   | remove the download                   |
+| `not_an_upgrade`     | the target's current file outranks this release                                     | remove the download; nothing replaced |
+| `transcode_failed`   | preparation failed (`docs/transcoding.spec.md` `[CT-1]`)                            | retry (`[CT-7]`)                      |
+| `import_failed`      | name conflict, missing naming template or another failure without a file diagnostic | retry (`[CT-7]`)                      |
+| `import_file_failed` | an OS path or link error, shown unchanged                                           | retry (`[CT-7]`)                      |
 
 ### [CT-3] What still awaits import
 
@@ -374,11 +376,11 @@ service DownloadActivityService {
 message RetryImportRequest {
   int32 client_id = 1;
   string item_id = 2;
-  int32 issue_id = 3; // required: a current transcode_failed or import_failed issue of the item
+  int32 issue_id = 3; // required: a current retryable issue of the item
 }
 ```
 
-Under the client gate, it returns `FailedPrecondition` unless `issue_id` is a current `downloads.import` issue of that item's scope with reason `transcode_failed` or `import_failed`. It requests a new pass over the item that does not skip the issue's file. Requesting the pass does not clear the issue. A successful publication clears only that manifest subject's retryable failure in its credit transaction, so a crash after commit cannot leave the credited file waiting for Retry. The pass reconciles the rest of the scope as usual. No timer retries a failed file; a new session or a restart does not either.
+Under the client gate, it returns `FailedPrecondition` unless `issue_id` is a current `downloads.import` issue of that item's scope with reason `transcode_failed`, `import_failed` or `import_file_failed`. It requests a new pass over the item that does not skip the issue's file. Requesting the pass does not clear the issue. A successful publication clears only that manifest subject's retryable failure in its credit transaction, so a crash after commit cannot leave the credited file waiting for Retry. The pass reconciles the rest of the scope as usual. No timer retries a failed file; a new session or a restart does not either.
 
 ## Acceptance
 
@@ -389,7 +391,7 @@ Under the client gate, it returns `FailedPrecondition` unless `issue_id` is a cu
 - `[VC-5]` A movie download's video parses to another catalog movie, a second movie download's video names the linked title with another year, and a series pack contains an episode of another catalog series beside a matched E04 the grab did not predict. None of the three mismatched files is published or credited, each has one `unmatched_file` issue, and each link keeps its hold. E04 is reserved while the pack's unmatched file awaits assignment. — demonstrates `[SO-1]`
 - `[VC-6]` At a pinned guide commit, render every movie `file`, `season` and `episodes` template for fixed fixtures: a movie with an edition, a proper and a custom format with `include_in_rename`; a standard, a daily and an anime episode with `{absolute:000}`; a DTS source transcoded to AAC. Each name equals the name Radarr v5 or Sonarr v4 gives the same release and output file, recorded from those apps; the DTS source renders AAC. Importing two movies with a different selected `movie` key between them names each with its key's template and leaves the first file's path unchanged. — demonstrates `[SO-3]`
 - `[VC-7]` A movie download holds only `a1b2c3.mkv`. It gets one `unmatched_file` issue and the movie stays held. Assigning it to an episode, to a file the item does not list, with the ID of an issue the scope no longer holds, or assigning a `multi_episode_file` video, returns `FailedPrecondition`. Assigning it to the link's movie with the current issue imports it with one `imported` row and clears the issue. — demonstrates `[SO-4]`
-- `[VC-8]` In separate runs, each with a conforming MP4 that needs no preparation: the episode's current file outranks the completed release under `docs/grabbing.spec.md` `[CT-3]`; hardlink mode with the download on another filesystem; hardlink mode on the same filesystem; and copy mode. The first leaves the current file and its row unchanged with one `not_an_upgrade` issue and the episode still held. The second publishes nothing, creates no copy, and reports one `import_failed` issue. The third's library file has the source's inode. The fourth's has another inode and the same bytes. In both, the library file survives removing the download with its files. — demonstrates `[SO-4]`
+- `[VC-8]` In separate runs, each with a conforming MP4 that needs no preparation: the episode's current file outranks the completed release under `docs/grabbing.spec.md` `[CT-3]`; hardlink mode with the download on another filesystem; hardlink mode on the same filesystem; and copy mode. The first leaves the current file and its row unchanged with one `not_an_upgrade` issue and the episode still held. The second publishes nothing, creates no copy, and reports one `import_file_failed` issue. The third's library file has the source's inode. The fourth's has another inode and the same bytes. In both, the library file survives removing the download with its files. — demonstrates `[SO-4]`
 - `[VC-9]` For a native German movie, a completed MKV `X.mkv` with an embedded forced German SubRip track lists `X.en.srt`, `X.de.forced.srt`, `X.srt` and `Subs/X.it.srt`; an unlisted `X.fr.srt` sits in the same directory. The library holds `<stem>.en.srt` with origin `external` and the source's bytes, and `<stem>.de.forced.srt` with origin `extracted` and the embedded track's cues. No French, Italian or language-less subtitle is published, and none of them reports an issue. — demonstrates `[SO-5]`
 
 ## Caveats

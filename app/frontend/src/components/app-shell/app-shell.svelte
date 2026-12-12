@@ -23,12 +23,13 @@
     /** A number shown on the navigation entry of each href, left out while it is zero or unknown. */
     counts?: Readonly<Record<string, number | undefined>>
     currentPath: string
+    localePicker?: Snippet
     /** What the top bar's search reads. */
     search?: Client<typeof RequestService>
     surface: Surface
   }
 
-  const { children, counts = {}, currentPath, search, surface }: Props = $props()
+  const { children, counts = {}, currentPath, localePicker, search, surface }: Props = $props()
 
   const visible = $derived(isVisibleOn(surface, currentPath))
   // The search page is the whole screen: it has its own field, and the bars give way to it.
@@ -66,6 +67,7 @@
   <Sidebar {counts} {currentPath} {surface}>
     {#snippet footer()}
       <ThemeSwitcher />
+      {@render localePicker?.()}
     {/snippet}
   </Sidebar>
   <div class="main">
@@ -78,7 +80,7 @@
       {/if}
     </main>
   </div>
-  {#if narrow.current && !fullscreen}<TabBar {counts} {currentPath} {surface} />{/if}
+  {#if narrow.current && !fullscreen}<TabBar {counts} {currentPath} {localePicker} {surface} />{/if}
 </div>
 <Toaster />
 

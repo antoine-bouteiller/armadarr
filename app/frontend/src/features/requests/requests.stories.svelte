@@ -534,7 +534,7 @@
     await expect(button).toBeDisabled()
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }))
     await expect(await canvas.findByRole('heading', { name: 'Nothing to approve' })).toBeVisible()
-    await expect(canvas.getByText('Not found.')).toBeVisible()
+    await expect(canvas.getByText('Something went wrong. no such request')).toBeVisible()
   }}
 >
   {@render screen(staleAction, Surface.PUBLIC)}
@@ -562,7 +562,7 @@
     } finally {
       write.reject(new ConnectError('not pending', Code.FailedPrecondition))
     }
-    await expect(await canvas.findByText('It changed in the meantime.')).toBeVisible()
+    await expect(await canvas.findByText('Something went wrong. not pending')).toBeVisible()
     const next = rowOf(canvas, 'Wicked').getByRole('button', { name: 'Approve' })
     await waitFor(() => expect(next).toBeEnabled())
     await userEvent.click(next)
@@ -600,7 +600,7 @@
     const row = rowOf(within(await canvas.findByRole('list')), 'Mickey 17')
     await userEvent.click(row.getByRole('button', { name: 'Approve' }))
     const dialog = await dialogOf(canvas, 'Approve Mickey 17')
-    await expect(await dialog.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable.')
+    await expect(await dialog.findByRole('alert')).toHaveTextContent('Something went wrong. offline')
     await userEvent.click(dialog.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(dialog.getByLabelText('Root folder')).toHaveDisplayValue('/mnt/usb/movies'))
     await expect(dialog.getByLabelText('Quality profile')).toHaveDisplayValue('UHD - 2160p')
@@ -624,7 +624,7 @@
     failedApproval.approveRequest.mockRejectedValueOnce(new ConnectError('offline', Code.Unavailable))
     const submit = dialog.getByRole('button', { name: 'Approve' })
     await userEvent.click(submit)
-    await expect(await dialog.findByRole('alert')).toHaveTextContent('The service is temporarily unavailable.')
+    await expect(await dialog.findByRole('alert')).toHaveTextContent('Something went wrong. offline')
     await userEvent.click(submit)
     await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
     await expect(canvas.queryByRole('link', { name: 'Mickey 17' })).toBeNull()

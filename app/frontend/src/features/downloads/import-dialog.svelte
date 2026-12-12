@@ -5,15 +5,16 @@
   import Button from '@/components/ui/actions/button/button.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
+  import { issueMessage } from '@/features/issues/issue-message'
   import type { DownloadActivityService } from '@/gen/armadarr/v1/download_activity_pb'
   import type { Issue } from '@/gen/armadarr/v1/issues_pb'
   import type { LibraryService, Series } from '@/gen/armadarr/v1/library_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   import type { DownloadRow } from './download-table.svelte'
   import ErrorText from './error-text.svelte'
   import { episodeCode } from './link'
-  import { errorMessage } from './request'
 
   interface Props {
     activity: Client<typeof DownloadActivityService>
@@ -54,7 +55,7 @@
       },
       (error: unknown) => {
         if (!signal.aborted) {
-          catalogFailure = errorMessage(error)
+          catalogFailure = connectMessage(error)
         }
       }
     )
@@ -88,7 +89,7 @@
         oncomplete(true, issue.id)
         open = false
       } else {
-        failure = errorMessage(error)
+        failure = connectMessage(error)
       }
     } finally {
       busy = false
@@ -99,7 +100,7 @@
 <Dialog bind:open title={decision.assign ? m.downloads_import_assign_title() : m.downloads_import_retry_title()}>
   <p class="context">{decision.row.item.name} · {decision.row.clientName}</p>
   <p class="context"><b>{decision.issue.subject}</b></p>
-  <p class="context">{decision.issue.message}</p>
+  <p class="context">{issueMessage(decision.issue)}</p>
   {#if !decision.assign}
     <p>{m.downloads_import_retry_text()}</p>
   {:else if movie}

@@ -228,7 +228,7 @@ func reconcileScanSidecars(ctx context.Context, queries *sqlc.Queries, title sca
 			}
 		}
 		if !ok {
-			issues.set(file.path, "unexpected_file", "File is not accounted for by the library")
+			issues.set(file.path, "unexpected_file", map[string]string{"location": "title"})
 			continue
 		}
 		if frozen[video.id] {

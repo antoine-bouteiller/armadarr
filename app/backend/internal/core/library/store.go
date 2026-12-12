@@ -193,7 +193,7 @@ func (s *Store) insertMovie(ctx context.Context, movie preparedMovie, path strin
 		if err != nil {
 			return err
 		}
-		return replaceAlternateTitles(ctx, queries, MediaMovie, id, movie.AlternateTitles)
+		return storeLocalizedMetadata(ctx, queries, MediaMovie, id, movie.TitleMetadata)
 	})
 	if err != nil {
 		return 0, fmt.Errorf("insert movie: %w", err)
@@ -203,6 +203,11 @@ func (s *Store) insertMovie(ctx context.Context, movie preparedMovie, path strin
 
 // ErrTVDBIDInUse means another series already holds the supplied TVDB ID.
 var ErrTVDBIDInUse = errors.New("TVDB id already belongs to a series")
+
+type tvdbIDInUseError struct{ id int32 }
+
+func (e tvdbIDInUseError) Error() string { return fmt.Sprintf("%s: %d", ErrTVDBIDInUse, e.id) }
+func (e tvdbIDInUseError) Unwrap() error { return ErrTVDBIDInUse }
 
 // insertSeries atomically stores a prepared title, its alternate titles, seasons and episodes.
 func (s *Store) insertSeries(ctx context.Context, series preparedSeries, path string, defaults SeriesDefaults, selected []int, now time.Time) (int32, error) {
@@ -225,11 +230,11 @@ func (s *Store) insertSeries(ctx context.Context, series preparedSeries, path st
 		if err != nil {
 			var pgErr *pgconn.PgError
 			if errors.As(err, &pgErr) && pgErr.Code == "23505" && pgErr.ConstraintName == "series_tvdb_id_key" {
-				return fmt.Errorf("%w: %d", ErrTVDBIDInUse, series.TVDBID)
+				return tvdbIDInUseError{id: series.TVDBID}
 			}
 			return err
 		}
-		if err := replaceAlternateTitles(ctx, queries, MediaSeries, id, series.AlternateTitles); err != nil {
+		if err := storeLocalizedMetadata(ctx, queries, MediaSeries, id, series.TitleMetadata); err != nil {
 			return err
 		}
 		for _, season := range series.Seasons {
@@ -260,6 +265,20 @@ func (series preparedSeries) seasonSelection(selected []int) (map[int32]bool, er
 		result[number] = true
 	}
 	return result, nil
+}
+
+func storeLocalizedMetadata(ctx context.Context, queries *sqlc.Queries, kind MediaKind, id int32, metadata TitleMetadata) error {
+	if err := replaceAlternateTitles(ctx, queries, kind, id, metadata.AlternateTitles); err != nil {
+		return err
+	}
+	var locales, overviews [len(overviewLocales)]string
+	for i, locale := range overviewLocales {
+		locales[i], overviews[i] = locale.code, metadata.Overviews[locale.code]
+	}
+	if kind == MediaMovie {
+		return queries.UpsertMovieOverviews(ctx, sqlc.UpsertMovieOverviewsParams{ID: id, Locales: locales[:], Overviews: overviews[:]})
+	}
+	return queries.UpsertSeriesOverviews(ctx, sqlc.UpsertSeriesOverviewsParams{ID: id, Locales: locales[:], Overviews: overviews[:]})
 }
 
 func replaceAlternateTitles(ctx context.Context, queries *sqlc.Queries, kind MediaKind, id int32, titles []string) error {
@@ -322,7 +341,7 @@ func (s *Store) refreshState(ctx context.Context, title refreshTitleID, now time
 		var row sqlc.ReadMovieForRefreshRow
 		row, err = s.queries.ReadMovieForRefresh(ctx, title.id)
 		state = refreshState{
-			tmdbID: int(row.TmdbID), refreshedAt: nullableTime(row.RefreshedAt.Time, row.RefreshedAt.Valid),
+			tmdbID: int(row.TmdbID), refreshedAt: nullableTime(row.RefreshedAt.Time, row.RefreshedAt.Valid), missingOverviews: row.MissingOverviews,
 			digital: nullableTime(row.DigitalReleaseOn.Time, row.DigitalReleaseOn.Valid), physical: nullableTime(row.PhysicalReleaseOn.Time, row.PhysicalReleaseOn.Valid),
 			originalLanguage: string(row.OriginalLanguage), metadataLanguage: string(row.MetadataLanguage), languageOverride: languageCode(row.OriginalLanguageOverride),
 		}
@@ -330,7 +349,7 @@ func (s *Store) refreshState(ctx context.Context, title refreshTitleID, now time
 		var row sqlc.ReadSeriesForRefreshRow
 		row, err = s.queries.ReadSeriesForRefresh(ctx, sqlc.ReadSeriesForRefreshParams{ID: title.id, AsOf: dbTimestamp(&now)})
 		state = refreshState{
-			tmdbID: int(row.TmdbID), tvdbID: int(row.TvdbID), refreshedAt: nullableTime(row.RefreshedAt.Time, row.RefreshedAt.Valid),
+			tmdbID: int(row.TmdbID), tvdbID: int(row.TvdbID), refreshedAt: nullableTime(row.RefreshedAt.Time, row.RefreshedAt.Valid), missingOverviews: row.MissingOverviews,
 			status: SeriesStatus(row.Status), lastAiredAt: nullableTime(row.LastAiredAt.Time, row.LastAiredAt.Valid),
 			originalLanguage: string(row.OriginalLanguage), metadataLanguage: string(row.MetadataLanguage), languageOverride: languageCode(row.OriginalLanguageOverride),
 		}
@@ -372,7 +391,7 @@ func (s *Store) refreshMovie(ctx context.Context, id int32, movie preparedMovie,
 		}); err != nil {
 			return err
 		}
-		return replaceAlternateTitles(ctx, queries, MediaMovie, id, movie.AlternateTitles)
+		return storeLocalizedMetadata(ctx, queries, MediaMovie, id, movie.TitleMetadata)
 	})
 	if err != nil {
 		return fmt.Errorf("update movie metadata: %w", err)
@@ -400,7 +419,7 @@ func (s *Store) refreshSeries(ctx context.Context, id int32, series preparedSeri
 		}); err != nil {
 			return err
 		}
-		return replaceAlternateTitles(ctx, queries, MediaSeries, id, series.AlternateTitles)
+		return storeLocalizedMetadata(ctx, queries, MediaSeries, id, series.TitleMetadata)
 	})
 	if err != nil {
 		return fmt.Errorf("update series metadata: %w", err)

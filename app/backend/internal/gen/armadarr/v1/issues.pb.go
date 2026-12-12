@@ -23,15 +23,16 @@ const (
 )
 
 type Issue struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Source        string                 `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
-	Subject       string                 `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
-	Reason        string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
-	Message       string                 `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`
-	FirstSeenAt   *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=first_seen_at,json=firstSeenAt,proto3" json:"first_seen_at,omitempty"`
-	DismissedAt   *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=dismissed_at,json=dismissedAt,proto3,oneof" json:"dismissed_at,omitempty"`
-	Scope         string                 `protobuf:"bytes,8,opt,name=scope,proto3" json:"scope,omitempty"`
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	Id          int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Source      string                 `protobuf:"bytes,2,opt,name=source,proto3" json:"source,omitempty"`
+	Subject     string                 `protobuf:"bytes,3,opt,name=subject,proto3" json:"subject,omitempty"`
+	Reason      string                 `protobuf:"bytes,4,opt,name=reason,proto3" json:"reason,omitempty"`
+	FirstSeenAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=first_seen_at,json=firstSeenAt,proto3" json:"first_seen_at,omitempty"`
+	DismissedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=dismissed_at,json=dismissedAt,proto3,oneof" json:"dismissed_at,omitempty"`
+	Scope       string                 `protobuf:"bytes,8,opt,name=scope,proto3" json:"scope,omitempty"`
+	// Raw values the client words the issue with.
+	Params        map[string]string `protobuf:"bytes,9,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -94,13 +95,6 @@ func (x *Issue) GetReason() string {
 	return ""
 }
 
-func (x *Issue) GetMessage() string {
-	if x != nil {
-		return x.Message
-	}
-	return ""
-}
-
 func (x *Issue) GetFirstSeenAt() *timestamppb.Timestamp {
 	if x != nil {
 		return x.FirstSeenAt
@@ -120,6 +114,13 @@ func (x *Issue) GetScope() string {
 		return x.Scope
 	}
 	return ""
+}
+
+func (x *Issue) GetParams() map[string]string {
+	if x != nil {
+		return x.Params
+	}
+	return nil
 }
 
 type ListIssuesRequest struct {
@@ -374,17 +375,20 @@ var File_armadarr_v1_issues_proto protoreflect.FileDescriptor
 
 const file_armadarr_v1_issues_proto_rawDesc = "" +
 	"\n" +
-	"\x18armadarr/v1/issues.proto\x12\varmadarr.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa6\x02\n" +
+	"\x18armadarr/v1/issues.proto\x12\varmadarr.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8e\x03\n" +
 	"\x05Issue\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12\x18\n" +
 	"\asubject\x18\x03 \x01(\tR\asubject\x12\x16\n" +
-	"\x06reason\x18\x04 \x01(\tR\x06reason\x12\x18\n" +
-	"\amessage\x18\x05 \x01(\tR\amessage\x12>\n" +
+	"\x06reason\x18\x04 \x01(\tR\x06reason\x12>\n" +
 	"\rfirst_seen_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vfirstSeenAt\x12B\n" +
 	"\fdismissed_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampH\x00R\vdismissedAt\x88\x01\x01\x12\x14\n" +
-	"\x05scope\x18\b \x01(\tR\x05scopeB\x0f\n" +
-	"\r_dismissed_at\"@\n" +
+	"\x05scope\x18\b \x01(\tR\x05scope\x126\n" +
+	"\x06params\x18\t \x03(\v2\x1e.armadarr.v1.Issue.ParamsEntryR\x06params\x1a9\n" +
+	"\vParamsEntry\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
+	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x0f\n" +
+	"\r_dismissed_atJ\x04\b\x05\x10\x06R\amessage\"@\n" +
 	"\x11ListIssuesRequest\x12+\n" +
 	"\x11include_dismissed\x18\x01 \x01(\bR\x10includeDismissed\"@\n" +
 	"\x12ListIssuesResponse\x12*\n" +
@@ -414,7 +418,7 @@ func file_armadarr_v1_issues_proto_rawDescGZIP() []byte {
 	return file_armadarr_v1_issues_proto_rawDescData
 }
 
-var file_armadarr_v1_issues_proto_msgTypes = make([]protoimpl.MessageInfo, 7)
+var file_armadarr_v1_issues_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_armadarr_v1_issues_proto_goTypes = []any{
 	(*Issue)(nil),                 // 0: armadarr.v1.Issue
 	(*ListIssuesRequest)(nil),     // 1: armadarr.v1.ListIssuesRequest
@@ -423,23 +427,25 @@ var file_armadarr_v1_issues_proto_goTypes = []any{
 	(*DismissIssueResponse)(nil),  // 4: armadarr.v1.DismissIssueResponse
 	(*RestoreIssueRequest)(nil),   // 5: armadarr.v1.RestoreIssueRequest
 	(*RestoreIssueResponse)(nil),  // 6: armadarr.v1.RestoreIssueResponse
-	(*timestamppb.Timestamp)(nil), // 7: google.protobuf.Timestamp
+	nil,                           // 7: armadarr.v1.Issue.ParamsEntry
+	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
 }
 var file_armadarr_v1_issues_proto_depIdxs = []int32{
-	7, // 0: armadarr.v1.Issue.first_seen_at:type_name -> google.protobuf.Timestamp
-	7, // 1: armadarr.v1.Issue.dismissed_at:type_name -> google.protobuf.Timestamp
-	0, // 2: armadarr.v1.ListIssuesResponse.issues:type_name -> armadarr.v1.Issue
-	1, // 3: armadarr.v1.IssueService.ListIssues:input_type -> armadarr.v1.ListIssuesRequest
-	3, // 4: armadarr.v1.IssueService.DismissIssue:input_type -> armadarr.v1.DismissIssueRequest
-	5, // 5: armadarr.v1.IssueService.RestoreIssue:input_type -> armadarr.v1.RestoreIssueRequest
-	2, // 6: armadarr.v1.IssueService.ListIssues:output_type -> armadarr.v1.ListIssuesResponse
-	4, // 7: armadarr.v1.IssueService.DismissIssue:output_type -> armadarr.v1.DismissIssueResponse
-	6, // 8: armadarr.v1.IssueService.RestoreIssue:output_type -> armadarr.v1.RestoreIssueResponse
-	6, // [6:9] is the sub-list for method output_type
-	3, // [3:6] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	8, // 0: armadarr.v1.Issue.first_seen_at:type_name -> google.protobuf.Timestamp
+	8, // 1: armadarr.v1.Issue.dismissed_at:type_name -> google.protobuf.Timestamp
+	7, // 2: armadarr.v1.Issue.params:type_name -> armadarr.v1.Issue.ParamsEntry
+	0, // 3: armadarr.v1.ListIssuesResponse.issues:type_name -> armadarr.v1.Issue
+	1, // 4: armadarr.v1.IssueService.ListIssues:input_type -> armadarr.v1.ListIssuesRequest
+	3, // 5: armadarr.v1.IssueService.DismissIssue:input_type -> armadarr.v1.DismissIssueRequest
+	5, // 6: armadarr.v1.IssueService.RestoreIssue:input_type -> armadarr.v1.RestoreIssueRequest
+	2, // 7: armadarr.v1.IssueService.ListIssues:output_type -> armadarr.v1.ListIssuesResponse
+	4, // 8: armadarr.v1.IssueService.DismissIssue:output_type -> armadarr.v1.DismissIssueResponse
+	6, // 9: armadarr.v1.IssueService.RestoreIssue:output_type -> armadarr.v1.RestoreIssueResponse
+	7, // [7:10] is the sub-list for method output_type
+	4, // [4:7] is the sub-list for method input_type
+	4, // [4:4] is the sub-list for extension type_name
+	4, // [4:4] is the sub-list for extension extendee
+	0, // [0:4] is the sub-list for field type_name
 }
 
 func init() { file_armadarr_v1_issues_proto_init() }
@@ -454,7 +460,7 @@ func file_armadarr_v1_issues_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_armadarr_v1_issues_proto_rawDesc), len(file_armadarr_v1_issues_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   7,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

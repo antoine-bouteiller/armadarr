@@ -19,6 +19,7 @@ export const profileClient = createClient(ProfileService, transport)
 export const profileSyncClient = createClient(ProfileSyncService, transport)
 export const requestAdminClient = createClient(RequestAdminService, transport)
 export const requestClient = createClient(RequestService, transport)
+export const sessionClient = createClient(SessionService, transport)
 export const taskClient = createClient(TaskService, transport)
 
 export const getSession = (fetch: typeof globalThis.fetch) => createClient(SessionService, createConnectTransport({ baseUrl, fetch })).getSession({})

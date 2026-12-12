@@ -290,7 +290,7 @@ func TestPublicationRecoveryRefusesUnidentifiedInstalledFile(t *testing.T) {
 	// A later scan must not clear the recovery warning or the title's prior
 	// issues, and their normal delete action must not mutate a guarded title.
 	requestScan(t, manager, fixture.lib.scanJob)
-	checkScanIssues(t, fixture.lib.taskStore, fixture.root, map[string]string{"Film": "folder_unreadable", "Film/notes.txt": "unexpected_file"})
+	checkScanIssues(t, fixture.lib.taskStore, fixture.root, map[string]string{"Film": "publication_recovery_blocked", "Film/notes.txt": "unexpected_file"})
 	if err = fixture.lib.DeleteIssueFile(t.Context(), issue.ID); !errors.Is(err, ErrFailedPrecondition) {
 		t.Fatalf("delete issue file while recovery is blocked: %v", err)
 	}

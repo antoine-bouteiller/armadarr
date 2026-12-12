@@ -24,6 +24,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 )
 
 type domainFixture struct {
@@ -353,7 +354,11 @@ func TestGrabRPCSanitizesOperationalErrors(t *testing.T) {
 	}
 	_, err = client.Grab(t.Context(), &pb.GrabRequest{Handle: result.Offers[0].Handle})
 	var wireError *connect.Error
-	if !errors.As(err, &wireError) || wireError.Code() != connect.CodeFailedPrecondition || strings.Contains(wireError.Message(), "secret") || len(wireError.Details()) != 0 {
-		t.Fatal("Grab did not return a sanitized precondition error without source details")
+	if !errors.As(err, &wireError) || wireError.Code() != connect.CodeFailedPrecondition || strings.Contains(wireError.Message(), "secret") {
+		t.Fatalf("Grab did not return a sanitized precondition error: %v", err)
+	}
+	localized := rpcerror.Detail(err)
+	if len(wireError.Details()) != 1 || localized.GetReason() != "grab_destination_or_release_unavailable" || len(localized.GetParams()) != 0 {
+		t.Fatalf("Grab should return only a safe localization detail, got %v", wireError.Details())
 	}
 }

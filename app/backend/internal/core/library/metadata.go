@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/parser"
@@ -56,10 +57,15 @@ var (
 type MetadataError struct {
 	Provider string
 	Err      error
+	cause    error
+	language string
 }
 
 func (e *MetadataError) Error() string { return fmt.Sprintf("%s: %v", e.Provider, e.Err) }
 func (e *MetadataError) Unwrap() error { return e.Err }
+
+// Cause returns the provider error without the catalog's classification.
+func (e *MetadataError) Cause() error { return cmp.Or(e.cause, e.Err) }
 
 // IssueReason classifies the error for metadata and scan issue reporting.
 func (e *MetadataError) IssueReason() tasks.IssueReason {
@@ -75,12 +81,26 @@ func (e *MetadataError) IssueReason() tasks.IssueReason {
 	}
 }
 
+func (e *MetadataError) issueParams() map[string]string {
+	switch e.IssueReason() {
+	case "unsupported_language":
+		return map[string]string{"language": e.language}
+	case "no_tvdb_id":
+		return nil
+	case "metadata_unavailable":
+		return map[string]string{"error": e.Cause().Error(), "provider": strings.ToUpper(e.Provider)}
+	default:
+		return map[string]string{"error": e.Cause().Error()}
+	}
+}
+
 // TitleMetadata is the common metadata of a TMDB title. Zero numbers are unknown.
 type TitleMetadata struct {
 	IMDbID           string
 	Title            string
 	Year             int
 	Overview         string
+	Overviews        map[string]string
 	PosterPath       string
 	RuntimeMinutes   int
 	OriginalLanguage string
@@ -169,6 +189,7 @@ func (a tmdbMetadata) Movie(ctx context.Context, tmdbID int, language string) (M
 	}
 	result := MovieMetadata{TitleMetadata: TitleMetadata{
 		IMDbID: item.ExternalIDs.IMDbID, Title: item.Title, Year: yearOf(item.ReleaseDate), Overview: item.Overview,
+		Overviews:  translatedOverviews(provider.tmdb, item.Overview, item.Translations),
 		PosterPath: item.PosterPath, RuntimeMinutes: item.Runtime, OriginalLanguage: item.OriginalLanguage,
 		AlternateTitles: alternateTitles(item.AlternativeTitles.Titles), TranslatedTitles: translatedTitles(item.Translations),
 		TMDBRating: item.VoteAverage, TMDBVotes: item.VoteCount,
@@ -211,10 +232,39 @@ func (a tmdbMetadata) Series(ctx context.Context, tmdbID int, language string) (
 	}
 	return SeriesMetadata{TVDBID: item.ExternalIDs.TVDBID, Status: status, TitleMetadata: TitleMetadata{
 		IMDbID: item.ExternalIDs.IMDbID, Title: item.Name, Year: yearOf(item.FirstAirDate), Overview: item.Overview,
+		Overviews:  translatedOverviews(provider.tmdb, item.Overview, item.Translations),
 		PosterPath: item.PosterPath, RuntimeMinutes: runtime, OriginalLanguage: item.OriginalLanguage,
 		AlternateTitles: alternateTitles(item.AlternativeTitles.Results), TranslatedTitles: translatedTitles(item.Translations),
 		TMDBRating: item.VoteAverage, TMDBVotes: item.VoteCount,
 	}}, nil
+}
+
+var overviewLocales = [...]struct{ code, language, region string }{
+	{"en", "en-US", "US"},
+	{"fr", "fr-FR", "FR"},
+}
+
+func translatedOverviews(requestedLanguage, overview string, translations tmdb.Translations) map[string]string {
+	result := make(map[string]string, len(overviewLocales))
+	for _, locale := range overviewLocales {
+		if requestedLanguage == locale.language && overview != "" {
+			result[locale.code] = overview
+			continue
+		}
+		var first string
+		for _, entry := range translations.Translations {
+			if entry.Language != locale.code || entry.Data.Overview == "" {
+				continue
+			}
+			if entry.Region == locale.region {
+				first = entry.Data.Overview
+				break
+			}
+			first = cmp.Or(first, entry.Data.Overview)
+		}
+		result[locale.code] = first
+	}
+	return result
 }
 
 func alternateTitles(titles []tmdb.AlternativeTitle) []string {
@@ -413,10 +463,11 @@ func providerError(provider string, err error) error {
 	if errors.As(err, &existing) {
 		return err
 	}
+	cause := err
 	if errors.Is(err, tmdb.ErrNotFound) || errors.Is(err, tvdb.ErrNotFound) {
 		err = fmt.Errorf("%w: %w", ErrMetadataNotFound, err)
 	}
-	return &MetadataError{Provider: provider, Err: err}
+	return &MetadataError{Provider: provider, Err: err, cause: cause}
 }
 
 type preparedMovie struct {
@@ -593,7 +644,7 @@ func (l *Library) validateLanguage(ctx context.Context, title *TitleMetadata) er
 		return err
 	}
 	if !supported {
-		return providerError("tmdb", fmt.Errorf("%w %q", ErrUnsupportedLanguage, title.OriginalLanguage))
+		return &MetadataError{Provider: "tmdb", Err: fmt.Errorf("%w %q", ErrUnsupportedLanguage, title.OriginalLanguage), language: title.OriginalLanguage}
 	}
 	return nil
 }

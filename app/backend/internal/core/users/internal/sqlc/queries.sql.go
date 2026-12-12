@@ -12,18 +12,19 @@ import (
 )
 
 const findUser = `-- name: FindUser :one
-SELECT id, auto_approve FROM users WHERE email = $1
+SELECT id, auto_approve, locale FROM users WHERE email = $1
 `
 
 type FindUserRow struct {
 	ID          int32
 	AutoApprove bool
+	Locale      *InterfaceLocale
 }
 
 func (q *Queries) FindUser(ctx context.Context, email string) (FindUserRow, error) {
 	row := q.db.QueryRow(ctx, findUser, email)
 	var i FindUserRow
-	err := row.Scan(&i.ID, &i.AutoApprove)
+	err := row.Scan(&i.ID, &i.AutoApprove, &i.Locale)
 	return i, err
 }
 
@@ -106,4 +107,18 @@ func (q *Queries) SetAutoApprove(ctx context.Context, arg SetAutoApproveParams) 
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const setLocale = `-- name: SetLocale :exec
+UPDATE users SET locale = $2 WHERE id = $1
+`
+
+type SetLocaleParams struct {
+	ID     int32
+	Locale *InterfaceLocale
+}
+
+func (q *Queries) SetLocale(ctx context.Context, arg SetLocaleParams) error {
+	_, err := q.db.Exec(ctx, setLocale, arg.ID, arg.Locale)
+	return err
 }

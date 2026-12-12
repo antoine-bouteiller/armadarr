@@ -2,8 +2,9 @@ package importing
 
 import (
 	"context"
-	"fmt"
+	"errors"
 	"maps"
+	"os"
 	"slices"
 	"time"
 
@@ -56,7 +57,7 @@ func (s *Service) process(ctx context.Context, work itemWork, retryIDs map[int32
 	for _, issue := range previous {
 		unfinished[issue.Subject] = issue.Issue
 		switch issue.Reason {
-		case activity.ImportFailed, activity.ImportTranscodeFailed, activity.ImportNotAnUpgrade, activity.ImportMultiEpisode:
+		case activity.ImportFailed, activity.ImportFileFailed, activity.ImportTranscodeFailed, activity.ImportNotAnUpgrade, activity.ImportMultiEpisode:
 			held[issue.Subject] = issue
 			current[issue.Subject] = issue.Issue
 		}
@@ -67,7 +68,7 @@ func (s *Service) process(ctx context.Context, work itemWork, retryIDs map[int32
 			continue
 		}
 		delete(retryIDs, old.ID)
-		current[issue.Name] = tasks.Issue{Subject: issue.Name, Reason: tasks.IssueReason(issue.Reason), Message: issueMessage(issue.Reason)}
+		current[issue.Name] = importIssue(issue.Name, tasks.IssueReason(issue.Reason), issue.Err)
 	}
 	for _, video := range pass.Files {
 		name := video.Source.Name
@@ -80,7 +81,7 @@ func (s *Service) process(ctx context.Context, work itemWork, retryIDs map[int32
 			return err
 		}
 		if reason != "" {
-			issue := tasks.Issue{Subject: name, Reason: reason, Message: issueMessage(string(reason))}
+			issue := importIssue(name, reason, err)
 			current[name], unfinished[name] = issue, issue
 		} else {
 			delete(current, name)
@@ -103,20 +104,22 @@ func (s *Service) reconcile(ctx context.Context, w itemWork, issues map[string]t
 	})
 }
 
-func issueMessage(reason string) string {
-	switch tasks.IssueReason(reason) {
-	case activity.ImportAmbiguous:
-		return "The file name matches more than one library title."
-	case activity.ImportUnmatchedFile:
-		return "The file could not be matched to the linked title."
-	case activity.ImportMultiEpisode:
-		return "The file names more than one episode."
-	case activity.ImportNotAnUpgrade:
-		return "The release does not improve the current library file."
+func importIssue(name string, reason tasks.IssueReason, err error) tasks.Issue {
+	issue := tasks.Issue{Subject: name, Reason: reason}
+	switch reason {
 	case activity.ImportTranscodeFailed:
-		return "Could not prepare and validate the video for import."
+		issue.Params = map[string]string{"error": err.Error()}
 	case activity.ImportFailed:
-		return "Could not stage or install the file in the library."
+		var pathError *os.PathError
+		var linkError *os.LinkError
+		switch {
+		case errors.As(err, &pathError):
+			issue.Reason = activity.ImportFileFailed
+			issue.Params = map[string]string{"error": pathError.Error()}
+		case errors.As(err, &linkError):
+			issue.Reason = activity.ImportFileFailed
+			issue.Params = map[string]string{"error": linkError.Error()}
+		}
 	}
-	return fmt.Sprintf("Import failed: %s", reason)
+	return issue
 }

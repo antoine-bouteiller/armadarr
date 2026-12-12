@@ -1,0 +1,11 @@
+syntax = "proto3";
+
+package armadarr.v1;
+
+// Attached to a Connect error so the client can word it.
+message ErrorDetail {
+  // snake_case, such as "indexer_name_taken".
+  string reason = 1;
+  // Raw values: names, paths, decimal numbers, provider error text.
+  map<string, string> params = 2;
+}

@@ -64,7 +64,7 @@ func (l *Library) removeSeason(ctx context.Context, seriesID, seasonNumber int32
 	for _, file := range plan.files {
 		if err := removePreviewedFile(root, file, unlink); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			deletionErrs = append(deletionErrs, fmt.Errorf("remove %q: %w", file.path, err))
-			failures.set(file.path, "season_delete_failed", fmt.Sprintf("Could not remove file: %v", err))
+			failures.set(file.path, "season_delete_failed", map[string]string{"error": err.Error()})
 		}
 	}
 	return errors.Join(errors.Join(deletionErrs...), l.store.pruneRemovedFiles(ctx, root, plan),

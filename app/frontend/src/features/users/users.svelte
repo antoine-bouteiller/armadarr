@@ -9,7 +9,7 @@
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import CheckRow from '@/components/ui/forms/check-row/check-row.svelte'
   import type { RequestAdminService, RequestUser } from '@/gen/armadarr/v1/requests_pb'
-  import { errorMessage } from '@/lib/client/connect-error'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { dateTimeFormat } from '@/lib/i18n/format'
   import { m } from '@/lib/paraglide/messages'
 
@@ -39,7 +39,7 @@
       users = sortedUsers(response.users)
       usersFailure = undefined
     } catch (error) {
-      usersFailure = errorMessage(error)
+      usersFailure = connectMessage(error)
     } finally {
       loadingUsers = false
     }
@@ -52,7 +52,7 @@
       defaultApprove = defaults?.autoApprove ?? false
       defaultFailure = undefined
     } catch (error) {
-      defaultFailure = errorMessage(error)
+      defaultFailure = connectMessage(error)
     } finally {
       loadingDefault = false
     }
@@ -76,7 +76,7 @@
       showToast(autoApprove ? m.users_toast_default_on() : m.users_toast_default_off())
     } catch (error) {
       defaultIntent = undefined
-      defaultWriteFailure = errorMessage(error)
+      defaultWriteFailure = connectMessage(error)
       await loadDefault()
     } finally {
       defaultIntent = undefined
@@ -95,7 +95,7 @@
       users = users?.map((candidate) => (candidate.id === user.id ? { ...candidate, autoApprove } : candidate))
       showToast(autoApprove ? m.users_toast_user_on({ email: user.email }) : m.users_toast_user_off({ email: user.email }))
     } catch (error) {
-      rowFailure = { id: user.id, message: errorMessage(error) }
+      rowFailure = { id: user.id, message: connectMessage(error) }
     } finally {
       await loadUsers()
       busy = false

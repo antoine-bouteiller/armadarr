@@ -14,6 +14,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/internal/issuewire"
 )
 
@@ -43,7 +44,7 @@ func (s *Service) ListQualityProfiles(ctx context.Context, req *pb.ListQualityPr
 	case pb.ProfileMediaKind_PROFILE_MEDIA_KIND_SERIES:
 		kind = parser.MediaSeries
 	default:
-		return nil, connect.NewError(connect.CodeInvalidArgument, "media_kind must be movie or series")
+		return nil, rpcerror.New(connect.CodeInvalidArgument, "profile_media_kind_invalid", "media_kind must be movie or series", nil)
 	}
 	summaries, err := s.store.ListQualityProfiles(ctx, kind)
 	if err != nil {
@@ -60,7 +61,7 @@ func (s *Service) ListQualityProfiles(ctx context.Context, req *pb.ListQualityPr
 func (s *Service) GetQualityProfile(ctx context.Context, req *pb.GetQualityProfileRequest) (*pb.GetQualityProfileResponse, error) {
 	profile, err := s.store.GetQualityProfile(ctx, req.GetId())
 	if errors.Is(err, core.ErrProfileNotFound) {
-		return nil, connect.NewError(connect.CodeNotFound, "quality profile not found")
+		return nil, rpcerror.New(connect.CodeNotFound, "quality_profile_not_found", "quality profile not found", nil)
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not read quality profile")
@@ -72,7 +73,7 @@ func (s *Service) GetQualityProfile(ctx context.Context, req *pb.GetQualityProfi
 func (s *Service) GetGuide(ctx context.Context, _ *pb.GetGuideRequest) (*pb.GetGuideResponse, error) {
 	guide, err := s.store.GetGuide(ctx)
 	if errors.Is(err, core.ErrGuideUnavailable) {
-		return nil, connect.NewError(connect.CodeUnavailable, "TRaSH guide is not available yet")
+		return nil, rpcerror.New(connect.CodeUnavailable, "trash_guide_unavailable", "TRaSH guide is not available yet", nil)
 	}
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not read TRaSH guide index")
@@ -101,11 +102,11 @@ func (s *Service) UpdateSyncSettings(ctx context.Context, req *pb.UpdateSyncSett
 	var used *core.ProfileInUse
 	switch {
 	case errors.Is(err, core.ErrGuideUnavailable):
-		return nil, connect.NewError(connect.CodeUnavailable, "TRaSH guide is not available yet")
+		return nil, rpcerror.New(connect.CodeUnavailable, "trash_guide_unavailable", "TRaSH guide is not available yet", nil)
 	case errors.As(err, &invalid):
-		return nil, connect.NewError(connect.CodeInvalidArgument, invalid.Error())
+		return nil, rpcerror.New(connect.CodeInvalidArgument, "profile_selection_invalid", invalid.Error(), map[string]string{"subject": invalid.Subject})
 	case errors.As(err, &used):
-		return nil, connect.NewError(connect.CodeFailedPrecondition, used.Error())
+		return nil, rpcerror.New(connect.CodeFailedPrecondition, "quality_profile_in_use", used.Error(), map[string]string{"name": used.Name})
 	case err != nil:
 		return nil, connect.NewError(connect.CodeInternal, "could not save profile sync settings")
 	}

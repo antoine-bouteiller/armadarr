@@ -88,7 +88,7 @@ func TestPollerIssuesNeedTwoFailuresAndClearOnRecoveryOrRemoval(t *testing.T) {
 						if issue.Source != "downloads.poller" || issue.Reason != "client_unreachable" || issue.Subject != issue.Scope {
 							t.Fatalf("unexpected poller issue: %+v", issue)
 						}
-						got[issue.Scope] = issue.Message
+						got[issue.Scope] = issue.Params["name"] + ": " + issue.Params["error"]
 					}
 					if len(listed) != len(want) || !maps.Equal(got, want) {
 						t.Fatalf("current issues = %v, want %v", got, want)
@@ -149,7 +149,7 @@ func TestRemovalClearsAnIssueAfterTheQueueHasStopped(t *testing.T) {
 	reporter := issues.Reporter("downloads.poller")
 	scope := strconv.Itoa(int(client.ID))
 	if err := reporter.Reconcile(t.Context(), scope, []tasks.Issue{{
-		Subject: scope, Reason: "client_misconfigured", Message: "Off: credentials missing",
+		Subject: scope, Reason: "client_misconfigured", Params: map[string]string{"name": "Off", "error": "credentials missing"},
 	}}); err != nil {
 		t.Fatal(err)
 	}

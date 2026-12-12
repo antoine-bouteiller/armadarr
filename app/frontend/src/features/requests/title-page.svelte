@@ -22,6 +22,7 @@
   import { TitleSeasonState } from '@/gen/armadarr/v1/requests_pb'
   import type { GetPlacementResponse, RequestAdminService, RequestService, TitlePlacement, TitleView } from '@/gen/armadarr/v1/requests_pb'
   import { Surface } from '@/gen/armadarr/v1/session_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { languageName } from '@/lib/i18n/format'
   import { m } from '@/lib/paraglide/messages'
   import { getLocale } from '@/lib/paraglide/runtime'
@@ -36,7 +37,6 @@
   import type { RequestSelection } from './request-dialog.svelte'
   import SeasonList from './season-list.svelte'
   import { crewEntries, titleFacts, titleStatus } from './title-display'
-  import { titleError } from './title-error'
 
   interface Props {
     admin: Client<typeof RequestAdminService>
@@ -113,7 +113,7 @@
         return
       }
       notFound = view === undefined && ConnectError.from(error).code === Code.NotFound
-      failure = notFound ? undefined : titleError(error)
+      failure = notFound ? undefined : connectMessage(error)
     }
   }
 
@@ -147,7 +147,7 @@
 
   const submit = async ({ qualityProfileId, rootFolderId, seasons }: RequestSelection) => {
     if (inFlight !== undefined || stale !== undefined) {
-      return m.title_error_changed()
+      return m.error_request_state_conflict()
     }
     inFlight = seasons
     const names = movie ? (view?.name ?? '') : seasons.map(seasonName).join(', ')
@@ -163,7 +163,7 @@
         : requests.createRequest({ kind, seasons, tmdbId: tmdb }))
       showToast(isPrivate ? m.title_toast_approved({ what: names }) : m.title_toast_requested({ what: names }))
     } catch (error) {
-      const message = titleError(error)
+      const message = connectMessage(error)
       if (ConnectError.from(error).code !== Code.AlreadyExists) {
         inFlight = undefined
         if (requesting) {
@@ -208,7 +208,7 @@
     facts={titleFacts(title)}
     bind:heading
     language={title.originalLanguage === '' ? '' : languageName(title.originalLanguage)}
-    overview={title.overview}
+    overview={title.overview || (parts?.overview ?? '')}
     posterPath={title.posterPath}
     rating={title.votes > 0 ? { score: title.rating, votes: title.votes } : undefined}
     status={titleStatus(title)}

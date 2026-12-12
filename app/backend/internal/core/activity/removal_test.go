@@ -72,7 +72,7 @@ func TestRestartHoldsOnlyMissingLinksUntilDecision(t *testing.T) {
 			if len(links) != 3 || !links[0].Pending || !links[1].Pending || links[2].Pending || !slices.Equal(links[1].EpisodeIDs, []int32{2, 3}) {
 				t.Fatalf("wrong pending split: %+v", links)
 			}
-			test.count(t, `SELECT count(*) FROM issues WHERE reason='pending_removal'`, 2)
+			test.count(t, `SELECT count(*) FROM issues WHERE reason IN ('pending_removal','pending_removal_with_episodes')`, 2)
 			test.count(t, `SELECT count(*) FROM release_blocklist`, 0)
 			test.count(t, `SELECT count(*) FROM history WHERE event='download_failed'`, 0)
 		})

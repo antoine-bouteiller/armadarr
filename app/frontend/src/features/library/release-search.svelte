@@ -14,9 +14,9 @@
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import type { GrabOffer, GrabRequestSchema, GrabbingService, SearchRequestSchema } from '@/gen/armadarr/v1/grabbing_pb'
   import type { SeriesSeason } from '@/gen/armadarr/v1/library_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
-  import { connectMessage } from './connect-message'
   import { episodeCode, formatBytes } from './format'
   import { reasonLabel } from './reason-label'
   import { groupReleases } from './release-groups'
@@ -155,10 +155,10 @@
             : m.library_nothing_added()
       }
     } catch (error) {
-      const { code, rawMessage } = ConnectError.from(error)
+      const { code } = ConnectError.from(error)
       staleCorrection = code === Code.Aborted
       needsSearch = code === Code.NotFound || staleCorrection
-      failure = rawMessage
+      failure = connectMessage(error)
     } finally {
       submitting = false
       if (failure !== undefined) {

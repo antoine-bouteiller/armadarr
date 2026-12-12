@@ -8,6 +8,7 @@ export interface LibraryParts {
   issues: Snippet
   /** The file card of a movie, or the seasons of a series, with their loading and failure states. */
   main: Snippet
+  overview?: string
   /** The settings panel. */
   settings: Snippet
 }

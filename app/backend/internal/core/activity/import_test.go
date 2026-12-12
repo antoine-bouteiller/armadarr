@@ -3,6 +3,7 @@ package activity
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 
@@ -274,7 +275,11 @@ func TestRetryChecksFailureIssueAndLeavesItForPassReconciliation(t *testing.T) {
 	ctx := t.Context()
 	item := Item{ID: "upgrade", Name: "Show.S01", Category: "tv"}
 	prediction := Media{SeriesID: 1, EpisodeIDs: []int32{1, 2, 3}}
-	reports := []tasks.Issue{{Subject: "upgrade.mkv", Reason: "transcode_failed"}, {Subject: "hardlink.mkv", Reason: "import_failed"}, {Subject: "old.mkv", Reason: "not_an_upgrade"}}
+	reports := []tasks.Issue{
+		{Subject: "upgrade.mkv", Reason: "transcode_failed", Params: map[string]string{"error": "invalid data"}},
+		{Subject: "hardlink.mkv", Reason: "import_failed"},
+		{Subject: "old.mkv", Reason: "not_an_upgrade"},
+	}
 	var failure ImportIssue
 	test.lock(t, 1, func(locked *Locked) {
 		pollImport(t, locked, item, prediction)
@@ -284,6 +289,9 @@ func TestRetryChecksFailureIssueAndLeavesItForPassReconciliation(t *testing.T) {
 		issues, err := locked.ImportIssues(ctx, testSession, link)
 		check(t, err)
 		failure = issueFor(t, issues, "upgrade.mkv")
+		if failure.Params["error"] != "invalid data" {
+			t.Fatalf("failure params = %v, want invalid data", failure.Params)
+		}
 	})
 	test.Store = NewStore(test.pool)
 	test.lock(t, 1, func(locked *Locked) {
@@ -296,7 +304,7 @@ func TestRetryChecksFailureIssueAndLeavesItForPassReconciliation(t *testing.T) {
 		}
 		issues, err := locked.ImportIssues(ctx, testSession, link)
 		check(t, err)
-		if got := issueFor(t, issues, "upgrade.mkv"); got != failure {
+		if got := issueFor(t, issues, "upgrade.mkv"); !reflect.DeepEqual(got, failure) {
 			t.Fatalf("failure before explicit retry: %+v, want %+v", got, failure)
 		}
 		test.count(t, `SELECT count(*) FROM history WHERE event='imported'`, 0)
@@ -312,7 +320,7 @@ func TestRetryChecksFailureIssueAndLeavesItForPassReconciliation(t *testing.T) {
 		}
 		issues, err = locked.ImportIssues(ctx, testSession, link)
 		check(t, err)
-		if got := issueFor(t, issues, "upgrade.mkv"); got != failure {
+		if got := issueFor(t, issues, "upgrade.mkv"); !reflect.DeepEqual(got, failure) {
 			t.Fatalf("retry authorization should not consume the issue: %+v", got)
 		}
 		reports[0].Reason = "import_failed"

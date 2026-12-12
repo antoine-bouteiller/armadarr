@@ -35,12 +35,21 @@ type MatchFolderRequest struct {
 	QualityProfileID int32
 }
 
-var errNoScanProfile = errors.New("no quality profile for the media kind")
+const (
+	reasonRootFolderUnreadable tasks.IssueReason = "root_folder_unreadable"
+	reasonRootFolderEmpty      tasks.IssueReason = "root_folder_empty"
+	reasonTVDBIDDuplicate      tasks.IssueReason = "tvdb_id_duplicate"
+)
+
+var (
+	errNoScanProfile    = errors.New("no quality profile for the media kind")
+	errRootMountChanged = errors.New("registered mount identity changed")
+)
 
 type scanIssues map[string]tasks.Issue
 
-func (issues scanIssues) set(path string, reason tasks.IssueReason, message string) {
-	issues[path] = tasks.Issue{Subject: path, Reason: reason, Message: message}
+func (issues scanIssues) set(path string, reason tasks.IssueReason, params map[string]string) {
+	issues[path] = tasks.Issue{Subject: path, Reason: reason, Params: params}
 }
 
 func (issues scanIssues) ordered() []tasks.Issue {
@@ -58,6 +67,7 @@ func scanTitlesScope(id int32) string { return scanRootScope(id) + "/titles" }
 type scanRootListing struct {
 	root     RootFolder
 	info     fs.FileInfo // nil unless available at listing time
+	err      error
 	entries  map[string]fs.DirEntry
 	issues   scanIssues
 	reserved map[string]bool // titles skipped under the catalog lock; preserve their issues
@@ -67,11 +77,13 @@ func listRootOnDisk(root RootFolder) *scanRootListing {
 	listing := &scanRootListing{root: root, issues: scanIssues{}}
 	dir, err := openScanRoot(root.Path)
 	if err != nil {
+		listing.err = err
 		return listing
 	}
 	defer dir.Close()
 	entries, err := fs.ReadDir(dir.FS(), ".")
 	if err != nil {
+		listing.err = err
 		return listing
 	}
 	byName := make(map[string]fs.DirEntry, len(entries))
@@ -83,24 +95,35 @@ func listRootOnDisk(root RootFolder) *scanRootListing {
 	if len(byName) == 0 && root.TitleCount != 0 {
 		return listing
 	}
-	if info, err := dir.Stat("."); err == nil {
+	info, err := dir.Stat(".")
+	if err == nil {
 		listing.info, listing.entries = info, byName
 	}
+	listing.err = err
 	return listing
 }
 
 func (listing *scanRootListing) open() *os.Root {
+	dir, _ := listing.openChecked()
+	return dir
+}
+
+func (listing *scanRootListing) openChecked() (*os.Root, error) {
 	if listing.info == nil {
-		return nil
+		return nil, listing.err
 	}
 	dir, err := openScanRoot(listing.root.Path)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	info, err := dir.Stat(".")
-	if err != nil || !os.SameFile(listing.info, info) {
+	if err != nil {
 		_ = dir.Close()
-		return nil
+		return nil, err
+	}
+	if !os.SameFile(listing.info, info) {
+		_ = dir.Close()
+		return nil, errRootMountChanged
 	}
 	// If the directory changed, an originally available root may now look unmounted.
 	// Don't reuse its negative observations or reconcile away its previous issues.
@@ -108,10 +131,10 @@ func (listing *scanRootListing) open() *os.Root {
 		entries, err := fs.ReadDir(dir.FS(), ".")
 		if err != nil || !slices.ContainsFunc(entries, func(entry fs.DirEntry) bool { return !ignoredScanName(entry.Name()) }) {
 			_ = dir.Close()
-			return nil
+			return nil, err
 		}
 	}
-	return dir
+	return dir, nil
 }
 
 func (listing *scanRootListing) hasTitle(name string, original fs.FileInfo) bool {
@@ -196,7 +219,7 @@ func (l *Library) listRegisteredRoot(ctx context.Context, root RootFolder) (*sca
 			return nil, err
 		}
 		if !matches {
-			listing.info, listing.entries = nil, nil
+			listing.info, listing.entries, listing.err = nil, nil, errRootMountChanged
 		}
 	}
 	return listing, nil
@@ -234,7 +257,7 @@ func (l *Library) scanListedRoots(ctx context.Context, report *tasks.Report, roo
 			if mayBeTitleFolder(entry) {
 				candidates = append(candidates, scanCandidate{root: root, name: name, path: path})
 			} else {
-				root.issues.set(path, "unexpected_file", "File is directly in the library root")
+				root.issues.set(path, "unexpected_file", map[string]string{"location": "root"})
 			}
 		}
 	}
@@ -469,7 +492,7 @@ func markScanUnreadable(issues scanIssues, path string, previous []tasks.StoredI
 			issues[issue.Subject] = issue.Issue
 		}
 	}
-	issues.set(path, "folder_unreadable", "The title folder could not be fully read")
+	issues.set(path, "folder_unreadable", nil)
 }
 
 // Manual matching has no job listing. Read only the other root whose absence matters.
@@ -532,7 +555,7 @@ func (l *Library) scanMissingTitle(ctx context.Context, root *scanRootListing, t
 	if err := l.store.deleteTitleFiles(ctx, title); err != nil {
 		return err
 	}
-	root.issues.set(title.path, "title_folder_missing", "The title folder is absent")
+	root.issues.set(title.path, "title_folder_missing", nil)
 	return l.clearAbsentRemovalIssues(ctx, nil, title, title.path, removals)
 }
 
@@ -544,9 +567,13 @@ func (l *Library) finishScanRoot(ctx context.Context, report *tasks.Report, root
 		return err
 	}
 	scope := scanRootScope(root.root.ID)
-	dir := root.open()
+	dir, openErr := root.openChecked()
 	if dir == nil {
-		return report.Reconcile(ctx, scope, []tasks.Issue{{Subject: root.root.Path, Reason: "root_folder_unavailable", Message: "The library root is unavailable or unexpectedly empty"}})
+		issue := tasks.Issue{Subject: root.root.Path, Reason: reasonRootFolderEmpty}
+		if openErr != nil {
+			issue = unreadableRootIssue(root.root.Path, openErr)
+		}
+		return report.Reconcile(ctx, scope, []tasks.Issue{issue})
 	}
 	_ = dir.Close()
 	if err := report.Reconcile(ctx, scope, nil); err != nil {
@@ -651,20 +678,34 @@ func (l *Library) insertScanAddition(ctx context.Context, kind MediaKind, path s
 	return title, err
 }
 
+func unreadableRootIssue(path string, err error) tasks.Issue {
+	var pathErr *fs.PathError
+	if errors.As(err, &pathErr) {
+		err = pathErr.Err
+	}
+	if errors.Is(err, errRootMountChanged) {
+		err = errRootMountChanged
+	}
+	return tasks.Issue{Subject: path, Reason: reasonRootFolderUnreadable, Params: map[string]string{"error": err.Error()}}
+}
+
 func scanFolderError(issues scanIssues, path string, match *MatchFolderRequest, err error) error {
 	if match != nil {
 		return err
 	}
 	var provider *MetadataError
+	var tvdbConflict tvdbIDInUseError
 	switch {
+	case errors.As(err, &tvdbConflict):
+		issues.set(path, reasonTVDBIDDuplicate, map[string]string{"tvdbId": strconv.FormatInt(int64(tvdbConflict.id), 10)})
 	case errors.Is(err, ErrAlreadyExists), errors.Is(err, ErrTVDBIDInUse):
-		issues.set(path, "duplicate", err.Error())
+		issues.set(path, "duplicate", nil)
 	case errors.Is(err, errNoScanProfile):
-		issues.set(path, "no_quality_profile", err.Error())
+		issues.set(path, "no_quality_profile", nil)
 	case errors.As(err, &provider) && provider.IssueReason() != "tmdb_not_found":
-		issues.set(path, provider.IssueReason(), provider.Error())
+		issues.set(path, provider.IssueReason(), provider.issueParams())
 	case errors.Is(err, ErrMetadataNotFound):
-		issues.set(path, "unmatched_folder", "Folder does not resolve to exactly one title of this media kind")
+		issues.set(path, "unmatched_folder", nil)
 	default:
 		return err
 	}

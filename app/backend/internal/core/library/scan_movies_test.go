@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"syscall"
 	"testing"
 	"time"
 
@@ -100,6 +102,11 @@ func TestScanReplacesMovieFilesAndRetriesFailedSnapshots(t *testing.T) {
 	if len(detail.Issues) != 3 || !slices.ContainsFunc(detail.Issues, func(issue tasks.StoredIssue) bool { return issue.Subject == video && issue.Reason == "probe_failed" }) {
 		t.Fatalf("movie issues included unrelated root files or missed failure: %+v", detail.Issues)
 	}
+	if !slices.ContainsFunc(detail.Issues, func(issue tasks.StoredIssue) bool {
+		return issue.Subject == filepath.Join(root.Path, folder, "poster.jpg") && issue.Params["location"] == "title"
+	}) {
+		t.Fatalf("movie issues did not identify an unexpected file in the title folder: %+v", detail.Issues)
+	}
 
 	if err := os.Remove(french); err != nil {
 		t.Fatal(err)
@@ -168,15 +175,30 @@ func TestUnavailableRootKeepsDismissedIssuesAndPreventsMovesFromAnotherRoot(t *t
 	if err := os.Mkdir(old.Path, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	for _, remove := range []bool{false, true} {
-		if remove {
+	for _, state := range []string{"empty", "denied", "missing"} {
+		switch state {
+		case "denied":
+			if err := os.Chmod(old.Path, 0); err != nil {
+				t.Fatal(err)
+			}
+		case "missing":
 			if err := os.Remove(old.Path); err != nil {
 				t.Fatal(err)
 			}
 			writeScanFile(t, other.Path, "Duplicate {tmdb-1}/Film.mkv")
 		}
 		requestScan(t, manager, catalog.scanJob)
-		checkScanIssues(t, store, old, map[string]string{"": "root_folder_unavailable", "Notes": "unmatched_folder"})
+		reason := "root_folder_unreadable"
+		if state == "empty" || (state == "denied" && os.Geteuid() == 0) {
+			reason = "root_folder_empty"
+		}
+		checkScanIssues(t, store, old, map[string]string{"": reason, "Notes": "unmatched_folder"})
+		if state == "denied" && os.Geteuid() != 0 {
+			issue := scanIssueForSubject(t, store, "library.scan", old.Path)
+			if issue.Params["error"] != "permission denied" {
+				t.Fatalf("scan issue for %q has params %v, want permission denied", old.Path, issue.Params)
+			}
+		}
 		if current := scanIssueForSubject(t, store, "library.scan", notes.Subject); current.ID != notes.ID || current.DismissedAt == nil {
 			t.Fatalf("dismissed issue changed: %+v", current)
 		}
@@ -195,6 +217,34 @@ func TestUnavailableRootKeepsDismissedIssuesAndPreventsMovesFromAnotherRoot(t *t
 	}
 	requestScan(t, manager, catalog.scanJob)
 	checkScanIssues(t, store, old, map[string]string{"Notes": "unmatched_folder"})
+}
+
+func TestScanReportsPermissionDeniedForRoot(t *testing.T) {
+	pool := newPool(t)
+	store := tasks.NewStore(pool)
+	catalog := New(NewStore(pool), Dependencies{TaskStore: store})
+	root := RootFolder{Kind: MediaMovie, Path: "/mnt/usb/movies"}
+	if err := pool.QueryRow(t.Context(), `INSERT INTO root_folders (media_kind, path) VALUES ($1, $2) RETURNING id`, root.Kind, root.Path).Scan(&root.ID); err != nil {
+		t.Fatal(err)
+	}
+	manager := tasks.NewManager(store)
+	handle := manager.Register(tasks.Job{Name: scanTaskName, Schedule: scanSchedule, Run: func(ctx context.Context, report *tasks.Report) error {
+		listing := &scanRootListing{root: root, err: &fs.PathError{Op: "open", Path: root.Path, Err: syscall.EACCES}}
+		return catalog.scanListedRoots(ctx, report, []*scanRootListing{listing})
+	}})
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	done := make(chan error, 1)
+	go func() { done <- manager.Run(ctx) }()
+	requestScan(t, manager, handle)
+	cancel()
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	issue := scanIssueForSubject(t, store, scanTaskName, root.Path)
+	if issue.Reason != "root_folder_unreadable" || len(issue.Params) != 1 || issue.Params["error"] != "permission denied" {
+		t.Fatalf("scan issue for %q = %+v, want root_folder_unreadable with permission denied", root.Path, issue)
+	}
 }
 
 func TestMatchFolderKeepsDiskPathsAndRequestsScan(t *testing.T) {

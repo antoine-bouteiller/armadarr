@@ -41,7 +41,7 @@ func (l *Library) RecoverPublications(ctx context.Context) error {
 		var blocked *publicationConflict
 		switch {
 		case errors.Is(err, ErrRootUnavailable):
-			roots[registered.ID] = []tasks.Issue{{Subject: registered.Path, Reason: "root_folder_unavailable", Message: err.Error()}}
+			roots[registered.ID] = []tasks.Issue{unreadableRootIssue(registered.Path, err)}
 		case errors.As(err, &blocked):
 			prior, err := l.taskStore.ListIssues(ctx, true)
 			if err != nil {
@@ -54,7 +54,7 @@ func (l *Library) RecoverPublications(ctx context.Context) error {
 					issues[issue.Subject] = issue.Issue
 				}
 			}
-			issues.set(filepath.Join(registered.Path, blocked.title), "folder_unreadable", blocked.Error())
+			issues.set(filepath.Join(registered.Path, blocked.title), reasonPublicationRecoveryBlocked, map[string]string{"error": blocked.err.Error()})
 			if err := reporter.Reconcile(ctx, scope, issues.ordered()); err != nil {
 				return err
 			}
@@ -69,6 +69,8 @@ func (l *Library) RecoverPublications(ctx context.Context) error {
 	}
 	return nil
 }
+
+const reasonPublicationRecoveryBlocked tasks.IssueReason = "publication_recovery_blocked"
 
 type publicationConflict struct {
 	title string

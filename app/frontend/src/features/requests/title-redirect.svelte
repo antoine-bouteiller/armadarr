@@ -9,11 +9,11 @@
   import TitleState from '@/features/library/title-state.svelte'
   import { LibraryMediaKind } from '@/gen/armadarr/v1/library_pb'
   import type { LibraryService } from '@/gen/armadarr/v1/library_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   import { resolveBack } from './back-link'
   import BackLink from './back-link.svelte'
-  import { titleError } from './title-error'
 
   interface Props {
     client: Client<typeof LibraryService>
@@ -60,7 +60,7 @@
     } catch (error) {
       if (current()) {
         gone = ConnectError.from(error).code === Code.NotFound
-        failure = gone ? undefined : titleError(error)
+        failure = gone ? undefined : connectMessage(error)
       }
     }
   }

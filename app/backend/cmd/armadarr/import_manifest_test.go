@@ -80,7 +80,7 @@ func TestImportReadsOnlyTheSettledManifest(t *testing.T) {
 			var failure *pb.Issue
 			if outside != "" {
 				server.wait(t, "manifest capture failure", func() bool {
-					failure = server.issue(t, testHash, failed, "import_failed")
+					failure = server.issue(t, testHash, failed, "import_file_failed")
 					return failure != nil
 				})
 				server.replayPolls(t)
@@ -135,7 +135,7 @@ func TestImportReadsOnlyTheSettledManifest(t *testing.T) {
 					t.Fatalf("queue item = %v; want completed but not fully imported with E01 and E02 coverage", item)
 				}
 				if issues := server.issues(t); len(issues) != 1 || issues[0].GetId() != failure.GetId() ||
-					issues[0].GetSubject() != failed || issues[0].GetReason() != "import_failed" {
+					issues[0].GetSubject() != failed || issues[0].GetReason() != "import_file_failed" {
 					t.Fatalf("issues = %v; want only the original E02 import failure", issues)
 				}
 				server.episodeHeld(t, 1, firstOffer, false)

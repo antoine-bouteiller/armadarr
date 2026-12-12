@@ -50,6 +50,16 @@ INSERT INTO series (tmdb_id, tvdb_id, imdb_id, title, clean_title, year, overvie
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $16, $17, $18, $19)
 RETURNING id;
 
+-- name: UpsertMovieOverviews :exec
+INSERT INTO movie_overviews (movie_id, locale, overview)
+SELECT sqlc.arg(id), unnest(sqlc.arg(locales)::text[])::interface_locale, unnest(sqlc.arg(overviews)::text[])
+ON CONFLICT (movie_id, locale) DO UPDATE SET overview = EXCLUDED.overview;
+
+-- name: UpsertSeriesOverviews :exec
+INSERT INTO series_overviews (series_id, locale, overview)
+SELECT sqlc.arg(id), unnest(sqlc.arg(locales)::text[])::interface_locale, unnest(sqlc.arg(overviews)::text[])
+ON CONFLICT (series_id, locale) DO UPDATE SET overview = EXCLUDED.overview;
+
 -- name: ReplaceMovieAlternateTitles :exec
 WITH incoming AS (
   SELECT unnest(sqlc.arg(clean_titles)::text[]) AS clean_title, unnest(sqlc.arg(titles)::text[]) AS title
@@ -87,12 +97,14 @@ ORDER BY kind, id;
 
 -- name: ReadMovieForRefresh :one
 SELECT tmdb_id, refreshed_at, digital_release_on, physical_release_on, original_language, original_language_override,
-  metadata_language
-FROM movies WHERE id = $1;
+  metadata_language,
+  ((SELECT count(*) FROM movie_overviews WHERE movie_id = m.id) < cardinality(enum_range(NULL::interface_locale)))::boolean AS missing_overviews
+FROM movies m WHERE m.id = $1;
 
 -- name: ReadSeriesForRefresh :one
 SELECT tmdb_id, tvdb_id, refreshed_at, status, original_language, original_language_override, metadata_language,
-  (SELECT max(aired_at) FROM episodes WHERE series_id = s.id AND aired_at <= sqlc.arg(as_of)::timestamptz)::timestamptz AS last_aired_at
+  (SELECT max(aired_at) FROM episodes WHERE series_id = s.id AND aired_at <= sqlc.arg(as_of)::timestamptz)::timestamptz AS last_aired_at,
+  ((SELECT count(*) FROM series_overviews WHERE series_id = s.id) < cardinality(enum_range(NULL::interface_locale)))::boolean AS missing_overviews
 FROM series s WHERE s.id = sqlc.arg(id);
 
 -- name: UpdateMovieMetadata :exec
@@ -224,7 +236,9 @@ DELETE FROM series WHERE id = ANY(sqlc.arg(ids)::integer[]);
 DELETE FROM root_folders WHERE id = $1;
 
 -- name: ListCatalogMovies :many
-SELECT sqlc.embed(m), (f.id IS NOT NULL)::boolean AS has_file
+SELECT sqlc.embed(m), (f.id IS NOT NULL)::boolean AS has_file,
+  (CASE WHEN sqlc.narg(title_id)::integer IS NOT NULL OR sqlc.narg(tmdb_ids)::integer[] IS NOT NULL
+    THEN (SELECT jsonb_object_agg(locale, overview) FROM movie_overviews WHERE movie_id = m.id) END)::jsonb AS overviews
 FROM movies m LEFT JOIN media_files f ON m.id = f.movie_id
 WHERE (sqlc.narg(title_id)::integer IS NULL OR m.id = sqlc.narg(title_id)::integer)
   AND (sqlc.narg(tmdb_ids)::integer[] IS NULL OR m.tmdb_id = ANY(sqlc.narg(tmdb_ids)::integer[]))
@@ -240,7 +254,9 @@ WITH coverage AS (
     AND (sqlc.narg(tmdb_ids)::integer[] IS NULL OR show.tmdb_id = ANY(sqlc.narg(tmdb_ids)::integer[]))
   GROUP BY e.series_id
 )
-SELECT sqlc.embed(sh), COALESCE(c.aired, 0)::bigint AS aired, COALESCE(c.with_file, 0)::bigint AS with_file
+SELECT sqlc.embed(sh), COALESCE(c.aired, 0)::bigint AS aired, COALESCE(c.with_file, 0)::bigint AS with_file,
+  (CASE WHEN sqlc.narg(title_id)::integer IS NOT NULL OR sqlc.narg(tmdb_ids)::integer[] IS NOT NULL
+    THEN (SELECT jsonb_object_agg(locale, overview) FROM series_overviews WHERE series_id = sh.id) END)::jsonb AS overviews
 FROM series sh LEFT JOIN coverage c ON sh.id = c.series_id
 WHERE (sqlc.narg(title_id)::integer IS NULL OR sh.id = sqlc.narg(title_id)::integer)
   AND (sqlc.narg(tmdb_ids)::integer[] IS NULL OR sh.tmdb_id = ANY(sqlc.narg(tmdb_ids)::integer[]))

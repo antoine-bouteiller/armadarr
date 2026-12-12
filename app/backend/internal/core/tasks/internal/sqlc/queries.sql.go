@@ -46,7 +46,7 @@ func (q *Queries) DismissIssue(ctx context.Context, arg DismissIssueParams) (int
 }
 
 const listIssues = `-- name: ListIssues :many
-SELECT id, source, scope, subject, reason, message, first_seen_at, dismissed_at, notified_at
+SELECT id, source, scope, subject, reason, first_seen_at, dismissed_at, notified_at, params
 FROM issues
 WHERE $1::boolean OR dismissed_at IS NULL
 ORDER BY first_seen_at DESC, id DESC
@@ -67,10 +67,10 @@ func (q *Queries) ListIssues(ctx context.Context, includeDismissed bool) ([]Issu
 			&i.Scope,
 			&i.Subject,
 			&i.Reason,
-			&i.Message,
 			&i.FirstSeenAt,
 			&i.DismissedAt,
 			&i.NotifiedAt,
+			&i.Params,
 		); err != nil {
 			return nil, err
 		}
@@ -83,7 +83,7 @@ func (q *Queries) ListIssues(ctx context.Context, includeDismissed bool) ([]Issu
 }
 
 const listPendingIssues = `-- name: ListPendingIssues :many
-SELECT id, source, scope, subject, reason, message, first_seen_at, dismissed_at, notified_at
+SELECT id, source, scope, subject, reason, first_seen_at, dismissed_at, notified_at, params
 FROM issues
 WHERE dismissed_at IS NULL AND notified_at IS NULL
 ORDER BY first_seen_at, id
@@ -104,10 +104,10 @@ func (q *Queries) ListPendingIssues(ctx context.Context) ([]Issue, error) {
 			&i.Scope,
 			&i.Subject,
 			&i.Reason,
-			&i.Message,
 			&i.FirstSeenAt,
 			&i.DismissedAt,
 			&i.NotifiedAt,
+			&i.Params,
 		); err != nil {
 			return nil, err
 		}
@@ -120,7 +120,7 @@ func (q *Queries) ListPendingIssues(ctx context.Context) ([]Issue, error) {
 }
 
 const listRunOutcomes = `-- name: ListRunOutcomes :many
-SELECT task_runs.name, task_runs.started_at, task_runs.finished_at, task_runs.failures, issues.id, issues.subject, issues.reason, issues.message,
+SELECT task_runs.name, task_runs.started_at, task_runs.finished_at, task_runs.failures, issues.id, issues.subject, issues.reason, issues.params,
        issues.first_seen_at, issues.dismissed_at, issues.notified_at
 FROM task_runs
 LEFT JOIN issues ON issues.source = task_runs.name::text::issue_source AND issues.scope = 'run'
@@ -132,7 +132,7 @@ type ListRunOutcomesRow struct {
 	ID          pgtype.Int4
 	Subject     pgtype.Text
 	Reason      NullIssueReason
-	Message     pgtype.Text
+	Params      map[string]string
 	FirstSeenAt *time.Time
 	DismissedAt *time.Time
 	NotifiedAt  *time.Time
@@ -155,7 +155,7 @@ func (q *Queries) ListRunOutcomes(ctx context.Context, names []string) ([]ListRu
 			&i.ID,
 			&i.Subject,
 			&i.Reason,
-			&i.Message,
+			&i.Params,
 			&i.FirstSeenAt,
 			&i.DismissedAt,
 			&i.NotifiedAt,
@@ -243,27 +243,27 @@ func (q *Queries) RestoreIssue(ctx context.Context, id int32) (int64, error) {
 }
 
 const upsertIssues = `-- name: UpsertIssues :exec
-INSERT INTO issues (source, scope, subject, reason, message, first_seen_at)
+INSERT INTO issues (source, scope, subject, reason, params, first_seen_at)
 SELECT $1::issue_source, $2::text,
-       incoming.subject, incoming.reason, incoming.message, $3::timestamptz
+       incoming.subject, incoming.reason, incoming.params, $3::timestamptz
 FROM (
     SELECT unnest($4::text[]) AS subject,
            unnest($5::text[])::issue_reason AS reason,
-           unnest($6::text[]) AS message
+           unnest($6::jsonb[]) AS params
 ) AS incoming
 WHERE NOT EXISTS (
     SELECT 1 FROM issues
     WHERE source = $1 AND scope = $2 AND subject = incoming.subject
-      AND reason = incoming.reason AND message = incoming.message
+      AND reason = incoming.reason AND params = incoming.params
 )
 ON CONFLICT (source, scope, subject) DO UPDATE
 SET reason = EXCLUDED.reason,
-    message = EXCLUDED.message,
+    params = EXCLUDED.params,
     first_seen_at = CASE WHEN issues.reason = EXCLUDED.reason THEN issues.first_seen_at
                          ELSE GREATEST(EXCLUDED.first_seen_at, issues.first_seen_at + interval '1 microsecond') END,
     dismissed_at = CASE WHEN issues.reason = EXCLUDED.reason THEN issues.dismissed_at END,
     notified_at = CASE WHEN issues.reason = EXCLUDED.reason THEN issues.notified_at END
-WHERE issues.reason <> EXCLUDED.reason OR issues.message <> EXCLUDED.message
+WHERE issues.reason <> EXCLUDED.reason OR issues.params <> EXCLUDED.params
 `
 
 type UpsertIssuesParams struct {
@@ -272,10 +272,10 @@ type UpsertIssuesParams struct {
 	SeenAt   time.Time
 	Subjects []string
 	Reasons  []string
-	Messages []string
+	Params   [][]byte
 }
 
-// A row already holding the issue's reason and message is left untouched, so repeating a reconcile
+// A row already holding the issue's reason and params is left untouched, so repeating a reconcile
 // writes nothing. A changed reason clears dismissal and notification and advances the timestamp
 // used by MarkNotified even when the clock has not advanced.
 func (q *Queries) UpsertIssues(ctx context.Context, arg UpsertIssuesParams) error {
@@ -285,7 +285,7 @@ func (q *Queries) UpsertIssues(ctx context.Context, arg UpsertIssuesParams) erro
 		arg.SeenAt,
 		arg.Subjects,
 		arg.Reasons,
-		arg.Messages,
+		arg.Params,
 	)
 	return err
 }

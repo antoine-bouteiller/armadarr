@@ -31,8 +31,8 @@ after(async () => {
   await server?.close()
 })
 
-const setup = async (context, width, { surface = 1, overrides = {} } = {}) => {
-  const page = await browser.newPage({ locale: 'en-US', reducedMotion: 'reduce', viewport: { height: 640, width } })
+const setup = async (context, width, { locale = 'en-US', surface = 1, overrides = {} } = {}) => {
+  const page = await browser.newPage({ locale, reducedMotion: 'reduce', viewport: { height: 640, width } })
   context.after(() => page.close())
   page.setDefaultTimeout(10_000)
   const calls = []
@@ -78,6 +78,7 @@ for (const [surface, name, expected] of [
     assert.equal(calls.filter((call) => call === 'ListRequests').length, expected)
     assert.equal(calls.filter((call) => call === 'GetSession').length, 1)
     assert.equal(calls.filter((call) => call === 'ListDiscover').length, 1)
+    assert.equal(await page.getByRole('group', { name: 'Language' }).count(), 0)
     if (surface === 1) {
       await page.goto(`${base}/settings/users`)
       await page.getByText(/\/settings\/users/).waitFor()
@@ -87,6 +88,81 @@ for (const [surface, name, expected] of [
     }
   })
 }
+
+void test('the locale picker saves changes without a document reload from the sidebar or More', async (context) => {
+  let stored = ''
+  const { page } = await setup(context, 861, {
+    locale: 'fr-CA',
+    overrides: { GetSession: () => ({ locale: stored, localeEditable: true, surface: 1 }) },
+  })
+  const updates = []
+  await page.route('**/armadarr.v1.SessionService/UpdateLocale', async (route) => {
+    const { locale = '' } = route.request().postDataJSON()
+    updates.push(locale)
+    if (locale === 'fr') {
+      await route.fulfill({ json: { code: 'unavailable', message: 'Update refused' }, status: 503 })
+    } else {
+      stored = locale
+      await route.fulfill({ json: {} })
+    }
+  })
+  await page.goto(`${base}/discover`)
+  await page.getByRole('heading', { exact: true, name: 'Découvrir' }).waitFor()
+  assert.equal(await page.locator('html').getAttribute('lang'), 'fr')
+  const loadedAt = await page.evaluate(() => performance.timeOrigin)
+
+  await page.getByRole('group', { name: 'Langue' }).getByRole('button', { name: 'English' }).click()
+  await page.getByRole('heading', { exact: true, name: 'Discover' }).waitFor()
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en')
+  assert.equal(await page.evaluate(() => performance.timeOrigin), loadedAt)
+
+  await page.setViewportSize({ height: 640, width: 860 })
+  await page.getByRole('button', { name: 'More' }).click()
+  const picker = page.getByRole('dialog').getByRole('group', { name: 'Language' })
+  await picker.getByRole('button', { name: 'Français' }).click()
+  await page.getByText('Update refused', { exact: false }).waitFor()
+  assert.equal(await page.locator('html').getAttribute('lang'), 'en')
+  assert.equal(await picker.getByRole('button', { name: 'English' }).getAttribute('aria-pressed'), 'true')
+
+  await picker.getByRole('button', { name: 'Automatic' }).click()
+  await page.getByRole('heading', { exact: true, name: 'Découvrir' }).waitFor()
+  assert.equal(await page.locator('html').getAttribute('lang'), 'fr')
+  assert.equal(await page.evaluate(() => performance.timeOrigin), loadedAt)
+  assert.deepEqual(updates, ['en', 'fr', ''])
+})
+
+void test('the title header prefers the server overview and falls back to the localized catalog overview', async (context) => {
+  let locale = 'fr'
+  let overview = 'Résumé en direct'
+  const overviews = { en: 'English summary', fr: 'Résumé du catalogue' }
+  const { page } = await setup(context, 861, {
+    overrides: {
+      GetPlacement: () => ({ libraryId: 1 }),
+      GetSession: () => ({ locale, surface: 2 }),
+      GetTitle: () => ({ title: { kind: 1, name: 'Dune', overview, tmdbId: 37 } }),
+    },
+    surface: 2,
+  })
+  await page.route('**/armadarr.v1.LibraryService/GetMovie', (route) =>
+    route.fulfill({ json: { movie: { overview: 'Catalog summary', overviews, summary: { id: 1, title: 'Dune' } } } })
+  )
+  await page.goto(`${base}/movie/37`)
+  await page.getByRole('heading', { exact: true, name: 'Dune' }).waitFor()
+  await page.getByText(overview, { exact: true }).waitFor()
+  assert.equal(await page.getByText(overviews.fr, { exact: true }).count(), 0)
+
+  overview = ''
+
+  locale = 'en'
+  await page.reload()
+  await page.getByRole('heading', { exact: true, name: 'Dune' }).waitFor()
+  await page.getByText(overviews.en, { exact: true }).waitFor()
+
+  locale = 'fr'
+  delete overviews.fr
+  await page.reload()
+  await page.getByText('Catalog summary', { exact: true }).waitFor()
+})
 
 void test('at 860px Back restores scroll and focus while the credits read is held', async (context) => {
   const read = Promise.withResolvers()

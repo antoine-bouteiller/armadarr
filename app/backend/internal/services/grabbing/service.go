@@ -12,6 +12,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 )
 
 type interactiveDomain interface {
@@ -61,7 +62,7 @@ func (s *Service) Search(ctx context.Context, req *pb.SearchRequest) (*pb.Search
 func (s *Service) Grab(ctx context.Context, req *pb.GrabRequest) (*pb.GrabResponse, error) {
 	entry, busy := s.cache.acquire(req.GetHandle())
 	if busy {
-		return nil, connect.NewError(connect.CodeUnavailable, "This release is already being checked.")
+		return nil, rpcerror.New(connect.CodeUnavailable, "grab_release_pending", "This release is already being checked.", nil)
 	}
 	if entry == nil {
 		return nil, staleHandle()
@@ -109,7 +110,7 @@ func acknowledged(shown, received []string) []string {
 }
 
 func staleHandle() error {
-	return connect.NewError(connect.CodeNotFound, "This release is no longer available from these results. Search again.")
+	return rpcerror.New(connect.CodeNotFound, "grab_release_expired", "This release is no longer available from these results. Search again.", nil)
 }
 
 // Never send downstream errors or details: an indexer or client error can contain a source.
@@ -123,13 +124,13 @@ func rpcError(ctx context.Context, err error, fallback string) error {
 	case errors.Is(err, context.DeadlineExceeded):
 		return connect.NewError(connect.CodeDeadlineExceeded, "Request timed out.")
 	case errors.Is(err, core.ErrSearchFailed):
-		return connect.NewError(connect.CodeUnavailable, "No indexer completed the search. Try again or check your indexers in Settings.")
+		return rpcerror.New(connect.CodeUnavailable, "grab_search_unavailable", "No indexer completed the search. Try again or check your indexers in Settings.", nil)
 	case errors.Is(err, core.ErrTarget):
-		return connect.NewError(connect.CodeFailedPrecondition, "The library target is no longer available.")
+		return rpcerror.New(connect.CodeFailedPrecondition, "grab_target_unavailable", "The library target is no longer available.", nil)
 	case errors.Is(err, core.ErrCorrectionRequired):
-		return connect.NewError(connect.CodeAborted, "Search again to confirm the current library match.")
+		return rpcerror.New(connect.CodeAborted, "grab_match_changed", "Search again to confirm the current library match.", nil)
 	case errors.Is(err, core.ErrUnavailable):
-		return connect.NewError(connect.CodeFailedPrecondition, "The download destination or release is unavailable. Check the default download client and Issues.")
+		return rpcerror.New(connect.CodeFailedPrecondition, "grab_destination_or_release_unavailable", "The download destination or release is unavailable. Check the default download client and Issues.", nil)
 	default:
 		return connect.NewError(connect.CodeInternal, fallback)
 	}

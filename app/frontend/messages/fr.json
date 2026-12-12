@@ -5,11 +5,6 @@
   "common_close": "Fermer",
   "common_delete": "Supprimer",
   "common_edit": "Modifier",
-  "common_error_already_exists": "Cela existe déjà.",
-  "common_error_changed": "Cela a changé entre-temps.",
-  "common_error_invalid": "La saisie n'est pas valide.",
-  "common_error_not_found": "Introuvable.",
-  "common_error_unavailable": "Le service est temporairement indisponible.",
   "common_name": "Nom",
   "common_refresh": "Actualiser",
   "common_remove": "Retirer",
@@ -176,6 +171,90 @@
   "downloads_title": "Téléchargements",
   "downloads_torrent_file": "Fichier torrent",
   "downloads_unreachable_option": "{name} (injoignable)",
+  "error_builtin_indexer_delete_blocked": "Les indexeurs intégrés ne peuvent pas être supprimés.",
+  "error_download_attribution_changed": "L’association du téléchargement a changé. Actualisez la liste des problèmes.",
+  "error_download_blocklist_choice_required": "Indiquez le client de téléchargement, l’élément, l’identifiant du problème et si la release doit être bloquée.",
+  "error_download_client_disabled": "Le client de téléchargement est désactivé.",
+  "error_download_client_kind_changed": "Le type du client de téléchargement ne peut pas être modifié.",
+  "error_download_client_name_required": "Indiquez un nom pour le client de téléchargement.",
+  "error_download_client_name_taken": "Le nom « {name} » est déjà utilisé par un client de téléchargement.",
+  "error_download_client_not_found": "Le client de téléchargement est introuvable.",
+  "error_download_client_request_failed": "Le client de téléchargement n’a pas pu traiter la requête : {error}",
+  "error_download_client_request_rejected": "Le client de téléchargement a refusé la requête : {error}",
+  "error_download_client_settings_invalid": "Les paramètres du client de téléchargement ne sont pas valides.",
+  "error_download_client_settings_required": "Les paramètres du client de téléchargement sont manquants ou ne sont pas pris en charge.",
+  "error_download_client_unavailable": "Le client de téléchargement est indisponible.",
+  "error_download_coverage_required": "Choisissez un film de la bibliothèque ou les épisodes précis d’une série.",
+  "error_download_default_client_disabled": "Activez le client de téléchargement avant de le définir par défaut.",
+  "error_download_delete_confirmation_required": "Confirmez la suppression définitive des fichiers téléchargés.",
+  "error_download_import_changed": "Le téléchargement à importer a changé. Actualisez la liste des problèmes.",
+  "error_download_import_target_required": "Choisissez le film associé ou un épisode.",
+  "error_download_import_unavailable": "Les actions d’importation ne sont pas disponibles.",
+  "error_download_issue_file_required": "Le client de téléchargement, l’élément, l’identifiant du problème et le fichier sont requis.",
+  "error_download_issue_target_required": "Le client de téléchargement, l’élément et l’identifiant du problème sont requis.",
+  "error_download_item_id_invalid": "L’identifiant du téléchargement n’est pas valide.",
+  "error_download_session_changed": "Le client de téléchargement a redémarré ou a été reconfiguré.",
+  "error_download_session_invalid": "L’identifiant de session du client de téléchargement n’est pas valide.",
+  "error_download_source_invalid": "La source du téléchargement n’est pas valide.",
+  "error_episode_number_conflict": "L’épisode TVDB {incomingId} occupe désormais le numéro {episode} de la saison {season}, mais l’épisode {retainedId} a encore un fichier.",
+  "error_generic": "Une erreur est survenue.",
+  "error_grab_correction_unnecessary": "Cette release correspond déjà à la recherche. Aucune correction n’est nécessaire.",
+  "error_grab_coverage_confirmation_required": "Confirmez le film recherché ou les épisodes précis avant de récupérer cette release.",
+  "error_grab_destination_or_release_unavailable": "La destination du téléchargement ou la release est indisponible. Vérifiez le client de téléchargement par défaut et la liste des problèmes.",
+  "error_grab_match_changed": "Relancez la recherche pour confirmer la correspondance avec la bibliothèque.",
+  "error_grab_release_expired": "Cette release n’est plus disponible dans ces résultats. Relancez la recherche.",
+  "error_grab_release_pending": "Cette release est déjà en cours de vérification.",
+  "error_grab_search_unavailable": "Aucun indexeur n’a terminé la recherche. Réessayez ou vérifiez vos indexeurs dans les paramètres.",
+  "error_grab_target_required": "Choisissez un film, une saison ou un épisode de la bibliothèque.",
+  "error_grab_target_unavailable": "Le film, la saison ou l’épisode visé n’est plus disponible dans la bibliothèque.",
+  "error_indexer_configuration_invalid": "La configuration de l’indexeur n’est pas valide.",
+  "error_indexer_name_taken": "Le nom « {name} » est déjà utilisé par un indexeur.",
+  "error_indexer_not_found": "L’indexeur est introuvable.",
+  "error_indexer_settings_kind_mismatch": "Les paramètres ne correspondent pas au type de l’indexeur.",
+  "error_indexer_settings_kind_required": "Indiquez le type de paramètres de l’indexeur.",
+  "error_indexer_stats_period_invalid": "Choisissez une période de 1, 7, 30 ou 90 jours.",
+  "error_indexer_stats_unavailable": "Les statistiques des indexeurs sont indisponibles.",
+  "error_indexer_unavailable": "L’indexeur est indisponible.",
+  "error_indexers_unavailable": "Les indexeurs sont indisponibles.",
+  "error_issue_not_found": "Le problème est introuvable.",
+  "error_library_input_invalid": "Les paramètres ou la sélection de la bibliothèque ne sont pas valides.",
+  "error_library_item_already_exists": "Le titre ou le dossier est déjà dans la bibliothèque.",
+  "error_library_item_not_found": "L’élément est introuvable dans la bibliothèque.",
+  "error_library_metadata_unavailable": "Impossible de récupérer les métadonnées : {error}",
+  "error_library_original_language_unsupported": "La langue d’origine du titre n’est pas prise en charge.",
+  "error_library_path_access_failed": "Impossible d’accéder à « {path} » : {error}",
+  "error_library_state_conflict": "L’état actuel de la bibliothèque ne permet pas cette opération. Actualisez la page et réessayez.",
+  "error_locale_not_stored": "Il n’est pas possible d’enregistrer une langue d’interface pour cet identifiant.",
+  "error_minimum_availability_invalid": "Le seuil de disponibilité n’est pas valide.",
+  "error_no_verified_identity": "Votre identité n’a pas pu être vérifiée.",
+  "error_profile_media_kind_invalid": "Choisissez le type de média : film ou série.",
+  "error_profile_selection_invalid": "La sélection TRaSH pour « {subject} » n’est pas valide.",
+  "error_quality_profile_in_use": "Le profil de qualité « {name} » est toujours utilisé.",
+  "error_quality_profile_not_found": "Le profil de qualité est introuvable.",
+  "error_request_input_invalid": "Le titre ou les options de demande ne sont pas valides.",
+  "error_request_item_not_found": "Le titre, la saison ou la demande est introuvable.",
+  "error_request_metadata_unavailable": "Impossible de récupérer les métadonnées.",
+  "error_request_state_conflict": "Le titre ou les options de demande ont changé.",
+  "error_request_title_already_exists": "Ce titre ou cette saison est déjà demandé ou suivi.",
+  "error_request_user_not_found": "L’utilisateur est introuvable.",
+  "error_root_folder_already_registered": "Le dossier racine « {path} » est déjà enregistré.",
+  "error_series_tvdb_id_in_use": "Une autre série utilise déjà cet identifiant TVDB.",
+  "error_series_tvdb_id_missing": "Cette série n’a pas d’identifiant TVDB.",
+  "error_task_not_found": "La tâche « {name} » est introuvable.",
+  "error_tmdb_title_not_found": "Le titre {id} est introuvable sur TMDB : {error}",
+  "error_torznab_categories_invalid": "Le flux Torznab a renvoyé des catégories non valides.",
+  "error_torznab_categories_load_failed": "Impossible de charger les catégories Torznab.",
+  "error_torznab_categories_unavailable": "Les catégories Torznab sont indisponibles.",
+  "error_torznab_creation_blocked": "L’indexeur Torznab ne peut pas être créé.",
+  "error_torznab_credentials_rejected": "Le flux Torznab a refusé les identifiants.",
+  "error_torznab_rate_limited": "Le flux Torznab limite le nombre de requêtes.",
+  "error_torznab_request_blocked": "Le flux Torznab a bloqué la requête.",
+  "error_torznab_saved_credentials_unavailable": "Impossible de lire les identifiants Torznab enregistrés.",
+  "error_torznab_settings_required": "Les paramètres Torznab sont requis.",
+  "error_torznab_url_invalid": "L’URL du flux Torznab n’est pas valide.",
+  "error_trash_guide_unavailable": "Le guide TRaSH n’est pas encore disponible.",
+  "error_unsupported_locale": "Cette langue d’interface n’est pas prise en charge.",
+  "error_yggreborn_passkey_required": "YggReborn nécessite une clé d’accès.",
   "indexers_add_indexer": "Ajouter l’indexeur",
   "indexers_add_torznab": "Ajouter un indexeur Torznab",
   "indexers_advanced": "Avancé",
@@ -212,7 +291,6 @@
   "indexers_loading_categories": "Chargement des catégories…",
   "indexers_movie_categories": "Catégories de films",
   "indexers_movies_and_series": "Films et séries",
-  "indexers_name_in_use": "Ce nom est déjà utilisé.",
   "indexers_needs_attention": "À vérifier",
   "indexers_nyaa_anime": "Anime",
   "indexers_nyaa_anime_amv": "Anime - Clip musical d’anime",
@@ -257,7 +335,6 @@
   "indexers_remove_title": "Retirer l’indexeur Torznab ?",
   "indexers_retry_list": "Réessayer les indexeurs",
   "indexers_retry_stats": "Réessayer les statistiques",
-  "indexers_save_failed": "Impossible d’enregistrer les paramètres de l’indexeur.",
   "indexers_secret_kept": "Définie · laisser vide pour la conserver",
   "indexers_series_categories": "Catégories de séries",
   "indexers_series_only": "Séries uniquement",
@@ -298,6 +375,157 @@
   "indexers_url_removes_key": "L’enregistrement d’une nouvelle URL retire la clé d’API enregistrée, sauf si vous en saisissez une autre.",
   "indexers_ygg_off": "Cela désactive aussi YggReborn.",
   "indexers_ygg_required": "Une passkey enregistrée est nécessaire pour activer ou tester YggReborn.",
+  "issue_downloads_activity_ambiguous_download": "Aucune correspondance unique pour {name}. Confirmez le film ou les épisodes concernés.",
+  "issue_downloads_activity_pending_removal": [
+    {
+      "declarations": ["input kind", "input release", "input client", "input clientId", "input title"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=series": "Téléchargement introuvable après le redémarrage.\nRelease : {release}\nClient : {client} (n° {clientId})\nSérie : {title}",
+        "kind=*": "Téléchargement introuvable après le redémarrage.\nRelease : {release}\nClient : {client} (n° {clientId})\nFilm : {title}"
+      }
+    }
+  ],
+  "issue_downloads_activity_pending_removal_with_episodes": "Téléchargement introuvable après le redémarrage.\nRelease : {release}\nClient : {client} (n° {clientId})\nSérie : {title}\nÉpisodes associés : {episodes}",
+  "issue_downloads_import_ambiguous": "Le nom du fichier correspond à plusieurs titres de la bibliothèque.",
+  "issue_downloads_import_import_failed": "Impossible de préparer le fichier ou de l’ajouter à la bibliothèque.",
+  "issue_downloads_import_import_file_failed": "Impossible de préparer le fichier ou de l’ajouter à la bibliothèque : {error}",
+  "issue_downloads_import_multi_episode_file": "Le nom du fichier indique plusieurs épisodes.",
+  "issue_downloads_import_not_an_upgrade": "La release n’améliore pas le fichier actuel de la bibliothèque.",
+  "issue_downloads_import_transcode_failed": "Impossible de préparer et de valider la vidéo pour l’import : {error}",
+  "issue_downloads_import_unmatched_file": "Le fichier n’a pas pu être associé au titre lié.",
+  "issue_downloads_poller_client_misconfigured": "La configuration de {name} est incorrecte : {error}",
+  "issue_downloads_poller_client_unreachable": "Impossible de joindre {name} : {error}",
+  "issue_grabbing_search_missing_release_pattern_timeout": "Un motif de format personnalisé a dépassé le délai pendant le calcul du score des releases.",
+  "issue_grabbing_search_missing_unexpected_error": "Une erreur inattendue est survenue : {error}",
+  "issue_indexers_calls_indexer_failing": [
+    {
+      "declarations": ["input failure"],
+      "selectors": ["failure"],
+      "match": {
+        "failure=unreachable": "L’indexeur a échoué : serveur inaccessible.",
+        "failure=unauthorized": "L’indexeur a échoué : accès refusé.",
+        "failure=rate_limited": "L’indexeur a échoué : trop de requêtes.",
+        "failure=blocked": "L’indexeur a échoué : requête bloquée.",
+        "failure=invalid_response": "L’indexeur a échoué : réponse non valide.",
+        "failure=*": "L’indexeur a échoué."
+      }
+    }
+  ],
+  "issue_indexers_calls_indexer_misconfigured": [
+    {
+      "declarations": ["input failure"],
+      "selectors": ["failure"],
+      "match": {
+        "failure=unreachable": "La configuration de l’indexeur est incorrecte : serveur inaccessible.",
+        "failure=unauthorized": "La configuration de l’indexeur est incorrecte : accès refusé.",
+        "failure=rate_limited": "La configuration de l’indexeur est incorrecte : trop de requêtes.",
+        "failure=blocked": "La configuration de l’indexeur est incorrecte : requête bloquée.",
+        "failure=invalid_response": "La configuration de l’indexeur est incorrecte : réponse non valide.",
+        "failure=*": "La configuration de l’indexeur est incorrecte."
+      }
+    }
+  ],
+  "issue_indexers_prune_unexpected_error": "Une erreur inattendue est survenue : {error}",
+  "issue_library_refresh_episode_number_conflict": "{subject} : un fichier reste associé à l’épisode TVDB {retainedId}, mais ce numéro désigne maintenant l’épisode TVDB {incomingId}.",
+  "issue_library_refresh_metadata_unavailable": "Les métadonnées de {provider} sont indisponibles : {error}",
+  "issue_library_refresh_no_tvdb_id": "La série n’a pas d’identifiant TVDB.",
+  "issue_library_refresh_tmdb_not_found": "Le titre est introuvable sur TMDB : {error}",
+  "issue_library_refresh_tvdb_not_found": "La série est introuvable sur TVDB : {error}",
+  "issue_library_refresh_unexpected_error": "Une erreur inattendue est survenue : {error}",
+  "issue_library_refresh_unsupported_language": "La langue originale {language} n’est pas prise en charge.",
+  "issue_library_remove_season_season_delete_failed": "Impossible de supprimer le fichier : {error}",
+  "issue_library_scan_ambiguous": [
+    {
+      "declarations": ["input kind"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=movie": "Le dossier du film contient plusieurs vidéos.",
+        "kind=*": "Un épisode indiqué dans le nom du fichier a déjà une vidéo."
+      }
+    }
+  ],
+  "issue_library_scan_duplicate": "Le titre figure déjà dans la bibliothèque.",
+  "issue_library_scan_folder_unreadable": "Impossible de lire entièrement le dossier du titre.",
+  "issue_library_scan_metadata_unavailable": "Les métadonnées de {provider} sont indisponibles : {error}",
+  "issue_library_scan_no_quality_profile": "Aucun profil de qualité pour ce type de titre.",
+  "issue_library_scan_no_tvdb_id": "La série n’a pas d’identifiant TVDB.",
+  "issue_library_scan_parse_timeout": [
+    {
+      "declarations": ["input kind"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=movie": "L’analyse du nom de fichier du film a dépassé le délai.",
+        "kind=*": "L’analyse du chemin de l’épisode a dépassé le délai."
+      }
+    }
+  ],
+  "issue_library_scan_probe_failed": "Impossible d’analyser la vidéo : {error}",
+  "issue_library_scan_publication_recovery_blocked": "Impossible de terminer la récupération de la publication : {error}",
+  "issue_library_scan_root_folder_empty": "Le dossier racine {subject} est anormalement vide.",
+  "issue_library_scan_root_folder_unreadable": "Impossible de lire le dossier racine {subject} : {error}.",
+  "issue_library_scan_title_folder_missing": "Le dossier du titre est introuvable.",
+  "issue_library_scan_tvdb_id_duplicate": "L’identifiant TVDB {tvdbId} est déjà associé à une série.",
+  "issue_library_scan_tvdb_not_found": "La série est introuvable sur TVDB : {error}",
+  "issue_library_scan_unexpected_error": "Une erreur inattendue est survenue : {error}",
+  "issue_library_scan_unexpected_file": [
+    {
+      "declarations": ["input location"],
+      "selectors": ["location"],
+      "match": {
+        "location=root": "Le fichier se trouve directement dans le dossier racine.",
+        "location=*": "Ce fichier n’est pas répertorié dans la bibliothèque."
+      }
+    }
+  ],
+  "issue_library_scan_unmatched_file": "Le fichier ne correspond à aucun épisode répertorié.",
+  "issue_library_scan_unmatched_folder": "Le dossier ne correspond pas à un titre unique de ce type.",
+  "issue_library_scan_unsupported_language": "La langue originale {language} n’est pas prise en charge.",
+  "issue_profiles_sync_duplicate_custom_format_name": "Plusieurs formats synchronisés portent ce nom.",
+  "issue_profiles_sync_group_not_applicable": "Le groupe ajouté ne s’applique à aucun des profils sélectionnés.",
+  "issue_profiles_sync_guide_unavailable": "Impossible de télécharger le guide TRaSH : {error}",
+  "issue_profiles_sync_invalid_format_specifications": "Spécifications de format personnalisé invalides : {error}",
+  "issue_profiles_sync_invalid_guide_profile": "Le profil {subject} du guide contient un élément ou un seuil non valide : {name}.",
+  "issue_profiles_sync_invalid_pattern": "Motif de {specification} non valide : {error}",
+  "issue_profiles_sync_missing_pattern": "Aucun motif n’est défini pour {specification}.",
+  "issue_profiles_sync_naming_key_missing": "Le guide ne propose plus la clé de nommage {key} pour {subject}.",
+  "issue_profiles_sync_profile_in_use": [
+    {
+      "declarations": ["input kind", "input name", "input subject"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=movie": "Le profil de films {name} ({subject}) est utilisé.",
+        "kind=*": "Le profil de séries {name} ({subject}) est utilisé."
+      }
+    }
+  ],
+  "issue_profiles_sync_quality_size_out_of_order": "Les tailles minimale, préférée et maximale ne sont pas dans l’ordre.",
+  "issue_profiles_sync_required_format_excluded": "Un format obligatoire ne peut pas être exclu.",
+  "issue_profiles_sync_trash_reference_mismatch": [
+    {
+      "declarations": ["input kind", "input reference", "input subject"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=movie": "Dans la sélection des films, {subject} ne fait pas partie de {reference}.",
+        "kind=*": "Dans la sélection des séries, {subject} ne fait pas partie de {reference}."
+      }
+    }
+  ],
+  "issue_profiles_sync_unexpected_error": "Une erreur inattendue est survenue : {error}",
+  "issue_profiles_sync_unknown_trash_id": [
+    {
+      "declarations": ["input kind", "input subject"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=movie": "La sélection des films contient un identifiant TRaSH inconnu : {subject}.",
+        "kind=*": "La sélection des séries contient un identifiant TRaSH inconnu : {subject}."
+      }
+    }
+  ],
+  "issue_profiles_sync_write_failed": "Impossible d’enregistrer les profils synchronisés : {error}",
+  "issue_rss_sync_unexpected_error": "Une erreur inattendue est survenue : {error}",
+  "issue_transcoding_library_transcode_failed": "Impossible de transcoder la vidéo : {error}",
+  "issue_transcoding_library_unexpected_error": "Une erreur inattendue est survenue : {error}",
   "issues_age_days": "il y a {days} j",
   "issues_age_hours": "il y a {hours} h",
   "issues_age_just_now": "à l’instant",
@@ -942,6 +1170,8 @@
   ],
   "search_searching": "Recherche…",
   "search_try_again": "Réessayer",
+  "shell_language": "Langue",
+  "shell_language_automatic": "Automatique",
   "shell_not_built": "Pas encore disponible.",
   "shell_not_found": "Introuvable",
   "shell_not_found_body": "Il n’y a rien à l’adresse {pathname}.",
@@ -1002,11 +1232,6 @@
   "title_detail_status": "Statut",
   "title_detail_studios": "Studios",
   "title_details": "Détails",
-  "title_error_already_exists": "Ce titre ou cette saison est déjà demandé ou suivi.",
-  "title_error_changed": "Le titre ou les options de demande ont changé.",
-  "title_error_invalid": "Le titre ou les options de demande ne sont pas valides.",
-  "title_error_not_found": "Le titre ou la saison est introuvable.",
-  "title_error_unavailable": "Le service est temporairement indisponible.",
   "title_job_creator": "Création",
   "title_job_director": "Réalisation",
   "title_job_novel": "Roman",
@@ -1092,5 +1317,6 @@
   "users_toast_user_off": "Les demandes de {email} vous attendent.",
   "users_toast_user_on": "Les demandes de {email} sont approuvées automatiquement.",
   "users_try_again": "Réessayer",
-  "users_unreadable": "Les utilisateurs n’ont pas pu être listés."
+  "users_unreadable": "Les utilisateurs n’ont pas pu être listés.",
+  "issue_unknown": "Les détails de ce problème sont indisponibles."
 }

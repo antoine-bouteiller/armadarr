@@ -157,7 +157,7 @@ func TestDiscoveryReconcilesOnlyDecidedFileScopes(t *testing.T) {
 		write(t, path, "catalog observation")
 		id := fixture.add(t, path, s)
 		ids = append(ids, id)
-		if err := fixture.store.Reporter("transcoding.library").Reconcile(t.Context(), fmt.Sprint(id), []tasks.Issue{{Subject: path, Reason: "transcode_failed", Message: "earlier"}}); err != nil {
+		if err := fixture.store.Reporter("transcoding.library").Reconcile(t.Context(), fmt.Sprint(id), []tasks.Issue{{Subject: path, Reason: "transcode_failed", Params: map[string]string{"error": "earlier"}}}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -166,7 +166,7 @@ func TestDiscoveryReconcilesOnlyDecidedFileScopes(t *testing.T) {
 	job := NewLibraryJob(fixture.catalog, fixture.store, nil, nil)
 	libraryRun(t, fixture.store, job.Register, "transcoding.library")
 	issues := fixture.issues(t)
-	if len(issues) != 3 || issues[fmt.Sprint(ids[1])].Message == "earlier" || issues[fmt.Sprint(ids[1])].Reason != "transcode_failed" || issues[fmt.Sprint(ids[2])].Message != "earlier" || issues[fmt.Sprint(ids[4])].Message != "earlier" {
+	if len(issues) != 3 || issues[fmt.Sprint(ids[1])].Params["error"] == "earlier" || issues[fmt.Sprint(ids[1])].Reason != "transcode_failed" || issues[fmt.Sprint(ids[2])].Params["error"] != "earlier" || issues[fmt.Sprint(ids[4])].Params["error"] != "earlier" {
 		t.Fatalf("issues after discovery: %+v", issues)
 	}
 }
@@ -383,7 +383,7 @@ func TestLibraryReportsWorkerSourceStatFailure(t *testing.T) {
 	}
 	issues := fixture.issues(t)
 	issue := issues[fileScope(id)]
-	if len(issues) != 1 || issue.Subject != path || issue.Reason != "transcode_failed" || issue.Message != statErr.Error() {
+	if len(issues) != 1 || issue.Subject != path || issue.Reason != "transcode_failed" || issue.Params["error"] != statErr.Error() {
 		t.Fatalf("worker fstat failure did not reconcile file scope: %+v", issues)
 	}
 }
@@ -413,7 +413,7 @@ func TestRewriteIssuesSurviveReadmissionAndFailedScanProbe(t *testing.T) {
 	}
 	for i, id := range ids {
 		issue := first[fileScope(id)]
-		if issue.Subject != paths[i] || issue.Reason != "transcode_failed" || !strings.Contains(issue.Message, "ffmpeg") {
+		if issue.Subject != paths[i] || issue.Reason != "transcode_failed" || !strings.Contains(issue.Params["error"], "ffmpeg") {
 			t.Fatalf("unexpected worker issue: %+v", issue)
 		}
 	}

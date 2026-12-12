@@ -81,5 +81,5 @@ func fileIssues(f library.TranscodeFile, err error) []tasks.Issue {
 	if err == nil {
 		return nil
 	}
-	return []tasks.Issue{{Subject: f.Path, Reason: "transcode_failed", Message: err.Error()}}
+	return []tasks.Issue{{Subject: f.Path, Reason: "transcode_failed", Params: map[string]string{"error": err.Error()}}}
 }

@@ -14,6 +14,9 @@ import (
 	"connectrpc.com/connect/v2/connecthttp"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/auth"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/users"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 	armadarrv1 "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/server"
@@ -26,13 +29,19 @@ func newServer(t *testing.T) *httptest.Server {
 		"assets/index.js": {Data: []byte(`console.log("client")`)},
 		"assets/icon.svg": {Data: []byte(`<svg></svg>`)},
 	}
-	srv := httptest.NewServer(server.Private(client, auth.Dev(), builtinServices()))
+	srv := httptest.NewServer(server.Private(client, auth.Dev(), builtinServices(t)))
 	t.Cleanup(srv.Close)
 	return srv
 }
 
-func builtinServices() []server.Service {
-	return []server.Service{server.HealthService(), server.SessionService()}
+func builtinServices(t *testing.T) []server.Service {
+	t.Helper()
+	pool, err := database.Open(t.Context(), dbtest.New(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	return []server.Service{server.HealthService(), server.SessionService(users.New(pool), func(context.Context) (bool, error) { return false, nil })}
 }
 
 func get(t *testing.T, srv *httptest.Server, path string) (status int, body string) {
@@ -115,7 +124,7 @@ func TestSurfacesMountSelectedServices(t *testing.T) {
 		armadarrv1connect.LibraryServiceGetMovieProcedure,
 		armadarrv1connect.LibrarySettingsServiceListRootFoldersProcedure,
 	}
-	services := append(builtinServices(), func(s *connect.Server) {
+	services := append(builtinServices(t), func(s *connect.Server) {
 		for _, procedure := range procedures {
 			s.Register(connect.Method{
 				Spec: connect.Spec{Procedure: procedure},
@@ -192,7 +201,7 @@ func TestSurfacesRejectCrossOriginPosts(t *testing.T) {
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "http://armadarr.home/api"+armadarrv1connect.HealthServiceCheckProcedure, nil)
 			req.Header.Set("Sec-Fetch-Site", "cross-site")
 			res := httptest.NewRecorder()
-			mount(fstest.MapFS{}, auth.Dev(), builtinServices()).ServeHTTP(res, req)
+			mount(fstest.MapFS{}, auth.Dev(), builtinServices(t)).ServeHTTP(res, req)
 			if res.Code != http.StatusForbidden {
 				t.Errorf("cross-origin POST status = %d, want 403", res.Code)
 			}

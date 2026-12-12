@@ -27,7 +27,7 @@
   interface TaskFields {
     /** How long ago the last run finished, and how long it took. Never ran when unset. */
     last?: { ago: number; took: number }
-    failure?: { id: number; message: string; reason: string }
+    failure?: { id: number; params?: Record<string, string>; reason: string }
     name: string
     /** How long until the next run. Unset while pending or running. */
     next?: number
@@ -50,9 +50,11 @@
       state,
     })
 
+  const guideError = 'GET https://codeload.github.com/TRaSH-Guides/Guides: 503 Service Unavailable'
+  const guideText = `Could not download the TRaSH guide: ${guideError}`
   const guideFailure = {
     id: 7,
-    message: 'GET https://codeload.github.com/TRaSH-Guides/Guides: 503 Service Unavailable',
+    params: { error: guideError },
     reason: 'guide_unavailable',
   }
 
@@ -171,8 +173,8 @@
     await expect(sync.getByText('3 min ago')).toBeVisible()
     await expect(sync.getByText('4 s')).toBeVisible()
     await expect(sync.getByText('Retry in 1 h')).toBeVisible()
-    await expect(sync.getByText(guideFailure.message)).toBeVisible()
-    await expect(getComputedStyle(sync.getByText(guideFailure.message)).color).toBe(tokenColor('--fail', 'color'))
+    await expect(sync.getByText(guideText)).toBeVisible()
+    await expect(getComputedStyle(sync.getByText(guideText)).color).toBe(tokenColor('--fail', 'color'))
     await expect(sync.getByRole('link', { name: 'Open profiles' })).toHaveAttribute('href', '/settings/profiles')
     await expect(sync.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#7')
     await expect(sync.getByRole('button', { name: 'Run now: TRaSH guide sync' })).toBeEnabled()
@@ -310,11 +312,11 @@
     refreshFailing.listTasks.mockImplementationOnce(() => {
       throw new ConnectError('database down', Code.Unavailable)
     })
-    await expect(await canvas.findByText('database down', {}, { timeout: 8000 })).toBeVisible()
+    await expect(await canvas.findByText('Something went wrong. database down', {}, { timeout: 8000 })).toBeVisible()
     // The list stays as it was last read.
     await expect(canvas.getByText('Library scan')).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }))
-    await waitFor(() => expect(canvas.queryByText('database down')).toBeNull())
+    await waitFor(() => expect(canvas.queryByText('Something went wrong. database down')).toBeNull())
   }}
 >
   <Tasks client={refreshFailing.client} />
@@ -330,11 +332,11 @@
     broken.listTasks.mockImplementationOnce(() => {
       throw new ConnectError('database down', Code.Unavailable)
     })
-    await expect(await canvas.findByText('database down')).toBeVisible()
+    await expect(await canvas.findByText('Something went wrong. database down')).toBeVisible()
     await expect(canvas.queryByRole('listitem')).toBeNull()
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }))
     await expect(await canvas.findByText('TRaSH guide sync')).toBeVisible()
-    await expect(canvas.queryByText('database down')).toBeNull()
+    await expect(canvas.queryByText('Something went wrong. database down')).toBeNull()
   }}
 >
   <Tasks client={broken.client} />

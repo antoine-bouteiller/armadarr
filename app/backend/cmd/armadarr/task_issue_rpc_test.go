@@ -63,7 +63,7 @@ func TestListTasksShowsLastFailureAndRunTaskRequestsTheJob(t *testing.T) {
 		case <-ctx.Done():
 			return ctx.Err()
 		}
-		return &tasks.Failure{Reason: "test_failure", Subject: "fixture", Message: "test job failed"}
+		return &tasks.Failure{Reason: "test_failure", Subject: "fixture", Message: "test job failed", Params: map[string]string{"error": "test job failed"}}
 	})
 	api := armadarrv1connect.NewTaskServiceClient(client)
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
@@ -96,7 +96,7 @@ func TestListTasksShowsLastFailureAndRunTaskRequestsTheJob(t *testing.T) {
 	}
 	failure := task.GetFailure()
 	if failure.GetSource() != "test_job" || failure.GetScope() != "run" || failure.GetSubject() != "fixture" ||
-		failure.GetReason() != "test_failure" || failure.GetMessage() != "test job failed" {
+		failure.GetReason() != "test_failure" || failure.GetParams()["error"] != "test job failed" {
 		t.Fatalf("unexpected job failure: %v", failure)
 	}
 	if _, err := api.RunTask(ctx, &pb.RunTaskRequest{Name: "unknown"}); connect.CodeOf(err) != connect.CodeNotFound {
@@ -114,7 +114,7 @@ func TestListTasksShowsLastFailureAndRunTaskRequestsTheJob(t *testing.T) {
 
 func TestIssueRPCsDismissRestoreAndRejectAnIssueClearedByItsJob(t *testing.T) {
 	results := make(chan error, 2)
-	current := []tasks.Issue{{Subject: "folder", Reason: "test_failure", Message: "needs attention"}}
+	current := []tasks.Issue{{Subject: "folder", Reason: "test_failure", Params: map[string]string{"detail": "needs attention"}}}
 	client, handle := startJob(t, func(ctx context.Context, report *tasks.Report) error {
 		err := report.Reconcile(ctx, "test_scope", current)
 		current = nil
@@ -149,7 +149,7 @@ func TestIssueRPCsDismissRestoreAndRejectAnIssueClearedByItsJob(t *testing.T) {
 	}
 	waitForReconcile()
 	issues := list(false)
-	if len(issues) != 1 || issues[0].GetMessage() != "needs attention" || issues[0].GetFirstSeenAt() == nil ||
+	if len(issues) != 1 || issues[0].GetParams()["detail"] != "needs attention" || issues[0].GetFirstSeenAt() == nil ||
 		issues[0].GetSubject() != "folder" || issues[0].GetScope() != "test_scope" || issues[0].GetDismissedAt() != nil {
 		t.Fatalf("unexpected reconciled issue: %v", issues)
 	}

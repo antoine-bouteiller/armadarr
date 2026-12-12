@@ -120,7 +120,7 @@ test('a failed search reports its message, and retrying asks again', async () =>
   await vi.advanceTimersByTimeAsync(250)
   held[0]?.release(new ConnectError('TMDB is not answering', Code.Unavailable))
   await flush()
-  expect(session.failure).toBe('The service is temporarily unavailable.')
+  expect(session.failure).toBe('Something went wrong. TMDB is not answering')
   expect(session.searching).toBe(false)
 
   session.retry()
@@ -188,7 +188,7 @@ test('a person TMDB does not know reports the failure', async () => {
 
   await session.showPerson(404)
 
-  expect(session.titlesFailure).toBe('Not found.')
+  expect(session.titlesFailure).toBe('Something went wrong. TMDB does not know the person')
   expect(session.titles).toBeUndefined()
 })
 

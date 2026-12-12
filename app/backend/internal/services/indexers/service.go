@@ -12,6 +12,7 @@ import (
 	core "github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 )
 
 // Service serves the IndexerService RPCs.
@@ -35,7 +36,7 @@ func (s *Service) Register(server *connect.Server) {
 func (s *Service) ListIndexers(ctx context.Context, _ *pb.ListIndexersRequest) (*pb.ListIndexersResponse, error) {
 	configs, err := s.indexers.List(ctx)
 	if err != nil {
-		return nil, rpcError(err, "could not list indexers", "indexers are unavailable")
+		return nil, rpcError(err, "could not list indexers", "indexers_unavailable", "indexers are unavailable")
 	}
 	result := &pb.ListIndexersResponse{Indexers: make([]*pb.Indexer, 0, len(configs))}
 	for _, config := range configs {
@@ -51,7 +52,7 @@ func (s *Service) ListIndexers(ctx context.Context, _ *pb.ListIndexersRequest) (
 // CreateTorznabIndexer saves a disabled Torznab feed.
 func (s *Service) CreateTorznabIndexer(ctx context.Context, req *pb.CreateTorznabIndexerRequest) (*pb.CreateTorznabIndexerResponse, error) {
 	if req.GetSettings() == nil {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "Torznab settings are required")
+		return nil, rpcerror.New(connect.CodeInvalidArgument, "torznab_settings_required", "Torznab settings are required", nil)
 	}
 	_, settings, err := marshalSettings(core.Torznab, req.GetSettings())
 	if err != nil {
@@ -61,7 +62,10 @@ func (s *Service) CreateTorznabIndexer(ctx context.Context, req *pb.CreateTorzna
 		Name: new(req.GetName()), Settings: settings, APIKey: req.ApiKey, LastResort: req.LastResort, RSS: req.Rss,
 	})
 	if err != nil {
-		return nil, rpcError(err, "could not create Torznab indexer", "Torznab indexer cannot be created")
+		if errors.Is(err, core.ErrNameTaken) {
+			return nil, indexerNameTaken(req.GetName())
+		}
+		return nil, rpcError(err, "could not create Torznab indexer", "torznab_creation_blocked", "Torznab indexer cannot be created")
 	}
 	row, err := encodeIndexer(config)
 	if err != nil {
@@ -81,10 +85,10 @@ func (s *Service) UpdateIndexer(ctx context.Context, req *pb.UpdateIndexerReques
 		// An immutable kind check is necessary even for identical settings shapes.
 		stored, err := s.store.Get(ctx, req.GetId())
 		if err != nil {
-			return nil, rpcError(err, "could not read indexer", "indexer is unavailable")
+			return nil, rpcError(err, "could not read indexer", "indexer_unavailable", "indexer is unavailable")
 		}
 		if stored.Kind != kind {
-			return nil, connect.NewError(connect.CodeInvalidArgument, "settings do not match indexer kind")
+			return nil, rpcerror.New(connect.CodeInvalidArgument, "indexer_settings_kind_mismatch", "settings do not match indexer kind", nil)
 		}
 		change.Settings = raw
 	}
@@ -100,7 +104,10 @@ func (s *Service) UpdateIndexer(ctx context.Context, req *pb.UpdateIndexerReques
 	}
 	config, err := s.indexers.Update(ctx, req.GetId(), change)
 	if err != nil {
-		return nil, rpcError(err, "could not update indexer", "YggReborn requires a passkey")
+		if errors.Is(err, core.ErrNameTaken) {
+			return nil, indexerNameTaken(req.GetName())
+		}
+		return nil, rpcError(err, "could not update indexer", "yggreborn_passkey_required", "YggReborn requires a passkey")
 	}
 	row, err := encodeIndexer(config)
 	if err != nil {
@@ -112,7 +119,7 @@ func (s *Service) UpdateIndexer(ctx context.Context, req *pb.UpdateIndexerReques
 // DeleteTorznabIndexer removes a saved Torznab feed and its call history.
 func (s *Service) DeleteTorznabIndexer(ctx context.Context, req *pb.DeleteTorznabIndexerRequest) (*pb.DeleteTorznabIndexerResponse, error) {
 	if err := s.indexers.Delete(ctx, req.GetId()); err != nil {
-		return nil, rpcError(err, "could not delete Torznab indexer", "built-in indexers cannot be deleted")
+		return nil, rpcError(err, "could not delete Torznab indexer", "builtin_indexer_delete_blocked", "built-in indexers cannot be deleted")
 	}
 	return &pb.DeleteTorznabIndexerResponse{}, nil
 }
@@ -121,7 +128,7 @@ func (s *Service) DeleteTorznabIndexer(ctx context.Context, req *pb.DeleteTorzna
 func (s *Service) TestIndexer(ctx context.Context, req *pb.TestIndexerRequest) (*pb.TestIndexerResponse, error) {
 	outcome, err := s.indexers.Test(ctx, req.GetId())
 	if err != nil {
-		return nil, rpcError(err, "could not test indexer", "YggReborn requires a passkey")
+		return nil, rpcError(err, "could not test indexer", "yggreborn_passkey_required", "YggReborn requires a passkey")
 	}
 	return &pb.TestIndexerResponse{Failure: encodeFailure(outcome.Failure), Elapsed: durationpb.New(outcome.Elapsed)}, nil
 }
@@ -132,11 +139,11 @@ func (s *Service) GetIndexerStats(ctx context.Context, req *pb.GetIndexerStatsRe
 	switch days {
 	case 1, 7, 30, 90:
 	default:
-		return nil, connect.NewError(connect.CodeInvalidArgument, "days must be 1, 7, 30 or 90")
+		return nil, rpcerror.New(connect.CodeInvalidArgument, "indexer_stats_period_invalid", "days must be 1, 7, 30 or 90", nil)
 	}
 	stats, err := s.indexers.Stats(ctx, time.Now().Add(-time.Duration(days)*24*time.Hour))
 	if err != nil {
-		return nil, rpcError(err, "could not read indexer statistics", "indexer statistics are unavailable")
+		return nil, rpcError(err, "could not read indexer statistics", "indexer_stats_unavailable", "indexer statistics are unavailable")
 	}
 	result := &pb.GetIndexerStatsResponse{Stats: make([]*pb.IndexerStats, 0, len(stats))}
 	for _, row := range stats {
@@ -166,16 +173,14 @@ func encodeFailure(failure core.Failure) pb.IndexerFailure {
 }
 
 // Domain errors can wrap opaque database and site errors; use only fixed response messages.
-func rpcError(err error, fallback, precondition string) error {
+func rpcError(err error, fallback, reason, precondition string) error {
 	switch {
-	case errors.Is(err, core.ErrNameTaken):
-		return connect.NewError(connect.CodeAlreadyExists, "indexer name is already in use")
 	case errors.Is(err, core.ErrInvalid):
-		return connect.NewError(connect.CodeInvalidArgument, "invalid indexer configuration")
+		return rpcerror.New(connect.CodeInvalidArgument, "indexer_configuration_invalid", "invalid indexer configuration", nil)
 	case errors.Is(err, core.ErrNotFound):
-		return connect.NewError(connect.CodeNotFound, "indexer not found")
+		return rpcerror.New(connect.CodeNotFound, "indexer_not_found", "indexer not found", nil)
 	case errors.Is(err, core.ErrPrecondition):
-		return connect.NewError(connect.CodeFailedPrecondition, precondition)
+		return rpcerror.New(connect.CodeFailedPrecondition, reason, precondition, nil)
 	case errors.Is(err, context.Canceled):
 		return connect.NewError(connect.CodeCanceled, "indexer request canceled")
 	case errors.Is(err, context.DeadlineExceeded):
@@ -183,4 +188,8 @@ func rpcError(err error, fallback, precondition string) error {
 	default:
 		return connect.NewError(connect.CodeInternal, fallback)
 	}
+}
+
+func indexerNameTaken(name string) error {
+	return rpcerror.New(connect.CodeAlreadyExists, "indexer_name_taken", "indexer name is already in use", map[string]string{"name": name})
 }

@@ -143,7 +143,7 @@ func (s *Service) publish(ctx context.Context, work itemWork, file inspectedVide
 	}
 	var problem publishProblem
 	if errors.As(err, &problem) {
-		return problem.reason, err
+		return problem.reason, problem.err
 	}
 	return failedFile, err
 }

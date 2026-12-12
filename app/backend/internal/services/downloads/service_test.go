@@ -18,6 +18,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/secrets"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/downloads"
 )
@@ -228,5 +229,9 @@ func TestListCategoriesMapsUpstreamTimeoutToUnavailable(t *testing.T) {
 	_, err = api.ListCategories(t.Context(), &pb.ListCategoriesRequest{ClientId: client.ID})
 	if connect.CodeOf(err) != connect.CodeUnavailable {
 		t.Fatalf("ListCategories: got %v, want Unavailable for upstream timeout", err)
+	}
+	detail := rpcerror.Detail(err)
+	if detail.GetReason() != "download_client_request_failed" || detail.GetParams()["error"] != context.DeadlineExceeded.Error() {
+		t.Fatalf("ListCategories: upstream error detail = %v", detail)
 	}
 }

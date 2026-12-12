@@ -256,7 +256,7 @@ func TestInteractiveReportsProfileTimeoutsFromWholeBatch(t *testing.T) {
 		t.Fatalf("whole-batch issues = %v, %v", issues, err)
 	}
 	for _, issue := range issues {
-		if issue.Scope != "profile/1" || issue.Reason != "release_pattern_timeout" || strings.Contains(issue.Subject+issue.Message, "secret") || strings.Contains(issue.Subject+issue.Message, "Arrival") {
+		if issue.Scope != "profile/1" || issue.Reason != "release_pattern_timeout" || len(issue.Params) != 0 || strings.Contains(issue.Subject, "secret") || strings.Contains(issue.Subject, "Arrival") {
 			t.Fatalf("unexpected issue: %+v", issue)
 		}
 	}

@@ -50,7 +50,7 @@ func planScanVideos(title scanTitle, path string, inventory []scanFile, current 
 	}
 	if title.kind == MediaMovie {
 		if len(videos) > 1 {
-			issues.set(path, "ambiguous", "More than one video in the movie folder")
+			issues.set(path, "ambiguous", map[string]string{"kind": "movie"})
 			for _, file := range current {
 				plan.keep[file.id] = true
 			}
@@ -64,7 +64,7 @@ func planScanVideos(title scanTitle, path string, inventory []scanFile, current 
 			parsed, ok := parser.ParseMovie(filepath.Base(file.path))
 			switch {
 			case len(parsed.TimedOut) > 0:
-				issues.set(file.path, "parse_timeout", "Timed out parsing the movie filename")
+				issues.set(file.path, "parse_timeout", map[string]string{"kind": "movie"})
 				for _, previous := range current {
 					plan.keep[previous.id], plan.freezeSidecars[previous.id] = true, true
 				}
@@ -92,7 +92,7 @@ func planScanVideos(title scanTitle, path string, inventory []scanFile, current 
 		}
 		parsed, ok := parser.ParseEpisodePath(file.path)
 		if len(parsed.TimedOut) > 0 {
-			issues.set(file.path, "parse_timeout", "Timed out parsing the episode path")
+			issues.set(file.path, "parse_timeout", map[string]string{"kind": "series"})
 			if exists {
 				plan.keep[old.id], plan.freezeSidecars[old.id] = true, true
 			}
@@ -100,7 +100,7 @@ func planScanVideos(title scanTitle, path string, inventory []scanFile, current 
 		}
 		ids, err := parser.MatchEpisodes(string(title.seriesType), parsed, catalog)
 		if !ok || err != nil {
-			issues.set(file.path, "unmatched_file", "File does not match the catalogued episodes")
+			issues.set(file.path, "unmatched_file", nil)
 			continue
 		}
 		candidates = append(candidates, scanVideo{file: file, quality: parsed.Quality, group: parsed.ReleaseGroup, episodeIDs: ids})
@@ -117,7 +117,7 @@ func planScanVideos(title scanTitle, path string, inventory []scanFile, current 
 			conflict = conflict || claimed[id]
 		}
 		if conflict {
-			issues.set(candidate.file.path, "ambiguous", "A named episode already has a video")
+			issues.set(candidate.file.path, "ambiguous", map[string]string{"kind": "series"})
 			continue
 		}
 		for _, id := range candidate.episodeIDs {

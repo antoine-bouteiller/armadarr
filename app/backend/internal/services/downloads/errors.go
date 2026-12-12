@@ -7,6 +7,7 @@ import (
 	"connectrpc.com/connect/v2"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 )
 
 func rpcError(err error) error {
@@ -14,9 +15,9 @@ func rpcError(err error) error {
 	var clientErr *downloadclients.Error
 	if errors.As(err, &clientErr) {
 		if clientErr.Reason == downloadclients.Rejected {
-			return connect.NewError(connect.CodeInvalidArgument, clientErr.Error())
+			return rpcerror.New(connect.CodeInvalidArgument, "download_client_request_rejected", clientErr.Error(), map[string]string{"error": clientErr.Err.Error()})
 		}
-		return connect.NewError(connect.CodeUnavailable, clientErr.Error())
+		return rpcerror.New(connect.CodeUnavailable, "download_client_request_failed", clientErr.Error(), map[string]string{"error": clientErr.Err.Error()})
 	}
 	switch {
 	case errors.Is(err, context.Canceled):
@@ -24,22 +25,27 @@ func rpcError(err error) error {
 	case errors.Is(err, context.DeadlineExceeded):
 		return connect.NewError(connect.CodeDeadlineExceeded, context.DeadlineExceeded.Error())
 	case errors.Is(err, downloadclients.ErrClientNotFound):
-		return connect.NewError(connect.CodeNotFound, downloadclients.ErrClientNotFound.Error())
-	case errors.Is(err, downloadclients.ErrNameTaken):
-		return connect.NewError(connect.CodeAlreadyExists, downloadclients.ErrNameTaken.Error())
+		return rpcerror.New(connect.CodeNotFound, "download_client_not_found", downloadclients.ErrClientNotFound.Error(), nil)
 	case errors.Is(err, downloadclients.ErrKindChanged):
-		return connect.NewError(connect.CodeInvalidArgument, downloadclients.ErrKindChanged.Error())
+		return rpcerror.New(connect.CodeInvalidArgument, "download_client_kind_changed", downloadclients.ErrKindChanged.Error(), nil)
 	case errors.Is(err, downloadclients.ErrInvalidItemID):
-		return connect.NewError(connect.CodeInvalidArgument, downloadclients.ErrInvalidItemID.Error())
+		return rpcerror.New(connect.CodeInvalidArgument, "download_item_id_invalid", downloadclients.ErrInvalidItemID.Error(), nil)
 	case errors.Is(err, downloadclients.ErrInvalidAddition):
-		return connect.NewError(connect.CodeInvalidArgument, downloadclients.ErrInvalidAddition.Error())
+		return rpcerror.New(connect.CodeInvalidArgument, "download_source_invalid", downloadclients.ErrInvalidAddition.Error(), nil)
 	case errors.Is(err, downloadclients.ErrClientDisabled):
-		return connect.NewError(connect.CodeUnavailable, downloadclients.ErrClientDisabled.Error())
+		return rpcerror.New(connect.CodeUnavailable, "download_client_disabled", downloadclients.ErrClientDisabled.Error(), nil)
 	case errors.Is(err, downloadclients.ErrClientUnavailable):
-		return connect.NewError(connect.CodeUnavailable, downloadclients.ErrClientUnavailable.Error())
+		return rpcerror.New(connect.CodeUnavailable, "download_client_unavailable", downloadclients.ErrClientUnavailable.Error(), nil)
 	case errors.Is(err, downloadclients.ErrSessionChanged):
-		return connect.NewError(connect.CodeFailedPrecondition, downloadclients.ErrSessionChanged.Error())
+		return rpcerror.New(connect.CodeFailedPrecondition, "download_session_changed", downloadclients.ErrSessionChanged.Error(), nil)
 	}
 	// Unexpected store errors can contain SQL, connection settings, or credential data.
 	return connect.NewError(connect.CodeInternal, "download service failed")
+}
+
+func clientMutationError(err error, name string) error {
+	if errors.Is(err, downloadclients.ErrNameTaken) {
+		return rpcerror.New(connect.CodeAlreadyExists, "download_client_name_taken", downloadclients.ErrNameTaken.Error(), map[string]string{"name": name})
+	}
+	return rpcError(err)
 }

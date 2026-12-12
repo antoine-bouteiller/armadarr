@@ -129,7 +129,7 @@ func TestDownloadActivityChoicesUpdateQueueAndReleasePendingCoverage(t *testing.
 			found[issue.Subject] = issue
 		}
 	}
-	if len(found) != 2 || found[itemID].Reason != "ambiguous_download" || found[missingID].Reason != "pending_removal" {
+	if len(found) != 2 || found[itemID].Reason != "ambiguous_download" || found[missingID].Reason != "pending_removal_with_episodes" {
 		t.Fatalf("initial issues: %+v", issues)
 	}
 	assertReserved := func(id string, want []int32, pending bool) {

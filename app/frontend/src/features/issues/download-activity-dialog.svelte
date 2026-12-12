@@ -11,10 +11,11 @@
   import { episodeCode } from '@/features/downloads/link'
   import type { DownloadActivityService, DownloadCoverageSchema } from '@/gen/armadarr/v1/download_activity_pb'
   import type { LibraryService, MovieSummary, Series, SeriesSummary } from '@/gen/armadarr/v1/library_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
-  import { connectMessage } from './connect-message'
   import type { DownloadIssue } from './download-activity'
+  import { issueMessage } from './issue-message'
 
   interface Props {
     action: DownloadIssue
@@ -147,7 +148,7 @@
 </script>
 
 <Dialog bind:open title={identifying ? m.issues_download_confirm_title() : m.issues_download_resolve_title()}>
-  <p class="context">{action.message}</p>
+  <p class="context">{issueMessage(action.issue)}</p>
   <p class="subject">{m.issues_download_item({ itemId: action.itemId })}</p>
   {#if identifying}
     <p>{m.issues_download_choose()}</p>

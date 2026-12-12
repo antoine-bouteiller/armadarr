@@ -14,9 +14,9 @@
   import type { ProfileService } from '@/gen/armadarr/v1/profiles_pb'
   import { libraryClient } from '@/lib/client/api'
   import { downloadActivityClient } from '@/lib/client/downloads-api'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
-  import { connectMessage } from './connect-message'
   import { isDeletableFile } from './delete-file'
   import DeleteFileDialog from './delete-file-dialog.svelte'
   import { downloadIssue } from './download-activity'

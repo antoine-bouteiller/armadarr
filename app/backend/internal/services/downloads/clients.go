@@ -11,6 +11,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/downloadclients/qbittorrent"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 )
 
 // ListClients lists the configured clients without opening their credentials.
@@ -45,7 +46,7 @@ func (s *Service) CreateClient(ctx context.Context, req *pb.CreateClientRequest)
 	defer s.mutations.Unlock()
 	client, err = s.store.Create(ctx, client, credentials)
 	if err != nil {
-		return nil, rpcError(err)
+		return nil, clientMutationError(err, req.GetClient().GetName())
 	}
 	s.queue.Start(client)
 	encoded, err := encodeClient(client)
@@ -66,7 +67,7 @@ func (s *Service) UpdateClient(ctx context.Context, req *pb.UpdateClientRequest)
 	client.ID = req.GetClient().GetId()
 	client, err = s.store.Update(ctx, client, password)
 	if err != nil {
-		return nil, rpcError(err)
+		return nil, clientMutationError(err, req.GetClient().GetName())
 	}
 	s.queue.Start(client)
 	encoded, err := encodeClient(client)
@@ -92,7 +93,7 @@ func (s *Service) DeleteClient(ctx context.Context, req *pb.DeleteClientRequest)
 func (s *Service) SetDefaultClient(ctx context.Context, req *pb.SetDefaultClientRequest) (*pb.SetDefaultClientResponse, error) {
 	if err := s.store.SetDefault(ctx, req.GetClientId()); err != nil {
 		if errors.Is(err, downloadclients.ErrClientDisabled) {
-			return nil, connect.NewError(connect.CodeFailedPrecondition, "enable the download client before making it the default")
+			return nil, rpcerror.New(connect.CodeFailedPrecondition, "download_default_client_disabled", "enable the download client before making it the default", nil)
 		}
 		return nil, rpcError(err)
 	}
@@ -101,12 +102,12 @@ func (s *Service) SetDefaultClient(ctx context.Context, req *pb.SetDefaultClient
 
 func (s *Service) decodeClient(ctx context.Context, req *pb.DownloadClient, updating bool) (downloadclients.Client, *json.RawMessage, error) {
 	if strings.TrimSpace(req.GetName()) == "" {
-		return downloadclients.Client{}, nil, connect.NewError(connect.CodeInvalidArgument, "download client name is required")
+		return downloadclients.Client{}, nil, rpcerror.New(connect.CodeInvalidArgument, "download_client_name_required", "download client name is required", nil)
 	}
 	settings := req.GetQbittorrent()
 	driver, ok := s.drivers[downloadclients.KindQbittorrent]
 	if settings == nil || !ok {
-		return downloadclients.Client{}, nil, connect.NewError(connect.CodeInvalidArgument, "unsupported or missing download client settings")
+		return downloadclients.Client{}, nil, rpcerror.New(connect.CodeInvalidArgument, "download_client_settings_required", "unsupported or missing download client settings", nil)
 	}
 	config := qbittorrent.Settings{MovieCategory: qbittorrent.DefaultMovieCategory, SeriesCategory: qbittorrent.DefaultSeriesCategory}
 	if updating && (settings.MovieCategory == nil || settings.SeriesCategory == nil) {
@@ -139,7 +140,7 @@ func (s *Service) decodeClient(ctx context.Context, req *pb.DownloadClient, upda
 	}
 	// Validate the supplied fields; the queue opens retained credentials only after commit.
 	if _, err := driver.Open(public, credentials); err != nil {
-		return downloadclients.Client{}, nil, connect.NewError(connect.CodeInvalidArgument, err.Error())
+		return downloadclients.Client{}, nil, rpcerror.New(connect.CodeInvalidArgument, "download_client_settings_invalid", err.Error(), nil)
 	}
 	var password *json.RawMessage
 	if settings.Password != nil {

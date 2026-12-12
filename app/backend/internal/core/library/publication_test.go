@@ -301,7 +301,7 @@ func TestPublicationRecoveryRetainsUnmountedFilesAndOneIssue(t *testing.T) {
 		}
 		assertJournalCount(t, fixture.lib, 1)
 		issues, err := fixture.lib.taskStore.ListIssues(ctx, true)
-		if err != nil || len(issues) != 1 || issues[0].Subject != fixture.root.Path || issues[0].Reason != "root_folder_unavailable" || issues[0].Source != "library.scan" || issues[0].Scope != fmt.Sprint(fixture.root.ID) {
+		if err != nil || len(issues) != 1 || issues[0].Subject != fixture.root.Path || issues[0].Reason != "root_folder_unreadable" || issues[0].Source != "library.scan" || issues[0].Scope != fmt.Sprint(fixture.root.ID) {
 			t.Fatalf("mount issues = %+v %v", issues, err)
 		}
 		if issueID != 0 && issueID != issues[0].ID {
@@ -311,7 +311,7 @@ func TestPublicationRecoveryRetainsUnmountedFilesAndOneIssue(t *testing.T) {
 	}
 	manager := startScanManager(t, fixture.lib.store.pool, fixture.lib)
 	requestScan(t, manager, fixture.lib.scanJob)
-	checkScanIssues(t, fixture.lib.taskStore, fixture.root, map[string]string{"": "root_folder_unavailable"})
+	checkScanIssues(t, fixture.lib.taskStore, fixture.root, map[string]string{"": "root_folder_unreadable"})
 	if _, err := os.Stat(filepath.Join(fixture.root.Path, ".armadarr/1/stage/unrelated")); err != nil {
 		t.Fatal(err)
 	}

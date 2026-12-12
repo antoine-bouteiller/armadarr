@@ -32,7 +32,7 @@ func RegisterSync(ctx context.Context, manager *tasks.Manager, store *Store, dow
 				err = errors.New("guide download returned no data")
 			}
 			if err != nil {
-				return &tasks.Failure{Reason: reasonGuideUnavailable, Subject: "guide", Message: err.Error()}
+				return &tasks.Failure{Reason: reasonGuideUnavailable, Subject: "guide", Message: err.Error(), Params: map[string]string{"error": err.Error()}}
 			}
 			store.syncGuide(ctx, report, guide)
 			return nil
@@ -78,7 +78,8 @@ func (s *Store) syncGuide(ctx context.Context, report *tasks.Report, guide *tras
 			if part.index.Naming[choice.slot][choice.key] == "" {
 				plan.skipped = append(plan.skipped, tasks.Issue{
 					Subject: choice.slot, Reason: reasonNamingKeyMissing,
-					Message: fmt.Sprintf("guide no longer offers naming key %q for %s", choice.key, choice.slot),
+
+					Params: map[string]string{"key": choice.key},
 				})
 			}
 		}
@@ -90,9 +91,9 @@ func (s *Store) syncGuide(ctx context.Context, report *tasks.Report, guide *tras
 func writeFailure(err error) tasks.Issue {
 	var inUse *ProfileInUse
 	if errors.As(err, &inUse) {
-		return tasks.Issue{Subject: inUse.TrashID, Reason: reasonProfileInUse, Message: inUse.Error()}
+		return tasks.Issue{Subject: inUse.TrashID, Reason: reasonProfileInUse, Params: map[string]string{"name": inUse.Name, "kind": string(inUse.MediaKind)}}
 	}
-	return tasks.Issue{Subject: "database", Reason: reasonWriteFailed, Message: err.Error()}
+	return tasks.Issue{Subject: "database", Reason: reasonWriteFailed, Params: map[string]string{"error": err.Error()}}
 }
 
 func reconcile(ctx context.Context, report *tasks.Report, scope string, issues []tasks.Issue) {

@@ -124,7 +124,7 @@ RETURNING id`, args...).Scan(&id)
 		return importRowError(err)
 	}
 	_, err = transaction.Exec(ctx, `DELETE FROM issues
-WHERE source='downloads.import' AND scope=$1 AND subject=$2 AND reason IN ('import_failed','transcode_failed')`,
+WHERE source='downloads.import' AND scope=$1 AND subject=$2 AND reason IN ('import_failed','import_file_failed','transcode_failed')`,
 		locked.importScope(link.ItemID), subject)
 	return safe(err)
 }

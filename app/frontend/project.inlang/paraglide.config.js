@@ -2,8 +2,7 @@
 const config = {
   emitTsDeclarations: true,
   outdir: './src/lib/paraglide',
-  // GlobalVariable holds the locale once resolved, so a story can switch it.
-  strategy: ['globalVariable', 'preferredLanguage', 'baseLocale'],
+  strategy: ['globalVariable', 'baseLocale'],
 }
 
 export default config

@@ -334,7 +334,7 @@
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await typeInto(canvas, 'dune')
-    await expect(await results(canvas).findByText('The search failed. The service is temporarily unavailable.')).toBeVisible()
+    await expect(await results(canvas).findByText('The search failed. Something went wrong. the provider is not answering')).toBeVisible()
     await expect(within(results(canvas).getByRole('listbox')).queryByRole('button', { name: 'Try again' })).toBeNull()
     await userEvent.click(results(canvas).getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(groupsOf(canvas)).toEqual(mixed))
@@ -357,7 +357,9 @@
     const canvas = within(canvasElement)
     await typeInto(canvas, 'dune')
     await userEvent.click(await results(canvas).findByRole('option', { name: /Ana Ruiz/ }))
-    await expect(await results(canvas).findByRole('alert')).toHaveTextContent('The titles could not be read. Not found.')
+    await expect(await results(canvas).findByRole('alert')).toHaveTextContent(
+      'The titles could not be read. Something went wrong. missing provider name'
+    )
     await userEvent.click(results(canvas).getByRole('button', { name: 'Try again' }))
     await expect(await results(canvas).findByText('Ana Ruiz · 4 titles')).toBeVisible()
     await userEvent.click(results(canvas).getByRole('button', { name: 'Back to results' }))

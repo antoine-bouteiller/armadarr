@@ -50,12 +50,22 @@ func encodeSeriesSummary(series core.Series) *pb.SeriesSummary {
 
 func encodeMovie(movie core.Movie) *pb.Movie {
 	return &pb.Movie{
-		Summary: encodeMovieSummary(movie), TmdbId: movie.TMDBID, Overview: movie.Overview,
+		Summary: encodeMovieSummary(movie), TmdbId: movie.TMDBID, Overview: movie.Overview, Overviews: encodeOverviews(movie.Overviews),
 		RuntimeMinutes: valueOrZero(movie.RuntimeMinutes), OriginalLanguage: movie.OriginalLanguage, Path: movie.Path,
 		TmdbOriginalLanguage: movie.TMDBOriginalLanguage, OriginalLanguageOverride: movie.OriginalLanguageOverride,
 		QualityProfileId: movie.QualityProfileID, MinimumAvailability: encodeMinimumAvailability(movie.MinimumAvailability),
 		File: encodeFile(movie.File), Issues: encodeIssues(movie.Issues), TmdbRating: encodeRating(movie.TMDBRating, movie.TMDBVotes),
 	}
+}
+
+func encodeOverviews(overviews map[string]string) map[string]string {
+	result := make(map[string]string, len(overviews))
+	for locale, overview := range overviews {
+		if overview != "" {
+			result[locale] = overview
+		}
+	}
+	return result
 }
 
 func encodeRating(score *float32, votes *int32) *pb.TitleRating {
@@ -67,7 +77,7 @@ func encodeRating(score *float32, votes *int32) *pb.TitleRating {
 
 func encodeSeries(series core.Series) *pb.Series {
 	result := &pb.Series{
-		Summary: encodeSeriesSummary(series), TmdbId: series.TMDBID, TvdbId: series.TVDBID, Overview: series.Overview,
+		Summary: encodeSeriesSummary(series), TmdbId: series.TMDBID, TvdbId: series.TVDBID, Overview: series.Overview, Overviews: encodeOverviews(series.Overviews),
 		RuntimeMinutes: valueOrZero(series.RuntimeMinutes), OriginalLanguage: series.OriginalLanguage, Path: series.Path,
 		TmdbOriginalLanguage: series.TMDBOriginalLanguage, OriginalLanguageOverride: series.OriginalLanguageOverride,
 		QualityProfileId: series.QualityProfileID, SeriesType: encodeSeriesType(series.SeriesType), Issues: encodeIssues(series.Issues),

@@ -8,6 +8,7 @@
   import { expect, userEvent, waitFor, within } from 'storybook/test'
 
   import AppShell from '@/components/app-shell/app-shell.svelte'
+  import { ErrorDetailSchema } from '@/gen/armadarr/v1/errors_pb'
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import { Surface } from '@/gen/armadarr/v1/session_pb'
   import SettingsLayout from '@/routes/settings/+layout.svelte'
@@ -429,10 +430,10 @@
     })
     const status = within(await canvas.findByRole('region', { name: 'TRaSH guide' }))
     await userEvent.click(await status.findByRole('button', { name: 'Sync now' }))
-    await expect(await status.findByText('the task manager is shutting down')).toBeVisible()
+    await expect(await status.findByText('Something went wrong. the task manager is shutting down')).toBeVisible()
     // The status read that follows must not wipe the refusal.
     await waitFor(() => expect(refused.getSyncStatus).toHaveBeenCalledTimes(2))
-    await expect(status.getByText('the task manager is shutting down')).toBeVisible()
+    await expect(status.getByText('Something went wrong. the task manager is shutting down')).toBeVisible()
   }}
 >
   <Profiles profiles={refused.profiles} sync={refused.sync} />
@@ -632,14 +633,16 @@
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     rejected.updateSyncSettings.mockImplementationOnce(() => {
-      throw new ConnectError('series web: quality WEBDL-1080p has min 60 above max 25', Code.InvalidArgument)
+      throw new ConnectError('series web: quality WEBDL-1080p has min 60 above max 25', Code.InvalidArgument, undefined, [
+        { desc: ErrorDetailSchema, value: { reason: 'profile_selection_invalid', params: { subject: 'WEBDL-1080p' } } },
+      ])
     })
     await userEvent.click(await canvas.findByRole('button', { name: 'Remove HD Bluray + WEB' }))
     const bar = await canvas.findByRole('toolbar', { name: 'Unsaved profile selection' })
     await waitFor(() => expect(bar).toBeVisible())
     await userEvent.click(within(bar).getByRole('button', { name: 'Save' }))
     await expect(await canvas.findByText('The selection could not be saved.')).toBeVisible()
-    await expect(canvas.getByText('series web: quality WEBDL-1080p has min 60 above max 25')).toBeVisible()
+    await expect(canvas.getByText('The TRaSH selection for “WEBDL-1080p” is invalid.')).toBeVisible()
     // The edit stays, so the operator can fix it and save again.
     await expect(bar).toBeVisible()
     await expect(canvas.queryByRole('button', { name: 'Edit HD Bluray + WEB' })).toBeNull()
@@ -834,13 +837,15 @@
     // A title took HD Bluray + WEB after the screen read its count, so the server refuses its removal.
     counted.updateSyncSettings.mockImplementationOnce(() => {
       counted.counts.set('movie-hd', 2)
-      throw new ConnectError('quality profile HD Bluray + WEB is used by 2 movies', Code.FailedPrecondition)
+      throw new ConnectError('quality profile HD Bluray + WEB is used by 2 movies', Code.FailedPrecondition, undefined, [
+        { desc: ErrorDetailSchema, value: { reason: 'quality_profile_in_use', params: { name: 'HD Bluray + WEB' } } },
+      ])
     })
     await userEvent.click(await canvas.findByRole('button', { name: 'Remove HD Bluray + WEB' }))
     const bar = await canvas.findByRole('toolbar', { name: 'Unsaved profile selection' })
     await waitFor(() => expect(bar).toBeVisible())
     await userEvent.click(within(bar).getByRole('button', { name: 'Save' }))
-    await expect(await canvas.findByText('quality profile HD Bluray + WEB is used by 2 movies')).toBeVisible()
+    await expect(await canvas.findByText('The quality profile “HD Bluray + WEB” is still in use.')).toBeVisible()
     await waitFor(() => {
       const found = canvas.getByRole('button', { name: 'HD Bluray + WEB' }).closest('li') as HTMLElement
       expect(within(found).getByText('Used by 2 movies')).toBeVisible()

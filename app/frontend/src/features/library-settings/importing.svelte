@@ -7,8 +7,8 @@
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
-  import { connectMessage } from '@/features/issues/connect-message'
   import type { LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   interface Props {

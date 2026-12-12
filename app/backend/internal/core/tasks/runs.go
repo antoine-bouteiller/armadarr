@@ -45,7 +45,7 @@ func (s *Store) loadRunOutcomes(ctx context.Context, statuses []Status) error {
 		if row.ID.Valid {
 			status.Failure = &StoredIssue{
 				ID: row.ID.Int32, Source: IssueSource(run.Name), Scope: runScope,
-				Issue:       Issue{Subject: row.Subject.String, Reason: IssueReason(row.Reason.IssueReason), Message: row.Message.String},
+				Issue:       Issue{Subject: row.Subject.String, Reason: IssueReason(row.Reason.IssueReason), Params: row.Params},
 				FirstSeenAt: *row.FirstSeenAt, DismissedAt: row.DismissedAt, NotifiedAt: row.NotifiedAt,
 			}
 		}
@@ -58,7 +58,7 @@ func (s *Store) loadRunOutcomes(ctx context.Context, statuses []Status) error {
 func (s *Store) recordRun(ctx context.Context, name TaskName, startedAt, finishedAt time.Time, failures int, failure *Failure) error {
 	var issues []Issue
 	if failure != nil {
-		issues = []Issue{{Subject: failure.Subject, Reason: failure.Reason, Message: failure.Message}}
+		issues = []Issue{{Subject: failure.Subject, Reason: failure.Reason, Params: failure.Params}}
 	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		queries := s.queries.WithTx(tx)

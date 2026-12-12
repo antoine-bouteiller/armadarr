@@ -284,7 +284,7 @@ func TestLibraryRefreshRPCReportsConflictAndPreservesTheEpisodeFile(t *testing.T
 		t.Fatalf("GetSeries after conflicting refresh = %v, %v", series, err)
 	}
 	issues := series.GetSeries().GetIssues()
-	if len(issues) != 1 || issues[0].GetReason() != "episode_number_conflict" || !strings.Contains(issues[0].GetMessage(), "104") || !strings.Contains(issues[0].GetMessage(), "205") {
+	if len(issues) != 1 || issues[0].GetReason() != "episode_number_conflict" || issues[0].GetParams()["retainedId"] != "104" || issues[0].GetParams()["incomingId"] != "205" {
 		t.Fatalf("GetSeries conflict issue = %v, want both TVDB episode IDs", issues)
 	}
 	refresh := &pb.RefreshTitleRequest{MediaKind: pb.LibraryMediaKind_LIBRARY_MEDIA_KIND_SERIES, Id: 1}

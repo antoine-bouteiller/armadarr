@@ -10,6 +10,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/internal/issuewire"
 )
 
@@ -56,7 +57,7 @@ func (s *Service) RestoreIssue(ctx context.Context, req *pb.RestoreIssueRequest)
 func changeIssue(ctx context.Context, id int32, change func(context.Context, int32) error) error {
 	if err := change(ctx, id); err != nil {
 		if errors.Is(err, tasks.ErrIssueNotFound) {
-			return connect.NewError(connect.CodeNotFound, tasks.ErrIssueNotFound.Error())
+			return rpcerror.New(connect.CodeNotFound, "issue_not_found", tasks.ErrIssueNotFound.Error(), nil)
 		}
 		return connect.NewError(connect.CodeInternal, "could not update issue")
 	}

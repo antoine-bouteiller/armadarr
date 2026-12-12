@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"testing"
 	"testing/synctest"
@@ -12,13 +13,38 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
 
+func TestReconcileReplacesIssueParams(t *testing.T) {
+	pool := newPool(t)
+	store := tasks.NewStore(pool)
+	reporter := store.Reporter("j")
+	issue := tasks.Issue{Subject: "/mnt/usb/movies", Reason: "r1"}
+	var id int32
+	for _, params := range []map[string]string{{"error": "permission denied", "attempt": "1"}, {"error": "disk offline"}, nil} {
+		issue.Params = params
+		ok(t, reporter.Reconcile(t.Context(), "s", []tasks.Issue{issue}))
+		stored := list(t, store, true)
+		if len(stored) != 1 || !maps.Equal(stored[0].Params, params) {
+			t.Fatalf("stored issues = %+v, want one issue with params %v", stored, params)
+		}
+		if id != 0 && id != stored[0].ID {
+			t.Fatalf("updating params replaced issue %d with %d", id, stored[0].ID)
+		}
+		id = stored[0].ID
+	}
+	var raw string
+	ok(t, pool.QueryRow(t.Context(), `SELECT params::text FROM issues WHERE id = $1`, id).Scan(&raw))
+	if raw != "{}" {
+		t.Fatalf("empty params = %s, want {}", raw)
+	}
+}
+
 func TestPendingIssuesGoToTheNotifierOnceUntilTheirReasonChanges(t *testing.T) {
 	pool := newPool(t)
 	synctest.Test(t, func(t *testing.T) {
 		store := tasks.NewStore(pool)
 		reporter := store.Reporter("j")
 		set := func(reasonOfP tasks.IssueReason) []tasks.Issue {
-			return []tasks.Issue{{Subject: "P", Reason: reasonOfP, Message: "m"}, {Subject: "Q", Reason: "r1", Message: "m"}, {Subject: "R", Reason: "r1", Message: "m"}}
+			return []tasks.Issue{{Subject: "P", Reason: reasonOfP}, {Subject: "Q", Reason: "r1"}, {Subject: "R", Reason: "r1"}}
 		}
 		ok(t, reporter.Reconcile(t.Context(), "s", set("r1")))
 		stored := bySubject(list(t, store, true), "s")
@@ -67,7 +93,7 @@ func TestIssuesListNewestFirstAndDismissedOnlyWhenAsked(t *testing.T) {
 		reporter := store.Reporter("j")
 		seen := []tasks.Issue{}
 		for _, subject := range []string{"old", "mid", "new"} {
-			seen = append(seen, tasks.Issue{Subject: subject, Reason: "r1", Message: "m"})
+			seen = append(seen, tasks.Issue{Subject: subject, Reason: "r1"})
 			ok(t, reporter.Reconcile(t.Context(), "s", seen))
 			time.Sleep(time.Hour)
 		}
@@ -110,18 +136,18 @@ func TestFailedReconcileLeavesScopeUnchanged(t *testing.T) {
 	store := tasks.NewStore(pool)
 	reporter := store.Reporter("j")
 	ok(t, reporter.Reconcile(t.Context(), "s", []tasks.Issue{
-		{Subject: "x", Reason: "r1", Message: "old"}, {Subject: "y", Reason: "r1", Message: "m"},
+		{Subject: "x", Reason: "r1", Params: map[string]string{"detail": "old"}}, {Subject: "y", Reason: "r1"},
 	}))
 
 	// y would be deleted and x updated before z, whose reason is no issue_reason, fails.
 	err := reporter.Reconcile(t.Context(), "s", []tasks.Issue{
-		{Subject: "x", Reason: "r1", Message: "new"}, {Subject: "z", Reason: "unknown", Message: "m"},
+		{Subject: "x", Reason: "r1", Params: map[string]string{"detail": "new"}}, {Subject: "z", Reason: "unknown"},
 	})
 	if err == nil {
 		t.Fatal("reconcile with a reason outside issue_reason succeeded")
 	}
 	stored := bySubject(list(t, store, true), "s")
-	if len(stored) != 2 || stored["x"].Message != "old" || stored["y"].Subject != "y" {
+	if len(stored) != 2 || stored["x"].Params["detail"] != "old" || stored["y"].Subject != "y" {
 		t.Fatalf("scope after the failed reconcile = %+v, want x (old) and y", stored)
 	}
 }
@@ -129,8 +155,8 @@ func TestFailedReconcileLeavesScopeUnchanged(t *testing.T) {
 func TestReporterNeedsNoJob(t *testing.T) {
 	pool := newPool(t)
 	jobSource, poller := tasks.NewStore(pool).Reporter("j"), tasks.NewStore(pool).Reporter("p")
-	ok(t, jobSource.Reconcile(t.Context(), "a", []tasks.Issue{{Subject: "S1", Reason: "r1", Message: "m"}}))
-	ok(t, poller.Reconcile(t.Context(), "a", []tasks.Issue{{Subject: "S2", Reason: "r1", Message: "m"}}))
+	ok(t, jobSource.Reconcile(t.Context(), "a", []tasks.Issue{{Subject: "S1", Reason: "r1"}}))
+	ok(t, poller.Reconcile(t.Context(), "a", []tasks.Issue{{Subject: "S2", Reason: "r1"}}))
 
 	fresh := tasks.NewStore(pool)
 	if got := keys(list(t, fresh, true)); !slices.Equal(got, []string{"j/a/S1", "p/a/S2"}) {
@@ -142,7 +168,7 @@ func TestReporterNeedsNoJob(t *testing.T) {
 		t.Fatalf("task_runs rows = %d, want none", runs)
 	}
 
-	if err := poller.Reconcile(t.Context(), "run", []tasks.Issue{{Subject: "S3", Reason: "r1", Message: "m"}}); err == nil {
+	if err := poller.Reconcile(t.Context(), "run", []tasks.Issue{{Subject: "S3", Reason: "r1"}}); err == nil {
 		t.Fatal("reporter reconciled the scope run")
 	}
 	ok(t, poller.Reconcile(t.Context(), "a", nil))
@@ -174,7 +200,7 @@ func TestConcurrentReconcilesOfOneScopeReplaceItInTurn(t *testing.T) {
 	reconcile := func(scope, subject string) <-chan error {
 		done := make(chan error, 1)
 		go func() {
-			done <- reporter.Reconcile(ctx, scope, []tasks.Issue{{Subject: subject, Reason: "r1", Message: "m"}})
+			done <- reporter.Reconcile(ctx, scope, []tasks.Issue{{Subject: subject, Reason: "r1"}})
 		}()
 		return done
 	}

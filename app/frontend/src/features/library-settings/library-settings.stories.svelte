@@ -58,7 +58,6 @@
       dismissedAt: dismissed ? at(-minute) : undefined,
       firstSeenAt: at(-hour),
       id,
-      message: `${reason} ${id}`,
       reason,
       scope: '1/titles',
       source,
@@ -287,7 +286,7 @@
     await userEvent.click(dialog.getByRole('button', { name: 'Series' }))
     await userEvent.type(dialog.getByRole('textbox', { name: 'Path' }), 'anime')
     await userEvent.click(add)
-    await expect(await dialog.findByText('path is not an absolute path')).toBeVisible()
+    await expect(await dialog.findByText('Something went wrong. path is not an absolute path')).toBeVisible()
 
     await userEvent.clear(dialog.getByRole('textbox', { name: 'Path' }))
     await userEvent.type(dialog.getByRole('textbox', { name: 'Path' }), '/mnt/media/library/anime')

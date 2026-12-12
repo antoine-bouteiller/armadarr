@@ -3,11 +3,14 @@ package database_test
 import (
 	"context"
 	"fmt"
+	"os"
 	"testing"
 	"testing/fstest"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
@@ -101,6 +104,40 @@ func TestMigrateReportsFailingMigration(t *testing.T) {
 
 	if err := database.MigrateFS(t.Context(), pool, failing); err == nil {
 		t.Fatal("MigrateFS succeeded with a failing migration")
+	}
+}
+
+func TestLocalizationClearsLegacyIssuesAndAllowsNewReasons(t *testing.T) {
+	ctx := t.Context()
+	pool := open(t, dbtest.NewUnmigrated(t))
+	db := stdlib.OpenDB(*pool.Config().ConnConfig)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS("migrations"), goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 20); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO issues (source, scope, subject, reason, message, first_seen_at, dismissed_at)
+		VALUES ('library.scan', '1', '/mnt/usb/movies', 'root_folder_unavailable', 'Root unavailable', now(), now())`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if count := scalar[int](t, pool, "SELECT count(*) FROM issues"); count != 0 {
+		t.Fatalf("issues after upgrade = %d, want none", count)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO issues (source, scope, subject, reason, params, first_seen_at)
+		VALUES ('library.scan', '1', '/mnt/usb/movies', 'root_folder_unreadable', '{"error":"permission denied"}', now())`); err != nil {
+		t.Fatal(err)
+	}
+	if count := scalar[int](t, pool, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'issues' AND column_name = 'message'`); count != 0 {
+		t.Fatal("issues still has a message column after upgrade")
+	}
+	if count := scalar[int](t, pool, `SELECT count(*) FROM pg_enum WHERE enumtypid = 'issue_reason'::regtype AND enumlabel = 'root_folder_unavailable'`); count != 0 {
+		t.Fatal("issue_reason still accepts root_folder_unavailable after upgrade")
 	}
 }
 

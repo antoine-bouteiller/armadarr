@@ -2,7 +2,7 @@ package activity
 
 import (
 	"context"
-	"strings"
+	"maps"
 	"testing"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
@@ -39,25 +39,20 @@ func TestPendingIssuesDescribeTheirOwnSanitizedReleaseAndCoverage(t *testing.T) 
 		t.Fatalf("expected two pending removals for %s: %+v", id, issues)
 	}
 	for _, issue := range issues {
-		if issue.Subject != id || issue.Reason != "pending_removal" {
-			t.Fatalf("unexpected issue: %+v", issue)
-		}
-		var want []string
+		var reason tasks.IssueReason
+		var want map[string]string
 		switch issue.Scope {
 		case "1":
-			want = []string{"Release: Show.S01E02E04.WEB", "Client: One", "Series: Show", "Linked episodes: S01E02, S01E04"}
+			reason = "pending_removal_with_episodes"
+			want = map[string]string{"release": "Show.S01E02E04.WEB", "client": "One", "clientId": "1", "title": "Show", "episodes": "S01E02, S01E04"}
 		case "2":
-			want = []string{"Release: [redacted]", "Client: [redacted]", "Movie: [redacted]"}
+			reason = "pending_removal"
+			want = map[string]string{"release": "[redacted]", "client": "[redacted]", "clientId": "2", "title": "[redacted]", "kind": "movie"}
 		default:
 			t.Fatalf("unexpected originating client: %s", issue.Scope)
 		}
-		for _, label := range want {
-			if !strings.Contains(issue.Message, label) {
-				t.Errorf("pending issue for client %s should identify %q: %q", issue.Scope, label, issue.Message)
-			}
-		}
-		if strings.Contains(issue.Message, "secret") {
-			t.Errorf("pending issue for client %s exposed private display data", issue.Scope)
+		if issue.Subject != id || issue.Reason != reason || !maps.Equal(issue.Params, want) {
+			t.Errorf("pending issue for client %s = %+v, want %s with %v", issue.Scope, issue, reason, want)
 		}
 	}
 }

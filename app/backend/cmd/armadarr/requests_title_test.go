@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -15,6 +16,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 )
 
 func TestDiscoverPreservesProviderOrderAndBadges(t *testing.T) {
@@ -74,6 +76,19 @@ func posterIDs(titles []*pb.DiscoverTitle) []int32 {
 	return ids
 }
 
+func TestPublicTitleMetadataFailureKeepsProviderDetailsPrivate(t *testing.T) {
+	const providerMessage = "upstream failure from http://tmdb.internal:8080/details"
+	fixture := newRequestFixture(t, func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, providerMessage, http.StatusServiceUnavailable)
+	}, nil, nil)
+	client, _ := fixture.clients(true, anaLogin)
+	_, err := client.GetTitle(t.Context(), &pb.GetTitleRequest{Kind: libraryMovieKind, TmdbId: 693134})
+	detail := rpcerror.Detail(err)
+	if connect.CodeOf(err) != connect.CodeUnavailable || detail.GetReason() != "request_metadata_unavailable" || len(detail.GetParams()) != 0 || strings.Contains(err.Error(), "tmdb.internal") {
+		t.Fatalf("GetTitle error = %v, detail = %v; want metadata unavailable without provider details", err, detail)
+	}
+}
+
 func TestTitleDetailsLocalizeReleasesAndCreditsOnBothSurfaces(t *testing.T) {
 	var calls atomic.Int32
 	var withoutLocalRating atomic.Bool
@@ -100,6 +115,7 @@ func TestTitleDetailsLocalizeReleasesAndCreditsOnBothSurfaces(t *testing.T) {
 	}, nil, nil)
 	fixture.catalogMovie(693134)
 	fixture.catalogSeries(95396)
+	fixture.sql(`UPDATE movies SET overview = 'Catalog summary' WHERE tmdb_id = 693134`)
 	fixture.sql(`INSERT INTO media_requests(requested_by,media_kind,tmdb_id,status,requested_at) VALUES('dev','movie',696506,'pending',now())`)
 	var publicTitle *pb.TitleView
 	var total int32
@@ -133,6 +149,12 @@ func TestTitleDetailsLocalizeReleasesAndCreditsOnBothSurfaces(t *testing.T) {
 			details.GetNextAirDate() != "2027-01-01" || details.GetStatus() != "Returning Series" || details.GetTvdbId() != 95396 {
 			t.Fatalf("GetTitle series = %v, %v; calls=%d", show, err, calls.Load())
 		}
+	}
+	fixture.sql(`INSERT INTO movie_overviews(movie_id,locale,overview) SELECT id,'fr','Résumé stocké' FROM movies WHERE tmdb_id = 693134`)
+	client, _ := fixture.clients(true, anaLogin)
+	res, err := client.GetTitle(t.Context(), &pb.GetTitleRequest{Kind: libraryMovieKind, TmdbId: 693134, Locale: "fr"})
+	if err != nil || res.GetTitle().GetOverview() != "Résumé stocké" {
+		t.Fatalf("stored locale overview: GetTitle = %v, %v", res, err)
 	}
 }
 

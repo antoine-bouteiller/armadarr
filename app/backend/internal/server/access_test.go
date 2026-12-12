@@ -131,7 +131,7 @@ func requirePublicSession(t *testing.T, srv *httptest.Server, token string) {
 
 func TestAccessAuthenticatesValidAndRotatedKeys(t *testing.T) {
 	fixture, verifier := newAccess(t)
-	srv := httptest.NewServer(server.Public(fstest.MapFS{}, verifier, builtinServices()))
+	srv := httptest.NewServer(server.Public(fstest.MapFS{}, verifier, builtinServices(t)))
 	t.Cleanup(srv.Close)
 	if got := fixture.fetches.Load(); got != 0 {
 		t.Fatalf("key fetches before first request = %d, want 0", got)
@@ -152,7 +152,7 @@ func TestAccessAuthenticatesValidAndRotatedKeys(t *testing.T) {
 
 func TestAccessRefusesUnprovenIdentity(t *testing.T) {
 	fixture, verifier := newAccess(t)
-	handler := server.Public(fstest.MapFS{}, verifier, builtinServices())
+	handler := server.Public(fstest.MapFS{}, verifier, builtinServices(t))
 	outsideKey := rsaKey(t)
 	for _, tc := range []struct {
 		name   string
@@ -195,7 +195,7 @@ func TestAccessRefusesUnprovenIdentity(t *testing.T) {
 
 func TestAccessRetainsCachedKeysAndThrottlesMissesDuringOutage(t *testing.T) {
 	fixture, verifier := newAccess(t)
-	handler := server.Public(fstest.MapFS{}, verifier, builtinServices())
+	handler := server.Public(fstest.MapFS{}, verifier, builtinServices(t))
 	known := accessToken(t, fixture.key, "current", "RS256", fixture.claims())
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
@@ -215,7 +215,7 @@ func TestAccessRetainsCachedKeysAndThrottlesMissesDuringOutage(t *testing.T) {
 func TestAccessRequiresProofForAssetsAndHealth(t *testing.T) {
 	f, verifier := newAccess(t)
 	f.outage.Store(true)
-	handler := server.Public(fstest.MapFS{"assets/index.js": {Data: []byte("client")}}, verifier, builtinServices())
+	handler := server.Public(fstest.MapFS{"assets/index.js": {Data: []byte("client")}}, verifier, builtinServices(t))
 	for _, path := range []string{"/assets/index.js", "/api" + armadarrv1connect.HealthServiceCheckProcedure} {
 		for _, token := range []string{"", accessToken(t, f.key, "current", "RS256", f.claims())} {
 			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, http.NoBody)

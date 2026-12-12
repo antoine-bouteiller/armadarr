@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -48,9 +47,8 @@ type Caller struct {
 }
 
 func (caller Caller) identity() (email, login *string) {
-	separator := strings.LastIndexByte(caller.Login, '@')
-	if !caller.Admin || (separator >= 0 && strings.Contains(caller.Login[separator+1:], ".")) {
-		return new(strings.ToLower(caller.Login)), nil
+	if email := users.EmailForLogin(caller.Login, !caller.Admin); email != "" {
+		return &email, nil
 	}
 	return nil, &caller.Login
 }

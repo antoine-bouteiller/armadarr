@@ -9,9 +9,8 @@
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
   import { DownloadClientSchema, QbittorrentSettingsSchema } from '@/gen/armadarr/v1/download_clients_pb'
   import type { DownloadClient, DownloadClientService } from '@/gen/armadarr/v1/download_clients_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
-
-  import { connectMessage } from './connect-message'
 
   interface Props {
     /** The client to edit, or none to add one. */

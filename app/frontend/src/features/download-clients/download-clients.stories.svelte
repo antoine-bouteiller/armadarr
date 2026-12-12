@@ -40,12 +40,13 @@
 
   const queueFixture = (clientId: number, status: ConnectionStatus, error = '') => create(ClientQueueSchema, { clientId, state: { error, status } })
 
-  const credentialsLost = 'Seedbox: stored credentials cannot be decrypted, enter them again'
+  const credentialsError = 'stored credentials cannot be decrypted, enter them again'
+  const credentialsLost = `Seedbox is misconfigured: ${credentialsError}`
   const queueError = 'stream-only details'
   const seedboxIssue = create(IssueSchema, {
     dismissedAt: { seconds: 1_781_524_800n },
     id: 7,
-    message: credentialsLost,
+    params: { error: credentialsError, name: 'Seedbox' },
     reason: 'client_misconfigured',
     scope: '7',
     source: 'downloads.poller',
@@ -651,7 +652,7 @@
     connecting.setIssues([
       create(IssueSchema, {
         id: 1,
-        message: 'Home: still unreachable',
+        params: { name: 'Home', error: 'still unreachable' },
         reason: 'client_unreachable',
         scope: '1',
         source: 'downloads.poller',
@@ -661,11 +662,11 @@
     connecting.emit({
       event: { case: 'clientStateChanged', value: { clientId: 1, state: { status: ConnectionStatus.UNREACHABLE, error: 'timed out' } } },
     })
-    await expect(await row.findByText('Home: still unreachable')).toBeVisible()
+    await expect(await row.findByText('Home is unreachable: still unreachable')).toBeVisible()
     connecting.setIssues([])
     connecting.emit({ event: { case: 'clientStateChanged', value: { clientId: 1, state: { status: ConnectionStatus.CONNECTED } } } })
     await waitFor(() => expect(row.getByText('Connected')).toBeVisible())
-    await waitFor(() => expect(row.queryByText('Home: still unreachable')).toBeNull())
+    await waitFor(() => expect(row.queryByText('Home is unreachable: still unreachable')).toBeNull())
   }}
 >
   <DownloadClientsPanel clients={connecting.clients} issues={connecting.issues} queue={connecting.queue} />

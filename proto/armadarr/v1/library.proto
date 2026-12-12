@@ -125,6 +125,8 @@ message Movie {
   string tmdb_original_language = 12;
   // Empty when the movie follows TMDB.
   string original_language_override = 13;
+  // The overview by interface locale; empty values are omitted.
+  map<string, string> overviews = 14;
 }
 
 message Series {
@@ -146,6 +148,8 @@ message Series {
   string tmdb_original_language = 14;
   // Empty when the series follows TMDB.
   string original_language_override = 15;
+  // The overview by interface locale; empty values are omitted.
+  map<string, string> overviews = 16;
 }
 
 message TitleRating {

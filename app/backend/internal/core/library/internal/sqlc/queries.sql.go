@@ -492,7 +492,9 @@ func (q *Queries) ListCatalogFiles(ctx context.Context, arg ListCatalogFilesPara
 }
 
 const listCatalogMovies = `-- name: ListCatalogMovies :many
-SELECT m.id, m.tmdb_id, m.imdb_id, m.title, m.clean_title, m.year, m.overview, m.poster_path, m.runtime_minutes, m.tmdb_rating, m.tmdb_votes, m.original_language, m.in_cinemas_on, m.digital_release_on, m.physical_release_on, m.path, m.minimum_availability, m.quality_profile_id, m.added_at, m.refreshed_at, m.metadata_language, m.original_language_override, (f.id IS NOT NULL)::boolean AS has_file
+SELECT m.id, m.tmdb_id, m.imdb_id, m.title, m.clean_title, m.year, m.overview, m.poster_path, m.runtime_minutes, m.tmdb_rating, m.tmdb_votes, m.original_language, m.in_cinemas_on, m.digital_release_on, m.physical_release_on, m.path, m.minimum_availability, m.quality_profile_id, m.added_at, m.refreshed_at, m.metadata_language, m.original_language_override, (f.id IS NOT NULL)::boolean AS has_file,
+  (CASE WHEN $1::integer IS NOT NULL OR $2::integer[] IS NOT NULL
+    THEN (SELECT jsonb_object_agg(locale, overview) FROM movie_overviews WHERE movie_id = m.id) END)::jsonb AS overviews
 FROM movies m LEFT JOIN media_files f ON m.id = f.movie_id
 WHERE ($1::integer IS NULL OR m.id = $1::integer)
   AND ($2::integer[] IS NULL OR m.tmdb_id = ANY($2::integer[]))
@@ -505,8 +507,9 @@ type ListCatalogMoviesParams struct {
 }
 
 type ListCatalogMoviesRow struct {
-	Movie   Movie
-	HasFile bool
+	Movie     Movie
+	HasFile   bool
+	Overviews []byte
 }
 
 func (q *Queries) ListCatalogMovies(ctx context.Context, arg ListCatalogMoviesParams) ([]ListCatalogMoviesRow, error) {
@@ -542,6 +545,7 @@ func (q *Queries) ListCatalogMovies(ctx context.Context, arg ListCatalogMoviesPa
 			&i.Movie.MetadataLanguage,
 			&i.Movie.OriginalLanguageOverride,
 			&i.HasFile,
+			&i.Overviews,
 		); err != nil {
 			return nil, err
 		}
@@ -614,7 +618,9 @@ WITH coverage AS (
     AND ($2::integer[] IS NULL OR show.tmdb_id = ANY($2::integer[]))
   GROUP BY e.series_id
 )
-SELECT sh.id, sh.tmdb_id, sh.tvdb_id, sh.imdb_id, sh.title, sh.clean_title, sh.year, sh.overview, sh.poster_path, sh.runtime_minutes, sh.tmdb_rating, sh.tmdb_votes, sh.original_language, sh.status, sh.series_type, sh.path, sh.season_folder, sh.quality_profile_id, sh.added_at, sh.refreshed_at, sh.metadata_language, sh.original_language_override, COALESCE(c.aired, 0)::bigint AS aired, COALESCE(c.with_file, 0)::bigint AS with_file
+SELECT sh.id, sh.tmdb_id, sh.tvdb_id, sh.imdb_id, sh.title, sh.clean_title, sh.year, sh.overview, sh.poster_path, sh.runtime_minutes, sh.tmdb_rating, sh.tmdb_votes, sh.original_language, sh.status, sh.series_type, sh.path, sh.season_folder, sh.quality_profile_id, sh.added_at, sh.refreshed_at, sh.metadata_language, sh.original_language_override, COALESCE(c.aired, 0)::bigint AS aired, COALESCE(c.with_file, 0)::bigint AS with_file,
+  (CASE WHEN $1::integer IS NOT NULL OR $2::integer[] IS NOT NULL
+    THEN (SELECT jsonb_object_agg(locale, overview) FROM series_overviews WHERE series_id = sh.id) END)::jsonb AS overviews
 FROM series sh LEFT JOIN coverage c ON sh.id = c.series_id
 WHERE ($1::integer IS NULL OR sh.id = $1::integer)
   AND ($2::integer[] IS NULL OR sh.tmdb_id = ANY($2::integer[]))
@@ -628,9 +634,10 @@ type ListCatalogSeriesParams struct {
 }
 
 type ListCatalogSeriesRow struct {
-	Series   Series
-	Aired    int64
-	WithFile int64
+	Series    Series
+	Aired     int64
+	WithFile  int64
+	Overviews []byte
 }
 
 func (q *Queries) ListCatalogSeries(ctx context.Context, arg ListCatalogSeriesParams) ([]ListCatalogSeriesRow, error) {
@@ -667,6 +674,7 @@ func (q *Queries) ListCatalogSeries(ctx context.Context, arg ListCatalogSeriesPa
 			&i.Series.OriginalLanguageOverride,
 			&i.Aired,
 			&i.WithFile,
+			&i.Overviews,
 		); err != nil {
 			return nil, err
 		}
@@ -1054,7 +1062,7 @@ func (q *Queries) ListSeriesSeasons(ctx context.Context, seriesID int32) ([]List
 }
 
 const listTitleIssues = `-- name: ListTitleIssues :many
-SELECT id, source, scope, subject, reason, message, first_seen_at, dismissed_at, notified_at FROM issues
+SELECT id, source, scope, subject, reason, first_seen_at, dismissed_at, notified_at, params FROM issues
 WHERE (source = 'library.scan' AND scope <> 'run'
        AND (subject = $1::text OR starts_with(subject, $1::text || '/')))
    OR (source IN ('library.refresh', 'library.remove_season') AND scope = $2::text)
@@ -1081,10 +1089,10 @@ func (q *Queries) ListTitleIssues(ctx context.Context, arg ListTitleIssuesParams
 			&i.Scope,
 			&i.Subject,
 			&i.Reason,
-			&i.Message,
 			&i.FirstSeenAt,
 			&i.DismissedAt,
 			&i.NotifiedAt,
+			&i.Params,
 		); err != nil {
 			return nil, err
 		}
@@ -1142,8 +1150,9 @@ func (q *Queries) QualityProfileExists(ctx context.Context, arg QualityProfileEx
 
 const readMovieForRefresh = `-- name: ReadMovieForRefresh :one
 SELECT tmdb_id, refreshed_at, digital_release_on, physical_release_on, original_language, original_language_override,
-  metadata_language
-FROM movies WHERE id = $1
+  metadata_language,
+  ((SELECT count(*) FROM movie_overviews WHERE movie_id = m.id) < cardinality(enum_range(NULL::interface_locale)))::boolean AS missing_overviews
+FROM movies m WHERE m.id = $1
 `
 
 type ReadMovieForRefreshRow struct {
@@ -1154,6 +1163,7 @@ type ReadMovieForRefreshRow struct {
 	OriginalLanguage         Language
 	OriginalLanguageOverride *Language
 	MetadataLanguage         Language
+	MissingOverviews         bool
 }
 
 func (q *Queries) ReadMovieForRefresh(ctx context.Context, id int32) (ReadMovieForRefreshRow, error) {
@@ -1167,6 +1177,7 @@ func (q *Queries) ReadMovieForRefresh(ctx context.Context, id int32) (ReadMovieF
 		&i.OriginalLanguage,
 		&i.OriginalLanguageOverride,
 		&i.MetadataLanguage,
+		&i.MissingOverviews,
 	)
 	return i, err
 }
@@ -1195,7 +1206,8 @@ func (q *Queries) ReadRootFolder(ctx context.Context, id int32) (RootFolder, err
 
 const readSeriesForRefresh = `-- name: ReadSeriesForRefresh :one
 SELECT tmdb_id, tvdb_id, refreshed_at, status, original_language, original_language_override, metadata_language,
-  (SELECT max(aired_at) FROM episodes WHERE series_id = s.id AND aired_at <= $1::timestamptz)::timestamptz AS last_aired_at
+  (SELECT max(aired_at) FROM episodes WHERE series_id = s.id AND aired_at <= $1::timestamptz)::timestamptz AS last_aired_at,
+  ((SELECT count(*) FROM series_overviews WHERE series_id = s.id) < cardinality(enum_range(NULL::interface_locale)))::boolean AS missing_overviews
 FROM series s WHERE s.id = $2
 `
 
@@ -1213,6 +1225,7 @@ type ReadSeriesForRefreshRow struct {
 	OriginalLanguageOverride *Language
 	MetadataLanguage         Language
 	LastAiredAt              pgtype.Timestamptz
+	MissingOverviews         bool
 }
 
 func (q *Queries) ReadSeriesForRefresh(ctx context.Context, arg ReadSeriesForRefreshParams) (ReadSeriesForRefreshRow, error) {
@@ -1227,6 +1240,7 @@ func (q *Queries) ReadSeriesForRefresh(ctx context.Context, arg ReadSeriesForRef
 		&i.OriginalLanguageOverride,
 		&i.MetadataLanguage,
 		&i.LastAiredAt,
+		&i.MissingOverviews,
 	)
 	return i, err
 }
@@ -1653,5 +1667,39 @@ func (q *Queries) UpdateSeriesMetadata(ctx context.Context, arg UpdateSeriesMeta
 		arg.TmdbVotes,
 		arg.MetadataLanguage,
 	)
+	return err
+}
+
+const upsertMovieOverviews = `-- name: UpsertMovieOverviews :exec
+INSERT INTO movie_overviews (movie_id, locale, overview)
+SELECT $1, unnest($2::text[])::interface_locale, unnest($3::text[])
+ON CONFLICT (movie_id, locale) DO UPDATE SET overview = EXCLUDED.overview
+`
+
+type UpsertMovieOverviewsParams struct {
+	ID        int32
+	Locales   []string
+	Overviews []string
+}
+
+func (q *Queries) UpsertMovieOverviews(ctx context.Context, arg UpsertMovieOverviewsParams) error {
+	_, err := q.db.Exec(ctx, upsertMovieOverviews, arg.ID, arg.Locales, arg.Overviews)
+	return err
+}
+
+const upsertSeriesOverviews = `-- name: UpsertSeriesOverviews :exec
+INSERT INTO series_overviews (series_id, locale, overview)
+SELECT $1, unnest($2::text[])::interface_locale, unnest($3::text[])
+ON CONFLICT (series_id, locale) DO UPDATE SET overview = EXCLUDED.overview
+`
+
+type UpsertSeriesOverviewsParams struct {
+	ID        int32
+	Locales   []string
+	Overviews []string
+}
+
+func (q *Queries) UpsertSeriesOverviews(ctx context.Context, arg UpsertSeriesOverviewsParams) error {
+	_, err := q.db.Exec(ctx, upsertSeriesOverviews, arg.ID, arg.Locales, arg.Overviews)
 	return err
 }

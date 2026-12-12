@@ -241,7 +241,7 @@ func TestSealedDownloadPasswordCanBeReplacedAfterKeyLoss(t *testing.T) {
 	if issues := issueResponse.GetIssues(); len(issues) != 1 ||
 		issues[0].GetSource() != "downloads.poller" || issues[0].GetReason() != "client_misconfigured" ||
 		issues[0].GetScope() != strconv.Itoa(int(created.GetId())) || issues[0].GetSubject() != strconv.Itoa(int(created.GetId())) ||
-		issues[0].GetMessage() != "Seedbox: stored credentials cannot be decrypted, enter them again" {
+		issues[0].GetParams()["name"] != "Seedbox" || issues[0].GetParams()["error"] != "stored credentials cannot be decrypted, enter them again" {
 		t.Fatalf("unexpected credential issue: %v", issues)
 	}
 	settingsAfterRestart.Password = new("replacement")

@@ -22,6 +22,7 @@ const (
 	ImportNotAnUpgrade    tasks.IssueReason = "not_an_upgrade"
 	ImportTranscodeFailed tasks.IssueReason = "transcode_failed"
 	ImportFailed          tasks.IssueReason = "import_failed"
+	ImportFileFailed      tasks.IssueReason = "import_file_failed"
 )
 
 // ImportIssue identifies the current issue instance for a manifest file.
@@ -49,14 +50,14 @@ func (locked *Locked) ImportIssues(ctx context.Context, session uuid.UUID, link 
 	if err := locked.checkCurrentImport(ctx, session, link); err != nil {
 		return nil, err
 	}
-	rows, err := locked.s.pool.Query(ctx, `SELECT id, subject, reason, message FROM issues
+	rows, err := locked.s.pool.Query(ctx, `SELECT id, subject, reason, params FROM issues
 WHERE source='downloads.import' AND scope=$1 ORDER BY subject`, locked.importScope(link.ItemID))
 	if err != nil {
 		return nil, safe(err)
 	}
 	issues, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ImportIssue, error) {
 		var issue ImportIssue
-		err := row.Scan(&issue.ID, &issue.Subject, &issue.Reason, &issue.Message)
+		err := row.Scan(&issue.ID, &issue.Subject, &issue.Reason, &issue.Params)
 		return issue, err
 	})
 	return issues, safe(err)
@@ -154,7 +155,7 @@ func (locked *Locked) RetryImportFile(ctx context.Context, session uuid.UUID, li
 	var file string
 	err := locked.s.pool.QueryRow(ctx, `
 SELECT i.subject FROM activity_links l JOIN issues i ON i.scope=$4
-WHERE `+liveImportLink+` AND i.source='downloads.import' AND i.id=$5 AND i.reason IN ('transcode_failed','import_failed')`,
+WHERE `+liveImportLink+` AND i.source='downloads.import' AND i.id=$5 AND i.reason IN ('transcode_failed','import_failed','import_file_failed')`,
 		locked.id, link.ItemID, link.LinkedAt, locked.importScope(link.ItemID), issueID).Scan(&file)
 	return file, importRowError(err)
 }

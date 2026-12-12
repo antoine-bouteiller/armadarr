@@ -45,6 +45,23 @@ test.each(localeDirs(messagesDir))('%s declares the same keys and inputs in en.j
   expect(signatures(join(dir, 'fr.json'))).toStrictEqual(signatures(join(dir, 'en.json')))
 })
 
+test.each(localeDirs(messagesDir))('%s has no variants that match a missing input', (dir) => {
+  for (const locale of ['en', 'fr']) {
+    const matches = read(join(dir, `${locale}.json`)).flatMap(([key, message]) => {
+      const variants: unknown[] = Array.isArray(message) ? message : []
+      return variants.flatMap((variant) => {
+        if (typeof variant !== 'object' || variant === null || !('match' in variant) || typeof variant.match !== 'object' || variant.match === null) {
+          return []
+        }
+        return Object.keys(variant.match)
+          .filter((selector) => selector.includes('\0'))
+          .map((selector) => ({ key, selector }))
+      })
+    })
+    expect(matches, locale).toStrictEqual([])
+  }
+})
+
 test('inputsOf tells placeholders and declared inputs apart from escaped braces', () => {
   expect(inputsOf(String.raw`Delete {name} at \{path\}`)).toStrictEqual(['name'])
   expect(inputsOf([{ declarations: ['input count', 'local countPlural = count: plural'] }])).toStrictEqual(['count'])

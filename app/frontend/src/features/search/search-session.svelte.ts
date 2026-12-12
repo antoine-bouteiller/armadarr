@@ -1,7 +1,7 @@
 import type { Client } from '@connectrpc/connect'
 
 import type { RequestService, SearchRow } from '@/gen/armadarr/v1/requests_pb'
-import { errorMessage } from '@/lib/client/connect-error'
+import { connectMessage } from '@/lib/i18n/error-message'
 
 export interface PersonTitles {
   id: number
@@ -78,7 +78,7 @@ export class SearchSession {
       }
     } catch (error) {
       if (mine === this.#opened) {
-        this.titlesFailure = errorMessage(error)
+        this.titlesFailure = connectMessage(error)
       }
     } finally {
       if (mine === this.#opened) {
@@ -135,7 +135,7 @@ export class SearchSession {
       }
     } catch (error) {
       if (mine === this.#asked) {
-        this.failure = errorMessage(error)
+        this.failure = connectMessage(error)
         this.searching = false
       }
     } finally {

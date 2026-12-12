@@ -9,11 +9,11 @@
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import { ago } from '@/features/issues/age'
-  import { connectMessage } from '@/features/issues/connect-message'
   import IssueDisplay from '@/features/issues/issue-display.svelte'
   import { sourceLabel } from '@/features/issues/source-label'
   import { TaskState } from '@/gen/armadarr/v1/tasks_pb'
   import type { Task, TaskService } from '@/gen/armadarr/v1/tasks_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   import { took, until } from './format'

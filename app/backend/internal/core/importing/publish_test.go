@@ -296,7 +296,7 @@ func TestPublishCrossDeviceHardlinkRefusesWithoutCopy(t *testing.T) {
 	pubCheck(t, video.Source.Validate())
 	fixture.downloadRoot = fixture.downloads
 	pubCheck(t, fixture.process(t.Context(), fixture.w, nil))
-	fixture.count(t, `SELECT count(*) FROM issues WHERE source='downloads.import' AND scope='1/torrent' AND reason='import_failed'`, 1)
+	fixture.count(t, `SELECT count(*) FROM issues WHERE source='downloads.import' AND scope='1/torrent' AND reason='import_file_failed'`, 1)
 	fixture.count(t, `SELECT count(*) FROM media_files`, 0)
 	fixture.count(t, `SELECT count(*) FROM history WHERE event='imported'`, 0)
 	fixture.count(t, `SELECT count(*) FROM file_publications`, 0)

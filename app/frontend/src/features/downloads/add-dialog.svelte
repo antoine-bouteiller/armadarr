@@ -11,11 +11,11 @@
   import TextField from '@/components/ui/forms/text-field/text-field.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
   import type { DownloadQueueService } from '@/gen/armadarr/v1/download_clients_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   import ErrorText from './error-text.svelte'
   import { isMagnet } from './magnet'
-  import { errorMessage } from './request'
 
   interface Props {
     /** The enabled clients the torrent can go to. */
@@ -67,7 +67,7 @@
       },
       (error_: unknown) => {
         if (!stale) {
-          error = errorMessage(error_)
+          error = connectMessage(error_)
         }
       }
     )
@@ -102,7 +102,7 @@
       showToast(target === undefined ? m.downloads_added_to_client() : m.downloads_added_to({ client: target.label }))
       open = false
     } catch (error_) {
-      error = errorMessage(error_)
+      error = connectMessage(error_)
     } finally {
       busy = false
     }

@@ -4,8 +4,8 @@
   import Button from '@/components/ui/actions/button/button.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
-  import { connectMessage } from '@/features/library/connect-message'
   import type { DiscoverRow, RequestService } from '@/gen/armadarr/v1/requests_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   import { discoverHeading } from './discover-rows'

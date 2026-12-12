@@ -10,7 +10,9 @@
   import { m } from '@/lib/paraglide/messages'
 
   import { ago } from './age'
+  import { isPendingRemoval } from './download-activity'
   import { fixLink } from './fix-link'
+  import { issueMessage } from './issue-message'
   import { sourceLabel } from './source-label'
 
   interface Props {
@@ -44,7 +46,7 @@
       <span class="dot"><Alert size="sm" /></span>
       <div class="body">
         <p class="message">
-          <b class:multiline={issue.source === 'downloads.activity' && issue.reason === 'pending_removal'}>{issue.message}</b>
+          <b class:multiline={issue.source === 'downloads.activity' && isPendingRemoval(issue.reason)}>{issueMessage(issue)}</b>
           {#if dismissed}<Tag>{m.issues_dismissed()}</Tag>{/if}
         </p>
         <p class="subject">{issue.subject}</p>
@@ -60,7 +62,7 @@
   {:else}
     <div class="note">
       <p>
-        {issue.message}{#if detail !== undefined}{' '}<span>{detail}</span>{/if}
+        {issueMessage(issue)}{#if detail !== undefined}{' '}<span>{detail}</span>{/if}
       </p>
       {#if fix}<a class="link" href={fix.href}>{fix.label}<ChevronRight size="sm" /></a>{/if}
       {#if showView}<a class="link" href={viewIssue}>{m.issues_view()}<ChevronRight size="sm" /></a>{/if}

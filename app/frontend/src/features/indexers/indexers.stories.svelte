@@ -7,15 +7,18 @@
   import { expect, userEvent, waitFor, within } from 'storybook/test'
 
   import AppShell from '@/components/app-shell/app-shell.svelte'
+  import { ErrorDetailSchema } from '@/gen/armadarr/v1/errors_pb'
   import { IndexerKind, IndexerSchema, IndexerService } from '@/gen/armadarr/v1/indexers_pb'
   import { IssueService } from '@/gen/armadarr/v1/issues_pb'
   import { Surface } from '@/gen/armadarr/v1/session_pb'
+  import { setLocale } from '@/lib/paraglide/runtime'
 
   import Indexers from './indexers.svelte'
 
   const { Story } = defineMeta({ component: Indexers, parameters: { layout: 'padded' }, title: 'Indexers' })
 
   const controls = stubIndexers()
+  const duplicateName = stubIndexers()
   const backoffUntil = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
   const longBackoff = stubIndexers([create(IndexerSchema, { ...builtIns[0], backoffUntil: timestampFromDate(backoffUntil), enabled: true })])
   const publicSurface = stubIndexers()
@@ -23,7 +26,9 @@
     IssueService,
     createRouterTransport((router) => {
       router.service(IssueService, {
-        listIssues: () => ({ issues: [{ id: 10, message: 'Knaben could not be reached.', scope: '2', source: 'indexers.calls' }] }),
+        listIssues: () => ({
+          issues: [{ id: 10, params: { failure: 'unreachable' }, reason: 'indexer_failing', scope: '2', source: 'indexers.calls', subject: '2' }],
+        }),
       })
     })
   )
@@ -289,12 +294,14 @@
     await expect(edit.getByLabelText('API key (optional)')).toHaveValue('')
     const name = edit.getByLabelText('Name')
     torznab.updateIndexer.mockImplementationOnce(() => {
-      throw new ConnectError('duplicate name', Code.AlreadyExists)
+      throw new ConnectError('duplicate name', Code.AlreadyExists, undefined, [
+        { desc: ErrorDetailSchema, value: { reason: 'indexer_name_taken', params: { name: 'Two feed' } } },
+      ])
     })
     await userEvent.clear(name)
     await userEvent.type(name, 'Two feed')
     await userEvent.click(edit.getByRole('button', { name: 'Save' }))
-    await expect(await edit.findByRole('alert')).toHaveTextContent('That name is already in use.')
+    await expect(await edit.findByRole('alert')).toHaveTextContent('The indexer name “Two feed” is already in use.')
     await expect(name).toHaveValue('Two feed')
     await userEvent.clear(name)
     await userEvent.type(name, 'Renamed feed')
@@ -309,6 +316,35 @@
   }}
 >
   <Indexers client={torznab.client} />
+</Story>
+
+<Story
+  name="A duplicate Torznab name is reported in French"
+  asChild
+  tags={['!dev']}
+  beforeEach={() => {
+    duplicateName.reset()
+    void setLocale('fr', { reload: false })
+    return () => {
+      void setLocale('en', { reload: false })
+    }
+  }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await userEvent.click(await canvas.findByRole('button', { name: 'Ajouter un indexeur Torznab' }))
+    const dialog = within(await canvas.findByRole('dialog', { name: 'Ajouter un indexeur Torznab' }))
+    await userEvent.type(dialog.getByLabelText('Nom'), 'Knaben')
+    await userEvent.type(dialog.getByLabelText('URL du flux Torznab'), 'https://feed.example/api')
+    duplicateName.createTorznabIndexer.mockRejectedValueOnce(
+      new ConnectError('indexer name is already in use', Code.AlreadyExists, undefined, [
+        { desc: ErrorDetailSchema, value: { reason: 'indexer_name_taken', params: { name: 'Knaben' } } },
+      ])
+    )
+    await userEvent.click(dialog.getByRole('button', { name: 'Ajouter l’indexeur' }))
+    await expect(await dialog.findByRole('alert')).toHaveTextContent('Le nom « Knaben » est déjà utilisé par un indexeur.')
+  }}
+>
+  <Indexers client={duplicateName.client} />
 </Story>
 
 <Story
@@ -517,7 +553,7 @@
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const knaben = await canvas.findByRole('listitem', { name: 'Knaben' })
-    await expect(await within(knaben).findByText('Knaben could not be reached.')).toBeVisible()
+    await expect(await within(knaben).findByText('Indexer failed: server unreachable.')).toBeVisible()
     await expect(within(knaben).getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#10')
     await expect(knaben).toHaveFocus()
   }}

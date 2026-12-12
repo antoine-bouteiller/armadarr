@@ -2,8 +2,6 @@ package profiles
 
 import (
 	"encoding/json"
-	"errors"
-	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -16,16 +14,19 @@ import (
 )
 
 const (
-	reasonGuideUnavailable      tasks.IssueReason = "guide_unavailable"
-	reasonUnknownTrashID        tasks.IssueReason = "unknown_trash_id"
-	reasonInvalidGuideProfile   tasks.IssueReason = "invalid_guide_profile"
-	reasonProfileInUse          tasks.IssueReason = "profile_in_use"
-	reasonWriteFailed           tasks.IssueReason = "write_failed"
-	reasonInvalidPattern        tasks.IssueReason = "invalid_pattern"
-	reasonDuplicateName         tasks.IssueReason = "duplicate_custom_format_name"
-	reasonRequiredExcluded      tasks.IssueReason = "required_format_excluded"
-	reasonGroupNotApplicable    tasks.IssueReason = "group_not_applicable"
-	reasonQualitySizeOutOfOrder tasks.IssueReason = "quality_size_out_of_order"
+	reasonGuideUnavailable            tasks.IssueReason = "guide_unavailable"
+	reasonUnknownTrashID              tasks.IssueReason = "unknown_trash_id"
+	reasonTrashReferenceMismatch      tasks.IssueReason = "trash_reference_mismatch"
+	reasonInvalidGuideProfile         tasks.IssueReason = "invalid_guide_profile"
+	reasonProfileInUse                tasks.IssueReason = "profile_in_use"
+	reasonWriteFailed                 tasks.IssueReason = "write_failed"
+	reasonInvalidPattern              tasks.IssueReason = "invalid_pattern"
+	reasonMissingPattern              tasks.IssueReason = "missing_pattern"
+	reasonInvalidFormatSpecifications tasks.IssueReason = "invalid_format_specifications"
+	reasonDuplicateName               tasks.IssueReason = "duplicate_custom_format_name"
+	reasonRequiredExcluded            tasks.IssueReason = "required_format_excluded"
+	reasonGroupNotApplicable          tasks.IssueReason = "group_not_applicable"
+	reasonQualitySizeOutOfOrder       tasks.IssueReason = "quality_size_out_of_order"
 )
 
 type plannedProfile struct {
@@ -45,13 +46,19 @@ type kindPlan struct {
 // produce a partial result. No writes are attempted until the whole kind has been planned.
 func planKind(kind parser.MediaKind, guide trash.Kind, index KindIndex, sel KindSelection) (kindPlan, []tasks.Issue) {
 	var blocked []tasks.Issue
-	for unknown := range missingReferences(kind, index, sel) {
-		blocked = append(blocked, tasks.Issue{Subject: unknown.Subject, Reason: reasonUnknownTrashID, Message: unknown.Error()})
+	for unknown, reference := range missingReferences(kind, index, sel) {
+		params := map[string]string{"kind": string(kind)}
+		reason := reasonUnknownTrashID
+		if reference != "" {
+			reason = reasonTrashReferenceMismatch
+			params["reference"] = reference
+		}
+		blocked = append(blocked, tasks.Issue{Subject: unknown.Subject, Reason: reason, Params: params})
 	}
 	for _, selected := range sel.QualityProfiles {
 		if profile, ok := guide.Profiles[selected.TrashID]; ok {
 			if err := validateProfile(kind, profile); err != nil {
-				blocked = append(blocked, tasks.Issue{Subject: selected.TrashID, Reason: reasonInvalidGuideProfile, Message: err.Error()})
+				blocked = append(blocked, tasks.Issue{Subject: selected.TrashID, Reason: reasonInvalidGuideProfile, Params: map[string]string{"name": err.name}})
 			}
 		}
 	}
@@ -64,7 +71,7 @@ func planKind(kind parser.MediaKind, guide trash.Kind, index KindIndex, sel Kind
 	for _, group := range sel.CustomFormatGroups.Add {
 		add[group.TrashID] = group
 		if !groupApplies(guide.Groups[group.TrashID], sel.QualityProfiles) {
-			notApplicable = append(notApplicable, tasks.Issue{Subject: group.TrashID, Reason: reasonGroupNotApplicable, Message: "added group includes none of the selected profiles"})
+			notApplicable = append(notApplicable, tasks.Issue{Subject: group.TrashID, Reason: reasonGroupNotApplicable})
 		}
 	}
 
@@ -96,7 +103,7 @@ func planKind(kind parser.MediaKind, guide trash.Kind, index KindIndex, sel Kind
 			for _, member := range group.Formats {
 				excluded := slices.Contains(options.Exclude, member.ID)
 				if member.Required && excluded {
-					requiredExcluded = append(requiredExcluded, tasks.Issue{Subject: member.ID, Reason: reasonRequiredExcluded, Message: "required format cannot be excluded"})
+					requiredExcluded = append(requiredExcluded, tasks.Issue{Subject: member.ID, Reason: reasonRequiredExcluded})
 				}
 				if member.Required || !excluded && (member.Default || options.SelectAll || slices.Contains(options.Select, member.ID)) {
 					score(member.ID)
@@ -109,8 +116,8 @@ func planKind(kind parser.MediaKind, guide trash.Kind, index KindIndex, sel Kind
 	nameCounts := make(map[string]int)
 	for _, id := range slices.Sorted(maps.Keys(wanted)) {
 		format := wanted[id]
-		if err := checkPatterns(format.Specifications); err != nil {
-			plan.skipped = append(plan.skipped, tasks.Issue{Subject: id, Reason: reasonInvalidPattern, Message: err.Error()})
+		if issue := checkPatterns(id, format.Specifications); issue != nil {
+			plan.skipped = append(plan.skipped, *issue)
 			continue
 		}
 		plan.formats[id] = format
@@ -124,7 +131,7 @@ func planKind(kind parser.MediaKind, guide trash.Kind, index KindIndex, sel Kind
 		if nameCounts[name] > 1 {
 			delete(plan.formats, id)
 			if !reported[name] {
-				duplicates = append(duplicates, tasks.Issue{Subject: format.Name, Reason: reasonDuplicateName, Message: "multiple synced formats have this name"})
+				duplicates = append(duplicates, tasks.Issue{Subject: format.Name, Reason: reasonDuplicateName})
 				reported[name] = true
 			}
 		}
@@ -145,7 +152,7 @@ func planKind(kind parser.MediaKind, guide trash.Kind, index KindIndex, sel Kind
 			if size, ok := resolveSize(kind, q, overrideFor(def, q.Name), def.PreferredRatio); ok {
 				plan.sizes[q.Name] = size
 			} else {
-				plan.skipped = append(plan.skipped, tasks.Issue{Subject: q.Name, Reason: reasonQualitySizeOutOfOrder, Message: "min, preferred and max sizes are out of order"})
+				plan.skipped = append(plan.skipped, tasks.Issue{Subject: q.Name, Reason: reasonQualitySizeOutOfOrder})
 			}
 		}
 	}
@@ -162,13 +169,15 @@ func uniqueIssues(issues []tasks.Issue) []tasks.Issue {
 	})
 }
 
-func validateProfile(kind parser.MediaKind, profile trash.Profile) error {
+type invalidProfileItem struct{ name string }
+
+func validateProfile(kind parser.MediaKind, profile trash.Profile) *invalidProfileItem {
 	qualities := parser.Qualities(kind)
 	items, used := make(map[string]bool), make(map[string]bool)
 	cutoffAllowed := false
 	for _, item := range profile.Items {
 		if items[item.Name] {
-			return fmt.Errorf("item %q is listed twice", item.Name)
+			return &invalidProfileItem{item.Name}
 		}
 		items[item.Name] = true
 		if item.Name == profile.Cutoff && item.Allowed {
@@ -180,27 +189,27 @@ func validateProfile(kind parser.MediaKind, profile trash.Profile) error {
 		}
 		for _, name := range names {
 			if !slices.Contains(qualities, name) {
-				return fmt.Errorf("unknown quality %q", name)
+				return &invalidProfileItem{name}
 			}
 			if used[name] {
-				return fmt.Errorf("quality %q is listed twice", name)
+				return &invalidProfileItem{name}
 			}
 			used[name] = true
 		}
 	}
 	if !cutoffAllowed {
-		return fmt.Errorf("cutoff %q is not an allowed item", profile.Cutoff)
+		return &invalidProfileItem{profile.Cutoff}
 	}
 	return nil
 }
 
-func checkPatterns(raw json.RawMessage) error {
+func checkPatterns(id string, raw json.RawMessage) *tasks.Issue {
 	var specs []struct {
 		Implementation string          `json:"implementation"`
 		Fields         json.RawMessage `json:"fields"`
 	}
 	if err := json.Unmarshal(raw, &specs); err != nil {
-		return err
+		return &tasks.Issue{Subject: id, Reason: reasonInvalidFormatSpecifications, Params: map[string]string{"error": err.Error()}}
 	}
 	for _, spec := range specs {
 		switch spec.Implementation {
@@ -209,13 +218,13 @@ func checkPatterns(raw json.RawMessage) error {
 				Value *string `json:"value"`
 			}
 			if err := json.Unmarshal(spec.Fields, &fields); err != nil {
-				return fmt.Errorf("%s pattern: %w", spec.Implementation, err)
+				return &tasks.Issue{Subject: id, Reason: reasonInvalidPattern, Params: map[string]string{"specification": spec.Implementation, "error": err.Error()}}
 			}
 			if fields.Value == nil {
-				return errors.New(spec.Implementation + " has no pattern")
+				return &tasks.Issue{Subject: id, Reason: reasonMissingPattern, Params: map[string]string{"specification": spec.Implementation}}
 			}
 			if _, err := parser.Compile(*fields.Value, regexp2.IgnoreCase); err != nil {
-				return fmt.Errorf("%s pattern: %w", spec.Implementation, err)
+				return &tasks.Issue{Subject: id, Reason: reasonInvalidPattern, Params: map[string]string{"specification": spec.Implementation, "error": err.Error()}}
 			}
 		}
 	}

@@ -5,11 +5,6 @@
   "common_close": "Close",
   "common_delete": "Delete",
   "common_edit": "Edit",
-  "common_error_already_exists": "It already exists.",
-  "common_error_changed": "It changed in the meantime.",
-  "common_error_invalid": "The input is not valid.",
-  "common_error_not_found": "Not found.",
-  "common_error_unavailable": "The service is temporarily unavailable.",
   "common_name": "Name",
   "common_refresh": "Refresh",
   "common_remove": "Remove",
@@ -176,6 +171,90 @@
   "downloads_title": "Downloads",
   "downloads_torrent_file": "Torrent file",
   "downloads_unreachable_option": "{name} (unreachable)",
+  "error_builtin_indexer_delete_blocked": "Built-in indexers cannot be deleted.",
+  "error_download_attribution_changed": "Download attribution changed; refresh the issue list.",
+  "error_download_blocklist_choice_required": "A download client, item, issue ID and blocklist choice are required.",
+  "error_download_client_disabled": "The download client is disabled.",
+  "error_download_client_kind_changed": "The download client type cannot be changed.",
+  "error_download_client_name_required": "Download client name is required.",
+  "error_download_client_name_taken": "The download client name “{name}” is already in use.",
+  "error_download_client_not_found": "Download client not found.",
+  "error_download_client_request_failed": "The download client did not complete the request: {error}",
+  "error_download_client_request_rejected": "The download client rejected the request: {error}",
+  "error_download_client_settings_invalid": "The download client settings are invalid.",
+  "error_download_client_settings_required": "Unsupported or missing download client settings.",
+  "error_download_client_unavailable": "The download client is unavailable.",
+  "error_download_coverage_required": "Choose a library movie or exact series episodes.",
+  "error_download_default_client_disabled": "Enable the download client before making it the default.",
+  "error_download_delete_confirmation_required": "Confirm permanent deletion of the downloaded files.",
+  "error_download_import_changed": "Download import changed; refresh the issue list.",
+  "error_download_import_target_required": "Choose the linked movie or one episode.",
+  "error_download_import_unavailable": "Import actions are unavailable.",
+  "error_download_issue_file_required": "A download client, item, issue ID and file are required.",
+  "error_download_issue_target_required": "A download client, item and issue ID are required.",
+  "error_download_item_id_invalid": "The download item ID is invalid.",
+  "error_download_session_changed": "The download client restarted or was reconfigured.",
+  "error_download_session_invalid": "Invalid download client session ID.",
+  "error_download_source_invalid": "The download source is invalid.",
+  "error_episode_number_conflict": "TVDB episode {incomingId} now uses season {season}, episode {episode}, but episode {retainedId} still has a file.",
+  "error_generic": "Something went wrong.",
+  "error_grab_correction_unnecessary": "A matching release does not need a correction.",
+  "error_grab_coverage_confirmation_required": "Confirm the searched movie or exact episodes before grabbing this release.",
+  "error_grab_destination_or_release_unavailable": "The download destination or release is unavailable. Check the default download client and Issues.",
+  "error_grab_match_changed": "Search again to confirm the current library match.",
+  "error_grab_release_expired": "This release is no longer available from these results. Search again.",
+  "error_grab_release_pending": "This release is already being checked.",
+  "error_grab_search_unavailable": "No indexer completed the search. Try again or check your indexers in Settings.",
+  "error_grab_target_required": "Choose a library movie, season or episode.",
+  "error_grab_target_unavailable": "The library target is no longer available.",
+  "error_indexer_configuration_invalid": "Invalid indexer configuration.",
+  "error_indexer_name_taken": "The indexer name “{name}” is already in use.",
+  "error_indexer_not_found": "Indexer not found.",
+  "error_indexer_settings_kind_mismatch": "Settings do not match indexer kind.",
+  "error_indexer_settings_kind_required": "An indexer settings kind is required.",
+  "error_indexer_stats_period_invalid": "Choose a period of 1, 7, 30 or 90 days.",
+  "error_indexer_stats_unavailable": "Indexer statistics are unavailable.",
+  "error_indexer_unavailable": "Indexer is unavailable.",
+  "error_indexers_unavailable": "Indexers are unavailable.",
+  "error_issue_not_found": "Issue not found.",
+  "error_library_input_invalid": "The library settings or selection are not valid.",
+  "error_library_item_already_exists": "The title or folder is already in the library.",
+  "error_library_item_not_found": "The item could not be found in the library.",
+  "error_library_metadata_unavailable": "Metadata could not be retrieved: {error}",
+  "error_library_original_language_unsupported": "The title’s original language is not supported.",
+  "error_library_path_access_failed": "Could not access “{path}”: {error}",
+  "error_library_state_conflict": "The library operation could not be completed in its current state. Refresh and try again.",
+  "error_locale_not_stored": "Your language preference cannot be saved for this login.",
+  "error_minimum_availability_invalid": "The minimum availability setting is not valid.",
+  "error_no_verified_identity": "Your identity could not be verified.",
+  "error_profile_media_kind_invalid": "Choose a media type: movie or series.",
+  "error_profile_selection_invalid": "The TRaSH selection for “{subject}” is invalid.",
+  "error_quality_profile_in_use": "The quality profile “{name}” is still in use.",
+  "error_quality_profile_not_found": "Quality profile not found.",
+  "error_request_input_invalid": "The supplied title or request options are not valid.",
+  "error_request_item_not_found": "The title, season or request could not be found.",
+  "error_request_metadata_unavailable": "Metadata could not be retrieved.",
+  "error_request_state_conflict": "The title or its request options have changed.",
+  "error_request_title_already_exists": "This title or season is already requested or wanted.",
+  "error_request_user_not_found": "The user could not be found.",
+  "error_root_folder_already_registered": "The root folder “{path}” is already registered.",
+  "error_series_tvdb_id_in_use": "Another series already uses this TVDB ID.",
+  "error_series_tvdb_id_missing": "This series does not have a TVDB ID.",
+  "error_task_not_found": "The task “{name}” could not be found.",
+  "error_tmdb_title_not_found": "Title {id} could not be found on TMDB: {error}",
+  "error_torznab_categories_invalid": "Torznab feed returned invalid categories.",
+  "error_torznab_categories_load_failed": "Could not load Torznab categories.",
+  "error_torznab_categories_unavailable": "Torznab categories are unavailable.",
+  "error_torznab_creation_blocked": "Torznab indexer cannot be created.",
+  "error_torznab_credentials_rejected": "Torznab feed rejected the credentials.",
+  "error_torznab_rate_limited": "Torznab feed is rate limiting requests.",
+  "error_torznab_request_blocked": "Torznab feed blocked the request.",
+  "error_torznab_saved_credentials_unavailable": "Could not open saved Torznab credentials.",
+  "error_torznab_settings_required": "Torznab settings are required.",
+  "error_torznab_url_invalid": "Invalid Torznab feed URL.",
+  "error_trash_guide_unavailable": "TRaSH guide is not available yet.",
+  "error_unsupported_locale": "This interface language is not supported.",
+  "error_yggreborn_passkey_required": "YggReborn requires a passkey.",
   "indexers_add_indexer": "Add indexer",
   "indexers_add_torznab": "Add Torznab indexer",
   "indexers_advanced": "Advanced",
@@ -212,7 +291,6 @@
   "indexers_loading_categories": "Loading categories…",
   "indexers_movie_categories": "Movie categories",
   "indexers_movies_and_series": "Movies and series",
-  "indexers_name_in_use": "That name is already in use.",
   "indexers_needs_attention": "Needs attention",
   "indexers_nyaa_anime": "Anime",
   "indexers_nyaa_anime_amv": "Anime - Anime Music Video",
@@ -257,7 +335,6 @@
   "indexers_remove_title": "Remove Torznab indexer?",
   "indexers_retry_list": "Retry indexers",
   "indexers_retry_stats": "Retry statistics",
-  "indexers_save_failed": "Indexer settings could not be saved.",
   "indexers_secret_kept": "Set · leave blank to keep it",
   "indexers_series_categories": "Series categories",
   "indexers_series_only": "Series only",
@@ -298,6 +375,157 @@
   "indexers_url_removes_key": "Saving a new URL removes the saved API key unless you enter a replacement.",
   "indexers_ygg_off": "This also turns off YggReborn.",
   "indexers_ygg_required": "A saved passkey is required to enable or test YggReborn.",
+  "issue_downloads_activity_ambiguous_download": "No unique match for {name}. Confirm the movie or exact episodes.",
+  "issue_downloads_activity_pending_removal": [
+    {
+      "declarations": ["input kind", "input release", "input client", "input clientId", "input title"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=series": "Download missing after restart.\nRelease: {release}\nClient: {client} (#{clientId})\nSeries: {title}",
+        "kind=*": "Download missing after restart.\nRelease: {release}\nClient: {client} (#{clientId})\nMovie: {title}"
+      }
+    }
+  ],
+  "issue_downloads_activity_pending_removal_with_episodes": "Download missing after restart.\nRelease: {release}\nClient: {client} (#{clientId})\nSeries: {title}\nLinked episodes: {episodes}",
+  "issue_downloads_import_ambiguous": "The file name matches more than one library title.",
+  "issue_downloads_import_import_failed": "Could not stage or install the file in the library.",
+  "issue_downloads_import_import_file_failed": "Could not stage or install the file in the library: {error}",
+  "issue_downloads_import_multi_episode_file": "The file names more than one episode.",
+  "issue_downloads_import_not_an_upgrade": "The release does not improve the current library file.",
+  "issue_downloads_import_transcode_failed": "Could not prepare and validate the video for import: {error}",
+  "issue_downloads_import_unmatched_file": "The file could not be matched to the linked title.",
+  "issue_downloads_poller_client_misconfigured": "{name} is misconfigured: {error}",
+  "issue_downloads_poller_client_unreachable": "{name} is unreachable: {error}",
+  "issue_grabbing_search_missing_release_pattern_timeout": "A custom format pattern timed out during release scoring.",
+  "issue_grabbing_search_missing_unexpected_error": "Unexpected error: {error}",
+  "issue_indexers_calls_indexer_failing": [
+    {
+      "declarations": ["input failure"],
+      "selectors": ["failure"],
+      "match": {
+        "failure=unreachable": "Indexer failed: server unreachable.",
+        "failure=unauthorized": "Indexer failed: access denied.",
+        "failure=rate_limited": "Indexer failed: too many requests.",
+        "failure=blocked": "Indexer failed: request blocked.",
+        "failure=invalid_response": "Indexer failed: invalid response.",
+        "failure=*": "Indexer failed."
+      }
+    }
+  ],
+  "issue_indexers_calls_indexer_misconfigured": [
+    {
+      "declarations": ["input failure"],
+      "selectors": ["failure"],
+      "match": {
+        "failure=unreachable": "Indexer configuration failed: server unreachable.",
+        "failure=unauthorized": "Indexer configuration failed: access denied.",
+        "failure=rate_limited": "Indexer configuration failed: too many requests.",
+        "failure=blocked": "Indexer configuration failed: request blocked.",
+        "failure=invalid_response": "Indexer configuration failed: invalid response.",
+        "failure=*": "Indexer configuration failed."
+      }
+    }
+  ],
+  "issue_indexers_prune_unexpected_error": "Unexpected error: {error}",
+  "issue_library_refresh_episode_number_conflict": "{subject}: retained TVDB episode {retainedId} has a file; TVDB episode {incomingId} now uses its number.",
+  "issue_library_refresh_metadata_unavailable": "Metadata from {provider} is unavailable: {error}",
+  "issue_library_refresh_no_tvdb_id": "The series has no TVDB ID.",
+  "issue_library_refresh_tmdb_not_found": "The title was not found on TMDB: {error}",
+  "issue_library_refresh_tvdb_not_found": "The series was not found on TVDB: {error}",
+  "issue_library_refresh_unexpected_error": "Unexpected error: {error}",
+  "issue_library_refresh_unsupported_language": "The original language {language} is not supported.",
+  "issue_library_remove_season_season_delete_failed": "Could not remove file: {error}",
+  "issue_library_scan_ambiguous": [
+    {
+      "declarations": ["input kind"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=movie": "More than one video in the movie folder.",
+        "kind=*": "A named episode already has a video."
+      }
+    }
+  ],
+  "issue_library_scan_duplicate": "The title is already in the library.",
+  "issue_library_scan_folder_unreadable": "The title folder could not be fully read.",
+  "issue_library_scan_metadata_unavailable": "Metadata from {provider} is unavailable: {error}",
+  "issue_library_scan_no_quality_profile": "No quality profile for this media kind.",
+  "issue_library_scan_no_tvdb_id": "The series has no TVDB ID.",
+  "issue_library_scan_parse_timeout": [
+    {
+      "declarations": ["input kind"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=movie": "Timed out parsing the movie filename.",
+        "kind=*": "Timed out parsing the episode path."
+      }
+    }
+  ],
+  "issue_library_scan_probe_failed": "Could not analyze the video: {error}",
+  "issue_library_scan_publication_recovery_blocked": "Publication recovery was blocked: {error}",
+  "issue_library_scan_root_folder_empty": "The library root {subject} is unexpectedly empty.",
+  "issue_library_scan_root_folder_unreadable": "The library root {subject} could not be read: {error}.",
+  "issue_library_scan_title_folder_missing": "The title folder is absent.",
+  "issue_library_scan_tvdb_id_duplicate": "TVDB ID {tvdbId} already belongs to a series.",
+  "issue_library_scan_tvdb_not_found": "The series was not found on TVDB: {error}",
+  "issue_library_scan_unexpected_error": "Unexpected error: {error}",
+  "issue_library_scan_unexpected_file": [
+    {
+      "declarations": ["input location"],
+      "selectors": ["location"],
+      "match": {
+        "location=root": "File is directly in the library root.",
+        "location=*": "File is not accounted for by the library."
+      }
+    }
+  ],
+  "issue_library_scan_unmatched_file": "File does not match the catalogued episodes.",
+  "issue_library_scan_unmatched_folder": "Folder does not resolve to exactly one title of this media kind.",
+  "issue_library_scan_unsupported_language": "The original language {language} is not supported.",
+  "issue_profiles_sync_duplicate_custom_format_name": "Multiple synced formats have this name.",
+  "issue_profiles_sync_group_not_applicable": "The added group applies to none of the selected profiles.",
+  "issue_profiles_sync_guide_unavailable": "Could not download the TRaSH guide: {error}",
+  "issue_profiles_sync_invalid_format_specifications": "Invalid custom format specifications: {error}",
+  "issue_profiles_sync_invalid_guide_profile": "The guide profile {subject} has an invalid item or cutoff: {name}.",
+  "issue_profiles_sync_invalid_pattern": "Invalid {specification} pattern: {error}",
+  "issue_profiles_sync_missing_pattern": "{specification} has no pattern.",
+  "issue_profiles_sync_naming_key_missing": "The guide no longer offers naming key {key} for {subject}.",
+  "issue_profiles_sync_profile_in_use": [
+    {
+      "declarations": ["input kind", "input name", "input subject"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=movie": "Movie profile {name} ({subject}) is in use.",
+        "kind=*": "Series profile {name} ({subject}) is in use."
+      }
+    }
+  ],
+  "issue_profiles_sync_quality_size_out_of_order": "Minimum, preferred and maximum sizes are out of order.",
+  "issue_profiles_sync_required_format_excluded": "A required format cannot be excluded.",
+  "issue_profiles_sync_trash_reference_mismatch": [
+    {
+      "declarations": ["input kind", "input reference", "input subject"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=movie": "The movies selection references {subject}, which does not belong to {reference}.",
+        "kind=*": "The series selection references {subject}, which does not belong to {reference}."
+      }
+    }
+  ],
+  "issue_profiles_sync_unexpected_error": "Unexpected error: {error}",
+  "issue_profiles_sync_unknown_trash_id": [
+    {
+      "declarations": ["input kind", "input subject"],
+      "selectors": ["kind"],
+      "match": {
+        "kind=movie": "The movies selection uses an unknown TRaSH ID: {subject}.",
+        "kind=*": "The series selection uses an unknown TRaSH ID: {subject}."
+      }
+    }
+  ],
+  "issue_profiles_sync_write_failed": "Could not save the synced profiles: {error}",
+  "issue_rss_sync_unexpected_error": "Unexpected error: {error}",
+  "issue_transcoding_library_transcode_failed": "Could not transcode the video: {error}",
+  "issue_transcoding_library_unexpected_error": "Unexpected error: {error}",
   "issues_age_days": "{days} d ago",
   "issues_age_hours": "{hours} h ago",
   "issues_age_just_now": "just now",
@@ -942,6 +1170,8 @@
   ],
   "search_searching": "Searching…",
   "search_try_again": "Try again",
+  "shell_language": "Language",
+  "shell_language_automatic": "Automatic",
   "shell_not_built": "Not built yet.",
   "shell_not_found": "Not found",
   "shell_not_found_body": "Nothing lives at {pathname}.",
@@ -1002,11 +1232,6 @@
   "title_detail_status": "Status",
   "title_detail_studios": "Studios",
   "title_details": "Details",
-  "title_error_already_exists": "This title or season is already requested or wanted.",
-  "title_error_changed": "The title or its request options have changed.",
-  "title_error_invalid": "The supplied title or request options are not valid.",
-  "title_error_not_found": "The title or season could not be found.",
-  "title_error_unavailable": "The service is temporarily unavailable.",
   "title_job_creator": "Creator",
   "title_job_director": "Director",
   "title_job_novel": "Novel",
@@ -1092,5 +1317,6 @@
   "users_toast_user_off": "{email}’s requests wait for you.",
   "users_toast_user_on": "{email}’s requests are approved automatically.",
   "users_try_again": "Try again",
-  "users_unreadable": "The users could not be listed."
+  "users_unreadable": "The users could not be listed.",
+  "issue_unknown": "Details for this issue are unavailable."
 }

@@ -328,9 +328,8 @@ whichever feature meets the email first (`[KD-6]`, `docs/localization.spec.md` `
   titles without the admin (`docs/authentication.spec.md` `[KD-3]`, `[C-2]`).
 - `[C-4]` Today is still a placeholder, so only the navigation entry counts pending requests
   (`[KD-11]`). Today's count ships with Today.
-- `[C-5]` The catalog does not store an overview per interface locale yet
-  (`docs/localization.spec.md` `[CT-3]`). Until it does, a library title's page shows the
-  catalog's overview when the locale's TMDB language is the title's metadata language, and the
-  TMDB response's otherwise (`[CT-3]`).
+- `[C-5]` A library title refreshed before overviews were stored per interface locale has no row
+  for the locale until its next refresh (`docs/localization.spec.md` `[CT-3]`). Its page shows the
+  TMDB response's overview meanwhile (`[CT-3]`).
 - `[C-6]` `/movies/[id]` and `/series/[id]` redirect to the title page, so links that still name a
   library id, such as those in downloads and issues, keep working (`[C-1]`).

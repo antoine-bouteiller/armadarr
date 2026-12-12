@@ -126,8 +126,8 @@ func TestIncompleteSeriesReadPreservesLinksDismissalsAndRemovalIssues(t *testing
 		t.Fatal(err)
 	}
 	if err := reporter.Reconcile(t.Context(), fmt.Sprintf("series/%d", series), []tasks.Issue{
-		{Subject: orphan, Reason: "season_delete_failed", Message: "Access denied"},
-		{Subject: absent, Reason: "season_delete_failed", Message: "Access denied"},
+		{Subject: orphan, Reason: "season_delete_failed"},
+		{Subject: absent, Reason: "season_delete_failed"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -187,6 +187,15 @@ func TestScanPreservesUnchangedEpisodeClaimsBeforeMatchingNewFiles(t *testing.T)
 		t.Fatalf("unexpected initial claims: episode 1 at %q or partial multi-file claim on episode 2", path)
 	}
 	checkScanIssues(t, store, root, map[string]string{"Show/Show - S01E01-B.mkv": "ambiguous", "Show/Show - S01E01E02.mkv": "ambiguous"})
+	issues, err := store.ListIssues(t.Context(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, issue := range issues {
+		if issue.Reason == "ambiguous" && issue.Params["kind"] != "series" {
+			t.Fatalf("ambiguous issue did not identify a series: %+v", issue)
+		}
+	}
 	earlier := writeScanFile(t, root.Path, "Show/Show - S01E01-0.mkv")
 	requestScan(t, manager, catalog.scanJob)
 	if current, path := scanEpisodeAttachedPath(t, pool, 101); current != firstID || path != first {

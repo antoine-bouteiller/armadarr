@@ -127,7 +127,7 @@ func TestRemoveSeasonKeepsSuccessfulDeletesAndReconcilesFailedPaths(t *testing.T
 		t.Fatal("scan did not link the video")
 	}
 	if err := store.Reporter("library.remove_season").Reconcile(ctx, fmt.Sprintf("series/%d", id), []tasks.Issue{
-		{Subject: older, Reason: "season_delete_failed", Message: "Past deletion failure"},
+		{Subject: older, Reason: "season_delete_failed"},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,7 @@ func TestRemoveSeasonKeepsSuccessfulDeletesAndReconcilesFailedPaths(t *testing.T
 		t.Fatalf("partial failure issue = %+v", current)
 	}
 	if err := store.Reporter("library.refresh").Reconcile(ctx, fmt.Sprintf("series/%d", id), []tasks.Issue{
-		{Subject: "S01E01", Reason: "episode_number_conflict", Message: "Conflicting TVDB episode numbers"},
+		{Subject: "S01E01", Reason: "episode_number_conflict"},
 	}); err != nil {
 		t.Fatal(err)
 	}

@@ -372,7 +372,7 @@ func (x *Indexers) reconcile(ctx context.Context, id int32, reason tasks.IssueRe
 	scope := strconv.FormatInt(int64(id), 10)
 	var issues []tasks.Issue
 	if reason != "" {
-		issues = []tasks.Issue{{Subject: scope, Reason: reason, Message: "Indexer failed: " + string(failure)}}
+		issues = []tasks.Issue{{Subject: scope, Reason: reason, Params: map[string]string{"failure": string(failure)}}}
 	}
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()

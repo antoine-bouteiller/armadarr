@@ -26,6 +26,18 @@ func metadataServer(t *testing.T, responses func(*http.Request) string) string {
 	return server.URL
 }
 
+func TestMetadataErrorPreservesOriginalProviderCause(t *testing.T) {
+	cause := fmt.Errorf("TMDB /movie/17: %w", tmdb.ErrNotFound)
+	err := providerError("tmdb", cause)
+	var metadata *MetadataError
+	if !errors.As(err, &metadata) || !errors.Is(err, ErrMetadataNotFound) || !errors.Is(metadata.Cause(), cause) || errors.Is(metadata.Cause(), ErrMetadataNotFound) {
+		t.Fatalf("metadata error = %v; want catalog not-found with original cause %v", err, cause)
+	}
+	if direct := (&MetadataError{Provider: "tmdb", Err: cause}).Cause(); !errors.Is(direct, cause) {
+		t.Fatalf("direct cause = %v, want %v", direct, cause)
+	}
+}
+
 func TestMovieMetadataPersistsEarliestReleasesAndSupportsCatalogSearch(t *testing.T) {
 	pool := newPool(t)
 	tmdbURL := metadataServer(t, func(r *http.Request) string {

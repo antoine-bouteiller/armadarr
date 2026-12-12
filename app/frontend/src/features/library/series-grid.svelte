@@ -7,11 +7,11 @@
   import PosterCard from '@/components/ui/data-display/poster-card/poster-card.svelte'
   import { LibraryAvailability, LibraryMediaKind } from '@/gen/armadarr/v1/library_pb'
   import type { LibraryService, SeriesSummary } from '@/gen/armadarr/v1/library_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   import { availability, seriesStatusLabel } from './availability'
   import BrowseFrame from './browse-frame.svelte'
-  import { connectMessage } from './connect-message'
   import { posterUrl } from './poster'
   import { titleHref } from './title-id'
 

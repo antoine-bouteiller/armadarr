@@ -46,7 +46,7 @@ func (l *Library) probeScannedFile(ctx context.Context, root *scanRootListing, t
 	}
 	_ = current.Close()
 	if probeErr != nil {
-		issues.set(target.file.path, "probe_failed", probeErr.Error())
+		issues.set(target.file.path, "probe_failed", map[string]string{"error": probeErr.Error()})
 		return nil
 	}
 	snapshotJSON, err := json.Marshal(snapshot)

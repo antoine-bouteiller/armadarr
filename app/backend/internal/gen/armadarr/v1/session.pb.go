@@ -107,11 +107,15 @@ func (*GetSessionRequest) Descriptor() ([]byte, []int) {
 }
 
 type GetSessionResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Surface       Surface                `protobuf:"varint,1,opt,name=surface,proto3,enum=armadarr.v1.Surface" json:"surface,omitempty"`
-	Login         string                 `protobuf:"bytes,2,opt,name=login,proto3" json:"login,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Surface Surface                `protobuf:"varint,1,opt,name=surface,proto3,enum=armadarr.v1.Surface" json:"surface,omitempty"`
+	Login   string                 `protobuf:"bytes,2,opt,name=login,proto3" json:"login,omitempty"`
+	// "en" or "fr"; empty to follow the browser.
+	Locale string `protobuf:"bytes,3,opt,name=locale,proto3" json:"locale,omitempty"`
+	// False for a private login that is not an email, which has no stored locale.
+	LocaleEditable bool `protobuf:"varint,4,opt,name=locale_editable,json=localeEditable,proto3" json:"locale_editable,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *GetSessionResponse) Reset() {
@@ -158,22 +162,123 @@ func (x *GetSessionResponse) GetLogin() string {
 	return ""
 }
 
+func (x *GetSessionResponse) GetLocale() string {
+	if x != nil {
+		return x.Locale
+	}
+	return ""
+}
+
+func (x *GetSessionResponse) GetLocaleEditable() bool {
+	if x != nil {
+		return x.LocaleEditable
+	}
+	return false
+}
+
+type UpdateLocaleRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// "en", "fr", or empty to follow the browser.
+	Locale        string `protobuf:"bytes,1,opt,name=locale,proto3" json:"locale,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateLocaleRequest) Reset() {
+	*x = UpdateLocaleRequest{}
+	mi := &file_armadarr_v1_session_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateLocaleRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateLocaleRequest) ProtoMessage() {}
+
+func (x *UpdateLocaleRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_session_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateLocaleRequest.ProtoReflect.Descriptor instead.
+func (*UpdateLocaleRequest) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_session_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *UpdateLocaleRequest) GetLocale() string {
+	if x != nil {
+		return x.Locale
+	}
+	return ""
+}
+
+type UpdateLocaleResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateLocaleResponse) Reset() {
+	*x = UpdateLocaleResponse{}
+	mi := &file_armadarr_v1_session_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateLocaleResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateLocaleResponse) ProtoMessage() {}
+
+func (x *UpdateLocaleResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_session_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateLocaleResponse.ProtoReflect.Descriptor instead.
+func (*UpdateLocaleResponse) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_session_proto_rawDescGZIP(), []int{3}
+}
+
 var File_armadarr_v1_session_proto protoreflect.FileDescriptor
 
 const file_armadarr_v1_session_proto_rawDesc = "" +
 	"\n" +
 	"\x19armadarr/v1/session.proto\x12\varmadarr.v1\"\x13\n" +
-	"\x11GetSessionRequest\"Z\n" +
+	"\x11GetSessionRequest\"\x9b\x01\n" +
 	"\x12GetSessionResponse\x12.\n" +
 	"\asurface\x18\x01 \x01(\x0e2\x14.armadarr.v1.SurfaceR\asurface\x12\x14\n" +
-	"\x05login\x18\x02 \x01(\tR\x05login*K\n" +
+	"\x05login\x18\x02 \x01(\tR\x05login\x12\x16\n" +
+	"\x06locale\x18\x03 \x01(\tR\x06locale\x12'\n" +
+	"\x0flocale_editable\x18\x04 \x01(\bR\x0elocaleEditable\"-\n" +
+	"\x13UpdateLocaleRequest\x12\x16\n" +
+	"\x06locale\x18\x01 \x01(\tR\x06locale\"\x16\n" +
+	"\x14UpdateLocaleResponse*K\n" +
 	"\aSurface\x12\x17\n" +
 	"\x13SURFACE_UNSPECIFIED\x10\x00\x12\x12\n" +
 	"\x0eSURFACE_PUBLIC\x10\x01\x12\x13\n" +
-	"\x0fSURFACE_PRIVATE\x10\x022d\n" +
+	"\x0fSURFACE_PRIVATE\x10\x022\xb9\x01\n" +
 	"\x0eSessionService\x12R\n" +
 	"\n" +
-	"GetSession\x12\x1e.armadarr.v1.GetSessionRequest\x1a\x1f.armadarr.v1.GetSessionResponse\"\x03\x90\x02\x01B\xc4\x01\n" +
+	"GetSession\x12\x1e.armadarr.v1.GetSessionRequest\x1a\x1f.armadarr.v1.GetSessionResponse\"\x03\x90\x02\x01\x12S\n" +
+	"\fUpdateLocale\x12 .armadarr.v1.UpdateLocaleRequest\x1a!.armadarr.v1.UpdateLocaleResponseB\xc4\x01\n" +
 	"\x0fcom.armadarr.v1B\fSessionProtoP\x01ZVgithub.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1;armadarrv1\xa2\x02\x03AXX\xaa\x02\vArmadarr.V1\xca\x02\vArmadarr\\V1\xe2\x02\x17Armadarr\\V1\\GPBMetadata\xea\x02\fArmadarr::V1b\x06proto3"
 
 var (
@@ -189,18 +294,22 @@ func file_armadarr_v1_session_proto_rawDescGZIP() []byte {
 }
 
 var file_armadarr_v1_session_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_armadarr_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_armadarr_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
 var file_armadarr_v1_session_proto_goTypes = []any{
-	(Surface)(0),               // 0: armadarr.v1.Surface
-	(*GetSessionRequest)(nil),  // 1: armadarr.v1.GetSessionRequest
-	(*GetSessionResponse)(nil), // 2: armadarr.v1.GetSessionResponse
+	(Surface)(0),                 // 0: armadarr.v1.Surface
+	(*GetSessionRequest)(nil),    // 1: armadarr.v1.GetSessionRequest
+	(*GetSessionResponse)(nil),   // 2: armadarr.v1.GetSessionResponse
+	(*UpdateLocaleRequest)(nil),  // 3: armadarr.v1.UpdateLocaleRequest
+	(*UpdateLocaleResponse)(nil), // 4: armadarr.v1.UpdateLocaleResponse
 }
 var file_armadarr_v1_session_proto_depIdxs = []int32{
 	0, // 0: armadarr.v1.GetSessionResponse.surface:type_name -> armadarr.v1.Surface
 	1, // 1: armadarr.v1.SessionService.GetSession:input_type -> armadarr.v1.GetSessionRequest
-	2, // 2: armadarr.v1.SessionService.GetSession:output_type -> armadarr.v1.GetSessionResponse
-	2, // [2:3] is the sub-list for method output_type
-	1, // [1:2] is the sub-list for method input_type
+	3, // 2: armadarr.v1.SessionService.UpdateLocale:input_type -> armadarr.v1.UpdateLocaleRequest
+	2, // 3: armadarr.v1.SessionService.GetSession:output_type -> armadarr.v1.GetSessionResponse
+	4, // 4: armadarr.v1.SessionService.UpdateLocale:output_type -> armadarr.v1.UpdateLocaleResponse
+	3, // [3:5] is the sub-list for method output_type
+	1, // [1:3] is the sub-list for method input_type
 	1, // [1:1] is the sub-list for extension type_name
 	1, // [1:1] is the sub-list for extension extendee
 	0, // [0:1] is the sub-list for field type_name
@@ -217,7 +326,7 @@ func file_armadarr_v1_session_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_armadarr_v1_session_proto_rawDesc), len(file_armadarr_v1_session_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   2,
+			NumMessages:   4,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

@@ -1,5 +1,8 @@
 -- name: FindUser :one
-SELECT id, auto_approve FROM users WHERE email = $1;
+SELECT id, auto_approve, locale FROM users WHERE email = $1;
+
+-- name: SetLocale :exec
+UPDATE users SET locale = $2 WHERE id = $1;
 
 -- name: InsertUser :one
 INSERT INTO users (email, username, auto_approve, created_at)

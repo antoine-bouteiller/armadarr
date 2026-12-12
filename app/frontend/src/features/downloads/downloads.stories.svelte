@@ -262,7 +262,7 @@
       create(IssueSchema, {
         dismissedAt: { seconds: releaseTime },
         id: 7,
-        message: 'Seedbox: stored credentials cannot be decrypted, enter them again',
+        params: { error: 'stored credentials cannot be decrypted, enter them again', name: 'Seedbox' },
         reason: 'client_misconfigured',
         scope: String(seedbox.id),
         source: 'downloads.poller',
@@ -284,7 +284,6 @@
     issues: [
       create(IssueSchema, {
         id: 93,
-        message: 'The existing episode outranks this release',
         reason: 'not_an_upgrade',
         scope: importScope,
         source: 'downloads.import',
@@ -298,14 +297,17 @@
   })
   const ambiguousFile = create(IssueSchema, {
     id: 94,
-    message: 'Could not match episode.mkv',
     reason: 'ambiguous',
     scope: '7/pack',
     source: 'downloads.import',
     subject: 'pack/episode.mkv',
   })
-  const failedFile = create(IssueSchema, { ...ambiguousFile, id: 95, message: 'Transcode failed', reason: 'transcode_failed' })
-  const replacementFile = create(IssueSchema, { ...ambiguousFile, id: 96, message: 'The replacement file still needs a match' })
+  const failedFile = create(IssueSchema, { ...ambiguousFile, id: 95, params: { error: 'Invalid video data' }, reason: 'transcode_failed' })
+  const replacementFile = create(IssueSchema, {
+    ...ambiguousFile,
+    id: 96,
+    reason: 'unmatched_file',
+  })
   const importWith = (issue: Issue) => scenario({ clients: [qbittorrent], issues: [issue], queues: [{ clientId: 7, items: [linkedPack([15])] }] })
   const assignment = importWith(ambiguousFile)
   const retry = importWith(failedFile)
@@ -365,7 +367,7 @@
     await expect(target.getByText('Blocked import on Seedbox')).toHaveAttribute('aria-current', 'location')
     await expect(target.getByText('Blocked import on Seedbox')).toHaveFocus()
     await expect(other.getByText('Same hash on qBittorrent')).not.toHaveAttribute('aria-current')
-    await expect(await target.findByText('The existing episode outranks this release')).toBeVisible()
+    await expect(await target.findByText('The release does not improve the current library file.')).toBeVisible()
     await expect(other.queryByRole('button', { name: 'Remove' })).toBeNull()
     await userEvent.click(target.getByRole('button', { name: 'Remove' }))
     const dialog = within(await canvas.findByRole('dialog'))
@@ -409,7 +411,7 @@
       case: 'clientStateChanged',
       value: { clientId: 7, state: { sessionId: sessionOf(7, 2), status: ConnectionStatus.CONNECTED } },
     })
-    await canvas.findByText(replacementFile.message)
+    await canvas.findByText('The file could not be matched to the linked title.')
     await userEvent.click(first)
     await expect(await canvas.findByText(/Your choice was not applied/)).toBeVisible()
     await userEvent.click(await chooseEpisode())
@@ -450,7 +452,7 @@
     await userEvent.click(dialog.getByRole('button', { name: 'Retry' }))
     await waitFor(() => expect(retryImport).toHaveBeenCalledTimes(1))
     await expect(retryImport.mock.calls[0]?.[0]).toMatchObject({ clientId: 7, issueId: 95, itemId: 'pack' })
-    await expect(await canvas.findByText('Transcode failed')).toBeVisible()
+    await expect(await canvas.findByText('Could not prepare and validate the video for import: Invalid video data')).toBeVisible()
   }}
 >
   <Downloads
@@ -568,7 +570,7 @@
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     const banner = await canvas.findByRole('status')
-    await expect(banner).toHaveTextContent('Seedbox: stored credentials cannot be decrypted, enter them again')
+    await expect(banner).toHaveTextContent('Seedbox is misconfigured: stored credentials cannot be decrypted, enter them again')
     await expect(canvas.queryByText('stream-only connection detail', { exact: false })).toBeNull()
     await expect(within(banner).getByRole('link', { name: 'Edit client' })).toHaveAttribute('href', '/settings/download-clients?edit=8')
     await expect(within(banner).getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#7')
@@ -764,7 +766,7 @@
     await userEvent.click(await canvas.findByRole('checkbox', { name: 'Select Dune.Part.Two.2024' }))
     const bar = within(canvas.getByRole('toolbar', { name: 'Selected downloads' }))
     await userEvent.click(bar.getByRole('button', { name: 'Pause' }))
-    await waitFor(async () => expect(await canvas.findByText('client down')).toBeVisible())
+    await waitFor(async () => expect(await canvas.findByText('Something went wrong. client down')).toBeVisible())
     await waitFor(() => expect(bar.getByText('1 selected')).toBeVisible())
     await expect(canvas.getByRole('checkbox', { name: 'Select Dune.Part.Two.2024' })).toBeChecked()
 

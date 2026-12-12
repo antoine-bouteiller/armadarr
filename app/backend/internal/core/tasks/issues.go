@@ -2,6 +2,7 @@ package tasks
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -16,7 +17,7 @@ import (
 type Issue struct {
 	Subject string
 	Reason  IssueReason
-	Message string
+	Params  map[string]string
 }
 
 // StoredIssue is an Issue as stored for a source and scope.
@@ -53,8 +54,8 @@ type Reporter struct {
 // Reporter returns a Reporter bound to source.
 func (s *Store) Reporter(source IssueSource) *Reporter { return &Reporter{store: s, source: source} }
 
-// Reconcile makes issues the current set of scope: it inserts new issues, updates the message of
-// those that remain, restarts those whose reason changed and deletes the others, in one
+// Reconcile makes issues the current set of scope: it inserts new issues, updates the params
+// of those that remain, restarts those whose reason changed and deletes the others, in one
 // transaction. It rejects the scope run and a set naming one subject twice.
 func (r *Reporter) Reconcile(ctx context.Context, scope string, issues []Issue) error {
 	return r.store.reconcileScope(ctx, r.source, scope, issues)
@@ -73,7 +74,8 @@ func reconcileIn(ctx context.Context, queries *sqlc.Queries, source IssueSource,
 	// Slices are never nil: a nil array reaches SQL as NULL, which matches no row.
 	count := len(issues)
 	subjects := make([]string, 0, count)
-	reasons, messages := make([]string, 0, count), make([]string, 0, count)
+	reasons := make([]string, 0, count)
+	params := make([][]byte, 0, count)
 	seen := make(map[string]bool, count)
 	for _, issue := range issues {
 		if seen[issue.Subject] {
@@ -81,7 +83,16 @@ func reconcileIn(ctx context.Context, queries *sqlc.Queries, source IssueSource,
 		}
 		seen[issue.Subject] = true
 		subjects = append(subjects, issue.Subject)
-		reasons, messages = append(reasons, string(issue.Reason)), append(messages, issue.Message)
+		reasons = append(reasons, string(issue.Reason))
+		raw := []byte("{}")
+		if len(issue.Params) > 0 {
+			var err error
+			raw, err = json.Marshal(issue.Params)
+			if err != nil {
+				return fmt.Errorf("encode params for %s %q: %w", source, issue.Subject, err)
+			}
+		}
+		params = append(params, raw)
 	}
 	if err := queries.LockScope(ctx, sqlc.LockScopeParams{Source: string(source), Scope: scope}); err != nil {
 		return fmt.Errorf("reconcile %s %q: %w", source, scope, err)
@@ -96,7 +107,7 @@ func reconcileIn(ctx context.Context, queries *sqlc.Queries, source IssueSource,
 	}
 	if err := queries.UpsertIssues(ctx, sqlc.UpsertIssuesParams{
 		Source: sqlc.IssueSource(source), Scope: scope, Subjects: subjects,
-		Reasons: reasons, Messages: messages, SeenAt: time.Now(),
+		Reasons: reasons, Params: params, SeenAt: time.Now(),
 	}); err != nil {
 		return fmt.Errorf("reconcile %s %q: %w", source, scope, err)
 	}
@@ -167,7 +178,7 @@ func issuesFromRows(rows []sqlc.Issue) []StoredIssue {
 func issueFromRow(row sqlc.Issue) StoredIssue {
 	return StoredIssue{
 		ID: row.ID, Source: IssueSource(row.Source), Scope: row.Scope,
-		Issue:       Issue{Subject: row.Subject, Reason: IssueReason(row.Reason), Message: row.Message},
+		Issue:       Issue{Subject: row.Subject, Reason: IssueReason(row.Reason), Params: row.Params},
 		FirstSeenAt: row.FirstSeenAt, DismissedAt: row.DismissedAt, NotifiedAt: row.NotifiedAt,
 	}
 }

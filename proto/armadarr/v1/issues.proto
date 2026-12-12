@@ -13,14 +13,18 @@ service IssueService {
 }
 
 message Issue {
+  reserved 5;
+  reserved "message";
+
   int32 id = 1;
   string source = 2;
   string subject = 3;
   string reason = 4;
-  string message = 5;
   google.protobuf.Timestamp first_seen_at = 6;
   optional google.protobuf.Timestamp dismissed_at = 7;
   string scope = 8;
+  // Raw values the client words the issue with.
+  map<string, string> params = 9;
 }
 
 message ListIssuesRequest {

@@ -263,7 +263,7 @@ func (fixture indexersFixture) expectIssue(t *testing.T, id int32, reason, failu
 	}
 	scope := strconv.Itoa(int(id))
 	if len(issues) != 1 || issues[0].Source != "indexers.calls" || issues[0].Scope != scope || issues[0].Subject != scope ||
-		string(issues[0].Reason) != reason || !strings.Contains(issues[0].Message, failure) || strings.Contains(issues[0].Message, "k-secret") {
+		string(issues[0].Reason) != reason || issues[0].Params["failure"] != failure {
 		t.Fatalf("issues = %+v; want one %s issue for %s naming %s (without credentials)", issues, reason, scope, failure)
 	}
 }

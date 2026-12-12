@@ -4,12 +4,16 @@ package library
 import (
 	"context"
 	"errors"
+	"os"
+	"strconv"
+	"syscall"
 
 	"connectrpc.com/connect/v2"
 
 	core "github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 )
 
 // Service delegates both library services to one catalog.
@@ -89,7 +93,9 @@ func (s *Service) MatchFolder(ctx context.Context, req *pb.MatchFolderRequest) (
 	if err != nil {
 		var provider *core.MetadataError
 		if errors.As(err, &provider) && provider.Provider == "tmdb" && errors.Is(err, core.ErrMetadataNotFound) {
-			return nil, connect.NewError(connect.CodeNotFound, err.Error())
+			return nil, rpcerror.New(connect.CodeNotFound, "tmdb_title_not_found", err.Error(), map[string]string{
+				"id": strconv.FormatInt(int64(req.GetTmdbId()), 10), "error": provider.Cause().Error(),
+			})
 		}
 		return nil, rpcError(err, "could not match folder")
 	}
@@ -170,6 +176,15 @@ func (s *Service) ListRootFolders(ctx context.Context, _ *pb.ListRootFoldersRequ
 func (s *Service) AddRootFolder(ctx context.Context, req *pb.AddRootFolderRequest) (*pb.AddRootFolderResponse, error) {
 	root, err := s.catalog.AddRootFolder(ctx, decodeKind(req.GetMediaKind()), req.GetPath())
 	if err != nil {
+		if errors.Is(err, core.ErrAlreadyExists) {
+			return nil, rpcerror.New(connect.CodeAlreadyExists, "root_folder_already_registered", err.Error(), map[string]string{"path": req.GetPath()})
+		}
+		var pathErrno syscall.Errno
+		if errors.Is(err, core.ErrInvalidArgument) && errors.As(err, &pathErrno) {
+			return nil, rpcerror.New(connect.CodeInvalidArgument, "library_path_access_failed", err.Error(), map[string]string{
+				"path": req.GetPath(), "error": pathErrno.Error(),
+			})
+		}
 		return nil, rpcError(err, "could not register root folder")
 	}
 	return &pb.AddRootFolderResponse{RootFolder: encodeRoot(root)}, nil
@@ -196,7 +211,7 @@ func (s *Service) GetAddDefaults(ctx context.Context, _ *pb.GetAddDefaultsReques
 func (s *Service) UpdateAddDefaults(ctx context.Context, req *pb.UpdateAddDefaultsRequest) (*pb.UpdateAddDefaultsResponse, error) {
 	settings := req.GetDefaults()
 	if movie := settings.GetMovie(); movie.GetMinimumAvailability() != pb.MinimumAvailability_MINIMUM_AVAILABILITY_UNSPECIFIED && decodeMinimumAvailability(movie.GetMinimumAvailability()) == "" {
-		return nil, connect.NewError(connect.CodeInvalidArgument, "unknown minimum availability")
+		return nil, rpcerror.New(connect.CodeInvalidArgument, "minimum_availability_invalid", "unknown minimum availability", nil)
 	}
 	if err := s.catalog.UpdateAddDefaults(ctx, decodeDefaults(settings)); err != nil {
 		return nil, rpcError(err, "could not save add defaults")
@@ -228,26 +243,42 @@ func (s *Service) UpdateLanguages(ctx context.Context, req *pb.UpdateLanguagesRe
 func rpcError(err error, internalMessage string) error {
 	var conflict *core.EpisodeNumberConflict
 	var provider *core.MetadataError
-	var code connect.Code
+	var pathError *os.PathError
 	switch {
 	case errors.Is(err, core.ErrInvalidArgument):
-		code = connect.CodeInvalidArgument
+		if errors.As(err, &pathError) {
+			return rpcerror.New(connect.CodeInvalidArgument, "library_path_access_failed", err.Error(), map[string]string{
+				"path": pathError.Path, "error": pathError.Err.Error(),
+			})
+		}
+		return rpcerror.New(connect.CodeInvalidArgument, "library_input_invalid", err.Error(), nil)
 	case errors.Is(err, core.ErrNotFound):
-		code = connect.CodeNotFound
+		return rpcerror.New(connect.CodeNotFound, "library_item_not_found", err.Error(), nil)
 	case errors.Is(err, core.ErrAlreadyExists):
-		code = connect.CodeAlreadyExists
-	case errors.Is(err, core.ErrFailedPrecondition), errors.Is(err, core.ErrNoTVDBID), errors.Is(err, core.ErrTVDBIDInUse), errors.As(err, &conflict):
-		code = connect.CodeFailedPrecondition
+		return rpcerror.New(connect.CodeAlreadyExists, "library_item_already_exists", err.Error(), nil)
+	case errors.Is(err, core.ErrNoTVDBID):
+		return rpcerror.New(connect.CodeFailedPrecondition, "series_tvdb_id_missing", err.Error(), nil)
+	case errors.Is(err, core.ErrTVDBIDInUse):
+		return rpcerror.New(connect.CodeFailedPrecondition, "series_tvdb_id_in_use", err.Error(), nil)
+	case errors.As(err, &conflict):
+		return rpcerror.New(connect.CodeFailedPrecondition, "episode_number_conflict", err.Error(), map[string]string{
+			"season": strconv.FormatInt(int64(conflict.SeasonNumber), 10), "episode": strconv.FormatInt(int64(conflict.EpisodeNumber), 10),
+			"retainedId": strconv.FormatInt(int64(conflict.RetainedTVDBID), 10), "incomingId": strconv.FormatInt(int64(conflict.IncomingTVDBID), 10),
+		})
+	case errors.Is(err, core.ErrFailedPrecondition):
+		return rpcerror.New(connect.CodeFailedPrecondition, "library_state_conflict", err.Error(), nil)
 	case errors.As(err, &provider):
-		code = connect.CodeUnavailable
+		if errors.Is(err, core.ErrUnsupportedLanguage) {
+			return rpcerror.New(connect.CodeUnavailable, "library_original_language_unsupported", err.Error(), nil)
+		}
+		return rpcerror.New(connect.CodeUnavailable, "library_metadata_unavailable", err.Error(), map[string]string{"error": provider.Cause().Error()})
 	case errors.Is(err, core.ErrRootUnavailable):
-		code = connect.CodeInternal
+		return connect.NewError(connect.CodeInternal, err.Error())
 	case errors.Is(err, context.Canceled):
-		code = connect.CodeCanceled
+		return connect.NewError(connect.CodeCanceled, err.Error())
 	case errors.Is(err, context.DeadlineExceeded):
-		code = connect.CodeDeadlineExceeded
+		return connect.NewError(connect.CodeDeadlineExceeded, err.Error())
 	default:
 		return connect.NewError(connect.CodeInternal, internalMessage)
 	}
-	return connect.NewError(code, err.Error())
 }

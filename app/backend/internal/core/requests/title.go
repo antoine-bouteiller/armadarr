@@ -203,10 +203,7 @@ func applyCatalogMetadata(page *Title, catalogued library.CatalogTitle, locale i
 	page.ImagePath = cmp.Or(page.ImagePath, valueOf(catalogued.PosterPath))
 	page.Details.IMDbID = cmp.Or(page.Details.IMDbID, valueOf(catalogued.IMDbID))
 	page.Details.TVDBID = cmp.Or(page.Details.TVDBID, catalogued.TVDBID)
-	language, _ := library.TMDBLanguage(catalogued.MetadataLanguage)
-	if fallback || locale.language == language {
-		page.Overview = catalogued.Overview
-	}
+	page.Overview = cmp.Or(catalogued.Overviews[locale.code], page.Overview, catalogued.Overview)
 	if fallback {
 		switch catalogued.SeriesStatus {
 		case library.SeriesUpcoming:

@@ -3089,13 +3089,14 @@ const titleAt = (path) => [...movies, ...series].find((t) => path === pathOf(t) 
 const titleLink = (kind, id) => ({ href: titleHref(listOf(kind).find((t) => t.id === id)), label: `Open ${kind}` })
 Object.assign(FIX_LINKS, {
   'library.scan/unmatched_folder': () => ({ href: '#settings/library/import', label: 'Match folder' }),
-  'library.scan/root_folder_unavailable': () => ({ href: '#settings/library', label: 'Open library settings' }),
+  'library.scan/root_folder_unreadable': () => ({ href: '#settings/library', label: 'Open library settings' }),
+  'library.scan/root_folder_empty': () => ({ href: '#settings/library', label: 'Open library settings' }),
   'library.scan': (i) => { const t = titleAt(i.subject); return t && titleLink(t.kind, t.id) },
   'library.refresh': (i) => titleLink(...i.scope.split('/')),
 })
 const drive = movieById('drive-my-car')
 issues.push(
-  { id: 'root-3', source: 'library.scan', scope: '3', subject: '/mnt/usb/movies', reason: 'root_folder_unavailable', firstSeenAt: NOW - 2 * DAY,
+  { id: 'root-3', source: 'library.scan', scope: '3', subject: '/mnt/usb/movies', reason: 'root_folder_unreadable', firstSeenAt: NOW - 2 * DAY,
     message: '/mnt/usb/movies is missing or unreadable, so the scan skipped it. Its movies and their files stay in the library.' },
   { id: 'unmatched-pi', source: 'library.scan', scope: '1/titles', subject: '/mnt/media/library/movies/Life of Pi (2012)', reason: 'unmatched_folder', firstSeenAt: NOW - 3 * HOUR,
     message: 'The folder name has no TMDB or IMDb id.' },

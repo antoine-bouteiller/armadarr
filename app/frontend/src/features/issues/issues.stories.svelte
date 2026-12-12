@@ -34,54 +34,58 @@
   interface IssueFields {
     dismissed?: boolean
     id: number
-    message: string
     minutes: number
+    params?: Record<string, string>
     reason?: string
     scope?: string
     source: string
     subject: string
   }
 
-  const issueFixture = ({ dismissed = false, id, message, minutes, reason = 'unexpected_error', scope = 'run', source, subject }: IssueFields) =>
+  const issueFixture = ({ dismissed = false, id, minutes, params, reason = 'other', scope = 'run', source, subject }: IssueFields) =>
     create(IssueSchema, {
       dismissedAt: dismissed ? minutesAgo(1) : undefined,
       firstSeenAt: minutesAgo(minutes),
       id,
-      message,
+      params,
       reason,
       scope,
       source,
       subject,
     })
 
+  const unreachableText = 'Seedbox is unreachable: dial tcp 10.0.0.12:8080: connection refused'
+  const unknownText = 'Details for this issue are unavailable.'
   const unreachable = issueFixture({
     id: 1,
-    message: 'Seedbox is unreachable: dial tcp 10.0.0.12:8080: connection refused',
     minutes: 12,
+    params: { error: 'dial tcp 10.0.0.12:8080: connection refused', name: 'Seedbox' },
     reason: 'client_unreachable',
     scope: '7',
     source: 'downloads.poller',
     subject: '7',
   })
+  const guideError = 'GET https://codeload.github.com/TRaSH-Guides/Guides/tar.gz/refs/heads/master: 503 Service Unavailable'
+  const guideText = `Could not download the TRaSH guide: ${guideError}`
   const guide = issueFixture({
     id: 2,
-    message: 'GET https://codeload.github.com/TRaSH-Guides/Guides/tar.gz/refs/heads/master: 503 Service Unavailable',
     minutes: 3 * 60,
+    params: { error: guideError },
     reason: 'guide_unavailable',
     source: 'profiles.sync',
     subject: 'guide',
   })
+  const scanFailureText = 'The library root /mnt/media could not be read: permission denied.'
   const scanFailure = issueFixture({
     id: 3,
-    message: 'root folder /mnt/media is not mounted',
     minutes: 2 * 24 * 60,
-    reason: 'root_unavailable',
+    params: { error: 'permission denied' },
+    reason: 'root_folder_unreadable',
     source: 'library.scan',
     subject: '/mnt/media',
   })
   const unlabeled = issueFixture({
     id: 4,
-    message: 'something odd',
     minutes: 5 * 24 * 60,
     source: 'example.source',
     subject: 'odd',
@@ -89,9 +93,8 @@
   const dismissed = issueFixture({
     dismissed: true,
     id: 7,
-    message: 'No {tmdb-N} token in Notes',
     minutes: 60,
-    reason: 'missing_token',
+    reason: 'unmatched_folder',
     scope: 'root-1',
     source: 'library.scan',
     subject: '/mnt/media/Notes',
@@ -179,7 +182,6 @@
 
   const lifeOfPi = issueFixture({
     id: 20,
-    message: 'Life of Pi (2012) {tmdb-999999} matches no movie',
     minutes: 30,
     reason: 'unmatched_folder',
     scope: '2/titles',
@@ -188,7 +190,6 @@
   })
   const fleabag = issueFixture({
     id: 21,
-    message: 'Fleabag (2016) [tvdbid-318408] matches no series',
     minutes: 40,
     reason: 'unmatched_folder',
     scope: '5/titles',
@@ -260,8 +261,8 @@
 
   const poster = issueFixture({
     id: 30,
-    message: 'File is not accounted for by the library',
     minutes: 20,
+    params: { location: 'title' },
     reason: 'unexpected_file',
     scope: '2/titles',
     source: 'library.scan',
@@ -269,8 +270,8 @@
   })
   const secondCopy = issueFixture({
     id: 31,
-    message: 'A named episode already has a video',
     minutes: 25,
+    params: { kind: 'series' },
     reason: 'ambiguous',
     scope: '5/titles',
     source: 'library.scan',
@@ -278,8 +279,8 @@
   })
   const twoVideos = issueFixture({
     id: 32,
-    message: 'More than one video in the movie folder',
     minutes: 35,
+    params: { kind: 'movie' },
     reason: 'ambiguous',
     scope: '2/titles',
     source: 'library.scan',
@@ -327,7 +328,6 @@
   const filler = Array.from({ length: 14 }, (_unused, index) =>
     issueFixture({
       id: 100 + index,
-      message: `Filler problem ${index}`,
       minutes: 1000 + index,
       source: 'library.scan',
       subject: `/filler/${index}`,
@@ -336,7 +336,6 @@
   const lastOfMany = issueFixture({
     dismissed: true,
     id: 8,
-    message: 'The oldest dismissed problem',
     minutes: 100_000,
     source: 'library.scan',
     subject: '/far',
@@ -348,30 +347,35 @@
 
   const noteIssue = issueFixture({
     id: 9,
-    message: 'Seedbox is unreachable: connection refused',
     minutes: 2,
+    params: { error: 'connection refused', name: 'Seedbox' },
     reason: 'client_unreachable',
     scope: '7',
     source: 'downloads.poller',
     subject: '7',
   })
-  const dismissedNote = issueFixture({ dismissed: true, id: 10, message: 'A dismissed problem', minutes: 2, source: 'library.scan', subject: 's' })
+  const dismissedNote = issueFixture({ dismissed: true, id: 10, minutes: 2, source: 'library.scan', subject: 's' })
 
   const pendingHash = 'c3a789cbea09'
   const pendingWest = issueFixture({
     id: 51,
-    message:
-      'Download missing after restart.\nRelease: Station.S01E02E04.WEB\nClient: Seedbox West (#7)\nSeries: Station (2021)\nLinked episodes: S01E02, S01E04',
     minutes: 2,
-    reason: 'pending_removal',
+    params: {
+      client: 'Seedbox West',
+      clientId: '7',
+      episodes: 'S01E02, S01E04',
+      release: 'Station.S01E02E04.WEB',
+      title: 'Station (2021)',
+    },
+    reason: 'pending_removal_with_episodes',
     scope: '7',
     source: 'downloads.activity',
     subject: pendingHash,
   })
   const pendingEast = issueFixture({
     id: 52,
-    message: 'Download missing after restart.\nRelease: Night.Train.2024.BluRay\nClient: Seedbox East (#8)\nMovie: Night Train (2024)',
     minutes: 1,
+    params: { client: 'Seedbox East', clientId: '8', kind: 'movie', release: 'Night.Train.2024.BluRay', title: 'Night Train (2024)' },
     reason: 'pending_removal',
     scope: '8',
     source: 'downloads.activity',
@@ -380,8 +384,7 @@
   const pendingReplacement = create(IssueSchema, {
     ...pendingWest,
     id: 53,
-    message:
-      'Download missing after restart.\nRelease: Station.S02E01.WEB\nClient: Seedbox West (#7)\nSeries: Station (2021)\nLinked episodes: S02E01',
+    params: { ...pendingWest.params, episodes: 'S02E01', release: 'Station.S02E01.WEB' },
   })
 
   const stubRemovals = () => {
@@ -403,14 +406,18 @@
   const ambiguousHash = 'Seedbox:Opaque-Hash'
   const ambiguous = issueFixture({
     id: 61,
-    message: 'No unique library match.\nRelease: Arrival.2016.1080p',
     minutes: 2,
+    params: { name: 'Arrival.2016.1080p' },
     reason: 'ambiguous_download',
     scope: '7',
     source: 'downloads.activity',
     subject: ambiguousHash,
   })
-  const ambiguousReplacement = create(IssueSchema, { ...ambiguous, id: 62, message: 'No unique library match.\nRelease: Changed.Release' })
+  const ambiguousReplacement = create(IssueSchema, {
+    ...ambiguous,
+    id: 62,
+    params: { name: 'Changed.Release' },
+  })
   const coverageLibrary = stubLibrary({
     movies: [{ summary: { id: 97, title: 'Arrival', year: 2016 } }],
     series: [
@@ -473,34 +480,34 @@
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByRole('heading', { name: 'Issues' })).toBeVisible()
-    await canvas.findByText(unreachable.message)
+    await canvas.findByText(unreachableText)
     // Newest first, and the dismissed one is not listed.
     await expect(canvas.getAllByRole('listitem')).toHaveLength(4)
-    await expect(inOrder([unreachable, guide, scanFailure, unlabeled].map((issue) => canvas.getByText(issue.message)))).toBe(true)
-    await expect(canvas.queryByText(dismissed.message)).toBeNull()
+    await expect(inOrder([unreachableText, guideText, scanFailureText, unknownText].map((message) => canvas.getByText(message)))).toBe(true)
+    await expect(canvas.queryByText(dismissed.subject)).toBeNull()
     await expect(canvas.getByRole('checkbox', { name: 'Show dismissed' })).not.toBeChecked()
 
-    const client = rowOf(canvas, unreachable.message)
+    const client = rowOf(canvas, unreachableText)
     await expect(client.getByText('7')).toBeVisible()
     await expect(client.getByText('Download clients · 12 min ago')).toBeVisible()
     await expect(client.getByRole('link', { name: 'Edit client' })).toHaveAttribute('href', '/settings/download-clients?edit=7')
     await expect(client.getByRole('button', { name: 'Dismiss' })).toBeVisible()
 
-    const sync = rowOf(canvas, guide.message)
+    const sync = rowOf(canvas, guideText)
     await expect(sync.getByText('TRaSH guide sync · 3 h ago')).toBeVisible()
     await expect(sync.getByRole('link', { name: 'Open profiles' })).toHaveAttribute('href', '/settings/profiles')
 
-    const scan = rowOf(canvas, scanFailure.message)
+    const scan = rowOf(canvas, scanFailureText)
     await expect(scan.getByText('Library scan · 2 d ago')).toBeVisible()
     await expect(scan.queryByRole('link')).toBeNull()
-    const other = rowOf(canvas, unlabeled.message)
+    const other = rowOf(canvas, unknownText)
     await expect(other.getByText('example.source · 5 d ago')).toBeVisible()
     await expect(other.queryByRole('link')).toBeNull()
 
     // The screen shows every issue, so none of them links to itself.
     await expect(canvas.queryByRole('link', { name: 'View issue' })).toBeNull()
     await expect(listing.listIssues).toHaveBeenCalledTimes(1)
-    const failureMark = client.getByText(unreachable.message)
+    const failureMark = client.getByText(unreachableText)
     await expect(failureMark).toBeVisible()
   }}
 >
@@ -518,9 +525,9 @@
   }}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const row = await waitFor(() => rowOf(canvas, dismissed.message))
+    const row = await waitFor(() => rowOf(canvas, dismissed.subject))
     await expect(canvas.getByRole('checkbox', { name: 'Show dismissed' })).toBeChecked()
-    const item = canvas.getByText(dismissed.message).closest('li')
+    const item = canvas.getByText(dismissed.subject).closest('li')
     await expect(item).toHaveAttribute('aria-current', 'location')
     await expect(getComputedStyle(item as HTMLElement).backgroundColor).toBe(tokenColor('--accent-soft', 'background-color'))
     await expect(row.getByText('Dismissed')).toBeVisible()
@@ -539,13 +546,13 @@
   beforeEach={() => targetedActive.reset()}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const row = rowOf(canvas, await canvas.findByText(guide.message).then(() => guide.message))
-    await expect(canvas.getByText(guide.message).closest('li')).toHaveAttribute('aria-current', 'location')
+    const row = rowOf(canvas, await canvas.findByText(guideText).then(() => guideText))
+    await expect(canvas.getByText(guideText).closest('li')).toHaveAttribute('aria-current', 'location')
     await userEvent.click(row.getByRole('button', { name: 'Dismiss' }))
-    await waitFor(() => expect(canvas.queryByText(guide.message)).toBeNull())
+    await waitFor(() => expect(canvas.queryByText(guideText)).toBeNull())
     await expect(targetedActive.listIssues).toHaveBeenCalledTimes(2)
     await expect(canvas.getByRole('checkbox', { name: 'Show dismissed' })).not.toBeChecked()
-    await expect(canvas.getByText(unreachable.message)).toBeVisible()
+    await expect(canvas.getByText(unreachableText)).toBeVisible()
   }}
 >
   <Issues client={targetedActive.client} target={String(guide.id)} />
@@ -558,7 +565,7 @@
   beforeEach={() => unlisted.reset()}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await canvas.findByText(unreachable.message)
+    await canvas.findByText(unreachableText)
     await expect(canvas.getByRole('checkbox', { name: 'Show dismissed' })).not.toBeChecked()
     await expect(canvas.getAllByRole('listitem').some((li) => li.hasAttribute('aria-current'))).toBe(false)
   }}
@@ -574,7 +581,7 @@
   beforeEach={() => long.reset()}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const item = (await waitFor(() => canvas.getByText(lastOfMany.message))).closest('li') as HTMLElement
+    const item = (await waitFor(() => canvas.getByText(lastOfMany.subject))).closest('li') as HTMLElement
     await expect(item).toHaveAttribute('aria-current', 'location')
     await waitFor(() => {
       const box = item.getBoundingClientRect()
@@ -593,23 +600,23 @@
   beforeEach={() => dismissal.reset()}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const row = rowOf(canvas, await canvas.findByText(guide.message).then(() => guide.message))
+    const row = rowOf(canvas, await canvas.findByText(guideText).then(() => guideText))
     await userEvent.click(row.getByRole('button', { name: 'Dismiss' }))
-    await waitFor(() => expect(canvas.queryByText(guide.message)).toBeNull())
+    await waitFor(() => expect(canvas.queryByText(guideText)).toBeNull())
     await expect(dismissal.dismissIssue).toHaveBeenCalledTimes(1)
     await expect(dismissal.dismissIssue.mock.calls[0]?.[0]?.id).toBe(guide.id)
     await expect(dismissal.restoreIssue).not.toHaveBeenCalled()
-    await expect(canvas.getByText(unreachable.message)).toBeVisible()
+    await expect(canvas.getByText(unreachableText)).toBeVisible()
 
     await userEvent.click(canvas.getByRole('checkbox', { name: 'Show dismissed' }))
-    const dismissedRow = rowOf(canvas, guide.message)
+    const dismissedRow = rowOf(canvas, guideText)
     await expect(dismissedRow.getByText('Dismissed')).toBeVisible()
     await expect(dismissedRow.queryByRole('button', { name: 'Dismiss' })).toBeNull()
     await userEvent.click(dismissedRow.getByRole('button', { name: 'Restore' }))
-    await waitFor(() => expect(rowOf(canvas, guide.message).queryByText('Dismissed')).toBeNull())
+    await waitFor(() => expect(rowOf(canvas, guideText).queryByText('Dismissed')).toBeNull())
     await expect(dismissal.restoreIssue).toHaveBeenCalledTimes(1)
     await expect(dismissal.restoreIssue.mock.calls[0]?.[0]?.id).toBe(guide.id)
-    await expect(rowOf(canvas, guide.message).getByRole('button', { name: 'Dismiss' })).toBeVisible()
+    await expect(rowOf(canvas, guideText).getByRole('button', { name: 'Dismiss' })).toBeVisible()
   }}
 >
   <Issues client={dismissal.client} />
@@ -622,13 +629,13 @@
   beforeEach={() => vanished.reset()}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const row = rowOf(canvas, await canvas.findByText(guide.message).then(() => guide.message))
+    const row = rowOf(canvas, await canvas.findByText(guideText).then(() => guideText))
     vanished.remove(guide.id)
     await userEvent.click(row.getByRole('button', { name: 'Dismiss' }))
-    await waitFor(() => expect(canvas.queryByText(guide.message)).toBeNull())
+    await waitFor(() => expect(canvas.queryByText(guideText)).toBeNull())
     await expect(vanished.listIssues).toHaveBeenCalledTimes(2)
     await expect(canvas.queryByRole('alert')).toBeNull()
-    await expect(canvas.getByText(unreachable.message)).toBeVisible()
+    await expect(canvas.getByText(unreachableText)).toBeVisible()
   }}
 >
   <Issues client={vanished.client} />
@@ -644,13 +651,13 @@
     failing.dismissIssue.mockImplementationOnce(() => {
       throw new ConnectError('database busy', Code.Unavailable)
     })
-    const row = rowOf(canvas, await canvas.findByText(guide.message).then(() => guide.message))
+    const row = rowOf(canvas, await canvas.findByText(guideText).then(() => guideText))
     await userEvent.click(row.getByRole('button', { name: 'Dismiss' }))
     const alert = await row.findByRole('alert')
     await expect(alert).toHaveTextContent('database busy')
     await expect(alert).not.toHaveTextContent('unavailable')
     await expect(getComputedStyle(alert).color).toBe(tokenColor('--fail', 'color'))
-    await expect(canvas.getByText(guide.message)).toBeVisible()
+    await expect(canvas.getByText(guideText)).toBeVisible()
     await expect(row.getByRole('button', { name: 'Dismiss' })).toBeEnabled()
     await expect(failing.listIssues).toHaveBeenCalledTimes(1)
   }}
@@ -681,7 +688,7 @@
     const canvas = within(canvasElement)
     await expect(await canvas.findByRole('heading', { name: 'Nothing needs attention' })).toBeVisible()
     await userEvent.click(canvas.getByRole('checkbox', { name: 'Show dismissed' }))
-    await expect(canvas.getByText(dismissed.message)).toBeVisible()
+    await expect(canvas.getByText(dismissed.subject)).toBeVisible()
     await expect(canvas.queryByRole('heading', { name: 'Nothing needs attention' })).toBeNull()
   }}
 >
@@ -705,15 +712,15 @@
     const canvas = within(canvasElement)
     await userEvent.click(await canvas.findByRole('button', { name: 'Try again' }))
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }))
-    const row = rowOf(canvas, await canvas.findByText(guide.message).then(() => guide.message))
+    const row = rowOf(canvas, await canvas.findByText(guideText).then(() => guideText))
     await userEvent.click(row.getByRole('button', { name: 'Dismiss' }))
-    await waitFor(() => expect(canvas.queryByText(guide.message)).toBeNull())
+    await waitFor(() => expect(canvas.queryByText(guideText)).toBeNull())
 
     // The hanging read answers last, with the list as it was before the dismissal.
     staleRead.resolve({ issues: [unreachable, guide] })
     await settle()
-    await expect(canvas.queryByText(guide.message)).toBeNull()
-    await expect(canvas.getByText(unreachable.message)).toBeVisible()
+    await expect(canvas.queryByText(guideText)).toBeNull()
+    await expect(canvas.getByText(unreachableText)).toBeVisible()
   }}
 >
   <Issues client={slowRetry.client} />
@@ -729,11 +736,11 @@
     broken.listIssues.mockImplementationOnce(() => {
       throw new ConnectError('database down', Code.Unavailable)
     })
-    await expect(await canvas.findByText('database down')).toBeVisible()
+    await expect(await canvas.findByText('Something went wrong. database down')).toBeVisible()
     await expect(canvas.queryByRole('listitem')).toBeNull()
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }))
-    await expect(await canvas.findByText(unreachable.message)).toBeVisible()
-    await expect(canvas.queryByText('database down')).toBeNull()
+    await expect(await canvas.findByText(unreachableText)).toBeVisible()
+    await expect(canvas.queryByText('Something went wrong. database down')).toBeNull()
   }}
 >
   <Issues client={broken.client} />
@@ -748,9 +755,9 @@
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(window.innerWidth).toBe(widthOf('phone'))
-    await canvas.findByText(guide.message)
+    await canvas.findByText(guideText)
     await expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(window.innerWidth)
-    const row = rowOf(canvas, guide.message)
+    const row = rowOf(canvas, guideText)
     const button = row.getByRole('button', { name: 'Dismiss' }).getBoundingClientRect()
     await expect(button.right).toBeLessThanOrEqual(window.innerWidth)
   }}
@@ -766,10 +773,10 @@
   beforeEach={() => lifeOfPiMatch.reset()}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await canvas.findByText(lifeOfPi.message)
+    await canvas.findByText(lifeOfPi.subject)
     // Only a folder the scan could not match offers it.
-    await expect(rowOf(canvas, scanFailure.message).queryByRole('button', { name: 'Match folder' })).toBeNull()
-    await userEvent.click(rowOf(canvas, lifeOfPi.message).getByRole('button', { name: 'Match folder' }))
+    await expect(rowOf(canvas, scanFailureText).queryByRole('button', { name: 'Match folder' })).toBeNull()
+    await userEvent.click(rowOf(canvas, lifeOfPi.subject).getByRole('button', { name: 'Match folder' }))
 
     const dialog = within(await canvas.findByRole('dialog', { name: 'Match folder' }))
     await waitFor(() => expect(dialog.getByText(lifeOfPi.subject)).toBeVisible())
@@ -809,7 +816,7 @@
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await userEvent.click(
-      rowOf(canvas, await canvas.findByText(fleabag.message).then(() => fleabag.message)).getByRole('button', { name: 'Match folder' })
+      rowOf(canvas, await canvas.findByText(fleabag.subject).then(() => fleabag.subject)).getByRole('button', { name: 'Match folder' })
     )
     const dialog = within(await canvas.findByRole('dialog', { name: 'Match folder' }))
     await expect(await dialog.findByRole('radio', { name: /^Fleabag \(2016\)/ })).toBeChecked()
@@ -859,7 +866,7 @@
     const canvas = within(canvasElement)
     takenMatch.matchFolder.mockRejectedValueOnce(new ConnectError('the title already has a folder', Code.AlreadyExists))
     await userEvent.click(
-      rowOf(canvas, await canvas.findByText(lifeOfPi.message).then(() => lifeOfPi.message)).getByRole('button', { name: 'Match folder' })
+      rowOf(canvas, await canvas.findByText(lifeOfPi.subject).then(() => lifeOfPi.subject)).getByRole('button', { name: 'Match folder' })
     )
     const dialog = within(await canvas.findByRole('dialog', { name: 'Match folder' }))
     await userEvent.click(await dialog.findByRole('button', { name: 'Use this match' }))
@@ -882,11 +889,11 @@
   beforeEach={() => strayDelete.reset()}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await canvas.findByText(poster.message)
-    await expect(rowOf(canvas, secondCopy.message).getByRole('button', { name: 'Delete file' })).toBeVisible()
+    await canvas.findByText('File is not accounted for by the library.')
+    await expect(rowOf(canvas, 'A named episode already has a video.').getByRole('button', { name: 'Delete file' })).toBeVisible()
     // The folder holding several videos is not one file.
-    await expect(rowOf(canvas, twoVideos.message).queryByRole('button', { name: 'Delete file' })).toBeNull()
-    await userEvent.click(rowOf(canvas, poster.message).getByRole('button', { name: 'Delete file' }))
+    await expect(rowOf(canvas, 'More than one video in the movie folder.').queryByRole('button', { name: 'Delete file' })).toBeNull()
+    await userEvent.click(rowOf(canvas, 'File is not accounted for by the library.').getByRole('button', { name: 'Delete file' }))
 
     const dialog = within(await canvas.findByRole('dialog', { name: 'Delete file?' }))
     await waitFor(() => expect(dialog.getByText(poster.subject)).toBeVisible())
@@ -895,7 +902,7 @@
     await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
     await expect(strayDelete.deleteIssueFile).toHaveBeenCalledTimes(1)
     await expect(strayDelete.deleteIssueFile.mock.calls[0]?.[0]?.issueId).toBe(poster.id)
-    await expect(canvas.queryByText(poster.message)).toBeNull()
+    await expect(canvas.queryByText('File is not accounted for by the library.')).toBeNull()
     await expect(strayDelete.listIssues).toHaveBeenCalledTimes(2)
   }}
 >
@@ -912,7 +919,10 @@
     const canvas = within(canvasElement)
     refusedDelete.deleteIssueFile.mockRejectedValueOnce(new ConnectError('the file is catalogued', Code.FailedPrecondition))
     await userEvent.click(
-      rowOf(canvas, await canvas.findByText(poster.message).then(() => poster.message)).getByRole('button', { name: 'Delete file' })
+      rowOf(
+        canvas,
+        await canvas.findByText('File is not accounted for by the library.').then(() => 'File is not accounted for by the library.')
+      ).getByRole('button', { name: 'Delete file' })
     )
     const dialog = within(await canvas.findByRole('dialog', { name: 'Delete file?' }))
     await userEvent.click(dialog.getByRole('button', { name: 'Delete file' }))
@@ -1057,8 +1067,8 @@
     await userEvent.click(dialog.getByRole('button', { name: 'Confirm coverage' }))
     await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
     await expect(await canvas.findByText(/Download activity changed/)).toBeVisible()
-    await expect(await canvas.findByText(/Release: Changed.Release/)).toBeVisible()
-    await expect(canvas.queryByText(/Release: Arrival.2016/)).toBeNull()
+    await expect(await canvas.findByText(/No unique match for Changed.Release/)).toBeVisible()
+    await expect(canvas.queryByText(/No unique match for Arrival.2016/)).toBeNull()
   }}
 >
   <Issues activity={coverageStale.activity} client={coverageStale.client} files={coverageLibrary.client} />
@@ -1099,7 +1109,7 @@
   tags={['!dev']}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await expect(canvas.getByText(dismissedNote.message)).toBeVisible()
+    await expect(canvas.getByText(unknownText)).toBeVisible()
     await expect(canvas.getByRole('link', { name: 'View issue' })).toHaveAttribute('href', '/issues#10')
     await expect(canvas.queryByText('Dismissed')).toBeNull()
   }}

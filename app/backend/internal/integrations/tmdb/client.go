@@ -41,8 +41,9 @@ type Translation struct {
 	Language string `json:"iso_639_1"`
 	Region   string `json:"iso_3166_1"`
 	Data     struct {
-		Title string `json:"title"`
-		Name  string `json:"name"`
+		Title    string `json:"title"`
+		Name     string `json:"name"`
+		Overview string `json:"overview"`
 	} `json:"data"`
 }
 

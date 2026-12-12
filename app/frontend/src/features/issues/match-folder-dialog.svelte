@@ -12,9 +12,9 @@
   import type { LibraryService, LibrarySettingsService, TitleSearchResult } from '@/gen/armadarr/v1/library_pb'
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import type { ProfileService, QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
-  import { connectMessage } from './connect-message'
   import { folderNameOf, rootIdOfScope, titleSearchOf } from './match-folder'
 
   interface Props {

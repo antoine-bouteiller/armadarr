@@ -172,10 +172,12 @@ export const task = (init: MessageInitShape<typeof TaskSchema> = {}): Task =>
     ...init,
   })
 
+const guideError = 'GET https://codeload.github.com/TRaSH-Guides/Guides: 503 Service Unavailable'
+
 export const guideFailure = create(IssueSchema, {
   firstSeenAt: at(-3 * minute),
   id: 7,
-  message: 'GET https://codeload.github.com/TRaSH-Guides/Guides: 503 Service Unavailable',
+  params: { error: guideError },
   reason: 'guide_unavailable',
   scope: 'run',
   source: 'profiles.sync',

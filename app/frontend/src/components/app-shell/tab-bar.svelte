@@ -1,4 +1,6 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte'
+
   import { isCurrentPath } from '@/components/navigation/current-path'
   import { tabBarItems } from '@/components/navigation/surface-routes'
   import Menu from '@/components/ui/data-display/icons/menu.svelte'
@@ -11,10 +13,11 @@
   interface Props {
     counts: Readonly<Record<string, number | undefined>>
     currentPath: string
+    localePicker?: Snippet
     surface: Surface
   }
 
-  const { counts, currentPath, surface }: Props = $props()
+  const { counts, currentPath, localePicker, surface }: Props = $props()
 
   const { more: moreItems, tabs } = $derived(tabBarItems(surface))
   const moreCurrent = $derived(moreItems.some((item) => isCurrentPath(currentPath, item.href)))
@@ -59,6 +62,7 @@
   {/if}
   <div class="more-footer">
     <ThemeSwitcher iconOnly={false} />
+    {@render localePicker?.()}
   </div>
 </Dialog>
 

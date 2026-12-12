@@ -18,7 +18,7 @@ import (
 const adminHost = "armadarr.home"
 
 func TestCaddyAdmitsOneTailscaleUserOnAdminHost(t *testing.T) {
-	handler := server.Private(fstest.MapFS{}, auth.NewCaddy(adminHost), builtinServices())
+	handler := server.Private(fstest.MapFS{}, auth.NewCaddy(adminHost), builtinServices(t))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		r.Host = adminHost + ":443" // The Host Caddy passes, possibly with a port.
 		handler.ServeHTTP(w, r)
@@ -37,7 +37,7 @@ func TestCaddyAdmitsOneTailscaleUserOnAdminHost(t *testing.T) {
 }
 
 func TestCaddyRefusesUnprovenIdentity(t *testing.T) {
-	handler := server.Private(fstest.MapFS{}, auth.NewCaddy(adminHost), builtinServices())
+	handler := server.Private(fstest.MapFS{}, auth.NewCaddy(adminHost), builtinServices(t))
 	for _, tc := range []struct {
 		name, host string
 		users      []string

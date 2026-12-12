@@ -3,8 +3,11 @@ import { afterEach, expect, test, vi } from 'vite-plus/test'
 
 import { GetSessionResponseSchema, Surface } from '@/gen/armadarr/v1/session_pb'
 
-const sessionFetch = () => {
-  const body = toJsonString(GetSessionResponseSchema, create(GetSessionResponseSchema, { login: 'ana@example.com', surface: Surface.PUBLIC }))
+const sessionFetch = (locale = '') => {
+  const body = toJsonString(
+    GetSessionResponseSchema,
+    create(GetSessionResponseSchema, { locale, localeEditable: true, login: 'ana@example.com', surface: Surface.PUBLIC })
+  )
   return vi.fn<typeof globalThis.fetch>(() => Promise.resolve(new Response(body, { headers: { 'content-type': 'application/json' } })))
 }
 
@@ -35,13 +38,17 @@ test('the root layout asks for the session once through the router fetch', async
 })
 
 test.each([
-  [['fr-CA', 'en'], 'fr'],
-  [['de', 'en-GB', 'fr'], 'en'],
-  [['de'], 'en'],
-])('with browser languages %j the page is in %s', async (languages, locale) => {
+  ['en', ['fr-CA'], 'en'],
+  ['fr', ['en'], 'fr'],
+  ['', ['fr-CA', 'en'], 'fr'],
+  ['', ['de', 'en-GB', 'fr'], 'en'],
+  ['', ['de'], 'en'],
+])('with saved locale %j and browser languages %j the page is in %s', async (saved, languages, locale) => {
   const { load } = await browserLayout(languages)
+  const { m: messages } = await import('@/lib/paraglide/messages')
 
-  await load({ fetch: sessionFetch() })
+  await load({ fetch: sessionFetch(saved) })
 
   expect(document.documentElement.lang).toBe(locale)
+  expect(messages.nav_discover()).toBe(messages.nav_discover({}, { locale: locale === 'fr' ? 'fr' : 'en' }))
 })

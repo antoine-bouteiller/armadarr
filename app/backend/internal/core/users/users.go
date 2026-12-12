@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -25,6 +26,15 @@ type User struct {
 	RequestCount int32
 }
 
+// EmailForLogin returns the account email, or an empty string for a non-email private login.
+func EmailForLogin(login string, public bool) string {
+	separator := strings.LastIndexByte(login, '@')
+	if public || (separator >= 0 && strings.Contains(login[separator+1:], ".")) {
+		return strings.ToLower(login)
+	}
+	return ""
+}
+
 // Store reads and writes accounts.
 type Store struct{ queries *sqlc.Queries }
 
@@ -33,6 +43,31 @@ func New(pool *pgxpool.Pool) *Store { return &Store{queries: sqlc.New(pool)} }
 
 // WithTx keeps account creation atomic with the feature that first meets the user.
 func (s *Store) WithTx(tx pgx.Tx) *Store { return &Store{queries: s.queries.WithTx(tx)} }
+
+// Locale reads the stored choice without creating an account. An empty result follows the browser.
+func (s *Store) Locale(ctx context.Context, email string) (string, error) {
+	user, err := s.queries.FindUser(ctx, email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return "", nil
+	}
+	if user.Locale == nil {
+		return "", err
+	}
+	return string(*user.Locale), err
+}
+
+// UpdateLocale stores the choice, creating the account if this is its first use.
+func (s *Store) UpdateLocale(ctx context.Context, email, locale string, defaultAutoApprove func() (bool, error)) error {
+	id, _, err := s.Ensure(ctx, email, defaultAutoApprove)
+	if err != nil {
+		return err
+	}
+	var choice *sqlc.InterfaceLocale
+	if locale != "" {
+		choice = new(sqlc.InterfaceLocale(locale))
+	}
+	return s.queries.SetLocale(ctx, sqlc.SetLocaleParams{ID: id, Locale: choice})
+}
 
 // AutoApprove reads the account preference or the default without creating an account.
 func (s *Store) AutoApprove(ctx context.Context, email string, defaultAutoApprove func() (bool, error)) (bool, error) {

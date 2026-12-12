@@ -15,10 +15,11 @@
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import type { ProfileService, QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
   import { grabbingClient } from '@/lib/client/grabbing-api'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
+  import { getLocale } from '@/lib/paraglide/runtime'
 
   import { seriesTypeOptions } from './availability'
-  import { connectMessage } from './connect-message'
   import DeleteTitleDialog from './delete-title-dialog.svelte'
   import { episodeCode, seasonName } from './format'
   import ReleaseSearch from './release-search.svelte'
@@ -310,7 +311,7 @@
   {/if}
 {/snippet}
 
-{@render children({ actions, issues, main, settings })}
+{@render children({ actions, issues, main, overview: series?.overviews[getLocale()] || series?.overview, settings })}
 {#if search !== undefined}
   <ReleaseSearch
     client={grabbing}

@@ -7,7 +7,7 @@
   import type { LibrarySettingsService, RootFolder } from '@/gen/armadarr/v1/library_pb'
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import type { ProfileService, QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
-  import { errorMessage } from '@/lib/client/connect-error'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   interface Props {
@@ -35,7 +35,7 @@
       qualityProfiles = choices.profiles
       choicesFailure = undefined
     } catch (error) {
-      choicesFailure = errorMessage(error)
+      choicesFailure = connectMessage(error)
     } finally {
       loading = false
     }

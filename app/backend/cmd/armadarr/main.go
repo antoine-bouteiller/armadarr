@@ -36,6 +36,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/rss"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/transcoding"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/users"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/byparr"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/ffmpeg"
@@ -160,8 +161,12 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	grabber.Register(manager)
 	rss.New(indexerDomain, grabber, manager)
 	requestDomain := requests.New(pool, catalog, catalog, tmdbClient, episodes)
+	sessionService := server.SessionService(users.New(pool), func(ctx context.Context) (bool, error) {
+		defaults, err := requestDomain.Defaults(ctx)
+		return defaults.AutoApprove, err
+	})
 	services := []server.Service{
-		server.HealthService(), server.SessionService(), downloadsService.Register, downloadsService.RegisterActivity,
+		server.HealthService(), sessionService, downloadsService.Register, downloadsService.RegisterActivity,
 		grabbingservice.New(grabber).Register,
 		indexerservice.New(indexerDomain, indexerStore, sources).Register,
 		taskservice.New(manager).Register, issueservice.New(taskStore).Register,

@@ -11,6 +11,7 @@ import (
 	core "github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/internal/issuewire"
 )
 
@@ -46,7 +47,7 @@ func (s *Service) ListTasks(ctx context.Context, _ *pb.ListTasksRequest) (*pb.Li
 // RunTask requests the registered job with the given name.
 func (s *Service) RunTask(_ context.Context, req *pb.RunTaskRequest) (*pb.RunTaskResponse, error) {
 	if !s.manager.Request(core.TaskName(req.GetName())) {
-		return nil, connect.NewError(connect.CodeNotFound, "task not found")
+		return nil, rpcerror.New(connect.CodeNotFound, "task_not_found", "task not found", map[string]string{"name": req.GetName()})
 	}
 	return &pb.RunTaskResponse{}, nil
 }

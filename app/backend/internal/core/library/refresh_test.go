@@ -87,10 +87,23 @@ func TestScheduledRefreshUsesEligibilityAndManualRefreshBypassesIt(t *testing.T)
 		hours   int
 		release any
 	}{
-		{101, 2, "2026-10-01"}, {102, 960, "2001-01-01"}, {103, 48, "2026-07-02"}, {104, 48, "2020-01-01"}, {105, 48, nil},
+		{101, 2, "2026-10-01"},
+		{102, 960, "2001-01-01"},
+		{103, 48, "2026-07-02"},
+		{104, 48, "2020-01-01"},
+		{105, 48, nil},
+		{110, 2, "2020-01-01"},
+		{111, 2, "2020-01-01"},
 	} {
 		id := insertMovie(t, pool, profile, movie.id, fmt.Sprintf("/movies/%d", movie.id))
 		exec(t, pool, `UPDATE movies SET refreshed_at=$1,digital_release_on=$2,original_language='hi' WHERE id=$3`, refreshClock.Add(-time.Duration(movie.hours)*time.Hour), movie.release, id)
+		switch movie.id {
+		case 110:
+		case 111:
+			exec(t, pool, `INSERT INTO movie_overviews VALUES ($1, 'en', '')`, id)
+		default:
+			exec(t, pool, `INSERT INTO movie_overviews VALUES ($1, 'en', ''), ($1, 'fr', '')`, id)
+		}
 		if movie.id == 104 {
 			settled = id
 		}
@@ -108,6 +121,7 @@ func TestScheduledRefreshUsesEligibilityAndManualRefreshBypassesIt(t *testing.T)
 	} {
 		id := insertSeries(t, pool, seriesProfile, series.id, fmt.Sprintf("/series/%d", series.id))
 		exec(t, pool, `UPDATE series SET refreshed_at=$1,status=$2 WHERE id=$3`, refreshClock.Add(-48*time.Hour), series.status, id)
+		exec(t, pool, `INSERT INTO series_overviews VALUES ($1, 'en', ''), ($1, 'fr', '')`, id)
 		exec(t, pool, `INSERT INTO seasons VALUES ($1,1,true)`, id)
 		exec(t, pool, `INSERT INTO episodes (series_id,season_number,episode_number,tvdb_id,title,overview,aired_at) VALUES ($1,1,1,$2,'Episode','',$3)`, id, series.id, series.last)
 		if series.id == 107 {
@@ -142,8 +156,12 @@ func TestScheduledRefreshUsesEligibilityAndManualRefreshBypassesIt(t *testing.T)
 	got := slices.Clone(calls)
 	mu.Unlock()
 	slices.Sort(got)
-	if want := []string{"/movie/102", "/movie/103", "/movie/105", "/tv/106", "/tv/107"}; !slices.Equal(got, want) {
+	if want := []string{"/movie/102", "/movie/103", "/movie/105", "/movie/110", "/movie/111", "/tv/106", "/tv/107"}; !slices.Equal(got, want) {
 		t.Fatalf("scheduled calls = %v, want %v", got, want)
+	}
+	var backfilled int
+	if err := pool.QueryRow(t.Context(), `SELECT count(*) FROM movie_overviews o JOIN movies m ON m.id = o.movie_id WHERE m.tmdb_id IN (110, 111)`).Scan(&backfilled); err != nil || backfilled != 4 {
+		t.Fatalf("backfilled %d overview rows, %v", backfilled, err)
 	}
 	var original string
 	var rating float32
@@ -285,7 +303,7 @@ func TestRefreshConflictLeavesSeriesIntactAndJobReconcilesItsIssue(t *testing.T)
 		for _, issue := range issues {
 			switch issue.Scope {
 			case fmt.Sprintf("series/%d", seriesID):
-				foundConflict = issue.Source == "library.refresh" && issue.Subject == "S01E04" && issue.Reason == "episode_number_conflict" && strings.Contains(issue.Message, "104") && strings.Contains(issue.Message, "205")
+				foundConflict = issue.Source == "library.refresh" && issue.Subject == "S01E04" && issue.Reason == "episode_number_conflict" && issue.Params["retainedId"] == "104" && issue.Params["incomingId"] == "205"
 			case fmt.Sprintf("movie/%d", movieID):
 				foundMovie = issue.Source == "library.refresh" && issue.Subject == "tmdb" && issue.Reason == "tmdb_not_found"
 			}

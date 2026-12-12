@@ -13,6 +13,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/users"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 )
 
 // Service delegates both request services to the same domain.
@@ -182,25 +183,31 @@ func emptyResponse[T any](err error) (*T, error) {
 func rpcError(err error) error {
 	var conflict *library.EpisodeNumberConflict
 	var provider *library.MetadataError
-	var code connect.Code
-	var message string
 	switch {
 	case errors.Is(err, library.ErrInvalidArgument):
-		code, message = connect.CodeInvalidArgument, "invalid request"
-	case errors.Is(err, library.ErrNotFound), errors.Is(err, users.ErrNotFound):
-		code, message = connect.CodeNotFound, "not found"
+		return rpcerror.New(connect.CodeInvalidArgument, "request_input_invalid", "invalid request", nil)
+	case errors.Is(err, users.ErrNotFound):
+		return rpcerror.New(connect.CodeNotFound, "request_user_not_found", "not found", nil)
+	case errors.Is(err, library.ErrNotFound):
+		return rpcerror.New(connect.CodeNotFound, "request_item_not_found", "not found", nil)
 	case errors.Is(err, library.ErrAlreadyExists):
-		code, message = connect.CodeAlreadyExists, "title or season is already requested or in the library"
-	case errors.Is(err, library.ErrFailedPrecondition), errors.Is(err, library.ErrNoTVDBID), errors.Is(err, library.ErrTVDBIDInUse), errors.As(err, &conflict):
-		code, message = connect.CodeFailedPrecondition, "request precondition failed"
+		return rpcerror.New(connect.CodeAlreadyExists, "request_title_already_exists", "title or season is already requested or in the library", nil)
+	case errors.Is(err, library.ErrNoTVDBID):
+		return rpcerror.New(connect.CodeFailedPrecondition, "series_tvdb_id_missing", "request precondition failed", nil)
+	case errors.Is(err, library.ErrTVDBIDInUse):
+		return rpcerror.New(connect.CodeFailedPrecondition, "series_tvdb_id_in_use", "request precondition failed", nil)
+	case errors.Is(err, library.ErrFailedPrecondition), errors.As(err, &conflict):
+		return rpcerror.New(connect.CodeFailedPrecondition, "request_state_conflict", "request precondition failed", nil)
 	case errors.Is(err, context.Canceled):
-		code, message = connect.CodeCanceled, "request canceled"
+		return connect.NewError(connect.CodeCanceled, "request canceled")
 	case errors.Is(err, context.DeadlineExceeded) && !errors.As(err, &provider):
-		code, message = connect.CodeDeadlineExceeded, "request deadline exceeded"
+		return connect.NewError(connect.CodeDeadlineExceeded, "request deadline exceeded")
 	case errors.As(err, &provider):
-		code, message = connect.CodeUnavailable, "metadata provider unavailable"
+		if errors.Is(provider.Cause(), library.ErrUnsupportedLanguage) {
+			return rpcerror.New(connect.CodeUnavailable, "library_original_language_unsupported", "metadata provider unavailable", nil)
+		}
+		return rpcerror.New(connect.CodeUnavailable, "request_metadata_unavailable", "metadata provider unavailable", nil)
 	default:
-		code, message = connect.CodeInternal, "could not complete request"
+		return connect.NewError(connect.CodeInternal, "could not complete request")
 	}
-	return connect.NewError(code, message)
 }

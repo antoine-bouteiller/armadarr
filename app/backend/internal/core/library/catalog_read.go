@@ -72,6 +72,11 @@ func readMovies(ctx context.Context, queries *sqlc.Queries, now time.Time, id *i
 			InCinemasOn: nullableTime(stored.InCinemasOn.Time, stored.InCinemasOn.Valid), DigitalReleaseOn: nullableTime(stored.DigitalReleaseOn.Time, stored.DigitalReleaseOn.Valid),
 			PhysicalReleaseOn: nullableTime(stored.PhysicalReleaseOn.Time, stored.PhysicalReleaseOn.Valid),
 		}
+		if len(row.Overviews) != 0 {
+			if err := json.Unmarshal(row.Overviews, &movie.Overviews); err != nil {
+				return nil, fmt.Errorf("decode movie %d overviews: %w", stored.ID, err)
+			}
+		}
 		movie.setOriginalLanguage(stored.OriginalLanguage, stored.OriginalLanguageOverride)
 		movie.MetadataLanguage = string(stored.MetadataLanguage)
 		movie.Available = movie.availableOn(today)
@@ -154,6 +159,11 @@ func readSeries(ctx context.Context, queries *sqlc.Queries, now time.Time, id *i
 			},
 			TVDBID: stored.TvdbID, Status: SeriesStatus(stored.Status), SeriesType: SeriesType(stored.SeriesType), SeasonFolder: stored.SeasonFolder,
 			Availability: availability,
+		}
+		if len(row.Overviews) != 0 {
+			if err := json.Unmarshal(row.Overviews, &show.Overviews); err != nil {
+				return nil, fmt.Errorf("decode series %d overviews: %w", stored.ID, err)
+			}
 		}
 		show.setOriginalLanguage(stored.OriginalLanguage, stored.OriginalLanguageOverride)
 		show.MetadataLanguage = string(stored.MetadataLanguage)
@@ -277,7 +287,7 @@ func readTitleIssues(ctx context.Context, queries *sqlc.Queries, title refreshTi
 	for _, row := range rows {
 		issues = append(issues, tasks.StoredIssue{
 			ID: row.ID, Source: tasks.IssueSource(row.Source), Scope: row.Scope,
-			Issue:       tasks.Issue{Subject: row.Subject, Reason: tasks.IssueReason(row.Reason), Message: row.Message},
+			Issue:       tasks.Issue{Subject: row.Subject, Reason: tasks.IssueReason(row.Reason), Params: row.Params},
 			FirstSeenAt: row.FirstSeenAt.Time, DismissedAt: nullableTime(row.DismissedAt.Time, row.DismissedAt.Valid),
 			NotifiedAt: nullableTime(row.NotifiedAt.Time, row.NotifiedAt.Valid),
 		})

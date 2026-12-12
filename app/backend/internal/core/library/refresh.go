@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
@@ -40,6 +41,7 @@ type refreshState struct {
 	lastAiredAt                        *time.Time
 	originalLanguage, metadataLanguage string
 	languageOverride                   string
+	missingOverviews                   bool
 }
 
 func (state refreshState) effectiveLanguage() string {
@@ -52,7 +54,7 @@ func (state refreshState) effectiveLanguage() string {
 func (state refreshState) eligible(kind MediaKind, languages Languages, now time.Time) bool {
 	const recent = 12 * time.Hour
 	const stale = 30 * 24 * time.Hour
-	if state.refreshedAt == nil || state.metadataLanguage != languages.MetadataLanguage(state.effectiveLanguage()) {
+	if state.missingOverviews || state.refreshedAt == nil || state.metadataLanguage != languages.MetadataLanguage(state.effectiveLanguage()) {
 		return true
 	}
 	age := now.Sub(*state.refreshedAt)
@@ -138,9 +140,11 @@ func (l *Library) refreshScheduledTitle(ctx context.Context, report *tasks.Repor
 	switch {
 	case err == nil:
 	case errors.As(err, &conflict):
-		issues = append(issues, tasks.Issue{Subject: conflict.subject(), Reason: "episode_number_conflict", Message: conflict.Error()})
+		issues = append(issues, tasks.Issue{Subject: conflict.subject(), Reason: "episode_number_conflict", Params: map[string]string{
+			"retainedId": strconv.FormatInt(int64(conflict.RetainedTVDBID), 10), "incomingId": strconv.FormatInt(int64(conflict.IncomingTVDBID), 10),
+		}})
 	case errors.As(err, &provider):
-		issues = append(issues, tasks.Issue{Subject: provider.Provider, Reason: provider.IssueReason(), Message: provider.Error()})
+		issues = append(issues, tasks.Issue{Subject: provider.Provider, Reason: provider.IssueReason(), Params: provider.issueParams()})
 	default:
 		return err
 	}

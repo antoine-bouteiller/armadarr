@@ -130,18 +130,18 @@ func unknownReferences(kind parser.MediaKind, index KindIndex, sel KindSelection
 
 // missingReferences enumerates independent failures in selection order. Settings validation
 // stops at the first; sync reports all blocked subjects.
-func missingReferences(kind parser.MediaKind, index KindIndex, sel KindSelection) iter.Seq[*InvalidSelection] {
-	return func(yield func(*InvalidSelection) bool) {
+func missingReferences(kind parser.MediaKind, index KindIndex, sel KindSelection) iter.Seq2[*InvalidSelection, string] {
+	return func(yield func(*InvalidSelection, string) bool) {
 		for _, profile := range sel.QualityProfiles {
 			if _, ok := index.Profiles[profile.TrashID]; !ok {
-				if !yield(&InvalidSelection{kind, profile.TrashID, "unknown profile trash ID"}) {
+				if !yield(&InvalidSelection{kind, profile.TrashID, "unknown profile trash ID"}, "") {
 					return
 				}
 			}
 		}
 		for _, id := range sel.CustomFormatGroups.Skip {
 			if _, ok := index.Groups[id]; !ok {
-				if !yield(&InvalidSelection{kind, id, "unknown skipped group trash ID"}) {
+				if !yield(&InvalidSelection{kind, id, "unknown skipped group trash ID"}, "") {
 					return
 				}
 			}
@@ -149,7 +149,7 @@ func missingReferences(kind parser.MediaKind, index KindIndex, sel KindSelection
 		for _, added := range sel.CustomFormatGroups.Add {
 			group, ok := index.Groups[added.TrashID]
 			if !ok {
-				if !yield(&InvalidSelection{kind, added.TrashID, "unknown added group trash ID"}) {
+				if !yield(&InvalidSelection{kind, added.TrashID, "unknown added group trash ID"}, "") {
 					return
 				}
 				continue
@@ -157,13 +157,13 @@ func missingReferences(kind parser.MediaKind, index KindIndex, sel KindSelection
 			for _, ids := range [][]string{added.Select, added.Exclude} {
 				for _, id := range ids {
 					if !slices.ContainsFunc(group.Formats, func(f trash.GroupFormat) bool { return f.ID == id }) {
-						if !yield(&InvalidSelection{kind, id, fmt.Sprintf("group %q does not contain the format", added.TrashID)}) {
+						if !yield(&InvalidSelection{kind, id, fmt.Sprintf("group %q does not contain the format", added.TrashID)}, added.TrashID) {
 							return
 						}
 						continue
 					}
 					if _, ok := index.Formats[id]; !ok {
-						if !yield(&InvalidSelection{kind, id, "unknown format trash ID"}) {
+						if !yield(&InvalidSelection{kind, id, "unknown format trash ID"}, "") {
 							return
 						}
 					}
@@ -173,12 +173,12 @@ func missingReferences(kind parser.MediaKind, index KindIndex, sel KindSelection
 		if def := sel.QualityDefinition; def != nil {
 			preset, ok := index.Presets[def.Type]
 			if !ok {
-				yield(&InvalidSelection{kind, def.Type, "unknown quality preset type"})
+				yield(&InvalidSelection{kind, def.Type, "unknown quality preset type"}, "")
 				return
 			}
 			for _, override := range def.Qualities {
 				if !slices.ContainsFunc(preset.Qualities, func(q trash.Quality) bool { return q.Name == override.Name }) {
-					if !yield(&InvalidSelection{kind, override.Name, fmt.Sprintf("quality not in preset %q", def.Type)}) {
+					if !yield(&InvalidSelection{kind, override.Name, fmt.Sprintf("quality not in preset %q", def.Type)}, def.Type) {
 						return
 					}
 				}

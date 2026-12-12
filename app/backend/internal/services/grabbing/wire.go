@@ -8,6 +8,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity"
 	core "github.com/antoine-bouteiller/armadarr/app/backend/internal/core/grabbing"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 )
 
 func decodeTarget(req *pb.SearchRequest) (core.Target, error) {
@@ -26,7 +27,7 @@ func decodeTarget(req *pb.SearchRequest) (core.Target, error) {
 			return core.Target{EpisodeID: target.EpisodeId}, nil
 		}
 	}
-	return core.Target{}, connect.NewError(connect.CodeInvalidArgument, "Choose a library movie, season or episode.")
+	return core.Target{}, rpcerror.New(connect.CodeInvalidArgument, "grab_target_required", "Choose a library movie, season or episode.", nil)
 }
 
 func decodeCorrection(entry *cachedOffer, req *pb.GrabRequest) (*activity.Media, error) {
@@ -34,7 +35,7 @@ func decodeCorrection(entry *cachedOffer, req *pb.GrabRequest) (*activity.Media,
 		if req.GetCorrection() == nil {
 			return nil, nil
 		}
-		return nil, connect.NewError(connect.CodeInvalidArgument, "A matching release does not need a correction.")
+		return nil, rpcerror.New(connect.CodeInvalidArgument, "grab_correction_unnecessary", "A matching release does not need a correction.", nil)
 	}
 	target := entry.target
 	switch correction := req.GetCorrection().(type) {
@@ -51,7 +52,7 @@ func decodeCorrection(entry *cachedOffer, req *pb.GrabRequest) (*activity.Media,
 			return &activity.Media{SeriesID: target.SeriesID, EpisodeIDs: slices.Clone(ids)}, nil
 		}
 	}
-	return nil, connect.NewError(connect.CodeInvalidArgument, "Confirm the searched movie or exact episodes before grabbing this release.")
+	return nil, rpcerror.New(connect.CodeInvalidArgument, "grab_coverage_confirmation_required", "Confirm the searched movie or exact episodes before grabbing this release.", nil)
 }
 
 func validEpisodeIDs(ids []int32) bool {

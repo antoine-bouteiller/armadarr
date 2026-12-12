@@ -20,8 +20,22 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/server"
 )
+
+func TestCreateTorznabIndexerReportsTakenName(t *testing.T) {
+	t.Parallel()
+	api := privateIndexerClient(t, newIndexerService(t, dbtest.New(t), http.DefaultClient))
+	_, err := api.CreateTorznabIndexer(t.Context(), &pb.CreateTorznabIndexerRequest{
+		Name: "Knaben", Settings: &pb.TorznabSettings{Url: "https://feed.example/api"},
+	})
+	requireCode(t, err, connect.CodeAlreadyExists)
+	detail := rpcerror.Detail(err)
+	if detail.GetReason() != "indexer_name_taken" || detail.GetParams()["name"] != "Knaben" {
+		t.Fatalf("detail = %v, want indexer_name_taken with name Knaben", detail)
+	}
+}
 
 func TestTorznabIndexerLifecycleDoesNotChangeOtherIndexers(t *testing.T) {
 	t.Parallel()

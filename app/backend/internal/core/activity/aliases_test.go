@@ -63,7 +63,7 @@ func TestPollRekeysHybridGrabAndRetainsImports(t *testing.T) {
 				test.lock(t, 1, func(locked *Locked) {
 					check(t, locked.Reconcile(ctx, testSession, "films", "tv", nil, nil))
 				})
-				test.count(t, `SELECT count(*) FROM issues WHERE subject='v1' AND reason='pending_removal'`, 1)
+				test.count(t, `SELECT count(*) FROM issues WHERE subject='v1' AND reason='pending_removal_with_episodes'`, 1)
 			}
 			test.lock(t, 1, func(locked *Locked) {
 				for range 2 {
@@ -78,7 +78,7 @@ func TestPollRekeysHybridGrabAndRetainsImports(t *testing.T) {
 					t.Fatal("rekey lost canonical presence or alias")
 				}
 			})
-			test.count(t, `SELECT count(*) FROM issues WHERE reason='pending_removal'`, 0)
+			test.count(t, `SELECT count(*) FROM issues WHERE reason='pending_removal_with_episodes'`, 0)
 			test.count(t, `SELECT count(*) FROM history WHERE event='download_failed'`, 0)
 		})
 	}

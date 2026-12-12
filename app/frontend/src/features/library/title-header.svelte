@@ -47,14 +47,14 @@
   const src = $derived(posterUrl(posterPath))
   let failed = $state(false)
 
-  let overviewElement = $state<HTMLParagraphElement>()
+  let overviewElement = $state<HTMLParagraphElement | null>(null)
   let overviewWidth = $state(0)
   let overviewOpen = $state(false)
   // Only phones clamp the overview, so the toggle shows only where text is cut.
   const clamped = $derived.by(() => {
     void overviewWidth
     void overview
-    return overviewElement !== undefined && overviewElement.scrollHeight > overviewElement.clientHeight
+    return overviewElement !== null && overviewElement.scrollHeight > overviewElement.clientHeight
   })
 </script>
 

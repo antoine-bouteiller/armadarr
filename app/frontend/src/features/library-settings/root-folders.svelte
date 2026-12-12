@@ -13,9 +13,9 @@
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
-  import { connectMessage } from '@/features/issues/connect-message'
   import { LibraryMediaKind } from '@/gen/armadarr/v1/library_pb'
   import type { LibrarySettingsService, RootFolder } from '@/gen/armadarr/v1/library_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   import AddRootDialog from './add-root-dialog.svelte'

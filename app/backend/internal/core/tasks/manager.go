@@ -21,11 +21,12 @@ type Job struct {
 	Run      func(ctx context.Context, r *Report) error
 }
 
-// Failure fails a whole run. Its reason, subject and message become the job's run issue.
+// Failure fails a whole run. Its reason, subject and params become the job's run issue.
 type Failure struct {
 	Reason  IssueReason
 	Subject string
 	Message string
+	Params  map[string]string
 }
 
 func (f *Failure) Error() string { return fmt.Sprintf("%s %s: %s", f.Reason, f.Subject, f.Message) }
@@ -249,7 +250,8 @@ func (m *Manager) run(ctx context.Context, entry *job) {
 	} else {
 		failures++
 		if !errors.As(err, &failure) || failure == nil {
-			failure = &Failure{Reason: ReasonUnexpectedError, Subject: string(entry.Name), Message: fmt.Sprint(err)}
+			message := fmt.Sprint(err)
+			failure = &Failure{Reason: ReasonUnexpectedError, Subject: string(entry.Name), Params: map[string]string{"error": message}}
 		}
 		slog.ErrorContext(ctx, "task failed", "task", entry.Name, "failures", failures, "error", err)
 	}

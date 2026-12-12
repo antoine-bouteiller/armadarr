@@ -14,7 +14,7 @@
   import type { ProfileService } from '@/gen/armadarr/v1/profiles_pb'
   import type { RequestAdminService, RequestService, TitlePlacement } from '@/gen/armadarr/v1/requests_pb'
   import { Surface } from '@/gen/armadarr/v1/session_pb'
-  import { errorMessage } from '@/lib/client/connect-error'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   import ApproveDialog from './approve-dialog.svelte'
@@ -76,7 +76,7 @@
       }
     } catch (error) {
       if (mine === latest) {
-        failure = errorMessage(error)
+        failure = connectMessage(error)
       }
     } finally {
       if (mine === latest) {
@@ -111,7 +111,7 @@
       showToast(done)
       await load()
     } catch (error) {
-      rowFailure = { id: request.id, message: errorMessage(error) }
+      rowFailure = { id: request.id, message: connectMessage(error) }
       if (stale(error)) {
         staleRows.add(request.id)
         await load()
@@ -142,7 +142,7 @@
         await act(row, () => admin.approveRequest({ id }), m.requests_toast_approved_wanted({ what: requestWhat(row.request) }))
       }
     } catch (error) {
-      rowFailure = { id, message: errorMessage(error) }
+      rowFailure = { id, message: connectMessage(error) }
     } finally {
       busy = false
     }
@@ -159,7 +159,7 @@
       await load()
       return undefined
     } catch (error) {
-      const message = errorMessage(error)
+      const message = connectMessage(error)
       if (stale(error)) {
         if (approving === current) {
           approving = undefined

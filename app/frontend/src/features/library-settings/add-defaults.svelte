@@ -9,7 +9,6 @@
   import CheckRow from '@/components/ui/forms/check-row/check-row.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
-  import { connectMessage } from '@/features/issues/connect-message'
   import {
     LibraryAddDefaultsSchema,
     LibraryMediaKind,
@@ -20,6 +19,7 @@
   import type { LibraryAddDefaults, LibrarySettingsService, MovieAddDefaults, RootFolder, SeriesAddDefaults } from '@/gen/armadarr/v1/library_pb'
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import type { ProfileService, QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   interface Props {

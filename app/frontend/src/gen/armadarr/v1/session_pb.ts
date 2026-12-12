@@ -10,7 +10,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file armadarr/v1/session.proto.
  */
 export const file_armadarr_v1_session: GenFile = /*@__PURE__*/
-  fileDesc("Chlhcm1hZGFyci92MS9zZXNzaW9uLnByb3RvEgthcm1hZGFyci52MSITChFHZXRTZXNzaW9uUmVxdWVzdCJKChJHZXRTZXNzaW9uUmVzcG9uc2USJQoHc3VyZmFjZRgBIAEoDjIULmFybWFkYXJyLnYxLlN1cmZhY2USDQoFbG9naW4YAiABKAkqSwoHU3VyZmFjZRIXChNTVVJGQUNFX1VOU1BFQ0lGSUVEEAASEgoOU1VSRkFDRV9QVUJMSUMQARITCg9TVVJGQUNFX1BSSVZBVEUQAjJkCg5TZXNzaW9uU2VydmljZRJSCgpHZXRTZXNzaW9uEh4uYXJtYWRhcnIudjEuR2V0U2Vzc2lvblJlcXVlc3QaHy5hcm1hZGFyci52MS5HZXRTZXNzaW9uUmVzcG9uc2UiA5ACAULEAQoPY29tLmFybWFkYXJyLnYxQgxTZXNzaW9uUHJvdG9QAVpWZ2l0aHViLmNvbS9hbnRvaW5lLWJvdXRlaWxsZXIvYXJtYWRhcnIvYXBwL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2FybWFkYXJyL3YxO2FybWFkYXJydjGiAgNBWFiqAgtBcm1hZGFyci5WMcoCC0FybWFkYXJyXFYx4gIXQXJtYWRhcnJcVjFcR1BCTWV0YWRhdGHqAgxBcm1hZGFycjo6VjFiBnByb3RvMw");
+  fileDesc("Chlhcm1hZGFyci92MS9zZXNzaW9uLnByb3RvEgthcm1hZGFyci52MSITChFHZXRTZXNzaW9uUmVxdWVzdCJzChJHZXRTZXNzaW9uUmVzcG9uc2USJQoHc3VyZmFjZRgBIAEoDjIULmFybWFkYXJyLnYxLlN1cmZhY2USDQoFbG9naW4YAiABKAkSDgoGbG9jYWxlGAMgASgJEhcKD2xvY2FsZV9lZGl0YWJsZRgEIAEoCCIlChNVcGRhdGVMb2NhbGVSZXF1ZXN0Eg4KBmxvY2FsZRgBIAEoCSIWChRVcGRhdGVMb2NhbGVSZXNwb25zZSpLCgdTdXJmYWNlEhcKE1NVUkZBQ0VfVU5TUEVDSUZJRUQQABISCg5TVVJGQUNFX1BVQkxJQxABEhMKD1NVUkZBQ0VfUFJJVkFURRACMrkBCg5TZXNzaW9uU2VydmljZRJSCgpHZXRTZXNzaW9uEh4uYXJtYWRhcnIudjEuR2V0U2Vzc2lvblJlcXVlc3QaHy5hcm1hZGFyci52MS5HZXRTZXNzaW9uUmVzcG9uc2UiA5ACARJTCgxVcGRhdGVMb2NhbGUSIC5hcm1hZGFyci52MS5VcGRhdGVMb2NhbGVSZXF1ZXN0GiEuYXJtYWRhcnIudjEuVXBkYXRlTG9jYWxlUmVzcG9uc2VCxAEKD2NvbS5hcm1hZGFyci52MUIMU2Vzc2lvblByb3RvUAFaVmdpdGh1Yi5jb20vYW50b2luZS1ib3V0ZWlsbGVyL2FybWFkYXJyL2FwcC9iYWNrZW5kL2ludGVybmFsL2dlbi9hcm1hZGFyci92MTthcm1hZGFycnYxogIDQVhYqgILQXJtYWRhcnIuVjHKAgtBcm1hZGFyclxWMeICF0FybWFkYXJyXFYxXEdQQk1ldGFkYXRh6gIMQXJtYWRhcnI6OlYxYgZwcm90bzM");
 
 /**
  * @generated from message armadarr.v1.GetSessionRequest
@@ -38,6 +38,20 @@ export type GetSessionResponse = Message<"armadarr.v1.GetSessionResponse"> & {
    * @generated from field: string login = 2;
    */
   login: string;
+
+  /**
+   * "en" or "fr"; empty to follow the browser.
+   *
+   * @generated from field: string locale = 3;
+   */
+  locale: string;
+
+  /**
+   * False for a private login that is not an email, which has no stored locale.
+   *
+   * @generated from field: bool locale_editable = 4;
+   */
+  localeEditable: boolean;
 };
 
 /**
@@ -46,6 +60,38 @@ export type GetSessionResponse = Message<"armadarr.v1.GetSessionResponse"> & {
  */
 export const GetSessionResponseSchema: GenMessage<GetSessionResponse> = /*@__PURE__*/
   messageDesc(file_armadarr_v1_session, 1);
+
+/**
+ * @generated from message armadarr.v1.UpdateLocaleRequest
+ */
+export type UpdateLocaleRequest = Message<"armadarr.v1.UpdateLocaleRequest"> & {
+  /**
+   * "en", "fr", or empty to follow the browser.
+   *
+   * @generated from field: string locale = 1;
+   */
+  locale: string;
+};
+
+/**
+ * Describes the message armadarr.v1.UpdateLocaleRequest.
+ * Use `create(UpdateLocaleRequestSchema)` to create a new message.
+ */
+export const UpdateLocaleRequestSchema: GenMessage<UpdateLocaleRequest> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_session, 2);
+
+/**
+ * @generated from message armadarr.v1.UpdateLocaleResponse
+ */
+export type UpdateLocaleResponse = Message<"armadarr.v1.UpdateLocaleResponse"> & {
+};
+
+/**
+ * Describes the message armadarr.v1.UpdateLocaleResponse.
+ * Use `create(UpdateLocaleResponseSchema)` to create a new message.
+ */
+export const UpdateLocaleResponseSchema: GenMessage<UpdateLocaleResponse> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_session, 3);
 
 /**
  * @generated from enum armadarr.v1.Surface
@@ -86,6 +132,16 @@ export const SessionService: GenService<{
     methodKind: "unary";
     input: typeof GetSessionRequestSchema;
     output: typeof GetSessionResponseSchema;
+  },
+  /**
+   * Stores the caller's interface locale, creating the caller's row when missing.
+   *
+   * @generated from rpc armadarr.v1.SessionService.UpdateLocale
+   */
+  updateLocale: {
+    methodKind: "unary";
+    input: typeof UpdateLocaleRequestSchema;
+    output: typeof UpdateLocaleResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_armadarr_v1_session, 0);

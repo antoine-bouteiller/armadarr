@@ -282,7 +282,8 @@ func (q *Queue) pollSession(ctx context.Context, client Client, poller *clientPo
 
 func (q *Queue) reportFailure(ctx context.Context, client Client, reason tasks.IssueReason, err error) {
 	q.reconcileIssues(ctx, client.ID, []tasks.Issue{{
-		Subject: strconv.Itoa(int(client.ID)), Reason: reason, Message: client.Name + ": " + err.Error(),
+		Subject: strconv.Itoa(int(client.ID)), Reason: reason,
+		Params: map[string]string{"name": client.Name, "error": err.Error()},
 	}})
 }
 

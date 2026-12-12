@@ -62,7 +62,7 @@ func TestTitlesAreDescribedInTheirMetadataLanguage(t *testing.T) {
 		tmdbCalls = append(tmdbCalls, r.URL.Path+" "+language)
 		mu.Unlock()
 		movieTranslations := `"translations":{"translations":[{"iso_639_1":"fr","data":{"title":""}},{"iso_639_1":"en","data":{"title":"The Intouchables"}}]}`
-		seriesTranslations := `"translations":{"translations":[{"iso_639_1":"fr","data":{"name":""}},{"iso_639_1":"en","data":{"name":"Call My Agent!"}}]}`
+		seriesTranslations := `"translations":{"translations":[{"iso_639_1":"fr","iso_3166_1":"FR","data":{"name":"","overview":"Ancien résumé"}},{"iso_639_1":"en","iso_3166_1":"GB","data":{"name":"Call My Agent!","overview":"English series overview"}}]}`
 		switch r.URL.Path + " " + language {
 		case "/movie/77338 en-US":
 			return `{"title":"The Intouchables","original_language":"fr","release_date":"2011-11-02","overview":"English overview",` + movieTranslations + `}`
@@ -73,7 +73,7 @@ func TestTitlesAreDescribedInTheirMetadataLanguage(t *testing.T) {
 		case "/tv/67398 en-US":
 			return `{"name":"Call My Agent!","original_language":"fr","external_ids":{"tvdb_id":300},` + seriesTranslations + `}`
 		case "/tv/67398 fr-FR":
-			return `{"name":"Dix pour cent","original_language":"fr","external_ids":{"tvdb_id":300},` + seriesTranslations + `}`
+			return `{"name":"Dix pour cent","original_language":"fr","overview":"Résumé de la série","external_ids":{"tvdb_id":300},` + seriesTranslations + `}`
 		}
 		return ""
 	})
@@ -144,6 +144,10 @@ func TestTitlesAreDescribedInTheirMetadataLanguage(t *testing.T) {
 		t.Fatalf("native series calls = %q", calls)
 	}
 	checkTitleLanguage(t, pool, "series", show, "Dix pour cent", "fr", []string{"Call My Agent!"})
+	series, err := catalog.GetSeries(ctx, show)
+	if err != nil || series.Overviews["fr"] != "Résumé de la série" || series.Overviews["en"] != "English series overview" {
+		t.Fatalf("series overviews = %v, %v", series.Overviews, err)
+	}
 	var episode string
 	if err := pool.QueryRow(ctx, `SELECT title FROM episodes WHERE tvdb_id = 3001`).Scan(&episode); err != nil || episode != "Cécile" {
 		t.Fatalf("episode title = %q, %v (TVDB calls %q)", episode, err, tvdbCalls)

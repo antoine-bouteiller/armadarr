@@ -14,12 +14,12 @@
   import type { DownloadClient, DownloadClientService, DownloadQueueService } from '@/gen/armadarr/v1/download_clients_pb'
   import type { IssueService } from '@/gen/armadarr/v1/issues_pb'
   import { WatchQueue } from '@/lib/client/watch-queue.svelte'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   import ClientDialog from './client-dialog.svelte'
   import type { ClientRowState } from './client-row.svelte'
   import ClientRow from './client-row.svelte'
-  import { connectMessage } from './connect-message'
   import { observePollerIssues } from './poller-issues.svelte'
 
   interface Props {

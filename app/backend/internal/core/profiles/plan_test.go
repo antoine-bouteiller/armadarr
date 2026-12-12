@@ -81,7 +81,7 @@ func TestPlanReportsAllBlockedSubjectsAndPrefersUnknownReferenceForSameSubject(t
 		}
 		got[issue.Subject] = string(issue.Reason)
 	}
-	want := map[string]string{"missing": "unknown_trash_id", "malformed": "unknown_trash_id", "size-preset": "unknown_trash_id"}
+	want := map[string]string{"missing": "unknown_trash_id", "malformed": "trash_reference_mismatch", "size-preset": "unknown_trash_id"}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("blocked subjects = %v; want %v", got, want)
 	}

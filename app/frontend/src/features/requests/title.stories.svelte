@@ -655,7 +655,7 @@
     await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
     await expect(canvas.getByRole('button', { name: 'Request' })).toBeDisabled()
     await expect(canvas.getByRole('heading', { name: 'Mickey 17' })).toBeVisible()
-    await expect(canvas.getByText('The service is temporarily unavailable.')).toBeVisible()
+    await expect(canvas.getByText('Something went wrong. TMDB is not answering')).toBeVisible()
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }))
     await expect(await canvas.findByRole('button', { name: 'Refresh metadata' })).toBeVisible()
     await expect(canvas.queryByRole('button', { name: 'Request' })).toBeNull()
@@ -877,7 +877,7 @@
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
     await expect(await canvas.findByText('The title could not be read.')).toBeVisible()
-    await expect(canvas.getByText('The service is temporarily unavailable.')).toBeVisible()
+    await expect(canvas.getByText('Something went wrong. TMDB is not answering')).toBeVisible()
     await expect(canvas.queryByRole('heading', { name: 'Mickey 17' })).toBeNull()
     await userEvent.click(canvas.getByRole('button', { name: 'Try again' }))
     await expect(await canvas.findByRole('heading', { name: 'Mickey 17' })).toBeVisible()

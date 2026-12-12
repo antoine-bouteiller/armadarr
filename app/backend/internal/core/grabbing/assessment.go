@@ -78,7 +78,7 @@ func (b *assessment) recordTimeouts(profileID int32, issues []evaluation.Issue) 
 		// without publishing regexes or profile names/spec labels supplied by a guide.
 		digest := sha256.Sum256(fmt.Appendf(nil, "%q %q %q", issue.FormatName, issue.Specification, issue.Pattern))
 		subject := fmt.Sprintf("Pattern %x", digest[:8])
-		bySubject[subject] = tasks.Issue{Subject: subject, Reason: "release_pattern_timeout", Message: "A custom format pattern timed out during release scoring."}
+		bySubject[subject] = tasks.Issue{Subject: subject, Reason: "release_pattern_timeout"}
 	}
 }
 

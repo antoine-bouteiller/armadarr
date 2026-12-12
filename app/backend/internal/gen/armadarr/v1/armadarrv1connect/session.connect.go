@@ -26,6 +26,9 @@ const (
 const (
 	// SessionServiceGetSessionProcedure is the procedure name of the SessionService's GetSession RPC.
 	SessionServiceGetSessionProcedure = "/armadarr.v1.SessionService/GetSession"
+	// SessionServiceUpdateLocaleProcedure is the procedure name of the SessionService's UpdateLocale
+	// RPC.
+	SessionServiceUpdateLocaleProcedure = "/armadarr.v1.SessionService/UpdateLocale"
 )
 
 var (
@@ -37,11 +40,20 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
+	sessionServiceUpdateLocaleSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_armadarr_v1_session_proto.Services().ByName("SessionService").Methods().ByName("UpdateLocale"),
+			Procedure:  SessionServiceUpdateLocaleProcedure,
+		}
+	})
 )
 
 // SessionServiceClient is a client for the armadarr.v1.SessionService service.
 type SessionServiceClient interface {
 	GetSession(context.Context, *v1.GetSessionRequest) (*v1.GetSessionResponse, error)
+	// Stores the caller's interface locale, creating the caller's row when missing.
+	UpdateLocale(context.Context, *v1.UpdateLocaleRequest) (*v1.UpdateLocaleResponse, error)
 }
 
 // NewSessionServiceClient constructs a client for the armadarr.v1.SessionService service. Multiple
@@ -53,6 +65,8 @@ func NewSessionServiceClient(client *connect.Client) SessionServiceClient {
 // SessionServiceHandler is an implementation of the armadarr.v1.SessionService service.
 type SessionServiceHandler interface {
 	GetSession(context.Context, *v1.GetSessionRequest) (*v1.GetSessionResponse, error)
+	// Stores the caller's interface locale, creating the caller's row when missing.
+	UpdateLocale(context.Context, *v1.UpdateLocaleRequest) (*v1.UpdateLocaleResponse, error)
 }
 
 // RegisterSessionServiceHandler registers svc as the armadarr.v1.SessionService implementation on
@@ -61,6 +75,7 @@ func RegisterSessionServiceHandler(server *connect.Server, svc SessionServiceHan
 	adapter := sessionServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: sessionServiceGetSessionSpec(), Handler: adapter.getSession},
+		connect.Method{Spec: sessionServiceUpdateLocaleSpec(), Handler: adapter.updateLocale},
 	)
 }
 
@@ -69,6 +84,10 @@ type UnimplementedSessionServiceHandler struct{}
 
 func (UnimplementedSessionServiceHandler) GetSession(context.Context, *v1.GetSessionRequest) (*v1.GetSessionResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.SessionService.GetSession is not implemented")
+}
+
+func (UnimplementedSessionServiceHandler) UpdateLocale(context.Context, *v1.UpdateLocaleRequest) (*v1.UpdateLocaleResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.SessionService.UpdateLocale is not implemented")
 }
 
 type sessionServiceClient struct {
@@ -83,6 +102,14 @@ func (c *sessionServiceClient) GetSession(ctx context.Context, req *v1.GetSessio
 	return &res, nil
 }
 
+func (c *sessionServiceClient) UpdateLocale(ctx context.Context, req *v1.UpdateLocaleRequest) (*v1.UpdateLocaleResponse, error) {
+	var res v1.UpdateLocaleResponse
+	if err := c.client.CallUnary(ctx, sessionServiceUpdateLocaleSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
 type sessionServiceHandler struct{ svc SessionServiceHandler }
 
 func (h sessionServiceHandler) getSession(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
@@ -91,6 +118,18 @@ func (h sessionServiceHandler) getSession(ctx context.Context, _ connect.Spec, s
 		return err
 	}
 	res, err := h.svc.GetSession(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h sessionServiceHandler) updateLocale(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateLocaleRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.UpdateLocale(ctx, &req)
 	if err != nil {
 		return err
 	}

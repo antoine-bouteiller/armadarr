@@ -219,7 +219,7 @@ func openPublicationRoot(registered RootFolder, manifest publicationManifest) (*
 			if i.Device == manifest.RootDevice && i.Inode == manifest.RootInode {
 				return root, nil
 			}
-			err = errors.New("registered mount identity changed")
+			err = errRootMountChanged
 		}
 		_ = root.Close()
 	}

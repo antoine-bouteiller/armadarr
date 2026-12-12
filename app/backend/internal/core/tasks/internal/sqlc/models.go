@@ -201,45 +201,100 @@ func (ns NullIndexerKind) Value() (driver.Value, error) {
 	return string(ns.IndexerKind), nil
 }
 
+type InterfaceLocale string
+
+const (
+	InterfaceLocaleEn InterfaceLocale = "en"
+	InterfaceLocaleFr InterfaceLocale = "fr"
+)
+
+func (e *InterfaceLocale) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = InterfaceLocale(s)
+	case string:
+		*e = InterfaceLocale(s)
+	default:
+		return fmt.Errorf("unsupported scan type for InterfaceLocale: %T", src)
+	}
+	return nil
+}
+
+type NullInterfaceLocale struct {
+	InterfaceLocale InterfaceLocale
+	Valid           bool // Valid is true if InterfaceLocale is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullInterfaceLocale) Scan(value interface{}) error {
+	if value == nil {
+		ns.InterfaceLocale, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.InterfaceLocale.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullInterfaceLocale) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.InterfaceLocale), nil
+}
+
 type IssueReason string
 
 const (
-	IssueReasonUnexpectedError           IssueReason = "unexpected_error"
-	IssueReasonClientUnreachable         IssueReason = "client_unreachable"
-	IssueReasonClientMisconfigured       IssueReason = "client_misconfigured"
-	IssueReasonGuideUnavailable          IssueReason = "guide_unavailable"
-	IssueReasonUnknownTrashID            IssueReason = "unknown_trash_id"
-	IssueReasonInvalidGuideProfile       IssueReason = "invalid_guide_profile"
-	IssueReasonProfileInUse              IssueReason = "profile_in_use"
-	IssueReasonWriteFailed               IssueReason = "write_failed"
-	IssueReasonInvalidPattern            IssueReason = "invalid_pattern"
-	IssueReasonDuplicateCustomFormatName IssueReason = "duplicate_custom_format_name"
-	IssueReasonRequiredFormatExcluded    IssueReason = "required_format_excluded"
-	IssueReasonGroupNotApplicable        IssueReason = "group_not_applicable"
-	IssueReasonQualitySizeOutOfOrder     IssueReason = "quality_size_out_of_order"
-	IssueReasonUnmatchedFolder           IssueReason = "unmatched_folder"
-	IssueReasonDuplicate                 IssueReason = "duplicate"
-	IssueReasonRootFolderUnavailable     IssueReason = "root_folder_unavailable"
-	IssueReasonTitleFolderMissing        IssueReason = "title_folder_missing"
-	IssueReasonFolderUnreadable          IssueReason = "folder_unreadable"
-	IssueReasonProbeFailed               IssueReason = "probe_failed"
-	IssueReasonTvdbNotFound              IssueReason = "tvdb_not_found"
-	IssueReasonUnsupportedLanguage       IssueReason = "unsupported_language"
-	IssueReasonMetadataUnavailable       IssueReason = "metadata_unavailable"
-	IssueReasonNoTvdbID                  IssueReason = "no_tvdb_id"
-	IssueReasonNoQualityProfile          IssueReason = "no_quality_profile"
-	IssueReasonAmbiguous                 IssueReason = "ambiguous"
-	IssueReasonUnmatchedFile             IssueReason = "unmatched_file"
-	IssueReasonParseTimeout              IssueReason = "parse_timeout"
-	IssueReasonUnexpectedFile            IssueReason = "unexpected_file"
-	IssueReasonEpisodeNumberConflict     IssueReason = "episode_number_conflict"
-	IssueReasonTmdbNotFound              IssueReason = "tmdb_not_found"
-	IssueReasonSeasonDeleteFailed        IssueReason = "season_delete_failed"
-	IssueReasonIndexerFailing            IssueReason = "indexer_failing"
-	IssueReasonIndexerMisconfigured      IssueReason = "indexer_misconfigured"
-	IssueReasonAmbiguousDownload         IssueReason = "ambiguous_download"
-	IssueReasonPendingRemoval            IssueReason = "pending_removal"
-	IssueReasonReleasePatternTimeout     IssueReason = "release_pattern_timeout"
+	IssueReasonUnexpectedError             IssueReason = "unexpected_error"
+	IssueReasonClientUnreachable           IssueReason = "client_unreachable"
+	IssueReasonClientMisconfigured         IssueReason = "client_misconfigured"
+	IssueReasonGuideUnavailable            IssueReason = "guide_unavailable"
+	IssueReasonUnknownTrashID              IssueReason = "unknown_trash_id"
+	IssueReasonInvalidGuideProfile         IssueReason = "invalid_guide_profile"
+	IssueReasonProfileInUse                IssueReason = "profile_in_use"
+	IssueReasonWriteFailed                 IssueReason = "write_failed"
+	IssueReasonInvalidPattern              IssueReason = "invalid_pattern"
+	IssueReasonDuplicateCustomFormatName   IssueReason = "duplicate_custom_format_name"
+	IssueReasonRequiredFormatExcluded      IssueReason = "required_format_excluded"
+	IssueReasonGroupNotApplicable          IssueReason = "group_not_applicable"
+	IssueReasonQualitySizeOutOfOrder       IssueReason = "quality_size_out_of_order"
+	IssueReasonUnmatchedFolder             IssueReason = "unmatched_folder"
+	IssueReasonDuplicate                   IssueReason = "duplicate"
+	IssueReasonTitleFolderMissing          IssueReason = "title_folder_missing"
+	IssueReasonFolderUnreadable            IssueReason = "folder_unreadable"
+	IssueReasonProbeFailed                 IssueReason = "probe_failed"
+	IssueReasonTvdbNotFound                IssueReason = "tvdb_not_found"
+	IssueReasonUnsupportedLanguage         IssueReason = "unsupported_language"
+	IssueReasonMetadataUnavailable         IssueReason = "metadata_unavailable"
+	IssueReasonNoTvdbID                    IssueReason = "no_tvdb_id"
+	IssueReasonNoQualityProfile            IssueReason = "no_quality_profile"
+	IssueReasonAmbiguous                   IssueReason = "ambiguous"
+	IssueReasonUnmatchedFile               IssueReason = "unmatched_file"
+	IssueReasonParseTimeout                IssueReason = "parse_timeout"
+	IssueReasonUnexpectedFile              IssueReason = "unexpected_file"
+	IssueReasonEpisodeNumberConflict       IssueReason = "episode_number_conflict"
+	IssueReasonTmdbNotFound                IssueReason = "tmdb_not_found"
+	IssueReasonSeasonDeleteFailed          IssueReason = "season_delete_failed"
+	IssueReasonIndexerFailing              IssueReason = "indexer_failing"
+	IssueReasonIndexerMisconfigured        IssueReason = "indexer_misconfigured"
+	IssueReasonAmbiguousDownload           IssueReason = "ambiguous_download"
+	IssueReasonPendingRemoval              IssueReason = "pending_removal"
+	IssueReasonReleasePatternTimeout       IssueReason = "release_pattern_timeout"
+	IssueReasonNamingKeyMissing            IssueReason = "naming_key_missing"
+	IssueReasonTranscodeFailed             IssueReason = "transcode_failed"
+	IssueReasonImportFailed                IssueReason = "import_failed"
+	IssueReasonNotAnUpgrade                IssueReason = "not_an_upgrade"
+	IssueReasonMultiEpisodeFile            IssueReason = "multi_episode_file"
+	IssueReasonRootFolderUnreadable        IssueReason = "root_folder_unreadable"
+	IssueReasonRootFolderEmpty             IssueReason = "root_folder_empty"
+	IssueReasonTvdbIDDuplicate             IssueReason = "tvdb_id_duplicate"
+	IssueReasonPublicationRecoveryBlocked  IssueReason = "publication_recovery_blocked"
+	IssueReasonPendingRemovalWithEpisodes  IssueReason = "pending_removal_with_episodes"
+	IssueReasonImportFileFailed            IssueReason = "import_file_failed"
+	IssueReasonTrashReferenceMismatch      IssueReason = "trash_reference_mismatch"
+	IssueReasonMissingPattern              IssueReason = "missing_pattern"
+	IssueReasonInvalidFormatSpecifications IssueReason = "invalid_format_specifications"
 )
 
 func (e *IssueReason) Scan(src interface{}) error {
@@ -290,6 +345,8 @@ const (
 	IssueSourceRsssync               IssueSource = "rss.sync"
 	IssueSourceDownloadsactivity     IssueSource = "downloads.activity"
 	IssueSourceGrabbingsearchMissing IssueSource = "grabbing.search_missing"
+	IssueSourceTranscodinglibrary    IssueSource = "transcoding.library"
+	IssueSourceDownloadsimport       IssueSource = "downloads.import"
 )
 
 func (e *IssueSource) Scan(src interface{}) error {
@@ -636,6 +693,49 @@ func (ns NullMinimumAvailability) Value() (driver.Value, error) {
 	return string(ns.MinimumAvailability), nil
 }
 
+type PublicationPhase string
+
+const (
+	PublicationPhaseStaging   PublicationPhase = "staging"
+	PublicationPhasePrepared  PublicationPhase = "prepared"
+	PublicationPhaseCommitted PublicationPhase = "committed"
+)
+
+func (e *PublicationPhase) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = PublicationPhase(s)
+	case string:
+		*e = PublicationPhase(s)
+	default:
+		return fmt.Errorf("unsupported scan type for PublicationPhase: %T", src)
+	}
+	return nil
+}
+
+type NullPublicationPhase struct {
+	PublicationPhase PublicationPhase
+	Valid            bool // Valid is true if PublicationPhase is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullPublicationPhase) Scan(value interface{}) error {
+	if value == nil {
+		ns.PublicationPhase, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.PublicationPhase.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullPublicationPhase) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.PublicationPhase), nil
+}
+
 type Quality string
 
 const (
@@ -706,6 +806,49 @@ func (ns NullQuality) Value() (driver.Value, error) {
 		return nil, nil
 	}
 	return string(ns.Quality), nil
+}
+
+type RequestStatus string
+
+const (
+	RequestStatusPending  RequestStatus = "pending"
+	RequestStatusApproved RequestStatus = "approved"
+	RequestStatusDeclined RequestStatus = "declined"
+)
+
+func (e *RequestStatus) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = RequestStatus(s)
+	case string:
+		*e = RequestStatus(s)
+	default:
+		return fmt.Errorf("unsupported scan type for RequestStatus: %T", src)
+	}
+	return nil
+}
+
+type NullRequestStatus struct {
+	RequestStatus RequestStatus
+	Valid         bool // Valid is true if RequestStatus is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullRequestStatus) Scan(value interface{}) error {
+	if value == nil {
+		ns.RequestStatus, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.RequestStatus.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullRequestStatus) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.RequestStatus), nil
 }
 
 type SeriesStatus string
@@ -803,6 +946,7 @@ const (
 	SettingKeyProfilestrashSync      SettingKey = "profiles.trash_sync"
 	SettingKeyLibrarylanguages       SettingKey = "library.languages"
 	SettingKeyPlexlink               SettingKey = "plex.link"
+	SettingKeyRequestsdefaults       SettingKey = "requests.defaults"
 )
 
 func (e *SettingKey) Scan(src interface{}) error {
@@ -893,6 +1037,7 @@ const (
 	TaskNameIndexersprune         TaskName = "indexers.prune"
 	TaskNameRsssync               TaskName = "rss.sync"
 	TaskNameGrabbingsearchMissing TaskName = "grabbing.search_missing"
+	TaskNameTranscodinglibrary    TaskName = "transcoding.library"
 )
 
 func (e *TaskName) Scan(src interface{}) error {
@@ -931,19 +1076,22 @@ func (ns NullTaskName) Value() (driver.Value, error) {
 }
 
 type ActivityLink struct {
-	ClientID      int32
-	ItemID        string
-	MovieID       pgtype.Int4
-	SeriesID      pgtype.Int4
-	EpisodeIds    []int32
-	Origin        string
-	SourceTitle   string
-	InfoHash      string
-	IndexerID     pgtype.Int4
-	Quality       Quality
-	LinkedAt      time.Time
-	Pending       bool
-	AlternateHash pgtype.Text
+	ClientID            int32
+	ItemID              string
+	MovieID             pgtype.Int4
+	SeriesID            pgtype.Int4
+	EpisodeIds          []int32
+	Origin              string
+	SourceTitle         string
+	InfoHash            string
+	IndexerID           pgtype.Int4
+	Quality             Quality
+	LinkedAt            time.Time
+	Pending             bool
+	AwaitingObservation bool
+	AlternateHash       pgtype.Text
+	TitleFingerprint    pgtype.Text
+	InspectedEpisodeIds []int32
 }
 
 type CustomFormat struct {
@@ -982,6 +1130,13 @@ type Episode struct {
 	MediaFileID         pgtype.Int4
 }
 
+type FilePublication struct {
+	ID           int32
+	RootFolderID int32
+	Phase        PublicationPhase
+	Manifest     string
+}
+
 type History struct {
 	ID          int32
 	OccurredAt  time.Time
@@ -992,6 +1147,18 @@ type History struct {
 	SourceTitle string
 	DownloadID  pgtype.Text
 	Data        string
+}
+
+type ImportAssignment struct {
+	ClientID  int32
+	ItemID    string
+	File      string
+	EpisodeID pgtype.Int4
+}
+
+type ImportIssueScope struct {
+	Source IssueSource
+	Scope  string
 }
 
 type Indexer struct {
@@ -1022,10 +1189,10 @@ type Issue struct {
 	Scope       string
 	Subject     string
 	Reason      IssueReason
-	Message     string
 	FirstSeenAt time.Time
 	DismissedAt *time.Time
 	NotifiedAt  *time.Time
+	Params      map[string]string
 }
 
 type MediaFile struct {
@@ -1044,34 +1211,58 @@ type MediaFile struct {
 	AddedAt         time.Time
 }
 
+type MediaRequest struct {
+	ID          int32
+	UserID      pgtype.Int4
+	RequestedBy pgtype.Text
+	MediaKind   MediaKind
+	TmdbID      int32
+	Status      RequestStatus
+	RequestedAt time.Time
+	DecidedAt   *time.Time
+	DecidedBy   pgtype.Text
+}
+
+type MediaRequestSeason struct {
+	MediaRequestID int32
+	SeasonNumber   int32
+}
+
 type Movie struct {
-	ID                  int32
-	TmdbID              int32
-	ImdbID              pgtype.Text
-	Title               string
-	CleanTitle          string
-	Year                pgtype.Int4
-	Overview            string
-	PosterPath          pgtype.Text
-	RuntimeMinutes      pgtype.Int4
-	TmdbRating          pgtype.Float4
-	TmdbVotes           pgtype.Int4
-	OriginalLanguage    Language
-	InCinemasOn         pgtype.Date
-	DigitalReleaseOn    pgtype.Date
-	PhysicalReleaseOn   pgtype.Date
-	Path                string
-	MinimumAvailability MinimumAvailability
-	QualityProfileID    int32
-	AddedAt             time.Time
-	RefreshedAt         *time.Time
-	MetadataLanguage    Language
+	ID                       int32
+	TmdbID                   int32
+	ImdbID                   pgtype.Text
+	Title                    string
+	CleanTitle               string
+	Year                     pgtype.Int4
+	Overview                 string
+	PosterPath               pgtype.Text
+	RuntimeMinutes           pgtype.Int4
+	TmdbRating               pgtype.Float4
+	TmdbVotes                pgtype.Int4
+	OriginalLanguage         Language
+	InCinemasOn              pgtype.Date
+	DigitalReleaseOn         pgtype.Date
+	PhysicalReleaseOn        pgtype.Date
+	Path                     string
+	MinimumAvailability      MinimumAvailability
+	QualityProfileID         int32
+	AddedAt                  time.Time
+	RefreshedAt              *time.Time
+	MetadataLanguage         Language
+	OriginalLanguageOverride NullLanguage
 }
 
 type MovieAlternateTitle struct {
 	MovieID    int32
 	CleanTitle string
 	Title      string
+}
+
+type MovieOverview struct {
+	MovieID  int32
+	Locale   InterfaceLocale
+	Overview string
 }
 
 type QualityDefinition struct {
@@ -1102,16 +1293,17 @@ type QualityProfileScore struct {
 }
 
 type ReleaseBlocklist struct {
-	ID            int32
-	MovieID       pgtype.Int4
-	SeriesID      pgtype.Int4
-	SourceTitle   string
-	InfoHash      pgtype.Text
-	IndexerID     pgtype.Int4
-	Quality       Quality
-	Message       string
-	BlockedAt     time.Time
-	AlternateHash pgtype.Text
+	ID               int32
+	MovieID          pgtype.Int4
+	SeriesID         pgtype.Int4
+	SourceTitle      string
+	InfoHash         pgtype.Text
+	IndexerID        pgtype.Int4
+	Quality          Quality
+	Message          string
+	BlockedAt        time.Time
+	AlternateHash    pgtype.Text
+	TitleFingerprint pgtype.Text
 }
 
 type RootFolder struct {
@@ -1127,27 +1319,28 @@ type Season struct {
 }
 
 type Series struct {
-	ID               int32
-	TmdbID           int32
-	TvdbID           int32
-	ImdbID           pgtype.Text
-	Title            string
-	CleanTitle       string
-	Year             pgtype.Int4
-	Overview         string
-	PosterPath       pgtype.Text
-	RuntimeMinutes   pgtype.Int4
-	TmdbRating       pgtype.Float4
-	TmdbVotes        pgtype.Int4
-	OriginalLanguage Language
-	Status           SeriesStatus
-	SeriesType       SeriesType
-	Path             string
-	SeasonFolder     bool
-	QualityProfileID int32
-	AddedAt          time.Time
-	RefreshedAt      *time.Time
-	MetadataLanguage Language
+	ID                       int32
+	TmdbID                   int32
+	TvdbID                   int32
+	ImdbID                   pgtype.Text
+	Title                    string
+	CleanTitle               string
+	Year                     pgtype.Int4
+	Overview                 string
+	PosterPath               pgtype.Text
+	RuntimeMinutes           pgtype.Int4
+	TmdbRating               pgtype.Float4
+	TmdbVotes                pgtype.Int4
+	OriginalLanguage         Language
+	Status                   SeriesStatus
+	SeriesType               SeriesType
+	Path                     string
+	SeasonFolder             bool
+	QualityProfileID         int32
+	AddedAt                  time.Time
+	RefreshedAt              *time.Time
+	MetadataLanguage         Language
+	OriginalLanguageOverride NullLanguage
 }
 
 type SeriesAlternateTitle struct {
@@ -1155,6 +1348,12 @@ type SeriesAlternateTitle struct {
 	CleanTitle   string
 	Title        string
 	SeasonNumber pgtype.Int4
+}
+
+type SeriesOverview struct {
+	SeriesID int32
+	Locale   InterfaceLocale
+	Overview string
 }
 
 type Setting struct {
@@ -1188,4 +1387,13 @@ type TrashGuideIndex struct {
 	Format       int32
 	Entries      string
 	DownloadedAt time.Time
+}
+
+type User struct {
+	ID          int32
+	Email       string
+	Username    string
+	AutoApprove bool
+	Locale      NullInterfaceLocale
+	CreatedAt   time.Time
 }

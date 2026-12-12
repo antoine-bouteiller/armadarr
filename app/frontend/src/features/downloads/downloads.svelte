@@ -23,6 +23,7 @@
   import { libraryClient } from '@/lib/client/api'
   import { downloadActivityClient } from '@/lib/client/downloads-api'
   import { WatchQueue } from '@/lib/client/watch-queue.svelte'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   import AddDialog from './add-dialog.svelte'
@@ -30,7 +31,6 @@
   import DownloadTable, { rowKey } from './download-table.svelte'
   import type { DownloadRow } from './download-table.svelte'
   import ImportDialog from './import-dialog.svelte'
-  import { errorMessage } from './request'
   import { connectionStatus } from './status'
 
   interface Props {
@@ -84,7 +84,7 @@
       }
     } catch (error) {
       if (request === requested) {
-        clientsError = errorMessage(error)
+        clientsError = connectMessage(error)
       }
     }
   }
@@ -175,6 +175,7 @@
         return 'assign'
       }
       case 'transcode_failed':
+      case 'import_file_failed':
       case 'import_failed': {
         return 'retry'
       }
@@ -221,7 +222,7 @@
       byClient.set(clientId, [...(byClient.get(clientId) ?? []), item.id])
     }
     const results = await Promise.allSettled([...byClient].map(([clientId, itemIds]) => call(clientId, itemIds)))
-    const failures = results.flatMap((result) => (result.status === 'rejected' ? [errorMessage(result.reason)] : []))
+    const failures = results.flatMap((result) => (result.status === 'rejected' ? [connectMessage(result.reason)] : []))
     return failures.length === 0 ? undefined : [...new Set(failures)].join(' ')
   }
 

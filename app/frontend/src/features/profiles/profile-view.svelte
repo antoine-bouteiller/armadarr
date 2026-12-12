@@ -6,8 +6,8 @@
   import Tag from '@/components/ui/data-display/tag/tag.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
-  import { connectMessage } from '@/features/issues/connect-message'
   import type { ProfileService, QualityProfile } from '@/gen/armadarr/v1/profiles_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   interface Props {

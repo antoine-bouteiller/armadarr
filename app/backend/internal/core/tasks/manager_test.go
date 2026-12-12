@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"sync"
 	"sync/atomic"
@@ -225,7 +226,7 @@ func TestFailedRunsKeepTheirFailureAndBackOff(t *testing.T) {
 				mu.Unlock()
 				switch call {
 				case 1:
-					return fmt.Errorf("run failed: %w", &tasks.Failure{Reason: "r1", Subject: "s1", Message: "m1"})
+					return fmt.Errorf("run failed: %w", &tasks.Failure{Reason: "r1", Subject: "s1", Message: "m1", Params: map[string]string{"error": "detail"}})
 				case 2:
 					panic("boom")
 				case 3:
@@ -245,7 +246,7 @@ func TestFailedRunsKeepTheirFailureAndBackOff(t *testing.T) {
 		time.Sleep(30 * time.Minute)
 		synctest.Wait()
 		issues := runIssues(t, store, "f")
-		if len(issues) != 1 || issues[0].Subject != "s1" || issues[0].Reason != "r1" || issues[0].Message != "m1" {
+		if len(issues) != 1 || issues[0].Subject != "s1" || issues[0].Reason != "r1" || issues[0].Params["error"] != "detail" {
 			t.Fatalf("run issues after the failure = %+v, want s1 (r1, m1)", issues)
 		}
 		if row := runRowOf(t, pool, "f"); row.failures != 1 {
@@ -253,7 +254,7 @@ func TestFailedRunsKeepTheirFailureAndBackOff(t *testing.T) {
 		}
 		status, err := handle.Status(t.Context())
 		ok(t, err)
-		if status.State != tasks.Idle || status.Failures != 1 || status.Failure == nil || status.Failure.Subject != "s1" ||
+		if status.State != tasks.Idle || status.Failures != 1 || status.Failure == nil || status.Failure.Subject != "s1" || status.Failure.Params["error"] != "detail" ||
 			!status.NextAt.Equal(status.FinishedAt.Add(time.Hour)) {
 			t.Fatalf("status after the failure = %+v, want idle, 1 failure, s1 and a next run 1 h after it finished", status)
 		}
@@ -273,7 +274,7 @@ func TestFailedRunsKeepTheirFailureAndBackOff(t *testing.T) {
 		time.Sleep(time.Hour)
 		synctest.Wait()
 		issues = runIssues(t, store, "f")
-		if len(issues) != 1 || issues[0].Subject != "f" || issues[0].Reason != tasks.ReasonUnexpectedError {
+		if len(issues) != 1 || issues[0].Subject != "f" || issues[0].Reason != tasks.ReasonUnexpectedError || issues[0].Params["error"] != "panic: boom" {
 			t.Fatalf("run issues after the panic = %+v, want f (unexpected_error)", issues)
 		}
 		if row := runRowOf(t, pool, "f"); row.failures != 2 {
@@ -350,7 +351,7 @@ func TestListKeepsStatusCoherentWhileJobsChange(t *testing.T) {
 	mgr := tasks.NewManager(tasks.NewStore(traced))
 	handleA := mgr.Register(tasks.Job{Name: "a", Schedule: "0 0 * * *", Run: func(ctx context.Context, _ *tasks.Report) error {
 		if !first {
-			return &tasks.Failure{Subject: "a", Reason: "r1", Message: "second run failed"}
+			return &tasks.Failure{Subject: "a", Reason: "r1", Params: map[string]string{"error": "second run failed"}, Message: "second run failed"}
 		}
 		first = false
 		close(startedA)
@@ -410,7 +411,7 @@ func TestListKeepsStatusCoherentWhileJobsChange(t *testing.T) {
 		}
 		last := runRowOf(t, pool, "a")
 		if statusA.Failure != nil {
-			if statusA.Failures != 1 || statusA.Failure.Message != "second run failed" ||
+			if statusA.Failures != 1 || statusA.Failure.Params["error"] != "second run failed" ||
 				!statusA.StartedAt.Equal(last.started) || !statusA.FinishedAt.Equal(last.finished) {
 				t.Errorf("a = %+v, want its recorded failure and matching run metadata", statusA)
 			}
@@ -458,13 +459,13 @@ func TestFailedRecordingKeepsTheLastStoredOutcomeAndUpdatesTheSchedule(t *testin
 		if got := runRowOf(t, pool, "f"); got != previous {
 			t.Fatalf("record after rollback = %+v, want %+v", got, previous)
 		}
-		if got := runIssues(t, store, "f"); !slices.Equal(got, previousIssues) {
+		if got := runIssues(t, store, "f"); !reflect.DeepEqual(got, previousIssues) {
 			t.Fatalf("run issues after rollback = %+v, want %+v", got, previousIssues)
 		}
 		status, err := handle.Status(t.Context())
 		ok(t, err)
 		if !status.StartedAt.Equal(previous.started) || !status.FinishedAt.Equal(previous.finished) || status.Failures != 1 ||
-			status.Failure == nil || *status.Failure != previousIssues[0] {
+			status.Failure == nil || !reflect.DeepEqual(*status.Failure, previousIssues[0]) {
 			t.Errorf("status after rollback = %+v, want the previous durable failure", status)
 		}
 		if next := begin.Add(24 * time.Hour); status.State != tasks.Idle || !status.NextAt.Equal(next) {
@@ -532,7 +533,7 @@ func TestTypedNilFailureIsReportedAsUnexpected(t *testing.T) {
 		status, err := handle.Status(t.Context())
 		ok(t, err)
 		if status.Failures != 1 || status.Failure == nil || status.Failure.Reason != tasks.ReasonUnexpectedError ||
-			status.Failure.Subject != "f" || status.Failure.Message == "" {
+			status.Failure.Subject != "f" || status.Failure.Params["error"] == "" {
 			t.Fatalf("status = %+v, want one unexpected run failure for f", status)
 		}
 	})
@@ -548,7 +549,7 @@ func TestRunScopeIsWrittenByTheManagerOnly(t *testing.T) {
 		mgr := tasks.NewManager(store)
 		handle := mgr.Register(tasks.Job{Name: "k", Schedule: "0 0 * * *", Run: func(ctx context.Context, r *tasks.Report) error {
 			report = r
-			rejected = r.Reconcile(ctx, "run", []tasks.Issue{{Subject: "x", Reason: "r1", Message: "m"}})
+			rejected = r.Reconcile(ctx, "run", []tasks.Issue{{Subject: "x", Reason: "r1"}})
 			// The manager has not recorded the run yet, so any row in scope run is the job's.
 			queryErr = pool.QueryRow(ctx, "SELECT count(*) FROM issues WHERE scope = 'run'").Scan(&written)
 			if queryErr != nil {
@@ -570,7 +571,7 @@ func TestRunScopeIsWrittenByTheManagerOnly(t *testing.T) {
 		if issues := runIssues(t, store, "k"); len(issues) != 1 || issues[0].Subject != "s1" {
 			t.Fatalf("run issues = %+v, want only the failure s1", issues)
 		}
-		if err := report.Reconcile(t.Context(), "a", []tasks.Issue{{Subject: "x", Reason: "r1", Message: "m"}}); err == nil {
+		if err := report.Reconcile(t.Context(), "a", []tasks.Issue{{Subject: "x", Reason: "r1"}}); err == nil {
 			t.Fatal("Report.Reconcile after its run succeeded")
 		}
 		if got := list(t, store, true); len(got) != 1 {
@@ -585,8 +586,8 @@ func TestRunReconcilesItsScopesAndLeavesOthersAlone(t *testing.T) {
 		begin := time.Now()
 		store := tasks.NewStore(pool)
 		seed := store.Reporter("j")
-		issue := func(subject string, reason tasks.IssueReason, message string) tasks.Issue {
-			return tasks.Issue{Subject: subject, Reason: reason, Message: message}
+		issue := func(subject string, reason tasks.IssueReason, detail string) tasks.Issue {
+			return tasks.Issue{Subject: subject, Reason: reason, Params: map[string]string{"detail": detail}}
 		}
 		ok(t, seed.Reconcile(t.Context(), "a", []tasks.Issue{issue("A", "r1", "m"), issue("B", "r1", "m"), issue("C", "r1", "m")}))
 		ok(t, seed.Reconcile(t.Context(), "b", []tasks.Issue{issue("X", "r1", "m")}))
@@ -614,7 +615,7 @@ func TestRunReconcilesItsScopesAndLeavesOthersAlone(t *testing.T) {
 			}
 			return out, rows.Err()
 		}
-		set := []tasks.Issue{issue("A", "r1", "new message"), issue("B", "r2", "m"), issue("D", "r1", "m")}
+		set := []tasks.Issue{issue("A", "r1", "new detail"), issue("B", "r2", "m"), issue("D", "r1", "m")}
 		var reconcileErrs [3]error
 		var queryErr error
 		var rowVersions [3]map[string]string
@@ -649,10 +650,10 @@ func TestRunReconcilesItsScopesAndLeavesOthersAlone(t *testing.T) {
 		all := list(t, store, true)
 		after := bySubject(all, "a")
 		aIssue, bIssue, dIssue := after["A"], after["B"], after["D"]
-		if aIssue.Message != "new message" || !aIssue.FirstSeenAt.Equal(before["A"].FirstSeenAt) ||
+		if aIssue.Params["detail"] != "new detail" || !aIssue.FirstSeenAt.Equal(before["A"].FirstSeenAt) ||
 			aIssue.DismissedAt == nil || !aIssue.DismissedAt.Equal(*before["A"].DismissedAt) ||
 			aIssue.NotifiedAt == nil || !aIssue.NotifiedAt.Equal(*before["A"].NotifiedAt) {
-			t.Errorf("A = %+v, want the new message with its first seen, dismissal and notification kept (%+v)", aIssue, before["A"])
+			t.Errorf("A = %+v, want the new detail with its first seen, dismissal and notification kept (%+v)", aIssue, before["A"])
 		}
 		if bIssue.Reason != "r2" || !bIssue.FirstSeenAt.Equal(begin.Add(time.Hour)) || bIssue.DismissedAt != nil || bIssue.NotifiedAt != nil {
 			t.Errorf("B = %+v, want r2 first seen at 1 h, neither dismissed nor notified", bIssue)

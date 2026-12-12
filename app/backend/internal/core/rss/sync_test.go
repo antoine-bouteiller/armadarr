@@ -76,7 +76,7 @@ func TestSyncRetriesFailedHandoffsOnTaskSchedule(t *testing.T) {
 			if status.Failures != i+1 || status.Failure == nil || status.Failure.Source != "rss.sync" || status.Failure.Scope != "run" {
 				t.Fatalf("after handoff failure %d: %+v", i+1, status)
 			}
-			if strings.Contains(status.Failure.Message, "credential") {
+			if strings.Contains(status.Failure.Params["error"], "credential") {
 				t.Fatal("persisted task issue exposed evaluator error with a credential")
 			}
 			delay := minutes * time.Minute

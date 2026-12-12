@@ -2,7 +2,6 @@
   import { create } from '@bufbuild/protobuf'
   import type { MessageInitShape } from '@bufbuild/protobuf'
   import { EmptySchema } from '@bufbuild/protobuf/wkt'
-  import { Code, ConnectError } from '@connectrpc/connect'
   import type { Client } from '@connectrpc/connect'
   import { onDestroy, untrack } from 'svelte'
 
@@ -22,6 +21,7 @@
     TorznabSettingsSchema,
     UpdateIndexerRequest,
   } from '@/gen/armadarr/v1/indexers_pb'
+  import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
   import { nyaaCategories, nyaaFilters, urlError } from './settings'
@@ -238,7 +238,7 @@
       }
     } catch (error) {
       if (mounted && open) {
-        failure = ConnectError.from(error).code === Code.AlreadyExists ? m.indexers_name_in_use() : m.indexers_save_failed()
+        failure = connectMessage(error)
       }
     } finally {
       if (mounted && open) {
