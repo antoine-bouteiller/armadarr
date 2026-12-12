@@ -35,7 +35,9 @@
 <div class="page">
   <header class="head">
     <h1>{title}</h1>
-    {#if !loading && failure === undefined}<FilterPills aria-label={m.library_filter_show()} options={filters} bind:value={filter} />{/if}
+    {#if !loading && failure === undefined}
+      <div class="filters"><FilterPills aria-label={m.library_filter_show()} options={filters} bind:value={filter} /></div>
+    {/if}
     <span class="add">
       <Button href="/discover" variant="primary"><Add size="sm" />{add}</Button>
     </span>
@@ -103,6 +105,11 @@
     h1 {
       font: var(--t-title2);
       letter-spacing: var(--t-title2-track);
+    }
+
+    .filters {
+      flex-basis: 100%;
+      order: 1;
     }
   }
 </style>
