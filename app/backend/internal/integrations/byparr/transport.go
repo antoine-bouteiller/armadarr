@@ -42,6 +42,10 @@ const (
 	solutionLimit = 16 << 20
 )
 
+// browserAgent replaces Go's default User-Agent, which some sites refuse with a plain 403 that is
+// not a challenge.
+const browserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+
 // framing describes how the site encoded its body, not the decoded page Byparr returns.
 var framing = map[string]bool{"Content-Encoding": true, "Content-Length": true, "Transfer-Encoding": true}
 
@@ -98,10 +102,13 @@ func (t *transport) withSession(req *http.Request) *http.Request {
 	t.mu.Lock()
 	known := t.sessions[hostKey(req.URL)]
 	t.mu.Unlock()
-	if known == nil {
-		return req
-	}
 	out := req.Clone(req.Context())
+	if out.Header.Get("User-Agent") == "" {
+		out.Header.Set("User-Agent", browserAgent)
+	}
+	if known == nil {
+		return out
+	}
 	for _, cookie := range known.jar.Cookies(req.URL) {
 		out.AddCookie(cookie)
 	}

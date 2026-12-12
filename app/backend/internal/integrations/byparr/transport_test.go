@@ -237,6 +237,19 @@ func TestWithoutAnEndpointOnlyChallengesAreBlocked(t *testing.T) {
 	}
 }
 
+func TestDirectRequestsCarryABrowserUserAgent(t *testing.T) {
+	var got string
+	site := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = r.UserAgent() }))
+	t.Cleanup(site.Close)
+	client := &http.Client{Transport: byparr.NewTransport(nil, "", time.Minute)}
+	if _, _, err := get(t, client, site.URL); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(got, "Mozilla/5.0 ") {
+		t.Errorf("User-Agent = %q, want a browser's", got)
+	}
+}
+
 func TestOnlyCloudflareChallengesAreSolved(t *testing.T) {
 	page := "<html><head><title>Just a moment...</title></head></html>"
 	large := strings.Repeat("x", 200<<10) + page

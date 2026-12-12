@@ -88,14 +88,16 @@ solving client of `[CT-4]`. A nil `base` uses `http.DefaultTransport`. The
 constructor does no I/O. The returned transport is safe for concurrent requests.
 
 `RoundTrip` tries the request through `base` first. It clones the request before adding cached
-cookies or a user agent. It returns ordinary responses and transport errors unchanged. If it
+cookies or a user agent. A request without a `User-Agent` gets a fixed desktop Chrome one, because
+some sites answer Go's default with a plain `403` that is not a challenge. A solved host's
+Byparr user agent replaces it. It returns ordinary responses and transport errors unchanged. If it
 reads the body to detect a challenge, it preserves those bytes in an ordinary response. It
 closes a challenged response before calling Byparr. The solver call uses `base`, not the wrapper,
 so it cannot invoke itself.
 
 ```text
 RoundTrip(req):
-  resp, err := base.RoundTrip(clone(req) + cached cookies, user agent)
+  resp, err := base.RoundTrip(clone(req) + cached cookies, user agent or browser default)
   if err ≠ nil or ¬challenge(resp)            → resp, err unchanged
   close(resp)
   if req.Method ≠ GET or no BYPARR_API_URL     → ErrBlocked
