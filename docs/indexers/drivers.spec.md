@@ -56,6 +56,7 @@ operator-supplied feeds. They share `docs/indexers/indexers.spec.md` `[CT-2.1]`.
 | `[KD-7.1]` Challenges         | ~~`[KD-7]` Map solver errors to `blocked`.~~ A shared direct HTTP helper maps challenged responses to `blocked` without retrying.                                                                                                         | A site declining automation must not prevent other sites from answering.                                                                                         |
 | `[KD-8]` Media kinds          | EZTV declares series only. Every other driver declares movies and series.                                                                                                                                                                 | EZTV carries only TV shows.                                                                                                                                      |
 | `[KD-9]` Torznab capabilities | Read `t=caps` on first use and cache it per session. Use `t=movie` or `t=tvsearch` with the supported identifiers. If unsupported, use `t=search` with the first title. `Recent` uses `t=search` without terms.                           | A feed can expose title search without either media-specific endpoint.                                                                                           |
+| `[KD-10]` LimeTorrents stalls | A LimeTorrents page request that gets no answer within 15 s is sent once more with the rest of the call's deadline. Other failures are not retried.                                                                                       | The origin sometimes stalls until Cloudflare answers `504` after 60 s, the whole call budget, while an immediate retry usually succeeds.                         |
 
 Priority is fixed. RSS and search tier are editable and start with these defaults:
 
@@ -73,7 +74,7 @@ All enabled drivers participate in interactive search for the media kinds they s
 ## Outcome
 
 - `[SO-1]` Each v1 site turns a query into releases with the fields its pages carry, and lists
-  its recent releases. A challenge stops that call. — demonstrated by `[VC-1]`, `[VC-3]`
+  its recent releases. A challenge stops that call. — demonstrated by `[VC-1]`, `[VC-3]`, `[VC-4]`
 - `[SO-2]` A grab returns a magnet link or a torrent file each site accepts, including YggReborn's
   passkeyed file. — demonstrated by `[VC-2]`
 
@@ -157,6 +158,8 @@ whose list container is missing fails the call as `invalid_response`.
   carrying the passkey. — demonstrates `[SO-2]`
 
 - `[VC-3]` A stub site returns a challenge. The call fails with `blocked` after one request. — demonstrates `[SO-1]`
+- `[VC-4]` A LimeTorrents search whose first request stalls and whose second answers after 20 s
+  returns the second response's releases within a 60 s call deadline. — demonstrates `[SO-1]`
 
 ## Caveats
 

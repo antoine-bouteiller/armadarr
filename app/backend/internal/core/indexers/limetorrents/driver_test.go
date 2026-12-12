@@ -1,6 +1,7 @@
 package limetorrents_test
 
 import (
+	"context"
 	"embed"
 	"encoding/json"
 	"errors"
@@ -10,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/limetorrents"
@@ -61,7 +63,38 @@ func TestList(t *testing.T) {
 	}
 }
 
+func TestSearchRetriesStalledPage(t *testing.T) {
+	body := string(readFixture(t, "list.synthetic.html"))
+	synctest.Test(t, func(t *testing.T) {
+		requests := 0
+		client := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+			requests++
+			if requests == 1 {
+				<-r.Context().Done()
+				return nil, r.Context().Err()
+			}
+			// Slower than the first attempt's bound: the retry must get the caller's remaining deadline.
+			time.Sleep(20 * time.Second)
+			return page(http.StatusOK, body), nil
+		})}
+		session, err := (limetorrents.Driver{}).Open(json.RawMessage(`{"url":"https://mirror.example"}`), nil, client)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+		defer cancel()
+		got, err := session.Search(ctx, indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Fixture"}})
+		if err != nil || len(got) == 0 || requests != 2 {
+			t.Fatalf("Search = %d releases, err=%v, requests=%d; want releases from the second of two requests", len(got), err, requests)
+		}
+	})
+}
+
 type transport func(*http.Request) *http.Response
+
+type roundTrip func(*http.Request) (*http.Response, error)
+
+func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
 
 func (f transport) RoundTrip(r *http.Request) (*http.Response, error) { return f(r), nil }
 

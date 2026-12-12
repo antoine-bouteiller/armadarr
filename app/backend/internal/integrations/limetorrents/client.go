@@ -18,6 +18,10 @@ import (
 // DefaultURL is the built-in mirror.
 const DefaultURL = "https://www.limetorrents.fun/"
 
+// firstAttempt bounds the first page request. The site's origin sometimes stalls until Cloudflare
+// answers 504 after 60 s, while an immediate retry usually succeeds.
+const firstAttempt = 15 * time.Second
+
 // Row is one LimeTorrents table entry.
 type Row struct {
 	Details string
@@ -161,7 +165,18 @@ func Download(ctx context.Context, client *http.Client, source *url.URL) ([]byte
 	return sitehtml.Read(client, req, indexerhttp.FileLimit)
 }
 
+// document retries once, with the caller's remaining deadline, a first attempt that timed out.
 func document(ctx context.Context, client *http.Client, source *url.URL) (*html.Node, error) {
+	first, cancel := context.WithTimeout(ctx, firstAttempt)
+	defer cancel()
+	doc, err := get(first, client, source)
+	if err == nil || ctx.Err() != nil || first.Err() == nil {
+		return doc, err
+	}
+	return get(ctx, client, source)
+}
+
+func get(ctx context.Context, client *http.Client, source *url.URL) (*html.Node, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, source.String(), nil)
 	if err != nil {
 		return nil, &indexerhttp.Error{Failure: indexerhttp.InvalidResponse}
