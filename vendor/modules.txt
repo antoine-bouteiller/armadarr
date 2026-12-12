@@ -1,4 +1,4 @@
-# connectrpc.com/connect/v2 v2.0.2
+# connectrpc.com/connect/v2 v2.2.0
 ## explicit; go 1.26.0
 connectrpc.com/connect/v2
 connectrpc.com/connect/v2/cmd/protoc-gen-connect-go
@@ -6,6 +6,13 @@ connectrpc.com/connect/v2/connectgzip
 connectrpc.com/connect/v2/connecthttp
 connectrpc.com/connect/v2/connectproto
 connectrpc.com/connect/v2/internal/bufferpool
+# github.com/coder/websocket v1.8.15
+## explicit; go 1.23
+github.com/coder/websocket
+github.com/coder/websocket/internal/bpool
+github.com/coder/websocket/internal/errd
+github.com/coder/websocket/internal/util
+github.com/coder/websocket/internal/wsjs
 # github.com/dlclark/regexp2/v2 v2.14.0
 ## explicit; go 1.25
 github.com/dlclark/regexp2/v2

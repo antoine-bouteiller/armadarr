@@ -18,6 +18,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -35,6 +36,17 @@ const commonErrorsURL = "https://connectrpc.com/docs/go/common-errors"
 const (
 	clientDisconnectedMessage = "client disconnected"
 	streamClosedMessage       = "http2: stream closed"
+)
+
+// goAwayClosedPrefix starts the error net/http returns when the server closes
+// the connection after sending GOAWAY.
+const goAwayClosedPrefix = "http2: server sent GOAWAY and closed the connection"
+
+// Windows socket errors for a connection the peer reset or the host aborted.
+// On Windows syscall.ECONNRESET is an invented errno that never matches them.
+const (
+	errWSAConnAborted syscall.Errno = 10053 // WSAECONNABORTED
+	errWSAConnReset   syscall.Errno = 10054 // WSAECONNRESET
 )
 
 var (
@@ -74,13 +86,30 @@ func asError(err error) (*connect.Error, bool) {
 	return connectErr, ok && connectErr != nil // Protect against typed nils (*connect.Error)(nil).
 }
 
-// wrapIfUncoded ensures that all errors are wrapped. It leaves already-wrapped
-// errors unchanged, uses wrapIfContextError to apply codes to context.Canceled
-// and context.DeadlineExceeded, and falls back to wrapping other errors with
-// connect.CodeUnknown.
+// codecError returns the error for a failed codec or compressor operation.
+// Its message is op followed by the text of err. Its cause is err, unless err
+// matches io.EOF: then the cause is io.ErrUnexpectedEOF. Only the clean end of
+// a stream may match io.EOF, and a codec or compressor that reports io.EOF
+// would otherwise make a failed message look like the clean end.
+func codecError(code connect.Code, op string, err error) *connect.Error {
+	cause := err
+	if errors.Is(err, io.EOF) {
+		cause = io.ErrUnexpectedEOF
+	}
+	return connect.Errorf(code, "%s: %s", op, err).WithCause(cause)
+}
+
+// wrapIfUncoded converts an error from a stream into the error its caller
+// sees. It returns io.EOF itself for the clean end of a stream, leaves other
+// coded errors unchanged, uses wrapIfContextError to apply codes to
+// context.Canceled and context.DeadlineExceeded, and wraps other errors with
+// [connect.CodeUnknown].
 func wrapIfUncoded(err error) error {
 	if err == nil {
 		return nil
+	}
+	if errors.Is(err, io.EOF) {
+		return io.EOF
 	}
 	maybeCodedErr := wrapIfContextError(err)
 	if _, ok := asError(maybeCodedErr); ok {
@@ -89,29 +118,56 @@ func wrapIfUncoded(err error) error {
 	return connect.NewError(connect.CodeUnknown, maybeCodedErr.Error()).WithCause(maybeCodedErr)
 }
 
+// toRemoteError converts an error from the client side of an RPC into the
+// error the caller sees, as wrapIfUncoded does, and marks it remote: it's the
+// outcome of a remote call, whether the server sent it or the transport
+// produced it, so a server transport won't forward it as a handler's own
+// verdict. The clean end of a stream, which matches io.EOF, isn't an RPC
+// error, so it isn't marked.
+func toRemoteError(err error) error {
+	err = wrapIfUncoded(err)
+	if err == nil || errors.Is(err, io.EOF) {
+		return err
+	}
+	connectErr, ok := asError(err)
+	if !ok || connectErr.IsRemote() {
+		return err
+	}
+	return connectErr.WithRemote()
+}
+
 // scrubHandlerError converts a handler's returned error into the wire
 // verdict: only a locally authored *connect.Error keeps its code, message,
 // and details. Remote errors become [connect.CodeInternal] and other errors
 // [connect.CodeUnknown] (context errors keep their codes), all with no
 // message. The original error stays attached as a local-only cause.
-func scrubHandlerError(err error) error {
+func scrubHandlerError(ctx context.Context, err error) error {
 	if err == nil {
 		return nil
 	}
 	if cerr, ok := asError(err); ok {
-		if cerr.IsRemote() {
-			return connect.NewError(connect.CodeInternal, "").WithCause(err)
+		if !cerr.IsRemote() {
+			return err
 		}
-		return err
+		code := connect.CodeInternal
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			code = contextCode(ctxErr)
+		}
+		return connect.NewError(code, "").WithCause(err)
 	}
-	code := connect.CodeUnknown
+	return connect.NewError(contextCode(err), "").WithCause(err)
+}
+
+// contextCode returns the code for a context error, or [connect.CodeUnknown]
+// for any other error.
+func contextCode(err error) connect.Code {
 	switch {
 	case errors.Is(err, context.Canceled):
-		code = connect.CodeCanceled
+		return connect.CodeCanceled
 	case errors.Is(err, context.DeadlineExceeded), errors.Is(err, os.ErrDeadlineExceeded):
-		code = connect.CodeDeadlineExceeded
+		return connect.CodeDeadlineExceeded
 	}
-	return connect.NewError(code, "").WithCause(err)
+	return connect.CodeUnknown
 }
 
 // wrapIfContextError applies connect.CodeCanceled or connect.CodeDeadlineExceeded to Go's
@@ -136,24 +192,40 @@ func wrapIfContextError(err error) error {
 	if errors.Is(err, os.ErrDeadlineExceeded) {
 		return connect.NewError(connect.CodeDeadlineExceeded, err.Error()).WithCause(err)
 	}
-	// The request context is cancelled from a different goroutine than the one
-	// failing the write, so a write can fail while ctx.Err() is still nil.
-	// https://github.com/golang/go/issues/52183
-	if isClientDisconnected(err) {
-		return connect.NewError(connect.CodeCanceled, err.Error()).WithCause(err)
-	}
 	return err
 }
 
-// isClientDisconnected reports whether err is a write failure caused by the
-// client going away. HTTP/2 has its own errors for this, other transports
+// isClientDisconnected reports whether err is a connection failure caused by
+// the client going away. HTTP/2 has its own errors for this, other transports
 // surface the connection's error.
 func isClientDisconnected(err error) bool {
-	if errors.Is(err, syscall.EPIPE) || errors.Is(err, syscall.ECONNRESET) {
+	if errors.Is(err, syscall.EPIPE) || errors.Is(err, syscall.ECONNRESET) ||
+		errors.Is(err, errWSAConnReset) || errors.Is(err, errWSAConnAborted) {
 		return true
 	}
 	msg := err.Error()
 	return msg == clientDisconnectedMessage || msg == streamClosedMessage
+}
+
+// wrapIfClientTransportError wraps client-side connection failures with
+// connect.CodeUnavailable. A reset observed while reading or closing a response
+// is a transient transport failure, not caller cancellation. So is
+// io.ErrUnexpectedEOF, which net/http returns when the connection is lost
+// before the response body has ended. A body the peer ends early still reads
+// as a clean io.EOF and is reported by the protocol. A connection closed after
+// an HTTP/2 GOAWAY is the same failure.
+func wrapIfClientTransportError(err error) error {
+	if err == nil {
+		return nil
+	}
+	if _, ok := asError(err); ok {
+		return err
+	}
+	if !isClientDisconnected(err) && !errors.Is(err, io.ErrUnexpectedEOF) &&
+		!strings.HasPrefix(err.Error(), goAwayClosedPrefix) {
+		return err
+	}
+	return connect.NewError(connect.CodeUnavailable, err.Error()).WithCause(err)
 }
 
 // wrapIfContextDone wraps errors with connect.CodeCanceled or connect.CodeDeadlineExceeded
