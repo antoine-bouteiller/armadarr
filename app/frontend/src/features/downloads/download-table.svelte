@@ -21,6 +21,7 @@
   import Table from '@/components/ui/data-display/table/table.svelte'
   import type { TableColumn } from '@/components/ui/data-display/table/table.svelte'
   import Tag from '@/components/ui/data-display/tag/tag.svelte'
+  import TruncatedText from '@/components/ui/data-display/truncated-text/truncated-text.svelte'
   import type { LibraryService } from '@/gen/armadarr/v1/library_pb'
   import { numberFormat } from '@/lib/i18n/format'
   import { m } from '@/lib/paraglide/messages'
@@ -65,12 +66,11 @@
         class="title"
         class:marked
         tabindex="-1"
-        title={item.name}
         {@attach (title) => {
           if (marked) title.focus()
         }}
       >
-        {item.name}
+        <TruncatedText text={item.name} />
       </div>
       {#if item.category}<Tag>{item.category}</Tag>{/if}
       {#if item.link?.imported}<Tag>{m.downloads_imported()}</Tag>{/if}
@@ -130,10 +130,8 @@
 
   .title {
     min-width: 0;
-    overflow: hidden;
     color: var(--text);
     font-weight: 600;
-    text-overflow: ellipsis;
   }
 
   .marked {

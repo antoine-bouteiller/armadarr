@@ -3,6 +3,7 @@
   import ChevronRight from '@/components/ui/data-display/icons/chevron-right.svelte'
   import Film from '@/components/ui/data-display/icons/film.svelte'
   import Tv from '@/components/ui/data-display/icons/tv.svelte'
+  import TruncatedText from '@/components/ui/data-display/truncated-text/truncated-text.svelte'
   import { posterUrl, profileUrl } from '@/features/library/poster'
   import { SearchKind } from '@/gen/armadarr/v1/requests_pb'
   import type { SearchRow } from '@/gen/armadarr/v1/requests_pb'
@@ -102,7 +103,7 @@
 {#snippet body(row: SearchRow)}
   {@render thumb(row)}
   <span class="caption">
-    <b>{row.name}</b>
+    <b><TruncatedText text={row.name} /></b>
     <small>{rowCaption(row)}</small>
   </span>
   <span class="chevron"><ChevronRight size="sm" /></span>
@@ -275,11 +276,9 @@
   }
 
   .caption b {
-    overflow: hidden;
+    min-width: 0;
     font: var(--t-subhead);
     font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .caption small {

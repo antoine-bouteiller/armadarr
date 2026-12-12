@@ -3,6 +3,7 @@
   import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
   import Status from '@/components/ui/data-display/status/status.svelte'
   import Tag from '@/components/ui/data-display/tag/tag.svelte'
+  import TruncatedText from '@/components/ui/data-display/truncated-text/truncated-text.svelte'
   import IssueDisplay from '@/features/issues/issue-display.svelte'
   import type { DownloadClient } from '@/gen/armadarr/v1/download_clients_pb'
   import type { Issue } from '@/gen/armadarr/v1/issues_pb'
@@ -38,7 +39,7 @@
     <p class="name">
       <b>{client.name}</b>{#if settings}<Tag>qBittorrent</Tag>{/if}{#if client.isDefault}<Tag>{m.download_clients_default()}</Tag>{/if}
     </p>
-    {#if settings}<p class="detail"><span class="url" title={settings.url}>{settings.url}</span><span class="login">{login}</span></p>{/if}
+    {#if settings}<p class="detail"><span class="url"><TruncatedText text={settings.url} /></span><span class="login">{login}</span></p>{/if}
     {#if client.enabled && !client.isDefault}
       <span class="default-action"
         ><Button disabled={switching} onclick={ondefault} size="sm" variant="ghost">{m.download_clients_make_default()}</Button></span
@@ -123,10 +124,7 @@
   .url {
     min-width: 0;
     max-width: 100%;
-    overflow: hidden;
     font-family: var(--font-mono);
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
 
   .login {

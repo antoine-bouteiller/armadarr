@@ -364,9 +364,10 @@
     const canvas = within(canvasElement)
     const target = within(await canvas.findByRole('row', { name: /Blocked import on Seedbox/ }))
     const other = within(canvas.getByRole('row', { name: /Same hash on qBittorrent/ }))
-    await expect(target.getByText('Blocked import on Seedbox')).toHaveAttribute('aria-current', 'location')
-    await expect(target.getByText('Blocked import on Seedbox')).toHaveFocus()
-    await expect(other.getByText('Same hash on qBittorrent')).not.toHaveAttribute('aria-current')
+    const marked = target.getByText('Blocked import on Seedbox').parentElement
+    await expect(marked).toHaveAttribute('aria-current', 'location')
+    await expect(marked).toHaveFocus()
+    await expect(other.getByText('Same hash on qBittorrent').parentElement).not.toHaveAttribute('aria-current')
     await expect(await target.findByText('The release does not improve the current library file.')).toBeVisible()
     await expect(other.queryByRole('button', { name: 'Remove' })).toBeNull()
     await userEvent.click(target.getByRole('button', { name: 'Remove' }))
