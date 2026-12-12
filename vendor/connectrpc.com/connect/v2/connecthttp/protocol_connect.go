@@ -96,7 +96,6 @@ func (*protocolConnect) NewHandler(params *protocolHandlerParams) protocolHandle
 func (*protocolConnect) NewClient(params *protocolClientParams) (protocolClient, error) {
 	return &connectClient{
 		protocolClientParams: *params,
-		peer:                 newPeerForURL(params.URL, connect.ProtocolNameConnect),
 	}, nil
 }
 
@@ -116,24 +115,20 @@ func (h *connectHandler) ContentTypes() map[string]struct{} {
 }
 
 func (*connectHandler) SetTimeout(request *http.Request) (context.Context, context.CancelFunc, error) {
-	timeout := getHeaderCanonical(request.Header, connectHeaderTimeout)
+	timeout, ok := getHeaderCanonicalValid(request.Header, connectHeaderTimeout)
 	if timeout == "" {
+		if ok {
+			// present key with no value, that's an invalid argument
+			return nil, nil, connect.NewError(connect.CodeInvalidArgument, "parse timeout: no value supplied")
+		}
+		// no key
 		return request.Context(), nil, nil
 	}
-	if len(timeout) > 10 {
-		return nil, nil, connect.Errorf(connect.CodeInvalidArgument, "parse timeout: %q has >10 digits", timeout)
-	}
-	millis, err := strconv.ParseInt(timeout, 10 /* base */, 64 /* bitsize */)
+	duration, err := connectParseTimeout(timeout)
 	if err != nil {
-		return nil, nil, connect.Errorf(connect.CodeInvalidArgument, "parse timeout: %s", err).WithCause(err)
+		return nil, nil, err
 	}
-	if millis < 0 {
-		return nil, nil, connect.Errorf(connect.CodeInvalidArgument, "parse timeout: %q is negative", timeout)
-	}
-	ctx, cancel := context.WithTimeout(
-		request.Context(),
-		time.Duration(millis)*time.Millisecond,
-	)
+	ctx, cancel := context.WithTimeout(request.Context(), duration)
 	return ctx, cancel, nil
 }
 
@@ -156,7 +151,11 @@ func (h *connectHandler) NewConn(
 	info *connect.CallInfo,
 ) (handlerConnCloser, bool) {
 	ctx := request.Context()
-	query := request.URL.Query()
+	// Only GET requests carry the message and options in the query.
+	var query url.Values
+	if request.Method == http.MethodGet {
+		query = request.URL.Query()
+	}
 	// We need to parse metadata before entering the interceptor stack; we'll
 	// send the error to the client later on.
 	var contentEncoding, acceptEncoding string
@@ -181,7 +180,7 @@ func (h *connectHandler) NewConn(
 	}
 	if failed == nil {
 		required := h.RequireConnectProtocolHeader && (h.spec.StreamType == connect.StreamTypeUnary)
-		failed = connectCheckProtocolVersion(request, required)
+		failed = connectCheckProtocolVersion(request, query, required)
 	}
 
 	var requestBody io.ReadCloser
@@ -201,7 +200,7 @@ func (h *connectHandler) NewConn(
 			codecName,
 		)
 	} else {
-		requestBody = request.Body
+		requestBody = serverRequestBody{request}
 		contentType = getHeaderCanonical(request.Header, headerContentType)
 		codecName = connectCodecForContentType(
 			h.spec.StreamType,
@@ -240,21 +239,16 @@ func (h *connectHandler) NewConn(
 
 	var sendStats, receiveStats *connect.MessageStats
 	if info != nil {
+		info.PeerAddr = request.RemoteAddr
+		info.Protocol = connect.ProtocolNameConnect
 		info.Codec = codecName
 		info.RequestEncoding = requestCompression
 		info.ResponseEncoding = responseCompression
 		sendStats, receiveStats = &info.SendStats, &info.ReceiveStats
 	}
 	var conn handlerConnCloser
-	peer := peer{
-		Addr:     request.RemoteAddr,
-		Protocol: connect.ProtocolNameConnect,
-		Query:    query,
-	}
 	if h.spec.StreamType == connect.StreamTypeUnary {
 		conn = &connectUnaryHandlerConn{
-			spec:           h.spec,
-			peer:           peer,
 			request:        request,
 			responseWriter: responseWriter,
 			marshaler: connectUnaryMarshaler{
@@ -280,8 +274,6 @@ func (h *connectHandler) NewConn(
 		}
 	} else {
 		conn = &connectStreamingHandlerConn{
-			spec:           h.spec,
-			peer:           peer,
 			request:        request,
 			responseWriter: responseWriter,
 			marshaler: connectStreamingMarshaler{
@@ -308,7 +300,7 @@ func (h *connectHandler) NewConn(
 			responseTrailer: make(http.Header),
 		}
 	}
-	conn = wrapHandlerConnWithCodedErrors(conn)
+	conn = wrapHandlerConnWithCodedErrors(ctx, conn)
 
 	if failed != nil {
 		// Negotiation failed, so we can't establish a stream.
@@ -320,12 +312,6 @@ func (h *connectHandler) NewConn(
 
 type connectClient struct {
 	protocolClientParams
-
-	peer peer
-}
-
-func (c *connectClient) Peer() peer {
-	return c.peer
 }
 
 func (c *connectClient) WriteRequestHeader(streamType connect.StreamType, header http.Header) {
@@ -376,8 +362,6 @@ func (c *connectClient) NewConn(
 	var conn streamingClientConn
 	if spec.StreamType == connect.StreamTypeUnary {
 		unaryConn := &connectUnaryClientConn{
-			spec:             spec,
-			peer:             c.Peer(),
 			info:             info,
 			duplexCall:       duplexCall,
 			compressionPools: c.CompressionPools,
@@ -401,8 +385,6 @@ func (c *connectClient) NewConn(
 				readMaxBytes: c.ReadMaxBytes,
 				stats:        receiveStats,
 			},
-			responseHeader:  make(http.Header),
-			responseTrailer: make(http.Header),
 		}
 		if spec.IdempotencyLevel == connect.IdempotencyNoSideEffects {
 			unaryConn.marshaler.enableGet = c.EnableGet
@@ -417,8 +399,6 @@ func (c *connectClient) NewConn(
 		duplexCall.SetValidateResponse(unaryConn.validateResponse)
 	} else {
 		streamingConn := &connectStreamingClientConn{
-			spec:             spec,
-			peer:             c.Peer(),
 			info:             info,
 			duplexCall:       duplexCall,
 			compressionPools: c.CompressionPools,
@@ -443,18 +423,14 @@ func (c *connectClient) NewConn(
 					stats:        receiveStats,
 				},
 			},
-			responseHeader:  make(http.Header),
-			responseTrailer: make(http.Header),
 		}
 		conn = streamingConn
 		duplexCall.SetValidateResponse(streamingConn.validateResponse)
 	}
-	return wrapClientConnWithCodedErrors(conn)
+	return conn
 }
 
 type connectUnaryClientConn struct {
-	spec             connect.Spec
-	peer             peer
 	info             *connect.CallInfo
 	duplexCall       *duplexHTTPCall
 	compressionPools readOnlyCompressionPools
@@ -464,16 +440,9 @@ type connectUnaryClientConn struct {
 	responseTrailer  http.Header
 }
 
-func (cc *connectUnaryClientConn) Spec() connect.Spec {
-	return cc.spec
-}
-
-func (cc *connectUnaryClientConn) Peer() peer {
-	return cc.peer
-}
-
 func (cc *connectUnaryClientConn) Send(msg any) error {
 	if err := cc.marshaler.Marshal(msg); err != nil {
+		cc.duplexCall.failSend(err)
 		return err
 	}
 	return nil // must be a literal nil: nil *connect.Error is a non-nil error
@@ -524,13 +493,16 @@ func (cc *connectUnaryClientConn) onResponseReceive(fn func(*http.Response)) {
 }
 
 func (cc *connectUnaryClientConn) validateResponse(response *http.Response) *connect.Error {
-	for k, v := range response.Header {
-		if !strings.HasPrefix(k, connectUnaryTrailerPrefix) {
-			cc.responseHeader[k] = v
-			continue
+	for key, values := range response.Header {
+		if name, ok := strings.CutPrefix(key, connectUnaryTrailerPrefix); ok {
+			if cc.responseTrailer == nil {
+				cc.responseTrailer = make(http.Header)
+			}
+			cc.responseTrailer[name] = values
+			delete(response.Header, key)
 		}
-		cc.responseTrailer[k[len(connectUnaryTrailerPrefix):]] = v
 	}
+	cc.responseHeader = response.Header
 	if err := connectValidateUnaryResponseContentType(
 		cc.marshaler.codec.Name(),
 		cc.duplexCall.Method(),
@@ -580,7 +552,7 @@ func (cc *connectUnaryClientConn) unmarshalResponseError(response *http.Response
 		return connect.NewError(
 			httpToCode(response.StatusCode),
 			response.Status,
-		)
+		).WithRemote()
 	}
 	if wireErr.Code == 0 {
 		// code not set? default to one implied by HTTP status
@@ -590,8 +562,6 @@ func (cc *connectUnaryClientConn) unmarshalResponseError(response *http.Response
 }
 
 type connectStreamingClientConn struct {
-	spec             connect.Spec
-	peer             peer
 	info             *connect.CallInfo
 	duplexCall       *duplexHTTPCall
 	compressionPools readOnlyCompressionPools
@@ -602,16 +572,9 @@ type connectStreamingClientConn struct {
 	responseTrailer  http.Header
 }
 
-func (cc *connectStreamingClientConn) Spec() connect.Spec {
-	return cc.spec
-}
-
-func (cc *connectStreamingClientConn) Peer() peer {
-	return cc.peer
-}
-
 func (cc *connectStreamingClientConn) Send(msg any) error {
 	if err := cc.marshaler.Marshal(msg); err != nil {
+		cc.duplexCall.failSend(err)
 		return err
 	}
 	return nil // must be a literal nil: nil *connect.Error is a non-nil error
@@ -634,7 +597,11 @@ func (cc *connectStreamingClientConn) Receive(msg any) error {
 		return nil
 	}
 	// See if the server sent an explicit error in the end-of-stream message.
-	mergeHeaders(cc.responseTrailer, cc.unmarshaler.Trailer())
+	if trailer := cc.unmarshaler.Trailer(); cc.responseTrailer == nil {
+		cc.responseTrailer = trailer
+	} else {
+		mergeHeaders(cc.responseTrailer, trailer)
+	}
 	if serverErr := cc.unmarshaler.EndStreamError(); serverErr != nil {
 		// This is expected from a protocol perspective, but receiving an
 		// end-of-stream message means that we're _not_ getting a regular message.
@@ -684,11 +651,11 @@ func (cc *connectStreamingClientConn) onResponseReceive(fn func(*http.Response))
 
 func (cc *connectStreamingClientConn) validateResponse(response *http.Response) *connect.Error {
 	if response.StatusCode != http.StatusOK {
-		return connect.Errorf(httpToCode(response.StatusCode), "HTTP status %v", response.Status)
+		return connect.Errorf(httpToCode(response.StatusCode), "HTTP status %v", response.Status).WithRemote()
 	}
 	if err := connectValidateStreamResponseContentType(
 		cc.codec.Name(),
-		cc.spec.StreamType,
+		cc.duplexCall.streamType,
 		getHeaderCanonical(response.Header, headerContentType),
 	); err != nil {
 		return err
@@ -708,26 +675,16 @@ func (cc *connectStreamingClientConn) validateResponse(response *http.Response) 
 	if cc.info != nil {
 		cc.info.ResponseEncoding = encodingOrIdentity(compression)
 	}
-	mergeHeaders(cc.responseHeader, response.Header)
+	cc.responseHeader = response.Header
 	return nil
 }
 
 type connectUnaryHandlerConn struct {
-	spec            connect.Spec
-	peer            peer
 	request         *http.Request
 	responseWriter  http.ResponseWriter
 	marshaler       connectUnaryMarshaler
 	unmarshaler     connectUnaryUnmarshaler
 	responseTrailer http.Header
-}
-
-func (hc *connectUnaryHandlerConn) Spec() connect.Spec {
-	return hc.spec
-}
-
-func (hc *connectUnaryHandlerConn) Peer() peer {
-	return hc.peer
 }
 
 func (hc *connectUnaryHandlerConn) Receive(msg any) error {
@@ -758,6 +715,9 @@ func (hc *connectUnaryHandlerConn) ResponseTrailer() http.Header {
 }
 
 func (hc *connectUnaryHandlerConn) Close(err error) error {
+	if err == nil && !hc.marshaler.wroteHeader {
+		err = connect.Errorf(connect.CodeUnimplemented, "unary stream has zero messages")
+	}
 	if !hc.marshaler.wroteHeader {
 		hc.mergeResponseHeader()
 		// If the handler received a GET request and the resource hasn't changed,
@@ -792,10 +752,6 @@ func (hc *connectUnaryHandlerConn) Close(err error) error {
 	return hc.request.Body.Close()
 }
 
-func (hc *connectUnaryHandlerConn) getHTTPMethod() string {
-	return hc.request.Method
-}
-
 func (hc *connectUnaryHandlerConn) mergeResponseHeader() {
 	header := hc.responseWriter.Header()
 	if hc.request.Method == http.MethodGet {
@@ -810,21 +766,11 @@ func (hc *connectUnaryHandlerConn) mergeResponseHeader() {
 }
 
 type connectStreamingHandlerConn struct {
-	spec            connect.Spec
-	peer            peer
 	request         *http.Request
 	responseWriter  http.ResponseWriter
 	marshaler       connectStreamingMarshaler
 	unmarshaler     connectStreamingUnmarshaler
 	responseTrailer http.Header
-}
-
-func (hc *connectStreamingHandlerConn) Spec() connect.Spec {
-	return hc.spec
-}
-
-func (hc *connectStreamingHandlerConn) Peer() peer {
-	return hc.peer
 }
 
 func (hc *connectStreamingHandlerConn) Receive(msg any) error {
@@ -882,7 +828,7 @@ type connectStreamingMarshaler struct {
 }
 
 func (m *connectStreamingMarshaler) MarshalEndStream(err error, trailer http.Header) *connect.Error {
-	end := &connectEndStreamMessage{Trailer: trailer}
+	end := &connectEndStreamMessage{Trailer: connectValidTrailer(trailer)}
 	if err != nil {
 		end.Error = newConnectWireError(err)
 	}
@@ -890,12 +836,11 @@ func (m *connectStreamingMarshaler) MarshalEndStream(err error, trailer http.Hea
 	if marshalErr != nil {
 		return connect.Errorf(connect.CodeInternal, "marshal end stream: %s", marshalErr).WithCause(marshalErr)
 	}
-	raw := bytes.NewBuffer(data)
+	raw := bufferpool.Get()
 	defer bufferpool.Put(raw)
-	writeErr := m.Write(&envelope{
-		Data:  raw,
-		Flags: connectFlagEnvelopeEndStream,
-	})
+	padEnvelope(raw)
+	_, _ = raw.Write(data)
+	writeErr := m.Write(connectFlagEnvelopeEndStream, raw)
 	if writeErr == nil || writeErr.Code() != connect.CodeResourceExhausted {
 		return writeErr
 	}
@@ -911,11 +856,9 @@ func (m *connectStreamingMarshaler) MarshalEndStream(err error, trailer http.Hea
 		return connect.Errorf(connect.CodeInternal, "marshal end stream: %s", marshalErr).WithCause(marshalErr)
 	}
 	raw.Reset()
+	padEnvelope(raw)
 	_, _ = raw.Write(data)
-	return m.write(&envelope{
-		Data:  raw,
-		Flags: connectFlagEnvelopeEndStream,
-	})
+	return m.write(connectFlagEnvelopeEndStream, raw)
 }
 
 type connectStreamingUnmarshaler struct {
@@ -926,25 +869,25 @@ type connectStreamingUnmarshaler struct {
 }
 
 func (u *connectStreamingUnmarshaler) Unmarshal(message any) *connect.Error {
-	err := u.envelopeReader.Unmarshal(message)
-	if err == nil {
-		return nil
-	}
-	if !errors.Is(err, errSpecialEnvelope) {
+	data, flags, err := u.Read()
+	defer bufferpool.Put(data)
+	if err != nil {
 		return err
 	}
-	env := u.last
-	data := env.Data
-	u.last.Data = nil // don't keep a reference to it
-	defer bufferpool.Put(data)
-	if !env.IsSet(connectFlagEnvelopeEndStream) {
-		return connect.Errorf(connect.CodeInternal, "protocol error: invalid envelope flags %d", env.Flags)
+	if flags&^flagEnvelopeCompressed == 0 {
+		return u.unmarshal(data, message)
+	}
+	if flags&connectFlagEnvelopeEndStream == 0 {
+		return connect.Errorf(connect.CodeInternal, "protocol error: invalid envelope flags %d", flags)
 	}
 	var end connectEndStreamMessage
 	if err := json.Unmarshal(data.Bytes(), &end); err != nil {
 		return connect.Errorf(connect.CodeInternal, "unmarshal end stream message: %s", err).WithCause(err)
 	}
 	for name, value := range end.Trailer {
+		if err := connectValidateTrailer(name, value); err != nil {
+			return err
+		}
 		canonical := http.CanonicalHeaderKey(name)
 		if name != canonical {
 			delHeaderCanonical(end.Trailer, name)
@@ -985,12 +928,9 @@ func (m *connectUnaryMarshaler) recordStats(size, compressedSize int) {
 }
 
 func (m *connectUnaryMarshaler) Marshal(message any) *connect.Error {
-	if message == nil {
-		return m.write(nil)
-	}
 	uncompressed := bufferpool.Get()
 	if err := m.codec.MarshalWrite(m.ctx, uncompressed, message); err != nil {
-		return connect.Errorf(connect.CodeInternal, "marshal message: %s", err).WithCause(err)
+		return codecError(connect.CodeInternal, "marshal message", err)
 	}
 	defer bufferpool.Put(uncompressed)
 	if uncompressed.Len() < m.compressMinBytes || m.compressionPool == nil {
@@ -1022,8 +962,7 @@ func (m *connectUnaryMarshaler) Marshal(message any) *connect.Error {
 
 func (m *connectUnaryMarshaler) write(data []byte) *connect.Error {
 	m.wroteHeader = true
-	payload := bytes.NewReader(data)
-	if _, err := m.sender.Send(payload); err != nil {
+	if err := m.sender.Send(data); err != nil {
 		err = wrapIfContextError(err)
 		if connectErr, ok := asError(err); ok {
 			return connectErr
@@ -1065,11 +1004,8 @@ func (m *connectUnaryRequestMarshaler) Marshal(message any) *connect.Error {
 
 func (m *connectUnaryRequestMarshaler) marshalWithGet(message any) *connect.Error {
 	var buffer bytes.Buffer
-	var err error
-	if message != nil {
-		if err = m.stableCodec.MarshalWriteStable(context.Background(), &buffer, message); err != nil {
-			return connect.Errorf(connect.CodeInternal, "marshal message stable: %s", err).WithCause(err)
-		}
+	if err := m.stableCodec.MarshalWriteStable(context.Background(), &buffer, message); err != nil {
+		return codecError(connect.CodeInternal, "marshal message stable", err)
 	}
 	isTooBig := m.sendMaxBytes > 0 && buffer.Len() > m.sendMaxBytes
 	if isTooBig && m.compressionPool == nil {
@@ -1177,7 +1113,8 @@ func (u *connectUnaryUnmarshaler) Unmarshal(message any) *connect.Error {
 
 func (u *connectUnaryUnmarshaler) UnmarshalFunc(message any, unmarshal func(context.Context, io.Reader, any) error) *connect.Error {
 	if u.alreadyRead {
-		return connect.Errorf(connect.CodeInternal, "%s", io.EOF).WithCause(io.EOF)
+		// A unary response has one message, so the stream has ended cleanly.
+		return connect.Errorf(connect.CodeUnknown, "%s", io.EOF).WithCause(io.EOF)
 	}
 	u.alreadyRead = true
 	data := bufferpool.Get()
@@ -1211,7 +1148,7 @@ func (u *connectUnaryUnmarshaler) UnmarshalFunc(message any, unmarshal func(cont
 	}
 	size := data.Len() // before unmarshal drains the buffer
 	if err := unmarshal(u.ctx, data, message); err != nil {
-		return connect.Errorf(connect.CodeInvalidArgument, "unmarshal message: %s", err).WithCause(err)
+		return codecError(connect.CodeInvalidArgument, "unmarshal message", err)
 	}
 	if u.stats != nil {
 		*u.stats = connect.MessageStats{Size: size, CompressedSize: compressedSize}
@@ -1371,6 +1308,23 @@ func connectCodeToHTTP(code connect.Code) int {
 	}
 }
 
+// connectParseTimeout parses a Connect timeout, a number of milliseconds
+// with at most ten digits.
+func connectParseTimeout(timeout string) (time.Duration, error) {
+	if len(timeout) > 10 {
+		return 0, connect.Errorf(connect.CodeInvalidArgument, "parse timeout: %q has >10 digits", timeout)
+	}
+	// Ten digits overflow a 32-bit int, so accumulate in an int64.
+	var millis int64
+	for _, v := range timeout {
+		if v < '0' || v > '9' {
+			return 0, connect.Errorf(connect.CodeInvalidArgument, "parse timeout: %q has non-digit characters", timeout)
+		}
+		millis = millis*10 + int64(v-'0')
+	}
+	return time.Duration(millis) * time.Millisecond, nil
+}
+
 // connectEncodeTimeout encodes timeout as a positive number of milliseconds.
 // Returns an empty string for timeouts over the protocol's ten-digit limit.
 func connectEncodeTimeout(timeout time.Duration) string {
@@ -1429,22 +1383,22 @@ func connectValidateUnaryResponseContentType(
 	statusMsg string,
 	responseContentType string,
 ) *connect.Error {
+	canonicalResponseContentType := canonicalizeContentType(responseContentType)
 	if statusCode != http.StatusOK {
 		if statusCode == http.StatusNotModified && httpMethod == http.MethodGet {
-			return connect.Errorf(connect.CodeUnknown, "%s", errNotModifiedClient).WithCause(errNotModifiedClient)
+			return connect.Errorf(connect.CodeUnknown, "%s", errNotModifiedClient).WithCause(errNotModifiedClient).WithRemote()
 		}
 		// connect.Error responses must be JSON-encoded.
-		if responseContentType == connectUnaryContentTypePrefix+connect.CodecNameJSON ||
-			responseContentType == connectUnaryContentTypePrefix+codecNameJSONCharsetUTF8 {
+		if canonicalResponseContentType == connectUnaryContentTypeJSON {
 			return nil
 		}
 		return connect.NewError(
 			httpToCode(statusCode),
 			statusMsg,
-		)
+		).WithRemote()
 	}
 	// Normal responses must have valid content-type that indicates same codec as the request.
-	if !strings.HasPrefix(responseContentType, connectUnaryContentTypePrefix) {
+	if !strings.HasPrefix(canonicalResponseContentType, connectUnaryContentTypePrefix) {
 		// Doesn't even look like a Connect response? Use code "unknown".
 		return connect.Errorf(connect.CodeUnknown,
 			"invalid content-type: %q; expecting %q",
@@ -1452,30 +1406,23 @@ func connectValidateUnaryResponseContentType(
 			connectUnaryContentTypePrefix+requestCodecName,
 		)
 	}
-	responseCodecName := connectCodecForContentType(
-		connect.StreamTypeUnary,
-		responseContentType,
-	)
-	if responseCodecName == requestCodecName {
-		return nil
-	}
-	// HACK: We likely want a better way to handle the optional "charset" parameter
-	//       for application/json, instead of hard-coding. But this suffices for now.
-	if (responseCodecName == connect.CodecNameJSON && requestCodecName == codecNameJSONCharsetUTF8) ||
-		(responseCodecName == codecNameJSONCharsetUTF8 && requestCodecName == connect.CodecNameJSON) {
-		// Both are JSON
+	// Canonicalizing the request side too lets a "json; charset=utf-8" codec
+	// match a bare application/json response, and vice versa.
+	requestContentType := connectContentTypeForCodecName(connect.StreamTypeUnary, requestCodecName)
+	if canonicalResponseContentType == canonicalizeContentType(requestContentType) {
 		return nil
 	}
 	return connect.Errorf(connect.CodeInternal,
 		"invalid content-type: %q; expecting %q",
 		responseContentType,
-		connectUnaryContentTypePrefix+requestCodecName,
+		requestContentType,
 	)
 }
 
 func connectValidateStreamResponseContentType(requestCodecName string, streamType connect.StreamType, responseContentType string) *connect.Error {
+	canonicalResponseContentType := canonicalizeContentType(responseContentType)
 	// Responses must have valid content-type that indicates same codec as the request.
-	if !strings.HasPrefix(responseContentType, connectStreamingContentTypePrefix) {
+	if !strings.HasPrefix(canonicalResponseContentType, connectStreamingContentTypePrefix) {
 		// Doesn't even look like a Connect response? Use code "unknown".
 		return connect.Errorf(
 			connect.CodeUnknown,
@@ -1484,11 +1431,8 @@ func connectValidateStreamResponseContentType(requestCodecName string, streamTyp
 			connectStreamingContentTypePrefix+requestCodecName,
 		)
 	}
-	responseCodecName := connectCodecForContentType(
-		streamType,
-		responseContentType,
-	)
-	if responseCodecName != requestCodecName {
+	requestContentType := connectContentTypeForCodecName(streamType, requestCodecName)
+	if canonicalResponseContentType != canonicalizeContentType(requestContentType) {
 		return connect.Errorf(
 			connect.CodeInternal,
 			"invalid content-type: %q; expecting %q",
@@ -1499,10 +1443,10 @@ func connectValidateStreamResponseContentType(requestCodecName string, streamTyp
 	return nil
 }
 
-func connectCheckProtocolVersion(request *http.Request, required bool) *connect.Error {
+func connectCheckProtocolVersion(request *http.Request, query url.Values, required bool) *connect.Error {
 	switch request.Method {
 	case http.MethodGet:
-		version := request.URL.Query().Get(connectUnaryConnectQueryParameter)
+		version := query.Get(connectUnaryConnectQueryParameter)
 		if version == "" && required {
 			return connect.Errorf(connect.CodeInvalidArgument, "missing required query parameter: set %s to %q", connectUnaryConnectQueryParameter, connectUnaryConnectQueryValue)
 		} else if version != "" && version != connectUnaryConnectQueryValue {
@@ -1519,4 +1463,54 @@ func connectCheckProtocolVersion(request *http.Request, required bool) *connect.
 		return connect.Errorf(connect.CodeInvalidArgument, "unsupported method: %q", request.Method)
 	}
 	return nil
+}
+
+// connectValidTrailer drops the trailers a client rejects. A net/http server
+// drops invalid fields on HTTP/2 and invalid names on HTTP/1.
+func connectValidTrailer(trailer http.Header) http.Header {
+	var valid http.Header
+	for key, values := range trailer {
+		if connectValidateTrailer(key, values) == nil {
+			continue
+		}
+		if valid == nil {
+			valid = trailer.Clone()
+		}
+		delete(valid, key)
+		if !isHTTPToken(key) {
+			continue
+		}
+		for _, value := range values {
+			if isHTTPHeaderValue(value) {
+				valid[key] = append(valid[key], value)
+			}
+		}
+	}
+	if valid == nil {
+		return trailer
+	}
+	return valid
+}
+
+func connectValidateTrailer(key string, values []string) *connect.Error {
+	if !isHTTPToken(key) {
+		return connect.Errorf(connect.CodeInternal, "protocol error: end of stream trailer %q is not a valid header name", key)
+	}
+	for _, value := range values {
+		if !isHTTPHeaderValue(value) {
+			return connect.Errorf(connect.CodeInternal, "protocol error: end of stream trailer value for %q is not a valid header value", key)
+		}
+	}
+	return nil
+}
+
+// isHTTPHeaderValue follows net/http, which allows obs-text but no controls
+// other than tab.
+func isHTTPHeaderValue(value string) bool {
+	for i := range len(value) {
+		if char := value[i]; (char < ' ' && char != '\t') || char == 0x7f {
+			return false
+		}
+	}
+	return true
 }
