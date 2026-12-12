@@ -18,6 +18,7 @@ const translations = {
   issue_downloads_import_unmatched_file: m.issue_downloads_import_unmatched_file,
   issue_downloads_poller_client_misconfigured: m.issue_downloads_poller_client_misconfigured,
   issue_downloads_poller_client_unreachable: m.issue_downloads_poller_client_unreachable,
+  issue_grabbing_search_missing_nothing_grabbed: m.issue_grabbing_search_missing_nothing_grabbed,
   issue_grabbing_search_missing_release_pattern_timeout: m.issue_grabbing_search_missing_release_pattern_timeout,
   issue_grabbing_search_missing_unexpected_error: m.issue_grabbing_search_missing_unexpected_error,
   issue_indexers_calls_indexer_failing: m.issue_indexers_calls_indexer_failing,

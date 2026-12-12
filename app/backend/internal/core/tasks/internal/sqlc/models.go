@@ -295,6 +295,7 @@ const (
 	IssueReasonTrashReferenceMismatch      IssueReason = "trash_reference_mismatch"
 	IssueReasonMissingPattern              IssueReason = "missing_pattern"
 	IssueReasonInvalidFormatSpecifications IssueReason = "invalid_format_specifications"
+	IssueReasonNothingGrabbed              IssueReason = "nothing_grabbed"
 )
 
 func (e *IssueReason) Scan(src interface{}) error {

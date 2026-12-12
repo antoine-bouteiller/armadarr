@@ -396,6 +396,7 @@
   "issue_downloads_import_unmatched_file": "The file could not be matched to the linked title.",
   "issue_downloads_poller_client_misconfigured": "{name} is misconfigured: {error}",
   "issue_downloads_poller_client_unreachable": "{name} is unreachable: {error}",
+  "issue_grabbing_search_missing_nothing_grabbed": "The daily search found no release to grab.",
   "issue_grabbing_search_missing_release_pattern_timeout": "A custom format pattern timed out during release scoring.",
   "issue_grabbing_search_missing_unexpected_error": "Unexpected error: {error}",
   "issue_indexers_calls_indexer_failing": [

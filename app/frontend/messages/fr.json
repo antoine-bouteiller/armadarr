@@ -396,6 +396,7 @@
   "issue_downloads_import_unmatched_file": "Le fichier n’a pas pu être associé au titre lié.",
   "issue_downloads_poller_client_misconfigured": "La configuration de {name} est incorrecte : {error}",
   "issue_downloads_poller_client_unreachable": "Impossible de joindre {name} : {error}",
+  "issue_grabbing_search_missing_nothing_grabbed": "La recherche quotidienne n'a trouvé aucune release à récupérer.",
   "issue_grabbing_search_missing_release_pattern_timeout": "Un motif de format personnalisé a dépassé le délai pendant le calcul du score des releases.",
   "issue_grabbing_search_missing_unexpected_error": "Une erreur inattendue est survenue : {error}",
   "issue_indexers_calls_indexer_failing": [

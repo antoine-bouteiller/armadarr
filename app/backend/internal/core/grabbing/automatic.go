@@ -3,6 +3,7 @@ package grabbing
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity"
@@ -43,6 +44,7 @@ func (d *Domain) searchMissing(ctx context.Context) error {
 		return errAutomaticStorage
 	}
 	targets, uncovered := missingSearchTargets(catalog)
+	missing := uncovered.items(catalog)
 	// Every phase and tier contributes to one Missing diagnostic set.
 	timeouts := make(patternTimeouts)
 	var failed error
@@ -103,7 +105,43 @@ func (d *Domain) searchMissing(ctx context.Context) error {
 			}
 		}
 	}
-	return errors.Join(failed, timeouts.reconcile(ctx, d.issues, "missing/"))
+	return errors.Join(failed, timeouts.reconcile(ctx, d.issues, "missing/"), d.reconcileNothingGrabbed(ctx, catalog, missing))
+}
+
+const nothingGrabbedScope = "missing/nothing_grabbed"
+
+// An item still Missing and not reserved after the run got nothing, including when its winner's submission failed.
+func (d *Domain) reconcileNothingGrabbed(ctx context.Context, catalog *Catalog, missing []activity.Media) error {
+	links, err := d.tracker.Reservations(ctx)
+	if err != nil {
+		return errAutomaticStorage
+	}
+	var issues []tasks.Issue
+	for _, item := range missing {
+		if slices.ContainsFunc(links, func(link activity.Link) bool { return overlaps(link.Media, item) }) {
+			continue
+		}
+		var subject string
+		if item.MovieID != 0 {
+			subject = titleLabel(catalog.moviesByID[item.MovieID].Title)
+		} else {
+			episode := catalog.episodesByID[item.EpisodeIDs[0]]
+			subject = fmt.Sprintf("%s S%02dE%02d", titleLabel(catalog.seriesByID[item.SeriesID].Title), episode.SeasonNumber, episode.Number)
+		}
+		issues = append(issues, tasks.Issue{Subject: subject, Reason: "nothing_grabbed"})
+	}
+	if err := d.issues.Reconcile(ctx, nothingGrabbedScope, issues); err != nil {
+		return errAutomaticStorage
+	}
+	return nil
+}
+
+// The TMDB token keeps two titles of the same name and year apart.
+func titleLabel(title library.Title) string {
+	if title.Year == nil {
+		return fmt.Sprintf("%s {tmdb-%d}", title.Title, title.TMDBID)
+	}
+	return fmt.Sprintf("%s (%d) {tmdb-%d}", title.Title, *title.Year, title.TMDBID)
 }
 
 func (d *Domain) missingWinners(ctx context.Context, offers []automaticRelease, uncovered missingCoverage, timeouts patternTimeouts) ([]Offer, error) {
@@ -167,6 +205,18 @@ type missingSearchTarget struct {
 	target   Target
 	query    indexers.Query
 	episodes []library.Episode
+}
+
+// items lists every target movie and episode, before any tier marks one covered.
+func (m missingCoverage) items(catalog *Catalog) []activity.Media {
+	items := make([]activity.Media, 0, len(m.movies)+len(m.episodes))
+	for id := range m.movies {
+		items = append(items, activity.Media{MovieID: id})
+	}
+	for id := range m.episodes {
+		items = append(items, activity.Media{SeriesID: catalog.episodesByID[id].SeriesID, EpisodeIDs: []int32{id}})
+	}
+	return items
 }
 
 func (t missingSearchTarget) uncovered(m missingCoverage) bool {

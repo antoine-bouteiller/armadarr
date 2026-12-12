@@ -254,3 +254,27 @@ func (s *automaticSession) Add(_ context.Context, addition downloadclients.Addit
 	s.items = append(s.items, downloadclients.Item{ID: id, Category: addition.Category})
 	return nil
 }
+
+func (f *automaticFixture) assertNothingGrabbed(t *testing.T, want ...string) {
+	t.Helper()
+	rows, err := f.pool.Query(t.Context(), `SELECT subject FROM issues
+		WHERE source = 'grabbing.search_missing' AND scope = 'missing/nothing_grabbed' AND reason = 'nothing_grabbed' ORDER BY subject`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	var got []string
+	for rows.Next() {
+		var subject string
+		if err := rows.Scan(&subject); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, subject)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(got, sortedTitles(want)) {
+		t.Fatalf("nothing-grabbed issues = %v, want %v", got, want)
+	}
+}

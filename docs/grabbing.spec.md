@@ -2,7 +2,7 @@
 title: Grabbing
 status: amended
 author: Antoine Bouteiller
-date: 2026-12-09
+date: 2026-12-12
 module:
   - app/backend/internal/core/grabbing
   - app/backend/internal/core/activity
@@ -43,6 +43,7 @@ indexers returned and lets the operator pick any release, even one Armadarr woul
 - `[G-4]` Never **automatically** grab an episode before it airs.
 - `[G-5]` RSS evaluates new releases for Missing items and upgrades. No backlog search for upgrades.
 - `[G-6]` Interactive search shows scored results and never picks on the operator's behalf.
+- `[G-7]` Tell the operator which Missing items the daily search left without a grab.
 - `[NG-1]` Automatic season-pack grabs for a season that has not fully aired.
 - `[NG-2]` Blocking dangerous file extensions. qBittorrent's excluded file names setting does it.
 - `[NG-3]` Importing downloads. A grab records intended coverage, not the torrent's contents.
@@ -54,15 +55,16 @@ indexers returned and lets the operator pick any release, even one Armadarr woul
 - `[PI-2]` One evaluation for all entry points. Automatic selection consumes the verdict.
   Interactive search displays it, including for rejected results.
 
-| Decision                        | Choice                                                                                                                                                                                        |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[KD-1]` Season pack first      | Within a search tier or RSS batch, an eligible full pack beats singles of the same season, whatever their scores. Pack preference never turns a rejection into a grab.                        |
-| `[KD-2]` Air dates              | Check **every** covered episode. `aired_at IS NULL` or `aired_at > now` rejects the whole release. Equality passes.                                                                           |
-| `[KD-3]` Multi-season packs     | Expand exactly the named seasons. At least one covered item is wanted. Unselected seasons may ride along if they pass `[KD-2]` and the existing-file check; grabbing does not select them.    |
-| `[KD-4]` Original audio         | Gate on the title's `original_language`. No named audio language means original. A `MULTi` audio tag includes the original, even beside an explicit dub. This reads the name, not the tracks. |
-| `[KD-5]` One destination        | While any client is enabled, exactly one enabled client is the default. Every grab uses it, with per-kind categories. No failover.                                                            |
-| `[KD-6]` Manual choice          | In interactive search every rejection is advice. An override still needs a valid library target and a deliverable torrent. It never changes future automatic decisions.                       |
-| `[KD-7]` Tracking is not a grab | Downloads links an in-category torrent to a unique library match without knowing who added it. Only a confirmed Armadarr submission writes `grabbed` history.                                 |
+| Decision                        | Choice                                                                                                                                                                                          |
+| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[KD-1]` Season pack first      | Within a search tier or RSS batch, an eligible full pack beats singles of the same season, whatever their scores. Pack preference never turns a rejection into a grab.                          |
+| `[KD-2]` Air dates              | Check **every** covered episode. `aired_at IS NULL` or `aired_at > now` rejects the whole release. Equality passes.                                                                             |
+| `[KD-3]` Multi-season packs     | Expand exactly the named seasons. At least one covered item is wanted. Unselected seasons may ride along if they pass `[KD-2]` and the existing-file check; grabbing does not select them.      |
+| `[KD-4]` Original audio         | Gate on the title's `original_language`. No named audio language means original. A `MULTi` audio tag includes the original, even beside an explicit dub. This reads the name, not the tracks.   |
+| `[KD-5]` One destination        | While any client is enabled, exactly one enabled client is the default. Every grab uses it, with per-kind categories. No failover.                                                              |
+| `[KD-6]` Manual choice          | In interactive search every rejection is advice. An override still needs a valid library target and a deliverable torrent. It never changes future automatic decisions.                         |
+| `[KD-7]` Tracking is not a grab | Downloads links an in-category torrent to a unique library match without knowing who added it. Only a confirmed Armadarr submission writes `grabbed` history.                                   |
+| `[KD-8]` Nothing grabbed        | Each Missing movie and Missing episode that a completed daily search leaves unreserved is one issue (`[CT-7]`). A failed submission counts as nothing grabbed. A reserved item is not an issue. |
 
 ## Outcome
 
@@ -77,6 +79,9 @@ indexers returned and lets the operator pick any release, even one Armadarr woul
   alone never blocklists. — demonstrated by `[VC-8]`, `[VC-9]`, `[VC-10]`
 - `[SO-5]` Downloads tracks a uniquely matched torrent already in the client without grab history,
   reserving its coverage without a prompt or duplicate add. — demonstrated by `[VC-11]`, `[VC-12]`
+- `[SO-6]` After each completed daily search, Issues lists every Missing movie and episode left
+  without a grab or a tracked download. The list clears an item at the next completed search that
+  finds it grabbed, reserved or no longer Missing. — demonstrated by `[VC-13]`
 
 ## Contracts
 
@@ -427,6 +432,28 @@ unique and complete :=
   pending removal. Imports correlated by either hash still count for that link.
 - Never add the same torrent again while it is present on that client, whatever its attribution.
 
+### [CT-7] Nothing-grabbed issues
+
+Kind: invariant · Anchor: `app/backend/internal/core/grabbing/automatic.go#reconcileNothingGrabbed`
+
+```text
+after both tiers of a searchMissing run that did not stop early:
+  reserved := activity Reservations, read after the last submission
+  set      := { item ∈ Missing at run start | item is a movie or an episode, item ∉ reserved }
+  Reconcile(source grabbing.search_missing, scope "missing/nothing_grabbed", set)
+
+issue(item) = {reason: nothing_grabbed, params: {}, subject:}
+  movie   → "<title> (<year>) {tmdb-<tmdb id>}"            # "<title> {tmdb-<tmdb id>}" without a year
+  episode → "<series subject> S<season, 2 digits>E<episode, 2 digits>"
+```
+
+- A run that stops on a local read error or cancellation (`[CT-1]`) reconciles nothing, so the
+  last completed run's set stays.
+- A failed submission does not stop the run. Its items stay in the set, beside the run failure
+  (`docs/tasks.spec.md` `[KD-5]`).
+- The TMDB token keeps subjects unique within the scope: two titles may share a name and year.
+- The issue has no fix link (`docs/tasks.spec.md` `[CT-5]`).
+
 ## Acceptance
 
 - `[VC-1]` Scheduled job with an Upcoming movie, a Missing movie and a Partial season missing E01
@@ -539,6 +566,14 @@ unique and complete :=
   | E03 removed                                | Neither linked, nothing reserved; issue raised. Confirming the coverage writes no `grabbed` row |
   | Two movies share the parsed title, no year | Operator decision, no guess                                                                     |
 
+- `[VC-13]` Daily search on the `[VC-1]` fixture plus a Partial season with a file for E03. — demonstrates `[SO-6]`
+
+  | Run                                                                              | `missing/nothing_grabbed` subjects          |
+  | -------------------------------------------------------------------------------- | ------------------------------------------- |
+  | Movie grabbed, E01's winner refused by the client, no release for E02            | `Show (2020) {tmdb-500} S01E01`, `… S01E02` |
+  | Next run stops on an indexer configuration read error                            | Unchanged                                   |
+  | Clean state, the Missing movie reserved by a linked queue item, no release found | None                                        |
+
 ## Caveats
 
 - ~~`[C-1]` `parser.Episode.Season` exposes only the first season. The port has
@@ -557,6 +592,8 @@ unique and complete :=
   a second add but does not prove ownership. The same gap
   exists between an Armadarr delete and its blocklist write. If the torrent also disappears before
   recovery, nothing is left to reconstruct and normal Missing rules apply.
+- `[C-5]` An RSS grab, an interactive grab or an import clears a nothing-grabbed issue only at
+  the next completed daily search, up to a day later.
 
 [radarr-grab]: https://github.com/Radarr/Radarr/blob/develop/src/Radarr.Api.V3/Indexers/ReleaseController.cs
 [sonarr-grab]: https://github.com/Sonarr/Sonarr/blob/develop/src/Sonarr.Api.V3/Indexers/ReleaseController.cs

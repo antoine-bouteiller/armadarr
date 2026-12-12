@@ -339,3 +339,52 @@ func TestSearchMissingKeepsSpecialSeasonInQueries(t *testing.T) {
 	}
 	fixture.assertSearches(t)
 }
+
+func TestSearchMissingReportsItemsLeftWithoutGrab(t *testing.T) {
+	const show = "Show (2020) {tmdb-500} "
+	t.Run("refused and unfound items, kept on a stopped run", func(t *testing.T) {
+		fixture := newAutomaticFixture(t, false)
+		fixture.session.refuseID = fixture.source.release(automaticEpisode1).InfoHash
+		fixture.exec(t, `INSERT INTO media_files(series_id,path,size_bytes,modified_at,quality,quality_revision,added_at)
+			VALUES (1,'/series/show/Show.S01E03.720p.HDTV.mkv',1,now(),'HDTV-720p',1,now());
+			UPDATE episodes SET media_file_id = (SELECT id FROM media_files WHERE series_id = 1)
+			WHERE series_id = 1 AND season_number = 1 AND episode_number = 3;`)
+		season := automaticSeasonQuery
+		episode2 := season
+		episode2.Episode = 2
+		fixture.source.searches = []automaticSearchStep{
+			{indexers.Regular, automaticMovieQuery, []string{automaticMovie}, nil},
+			{indexers.Regular, season, []string{automaticEpisode1}, nil},
+			{indexers.Regular, episode2, nil, nil},
+			{indexers.LastResort, season, nil, nil},
+			{indexers.LastResort, episode2, nil, indexers.ErrPrecondition},
+		}
+		if err := fixture.domain.searchMissing(t.Context()); err == nil {
+			t.Fatal("the refused submission was not reported")
+		}
+		fixture.assertSearches(t)
+		fixture.assertGrabbed(t, automaticMovie)
+		want := []string{show + "S01E01", show + "S01E02"}
+		fixture.assertNothingGrabbed(t, want...)
+
+		fixture.source.searched = 0
+		fixture.source.searches = []automaticSearchStep{{indexers.Regular, automaticMovieQuery, nil, errors.New("fixture indexer configuration read failed")}}
+		if err := fixture.domain.searchMissing(t.Context()); !errors.Is(err, errAutomaticStorage) {
+			t.Fatalf("search = %v, want storage error", err)
+		}
+		fixture.assertNothingGrabbed(t, want...)
+	})
+	t.Run("item reserved by a tracked download", func(t *testing.T) {
+		fixture := newAutomaticFixture(t, true)
+		fixture.exec(t, `DELETE FROM episodes`)
+		fixture.source.searches = []automaticSearchStep{
+			{indexers.Regular, automaticMovieQuery, nil, nil},
+			{indexers.LastResort, automaticMovieQuery, nil, nil},
+		}
+		if err := fixture.domain.searchMissing(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		fixture.assertSearches(t)
+		fixture.assertNothingGrabbed(t)
+	})
+}
