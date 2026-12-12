@@ -78,6 +78,10 @@
     scroll-padding-top: calc(var(--topbar) + 16px);
   }
 
+  html:has(dialog:modal) {
+    overflow: hidden;
+  }
+
   body {
     min-height: 100dvh;
     background: var(--bg);
