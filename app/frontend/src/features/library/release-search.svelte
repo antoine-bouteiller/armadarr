@@ -284,7 +284,7 @@
                           role="img">↓ {row.leechers?.toString() ?? '—'}</span
                         >
                       </span>
-                      <span>{row.indexerName}</span>
+                      <span>{[row.indexerName, ...row.alsoListedBy].join(', ')}</span>
                       {#if attributed !== ''}<span>{attributed}</span>{/if}
                     </p>
                     {@render reasons(row)}

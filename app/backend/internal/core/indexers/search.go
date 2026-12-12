@@ -36,7 +36,8 @@ type Outcome struct {
 	Elapsed   time.Duration
 }
 
-// SearchResult contains deduplicated releases and the per-source outcomes.
+// SearchResult contains releases deduplicated by info hash and the per-source outcomes.
+// A duplicate is kept from the highest-priority source and lists the others in AlsoListedBy.
 type SearchResult struct {
 	Releases []Release
 	Outcomes []Outcome
@@ -118,7 +119,7 @@ func mergeReplies(replies []reply) SearchResult {
 		return cmp.Or(cmp.Compare(a.priority, b.priority), cmp.Compare(a.IndexerID, b.IndexerID))
 	})
 	var result SearchResult
-	seen := make(map[string]struct{})
+	seen := make(map[string]int)
 	for _, source := range replies {
 		if source.IndexerID == 0 {
 			continue
@@ -126,10 +127,14 @@ func mergeReplies(replies []reply) SearchResult {
 		result.Outcomes = append(result.Outcomes, source.Outcome)
 		for _, release := range source.releases {
 			if hash := release.InfoHash; hash != "" {
-				if _, duplicate := seen[hash]; duplicate {
+				if i, duplicate := seen[hash]; duplicate {
+					kept := &result.Releases[i]
+					if kept.IndexerID != source.IndexerID && !slices.Contains(kept.AlsoListedBy, source.IndexerID) {
+						kept.AlsoListedBy = append(kept.AlsoListedBy, source.IndexerID)
+					}
 					continue
 				}
-				seen[hash] = struct{}{}
+				seen[hash] = len(result.Releases)
 			}
 			result.Releases = append(result.Releases, release)
 		}

@@ -70,7 +70,7 @@ func encodeOffer(handle string, offer *core.Offer) *pb.GrabOffer {
 	title, indexer := offer.DisplayNames()
 	row := &pb.GrabOffer{
 		Handle: handle, ReleaseTitle: title,
-		IndexerName: indexer, Quality: offer.Quality,
+		IndexerName: indexer, AlsoListedBy: offer.AlsoListedByNames(), Quality: offer.Quality,
 		MatchesTarget: offer.MatchesTarget, QualityAllowed: offer.Verdict.QualityAllowed,
 		Reasons: slices.Clone(offer.Reasons), SuggestedEpisodeIds: slices.Clone(offer.SuggestedEpisodeIDs),
 	}

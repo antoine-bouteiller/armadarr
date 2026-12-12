@@ -244,8 +244,10 @@ type GrabOffer struct {
 	QualityAllowed      bool                     `protobuf:"varint,13,opt,name=quality_allowed,json=qualityAllowed,proto3" json:"quality_allowed,omitempty"`
 	Reasons             []string                 `protobuf:"bytes,14,rep,name=reasons,proto3" json:"reasons,omitempty"`
 	SuggestedEpisodeIds []int32                  `protobuf:"varint,15,rep,packed,name=suggested_episode_ids,json=suggestedEpisodeIds,proto3" json:"suggested_episode_ids,omitempty"`
-	unknownFields       protoimpl.UnknownFields
-	sizeCache           protoimpl.SizeCache
+	// Other indexers that listed the same torrent. The grab uses indexer_name.
+	AlsoListedBy  []string `protobuf:"bytes,16,rep,name=also_listed_by,json=alsoListedBy,proto3" json:"also_listed_by,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *GrabOffer) Reset() {
@@ -390,6 +392,13 @@ func (x *GrabOffer) GetReasons() []string {
 func (x *GrabOffer) GetSuggestedEpisodeIds() []int32 {
 	if x != nil {
 		return x.SuggestedEpisodeIds
+	}
+	return nil
+}
+
+func (x *GrabOffer) GetAlsoListedBy() []string {
+	if x != nil {
+		return x.AlsoListedBy
 	}
 	return nil
 }
@@ -755,7 +764,7 @@ const file_armadarr_v1_grabbing_proto_rawDesc = "" +
 	"\rseason_number\x18\x02 \x01(\x05R\fseasonNumber\"^\n" +
 	"\x0eSearchResponse\x12.\n" +
 	"\x06offers\x18\x01 \x03(\v2\x16.armadarr.v1.GrabOfferR\x06offers\x12\x1c\n" +
-	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"\x8b\x05\n" +
+	"\ttruncated\x18\x02 \x01(\bR\ttruncated\"\xb1\x05\n" +
 	"\tGrabOffer\x12\x16\n" +
 	"\x06handle\x18\x01 \x01(\tR\x06handle\x12#\n" +
 	"\rrelease_title\x18\x02 \x01(\tR\freleaseTitle\x12!\n" +
@@ -773,7 +782,8 @@ const file_armadarr_v1_grabbing_proto_rawDesc = "" +
 	"\x0ematches_target\x18\f \x01(\bR\rmatchesTarget\x12'\n" +
 	"\x0fquality_allowed\x18\r \x01(\bR\x0equalityAllowed\x12\x18\n" +
 	"\areasons\x18\x0e \x03(\tR\areasons\x122\n" +
-	"\x15suggested_episode_ids\x18\x0f \x03(\x05R\x13suggestedEpisodeIdsB\x0f\n" +
+	"\x15suggested_episode_ids\x18\x0f \x03(\x05R\x13suggestedEpisodeIds\x12$\n" +
+	"\x0ealso_listed_by\x18\x10 \x03(\tR\falsoListedByB\x0f\n" +
 	"\rmatched_mediaB\r\n" +
 	"\v_size_bytesB\n" +
 	"\n" +

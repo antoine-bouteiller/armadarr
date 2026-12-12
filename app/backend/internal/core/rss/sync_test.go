@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -99,7 +100,7 @@ func TestSyncRetriesFailedHandoffsOnTaskSchedule(t *testing.T) {
 				want = release
 			}
 			want.IndexerID = id
-			if len(batch) != 1 || batch[0] != want {
+			if len(batch) != 1 || !reflect.DeepEqual(batch[0], want) {
 				t.Fatalf("handoff %d did not receive the current release from indexer %d", i+1, id)
 			}
 		}

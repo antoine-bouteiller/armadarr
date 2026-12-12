@@ -9,4 +9,5 @@ type Release struct {
 	SizeBytes                                       int64
 	Seeders, Leechers                               int
 	PublishedAt                                     time.Time
+	AlsoListedBy                                    []int32 // other indexers with the same info hash
 }

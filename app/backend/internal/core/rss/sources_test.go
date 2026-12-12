@@ -3,6 +3,7 @@ package rss
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -118,7 +119,7 @@ func TestSyncDoesNotCommitASnapshotAfterCancellation(t *testing.T) {
 		t.Fatalf("cancelled run returned %v, want context cancellation", err)
 	}
 	must(t, job.run(t.Context()))
-	if len(batches) != 2 || !slices.Equal(batches[0], []indexers.Release{release}) || !slices.Equal(batches[1], []indexers.Release{release}) {
+	if len(batches) != 2 || !reflect.DeepEqual(batches[0], []indexers.Release{release}) || !reflect.DeepEqual(batches[1], []indexers.Release{release}) {
 		t.Fatalf("handoffs = %v, want the release offered again after cancelling", batches)
 	}
 }

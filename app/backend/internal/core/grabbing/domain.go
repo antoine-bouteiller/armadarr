@@ -64,6 +64,7 @@ type Target struct {
 type Offer struct {
 	Release              indexers.Release
 	IndexerName, Quality string
+	AlsoListedBy         []string
 	Media                activity.Media
 	MatchesTarget        bool
 	Reasons              []string

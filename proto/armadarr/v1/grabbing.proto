@@ -45,6 +45,8 @@ message GrabOffer {
   bool quality_allowed = 13;
   repeated string reasons = 14;
   repeated int32 suggested_episode_ids = 15;
+  // Other indexers that listed the same torrent. The grab uses indexer_name.
+  repeated string also_listed_by = 16;
 }
 
 message GrabMatchedFormat {

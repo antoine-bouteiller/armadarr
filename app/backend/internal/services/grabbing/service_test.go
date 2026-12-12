@@ -62,7 +62,7 @@ func TestSearchRPCExposesOnlyDisplayFields(t *testing.T) {
 			Title: "Release", Seeders: 0, Leechers: -1, SizeBytes: 1024,
 			TorrentURL: "https://fixture.invalid/torrent?passkey=secret", Magnet: "magnet:?xt=secret", DetailsURL: "https://fixture.invalid/secret", InfoHash: "secret",
 		},
-		IndexerName: "Indexer", Quality: "WEBDL-1080p", MatchesTarget: true,
+		IndexerName: "Indexer", AlsoListedBy: []string{"Mirror"}, Quality: "WEBDL-1080p", MatchesTarget: true,
 		Media: activity.Media{MovieID: movieID}, Verdict: evaluation.Verdict{
 			QualityAllowed: true,
 			Score:          evaluation.Score{Known: true, MatchedFormats: []evaluation.MatchedFormat{{Name: "Format", Value: 0}}},
@@ -75,6 +75,7 @@ func TestSearchRPCExposesOnlyDisplayFields(t *testing.T) {
 		unsafe := offer
 		unsafe.Release.Title = "Release with https://fixture.invalid/torrent?passkey=secret"
 		unsafe.IndexerName = "Index secret"
+		unsafe.AlsoListedBy = []string{"Mirror secret"}
 		return []core.Offer{offer, unsafe}, nil
 	}})
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, armadarrv1connect.GrabbingServiceSearchProcedure, strings.NewReader(`{"movieId":7}`))
@@ -92,6 +93,9 @@ func TestSearchRPCExposesOnlyDisplayFields(t *testing.T) {
 	row := response.Offers[0]
 	if row.Handle == "" || row.ReleaseTitle != "Release" || row.IndexerName != "Indexer" || row.Quality != "WEBDL-1080p" || row.GetSizeBytes() != 1024 || row.Seeders == nil || *row.Seeders != 0 || row.Leechers != nil || row.Score == nil || *row.Score != 0 || !row.MatchesTarget || !row.QualityAllowed || row.GetMovieId() != movieID || len(row.MatchedFormats) != 1 || row.MatchedFormats[0].Name != "Format" {
 		t.Fatalf("unexpected row: %v", row)
+	}
+	if !slices.Equal(row.AlsoListedBy, []string{"Mirror"}) {
+		t.Errorf("also listed by = %v; want [Mirror]", row.AlsoListedBy)
 	}
 	if row.Handle == response.Offers[1].Handle {
 		t.Fatal("distinct offers share a handle")
@@ -114,7 +118,7 @@ func TestGrabRPCRechecksWithOnlyAcknowledgedDisplayedReasons(t *testing.T) {
 		search: func(core.Target) ([]core.Offer, error) { return []core.Offer{initial}, nil },
 		grab: func(target core.Target, received indexers.Release, ack []string, correction *activity.Media) (string, *core.Offer, error) {
 			attempt := attempts.Add(1)
-			if target.MovieID != movieID || received != release || correction != nil {
+			if target.MovieID != movieID || !reflect.DeepEqual(received, release) || correction != nil {
 				t.Error("Grab did not use the searched source and target")
 			}
 			if attempt == 1 {

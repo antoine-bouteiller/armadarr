@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -85,8 +86,8 @@ func TestSearchSelectsEligibleSourcesAndRecordsPartialResults(t *testing.T) {
 		t.Fatalf("releases = %+v; want one hash match and both releases without hashes", regular.Releases)
 	}
 	for _, r := range regular.Releases {
-		if r.InfoHash == hash && r.IndexerID != preferredID {
-			t.Errorf("duplicate kept indexer %d; want higher-priority indexer %d despite its higher ID", r.IndexerID, preferredID)
+		if r.InfoHash == hash && (r.IndexerID != preferredID || !slices.Equal(r.AlsoListedBy, []int32{other.ID})) {
+			t.Errorf("duplicate kept indexer %d also listed by %v; want higher-priority indexer %d also listed by %d", r.IndexerID, r.AlsoListedBy, preferredID, other.ID)
 		}
 	}
 	var rows int

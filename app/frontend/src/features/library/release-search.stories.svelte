@@ -49,7 +49,14 @@
     releaseTitle: 'Disallowed quality',
     score: 80n,
   }
-  const ready = { ...unchanged, handle: 'ready', matchedFormats: [{ name: 'Not visible', value: 40 }], releaseTitle: 'Eligible', score: 40n }
+  const ready = {
+    ...unchanged,
+    alsoListedBy: ['Mirror indexer'],
+    handle: 'ready',
+    matchedFormats: [{ name: 'Not visible', value: 40 }],
+    releaseTitle: 'Eligible',
+    score: 40n,
+  }
   const wrong = { ...unchanged, handle: 'unknown', matchesTarget: false, reasons: ['wrong_or_unmatched'], releaseTitle: 'Unparseable release' }
   const movie = stubGrabbing({ offers: [invalid, ready] }, ({ handle }) =>
     handle === invalid.handle
@@ -106,6 +113,7 @@
     await expect(await dialog.findByText('1 release shown · 1 hidden by quality')).toBeVisible()
     await expect(dialog.queryByText(invalid.releaseTitle)).toBeNull()
     await expect(dialog.queryByText('Not visible')).toBeNull()
+    await expect(dialog.getByText('Fixture indexer, Mirror indexer')).toBeVisible()
     await expect(dialog.getByRole('img', { name: 'Seeders: 0' })).toHaveTextContent('0')
     await expect(dialog.getByRole('img', { name: 'Leechers: unknown' })).toHaveTextContent('—')
     await expect(movie.grab).not.toHaveBeenCalled()

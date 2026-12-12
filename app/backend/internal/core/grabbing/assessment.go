@@ -174,6 +174,11 @@ func (b *assessment) wanted(media activity.Media, missingOnly bool) int {
 func (b *assessment) assess(ctx context.Context, release indexers.Release, target *targetInfo, correction *activity.Media, queryKind indexers.MediaKind) (Offer, evaluation.Candidate, error) {
 	config := b.sources[release.IndexerID]
 	offer := Offer{Release: release, IndexerName: config.Name, queryKind: queryKind}
+	for _, id := range release.AlsoListedBy {
+		if other, ok := b.sources[id]; ok {
+			offer.AlsoListedBy = append(offer.AlsoListedBy, other.Name)
+		}
+	}
 	matched, title := b.matchForAssessment(release.Title, target, queryKind, config.AdmittedMediaKinds)
 	offer.Media = mediaOf(matched)
 	offer.MatchesTarget = matched.Status == MatchUnique

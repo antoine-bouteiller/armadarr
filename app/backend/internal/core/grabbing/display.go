@@ -13,6 +13,16 @@ func (offer *Offer) DisplayNames() (title, indexer string) {
 	return safeName(offer.Release.Title, "Redacted release title", private), safeName(offer.IndexerName, "Redacted indexer name", private)
 }
 
+// AlsoListedByNames returns the other indexers' names, safe to show.
+func (offer *Offer) AlsoListedByNames() []string {
+	private := sourceSecrets(offer.Release)
+	names := make([]string, len(offer.AlsoListedBy))
+	for i, name := range offer.AlsoListedBy {
+		names[i] = safeName(name, "Redacted indexer name", private)
+	}
+	return names
+}
+
 func safeName(name, redacted string, private []string) string {
 	lower := strings.ToLower(name)
 	for _, marker := range []string{"://", "http:", "https:", "magnet:", "passkey=", "passkey:", "apikey=", "api_key="} {
