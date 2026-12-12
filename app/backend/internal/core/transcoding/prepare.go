@@ -67,7 +67,7 @@ func (p *Preparer) Prepare(ctx context.Context, src *os.File, snapshot ffprobe.S
 	var files []*os.File
 	var names []string
 	create := func(name string) (*os.File, error) {
-		f, err := stage.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o600)
+		f, err := stage.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0o644)
 		if err == nil {
 			files = append(files, f)
 			names = append(names, name)

@@ -156,6 +156,15 @@ func TestPreparesSelectedTracksWithoutChangingVideoPacketsOrSource(t *testing.T)
 	if sha256.Sum256([]byte(read(t, src))) != before {
 		t.Fatal("source changed")
 	}
+	for _, name := range []string{result.StagedMP4, result.Sidecars[0].Path} {
+		info, err := stage.Stat(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if info.Mode().Perm()&0o040 == 0 {
+			t.Fatalf("%s mode = %v, want group-readable", name, info.Mode().Perm())
+		}
+	}
 }
 
 func validationFixture(t *testing.T) (string, string) {
