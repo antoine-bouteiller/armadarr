@@ -42,6 +42,10 @@
       <dt>{m.library_quality()}</dt>
       <dd>{quality}</dd>
     </div>
+    <div>
+      <dt>{m.library_score()}</dt>
+      <dd>{file.formatScore?.toString() ?? m.library_unscored()}</dd>
+    </div>
     {#if file.releaseGroup !== ''}
       <div>
         <dt>{m.library_release_group()}</dt>

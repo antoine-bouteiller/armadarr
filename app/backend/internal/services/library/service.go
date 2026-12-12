@@ -16,11 +16,20 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
 )
 
-// Service delegates both library services to one catalog.
-type Service struct{ catalog *core.Library }
+type fileScorer interface {
+	FileScores(ctx context.Context, title core.Title, kind core.MediaKind, files []*core.MediaFile) (map[int32]int64, error)
+}
 
-// New builds the handlers for catalog.
-func New(catalog *core.Library) *Service { return &Service{catalog: catalog} }
+// Service delegates both library services to one catalog.
+type Service struct {
+	catalog *core.Library
+	scorer  fileScorer
+}
+
+// New builds the handlers for catalog. scorer scores media files against their title's profile.
+func New(catalog *core.Library, scorer fileScorer) *Service {
+	return &Service{catalog: catalog, scorer: scorer}
+}
 
 // Register mounts both library services.
 func (s *Service) Register(server *connect.Server) {
@@ -47,7 +56,15 @@ func (s *Service) GetMovie(ctx context.Context, req *pb.GetMovieRequest) (*pb.Ge
 	if err != nil {
 		return nil, rpcError(err, "could not read movie")
 	}
-	return &pb.GetMovieResponse{Movie: encodeMovie(movie)}, nil
+	var files []*core.MediaFile
+	if movie.File != nil {
+		files = append(files, movie.File)
+	}
+	scores, err := s.scorer.FileScores(ctx, movie.Title, core.MediaMovie, files)
+	if err != nil {
+		return nil, rpcError(err, "could not score movie file")
+	}
+	return &pb.GetMovieResponse{Movie: encodeMovie(movie, scores)}, nil
 }
 
 // ListSeries reports file coverage across each series' selected seasons.
@@ -69,7 +86,21 @@ func (s *Service) GetSeries(ctx context.Context, req *pb.GetSeriesRequest) (*pb.
 	if err != nil {
 		return nil, rpcError(err, "could not read series")
 	}
-	return &pb.GetSeriesResponse{Series: encodeSeries(series)}, nil
+	var files []*core.MediaFile
+	seen := make(map[int32]bool)
+	for _, season := range series.Seasons {
+		for _, episode := range season.Episodes {
+			if episode.File != nil && !seen[episode.File.ID] {
+				seen[episode.File.ID] = true
+				files = append(files, episode.File)
+			}
+		}
+	}
+	scores, err := s.scorer.FileScores(ctx, series.Title, core.MediaSeries, files)
+	if err != nil {
+		return nil, rpcError(err, "could not score series files")
+	}
+	return &pb.GetSeriesResponse{Series: encodeSeries(series, scores)}, nil
 }
 
 // SearchTitles annotates ranked TMDB results with matching catalog IDs.

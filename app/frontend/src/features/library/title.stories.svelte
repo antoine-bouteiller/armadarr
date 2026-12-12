@@ -25,6 +25,7 @@
 
   const duneFile = {
     edition: 'IMAX',
+    formatScore: 3250n,
     id: 1,
     mediaInfo: {
       container: 'matroska,webm',
@@ -431,6 +432,7 @@
     await expect(media.getByText(`${duneName}.mkv`)).toBeVisible()
     await expect(media.getByText('31 GB')).toBeVisible()
     await expect(media.getByText('Bluray-2160p')).toBeVisible()
+    await expect(media.getByText('Score').nextElementSibling).toHaveTextContent('3250')
     await expect(media.getByText('FraMeSToR')).toBeVisible()
     await expect(media.getByText('IMAX')).toBeVisible()
     await expect(media.getByText('matroska,webm')).toBeVisible()
@@ -693,6 +695,7 @@
     const card = canvas.getByRole('region', { name: 'Media' })
     const media = within(card)
     await expect(media.getByText('Severance (2022) - S01E01.mkv')).toBeVisible()
+    await expect(media.getByText('Score').nextElementSibling).toHaveTextContent('Unscored')
     await expect(media.getByText('H.264 · 1920×1080 · 8-bit')).toBeVisible()
     await expect(media.getByText('Dolby Digital Plus · 5.1 · English')).toBeVisible()
     const german = rowOf(media, 'German')

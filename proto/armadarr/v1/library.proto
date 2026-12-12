@@ -185,6 +185,8 @@ message LibraryMediaFile {
   string edition = 7;
   MediaSnapshot media_info = 8;
   repeated LibrarySubtitleFile subtitle_files = 9;
+  // Custom format score against the title's current profile. Unset when it cannot be fully evaluated.
+  optional int64 format_score = 10;
 }
 
 message MediaSnapshot {

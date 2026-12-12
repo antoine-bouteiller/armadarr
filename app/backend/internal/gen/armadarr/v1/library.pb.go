@@ -1010,8 +1010,10 @@ type LibraryMediaFile struct {
 	Edition         string                 `protobuf:"bytes,7,opt,name=edition,proto3" json:"edition,omitempty"`
 	MediaInfo       *MediaSnapshot         `protobuf:"bytes,8,opt,name=media_info,json=mediaInfo,proto3" json:"media_info,omitempty"`
 	SubtitleFiles   []*LibrarySubtitleFile `protobuf:"bytes,9,rep,name=subtitle_files,json=subtitleFiles,proto3" json:"subtitle_files,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Custom format score against the title's current profile. Unset when it cannot be fully evaluated.
+	FormatScore   *int64 `protobuf:"varint,10,opt,name=format_score,json=formatScore,proto3,oneof" json:"format_score,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LibraryMediaFile) Reset() {
@@ -1105,6 +1107,13 @@ func (x *LibraryMediaFile) GetSubtitleFiles() []*LibrarySubtitleFile {
 		return x.SubtitleFiles
 	}
 	return nil
+}
+
+func (x *LibraryMediaFile) GetFormatScore() int64 {
+	if x != nil && x.FormatScore != nil {
+		return *x.FormatScore
+	}
+	return 0
 }
 
 type MediaSnapshot struct {
@@ -3914,7 +3923,7 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\baired_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aairedAt\x12\x18\n" +
 	"\amissing\x18\x05 \x01(\bR\amissing\x12\x17\n" +
 	"\afile_id\x18\x06 \x01(\x05R\x06fileId\x12\x0e\n" +
-	"\x02id\x18\a \x01(\x05R\x02id\"\xdd\x02\n" +
+	"\x02id\x18\a \x01(\x05R\x02id\"\x96\x03\n" +
 	"\x10LibraryMediaFile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n" +
@@ -3926,7 +3935,10 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\aedition\x18\a \x01(\tR\aedition\x129\n" +
 	"\n" +
 	"media_info\x18\b \x01(\v2\x1a.armadarr.v1.MediaSnapshotR\tmediaInfo\x12G\n" +
-	"\x0esubtitle_files\x18\t \x03(\v2 .armadarr.v1.LibrarySubtitleFileR\rsubtitleFiles\"^\n" +
+	"\x0esubtitle_files\x18\t \x03(\v2 .armadarr.v1.LibrarySubtitleFileR\rsubtitleFiles\x12&\n" +
+	"\fformat_score\x18\n" +
+	" \x01(\x03H\x00R\vformatScore\x88\x01\x01B\x0f\n" +
+	"\r_format_score\"^\n" +
 	"\rMediaSnapshot\x12\x1c\n" +
 	"\tcontainer\x18\x01 \x01(\tR\tcontainer\x12/\n" +
 	"\x06tracks\x18\x02 \x03(\v2\x17.armadarr.v1.MediaTrackR\x06tracks\"\xc1\x04\n" +
@@ -4341,6 +4353,7 @@ func file_armadarr_v1_library_proto_init() {
 		return
 	}
 	file_armadarr_v1_issues_proto_init()
+	file_armadarr_v1_library_proto_msgTypes[7].OneofWrappers = []any{}
 	file_armadarr_v1_library_proto_msgTypes[46].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{

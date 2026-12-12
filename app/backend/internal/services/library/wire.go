@@ -48,13 +48,13 @@ func encodeSeriesSummary(series core.Series) *pb.SeriesSummary {
 	}
 }
 
-func encodeMovie(movie core.Movie) *pb.Movie {
+func encodeMovie(movie core.Movie, scores map[int32]int64) *pb.Movie {
 	return &pb.Movie{
 		Summary: encodeMovieSummary(movie), TmdbId: movie.TMDBID, Overview: movie.Overview, Overviews: encodeOverviews(movie.Overviews),
 		RuntimeMinutes: valueOrZero(movie.RuntimeMinutes), OriginalLanguage: movie.OriginalLanguage, Path: movie.Path,
 		TmdbOriginalLanguage: movie.TMDBOriginalLanguage, OriginalLanguageOverride: movie.OriginalLanguageOverride,
 		QualityProfileId: movie.QualityProfileID, MinimumAvailability: encodeMinimumAvailability(movie.MinimumAvailability),
-		File: encodeFile(movie.File), Issues: encodeIssues(movie.Issues), TmdbRating: encodeRating(movie.TMDBRating, movie.TMDBVotes),
+		File: encodeFile(movie.File, scores), Issues: encodeIssues(movie.Issues), TmdbRating: encodeRating(movie.TMDBRating, movie.TMDBVotes),
 	}
 }
 
@@ -75,7 +75,7 @@ func encodeRating(score *float32, votes *int32) *pb.TitleRating {
 	return &pb.TitleRating{Score: *score, Votes: *votes}
 }
 
-func encodeSeries(series core.Series) *pb.Series {
+func encodeSeries(series core.Series, scores map[int32]int64) *pb.Series {
 	result := &pb.Series{
 		Summary: encodeSeriesSummary(series), TmdbId: series.TMDBID, TvdbId: series.TVDBID, Overview: series.Overview, Overviews: encodeOverviews(series.Overviews),
 		RuntimeMinutes: valueOrZero(series.RuntimeMinutes), OriginalLanguage: series.OriginalLanguage, Path: series.Path,
@@ -94,7 +94,7 @@ func encodeSeries(series core.Series) *pb.Series {
 			if entry.File != nil {
 				episode.FileId = entry.File.ID
 				if !files[entry.File.ID] {
-					result.Files = append(result.Files, encodeFile(entry.File))
+					result.Files = append(result.Files, encodeFile(entry.File, scores))
 					files[entry.File.ID] = true
 				}
 			}
@@ -105,13 +105,16 @@ func encodeSeries(series core.Series) *pb.Series {
 	return result
 }
 
-func encodeFile(file *core.MediaFile) *pb.LibraryMediaFile {
+func encodeFile(file *core.MediaFile, scores map[int32]int64) *pb.LibraryMediaFile {
 	if file == nil {
 		return nil
 	}
 	result := &pb.LibraryMediaFile{
 		Id: file.ID, Path: file.Path, SizeBytes: file.SizeBytes, Quality: file.Quality, QualityRevision: file.QualityRevision,
 		ReleaseGroup: valueOrZero(file.ReleaseGroup), Edition: valueOrZero(file.Edition), MediaInfo: encodeSnapshot(file.Snapshot),
+	}
+	if score, ok := scores[file.ID]; ok {
+		result.FormatScore = &score
 	}
 	for _, sub := range file.Subtitles {
 		result.SubtitleFiles = append(result.SubtitleFiles, &pb.LibrarySubtitleFile{

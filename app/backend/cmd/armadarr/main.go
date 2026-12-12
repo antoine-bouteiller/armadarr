@@ -170,7 +170,7 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		grabbingservice.New(grabber).Register,
 		indexerservice.New(indexerDomain, indexerStore, sources).Register,
 		taskservice.New(manager).Register, issueservice.New(taskStore).Register,
-		profileservice.New(profileStore, profileSync).Register, libraryservice.New(catalog).Register,
+		profileservice.New(profileStore, profileSync).Register, libraryservice.New(catalog, grabber).Register,
 		requestservice.New(requestDomain).Register,
 	}
 	private, err := openPrivate(ctx, cfg)

@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/grabbing"
 	core "github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
@@ -61,7 +62,7 @@ func TestAddAndGetMovieOverviews(t *testing.T) {
 		VALUES ('movie','Movies',true,'[]','',0,0,0,'movies') RETURNING id`).Scan(&profileID); err != nil {
 		t.Fatal(err)
 	}
-	api := library.New(catalog)
+	api := library.New(catalog, grabbing.New(pool, nil, nil, nil, nil))
 	for _, tc := range []struct {
 		id     int
 		french string
