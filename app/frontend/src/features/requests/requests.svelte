@@ -3,11 +3,11 @@
   import type { Client } from '@connectrpc/connect'
   import { SvelteSet } from 'svelte/reactivity'
 
-  import Button from '@/components/ui/actions/button/button.svelte'
   import FilterPills from '@/components/ui/actions/filter-pills/filter-pills.svelte'
   import Inbox from '@/components/ui/data-display/icons/inbox.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
+  import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
@@ -209,13 +209,7 @@
     <Banner><p role="alert">{rowFailure.message}</p></Banner>
   {/if}
   {#if failure !== undefined}
-    <div class="failure">
-      <Banner>
-        <p><b>{m.requests_unreadable()}</b></p>
-        <p>{failure}</p>
-      </Banner>
-      <span class="retry"><Button disabled={busy || loading} onclick={load}>{m.requests_try_again()}</Button></span>
-    </div>
+    <LoadFailure detail={failure} disabled={busy || loading} onretry={load} title={m.requests_unreadable()} />
   {/if}
   {#if shown === undefined && failure === undefined}
     <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
@@ -297,13 +291,8 @@
     border-top: 1px solid var(--line);
   }
 
-  .failure,
   .loading {
     display: grid;
     gap: var(--s-3);
-  }
-
-  .retry {
-    justify-self: start;
   }
 </style>

@@ -9,6 +9,7 @@
   import Tv from '@/components/ui/data-display/icons/tv.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
+  import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import ActionBar from '@/components/ui/overlays/action-bar/action-bar.svelte'
   import { GuideKindSchema, ProfileKindSelectionSchema, ProfileMediaKind, ProfileSyncSettingsSchema } from '@/gen/armadarr/v1/profiles_pb'
@@ -214,11 +215,7 @@
   <SyncStatus error={syncFailure ?? statusFailure} {now} onsync={syncNow} {status} {syncing} />
   {#if loadFailure !== undefined}
     <div class="notice">
-      <Banner>
-        <p><b>{m.profiles_guide_load_failed()}</b></p>
-        <p>{loadFailure}</p>
-      </Banner>
-      <span class="retry"><Button onclick={loadSelection}>{m.profiles_try_again()}</Button></span>
+      <LoadFailure detail={loadFailure} onretry={loadSelection} title={m.profiles_guide_load_failed()} />
     </div>
   {:else if guide === undefined}
     <div aria-busy="true" class="notice"><Skeleton width="40%" /><Skeleton width="70%" /></div>

@@ -3,9 +3,9 @@
   import type { Client } from '@connectrpc/connect'
 
   import Button from '@/components/ui/actions/button/button.svelte'
-  import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
+  import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import CheckRow from '@/components/ui/forms/check-row/check-row.svelte'
@@ -142,11 +142,7 @@
     </div>
     {#if usersFailure !== undefined}
       <div class="failure">
-        <Banner>
-          <p><b>{m.users_unreadable()}</b></p>
-          <p>{usersFailure}</p>
-        </Banner>
-        <span class="retry"><Button disabled={busy || loadingUsers} onclick={loadUsers}>{m.users_try_again()}</Button></span>
+        <LoadFailure detail={usersFailure} disabled={busy || loadingUsers} onretry={loadUsers} title={m.users_unreadable()} />
       </div>
     {/if}
     {#if rowFailure !== undefined && !users?.some((user) => user.id === rowFailure?.id)}

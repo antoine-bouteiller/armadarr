@@ -6,8 +6,8 @@
   import Button from '@/components/ui/actions/button/button.svelte'
   import Add from '@/components/ui/data-display/icons/add.svelte'
   import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
-  import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
+  import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import { ConnectionStatus } from '@/gen/armadarr/v1/download_clients_pb'
@@ -134,11 +134,7 @@
   {/snippet}
   {#if listFailure !== undefined}
     <div class="failure">
-      <Banner>
-        <p><b>{m.download_clients_list_failed()}</b></p>
-        <p>{listFailure}</p>
-      </Banner>
-      <span class="retry"><Button onclick={load}>{m.download_clients_try_again()}</Button></span>
+      <LoadFailure detail={listFailure} onretry={load} title={m.download_clients_list_failed()} />
     </div>
   {:else if listed === undefined}
     <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
@@ -196,9 +192,5 @@
     display: grid;
     gap: var(--s-3);
     padding: var(--s-5);
-  }
-
-  .retry {
-    justify-self: start;
   }
 </style>

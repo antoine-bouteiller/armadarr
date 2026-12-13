@@ -8,8 +8,8 @@
   import Play from '@/components/ui/data-display/icons/play.svelte'
   import Search from '@/components/ui/data-display/icons/search.svelte'
   import Status from '@/components/ui/data-display/status/status.svelte'
-  import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
+  import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import { ago } from '@/features/issues/age'
@@ -161,11 +161,7 @@
   {/snippet}
   {#if taskFailure !== undefined}
     <div class="notice">
-      <Banner>
-        <p><b>{m.library_settings_scan_read_failed()}</b></p>
-        <p>{taskFailure}</p>
-      </Banner>
-      <span class="retry"><Button onclick={loadTasks}>{m.library_settings_try_again()}</Button></span>
+      <LoadFailure detail={taskFailure} onretry={loadTasks} title={m.library_settings_scan_read_failed()} />
     </div>
   {:else if task !== undefined}
     <dl class="facts">
@@ -230,10 +226,6 @@
     display: grid;
     gap: var(--s-3);
     padding: var(--s-5);
-  }
-
-  .retry {
-    justify-self: start;
   }
 
   .facts {

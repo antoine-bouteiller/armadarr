@@ -6,6 +6,7 @@
   import Check from '@/components/ui/data-display/icons/check.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
+  import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import Checkbox from '@/components/ui/forms/checkbox/checkbox.svelte'
   import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
@@ -151,13 +152,7 @@
   {/if}
 
   {#if listFailure !== undefined}
-    <div class="failure">
-      <Banner>
-        <p><b>{m.issues_list_failed()}</b></p>
-        <p>{listFailure}</p>
-      </Banner>
-      <span class="retry"><Button onclick={load}>{m.issues_try_again()}</Button></span>
-    </div>
+    <LoadFailure detail={listFailure} onretry={load} title={m.issues_list_failed()} />
   {:else if visible === undefined}
     <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else if visible.length === 0}
@@ -273,13 +268,8 @@
     background: var(--accent-soft);
   }
 
-  .failure,
   .loading {
     display: grid;
     gap: var(--s-3);
-  }
-
-  .retry {
-    justify-self: start;
   }
 </style>

@@ -2,9 +2,8 @@
   import { clone, create } from '@bufbuild/protobuf'
   import type { Client } from '@connectrpc/connect'
 
-  import Button from '@/components/ui/actions/button/button.svelte'
-  import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
+  import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import CheckRow from '@/components/ui/forms/check-row/check-row.svelte'
@@ -114,11 +113,7 @@
 <Panel title={m.library_settings_defaults_title()}>
   {#if loadFailure !== undefined}
     <div class="notice">
-      <Banner>
-        <p><b>{m.library_settings_defaults_failed()}</b></p>
-        <p>{loadFailure}</p>
-      </Banner>
-      <span class="retry"><Button onclick={load}>{m.library_settings_try_again()}</Button></span>
+      <LoadFailure detail={loadFailure} onretry={load} title={m.library_settings_defaults_failed()} />
     </div>
   {:else if draft === undefined || choices === undefined}
     <div aria-busy="true" class="notice"><Skeleton width="40%" /><Skeleton width="70%" /></div>
@@ -177,10 +172,6 @@
     display: grid;
     gap: var(--s-3);
     padding: var(--s-5);
-  }
-
-  .retry {
-    justify-self: start;
   }
 
   .fields {

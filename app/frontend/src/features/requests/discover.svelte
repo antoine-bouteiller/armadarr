@@ -1,8 +1,7 @@
 <script lang="ts">
   import type { Client } from '@connectrpc/connect'
 
-  import Button from '@/components/ui/actions/button/button.svelte'
-  import Banner from '@/components/ui/feedback/banner/banner.svelte'
+  import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
   import type { DiscoverRow, RequestService } from '@/gen/armadarr/v1/requests_pb'
@@ -44,13 +43,7 @@
   </header>
 
   {#if failure !== undefined}
-    <div class="failure">
-      <Banner>
-        <p><b>{m.discover_unreadable()}</b></p>
-        <p>{failure}</p>
-      </Banner>
-      <span class="retry"><Button onclick={load}>{m.discover_try_again()}</Button></span>
-    </div>
+    <LoadFailure detail={failure} onretry={load} title={m.discover_unreadable()} />
   {:else if rows === undefined}
     <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else}
@@ -75,13 +68,8 @@
     font: var(--t-subhead);
   }
 
-  .failure,
   .loading {
     display: grid;
     gap: var(--s-3);
-  }
-
-  .retry {
-    justify-self: start;
   }
 </style>

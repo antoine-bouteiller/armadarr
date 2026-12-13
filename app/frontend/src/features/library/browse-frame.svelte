@@ -5,8 +5,8 @@
   import FilterPills from '@/components/ui/actions/filter-pills/filter-pills.svelte'
   import Add from '@/components/ui/data-display/icons/add.svelte'
   import Check from '@/components/ui/data-display/icons/check.svelte'
-  import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
+  import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
   import { m } from '@/lib/paraglide/messages'
@@ -45,13 +45,7 @@
   </header>
 
   {#if failure !== undefined}
-    <div class="failure">
-      <Banner>
-        <p><b>{m.library_list_failed({ title })}</b></p>
-        <p>{failure}</p>
-      </Banner>
-      <span class="retry"><Button onclick={onretry}>{m.library_try_again()}</Button></span>
-    </div>
+    <LoadFailure detail={failure} {onretry} title={m.library_list_failed({ title })} />
   {:else if loading}
     <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else if shown === 0}
@@ -88,14 +82,9 @@
     grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
   }
 
-  .failure,
   .loading {
     display: grid;
     gap: var(--s-3);
-  }
-
-  .retry {
-    justify-self: start;
   }
 
   @media (max-width: 860px) {

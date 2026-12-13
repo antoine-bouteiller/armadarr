@@ -7,8 +7,8 @@
   import Trash from '@/components/ui/data-display/icons/trash.svelte'
   import Tv from '@/components/ui/data-display/icons/tv.svelte'
   import Tag from '@/components/ui/data-display/tag/tag.svelte'
-  import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
+  import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
@@ -73,11 +73,7 @@
   {/snippet}
   {#if failure !== undefined}
     <div class="notice">
-      <Banner>
-        <p><b>{m.library_settings_root_folders_failed()}</b></p>
-        <p>{failure}</p>
-      </Banner>
-      <span class="retry"><Button onclick={onreload}>{m.library_settings_try_again()}</Button></span>
+      <LoadFailure detail={failure} onretry={onreload} title={m.library_settings_root_folders_failed()} />
     </div>
   {:else if roots === undefined}
     <div aria-busy="true" class="notice"><Skeleton width="40%" /><Skeleton width="70%" /></div>
@@ -145,10 +141,6 @@
     display: grid;
     gap: var(--s-3);
     padding: var(--s-5);
-  }
-
-  .retry {
-    justify-self: start;
   }
 
   .hint {

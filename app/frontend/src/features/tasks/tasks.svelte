@@ -5,8 +5,8 @@
   import Button from '@/components/ui/actions/button/button.svelte'
   import Play from '@/components/ui/data-display/icons/play.svelte'
   import Status from '@/components/ui/data-display/status/status.svelte'
-  import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
+  import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import { ago } from '@/features/issues/age'
@@ -120,11 +120,7 @@
 <Panel title={m.tasks_title()}>
   {#if listFailure !== undefined}
     <div class="notice">
-      <Banner>
-        <p><b>{m.tasks_list_failed()}</b></p>
-        <p>{listFailure}</p>
-      </Banner>
-      <span class="retry"><Button onclick={load}>{m.tasks_try_again()}</Button></span>
+      <LoadFailure detail={listFailure} onretry={load} title={m.tasks_list_failed()} />
     </div>
   {/if}
   {#if listed !== undefined}
@@ -182,10 +178,6 @@
     display: grid;
     gap: var(--s-3);
     padding: var(--s-5);
-  }
-
-  .retry {
-    justify-self: start;
   }
 
   .list {
