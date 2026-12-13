@@ -106,6 +106,7 @@
     font: var(--t-title3);
   }
   ul {
+    grid-template-columns: minmax(0, 1fr);
     border-top: 1px solid var(--line);
   }
   p {
