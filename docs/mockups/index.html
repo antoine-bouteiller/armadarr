@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content" />
-<meta name="description" content="Armadarr UI mockup: shell, Today, Movies, Series, title pages, Downloads, Indexers, Issues and Settings." />
+<meta name="description" content="Armadarr UI mockup: shell, Home, Movies, Series, title pages, Downloads, Indexers, Issues and Settings." />
 <title>Armadarr · UI mockup</title>
 <link rel="icon" type="image/svg+xml" href="../../app/frontend/static/icon.svg" />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -176,8 +176,8 @@ input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var
 .section-title { display: flex; align-items: baseline; gap: var(--s-4); margin: var(--s-10) 0 var(--s-4); }
 .section-title h2 { font: var(--t-title2); letter-spacing: var(--t-title2-track); }
 
-/* ---------- Today ---------- */
-.today { display: grid; gap: var(--s-5); grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); align-items: start; }
+/* ---------- Home ---------- */
+.home { display: grid; gap: var(--s-5); grid-template-columns: minmax(0, 1.6fr) minmax(320px, 1fr); align-items: start; }
 .todo li { display: grid; grid-template-columns: 32px 1fr auto; align-items: center; gap: var(--s-3) var(--s-4); padding: var(--s-4) var(--s-5); }
 .todo li + li { border-top: 1px solid var(--line); }
 .todo .dot { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--c-soft); color: var(--c); }
@@ -203,8 +203,14 @@ input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); padding: var(--s-4) var(--s-5); gap: var(--s-4); border-top: 1px solid var(--line); }
 .facts dt { font: var(--t-footnote); color: var(--text-muted); }
 .facts dd { font: 600 17px / 1.3 var(--font-display); letter-spacing: -0.01em; margin-top: 2px; }
-.disk { padding: 0 var(--s-5) var(--s-5); }
-.disk p { display: flex; justify-content: space-between; font: var(--t-footnote); color: var(--text-muted); margin-bottom: var(--s-2); }
+.vitals { display: grid; grid-template-columns: repeat(2, 1fr); gap: var(--s-4); padding: var(--s-4) var(--s-5); }
+.vitals dt { font: var(--t-footnote); color: var(--text-muted); }
+.vitals dd { font: 600 17px / 1.3 var(--font-display); letter-spacing: -0.01em; margin: 2px 0 var(--s-2); }
+.vitals dd span { font: var(--t-footnote); color: var(--text-muted); letter-spacing: 0; }
+.disks { display: grid; gap: var(--s-4); padding: var(--s-4) var(--s-5) var(--s-5); border-top: 1px solid var(--line); }
+.disks p { display: flex; justify-content: space-between; gap: var(--s-3); font: var(--t-footnote); color: var(--text-muted); margin-bottom: var(--s-2); }
+.disks p b { color: var(--text); font-weight: 600; }
+.disks :is(.st-stalled, .st-failed) p span { color: var(--c); }
 
 /* ---------- Posters ---------- */
 .shelf { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(140px, 1fr); gap: var(--s-4); overflow-x: auto; padding-bottom: var(--s-2); scroll-snap-type: x mandatory; }
@@ -659,7 +665,7 @@ button.ep-row:hover { background: color-mix(in oklab, var(--surface-2) 60%, tran
 
 /* ---------- Narrow screens ---------- */
 @media (max-width: 1100px) {
-  .today { grid-template-columns: 1fr; }
+  .home { grid-template-columns: 1fr; }
   .dl-head { grid-template-columns: 1fr; }
   .title-body { grid-template-columns: 1fr; }
 }
@@ -833,10 +839,10 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
 
 <div class="app">
   <aside class="sidebar">
-    <a class="brand" href="#today"><svg aria-hidden="true"><use href="#i-logo"/></svg><span>Armadarr</span></a>
+    <a class="brand" href="#home"><svg aria-hidden="true"><use href="#i-logo"/></svg><span>Armadarr</span></a>
     <nav class="nav" aria-label="Main">
       <div class="nav-group">
-        <a href="#today"><svg class="icon"><use href="#i-home"/></svg><span>Today</span></a>
+        <a href="#home"><svg class="icon"><use href="#i-home"/></svg><span>Home</span></a>
         <a href="#discover"><svg class="icon"><use href="#i-sparkles"/></svg><span>Discover</span></a>
         <a href="#requests"><svg class="icon"><use href="#i-inbox"/></svg><span>Requests</span><b class="count" data-request-count hidden></b></a>
       </div>
@@ -867,7 +873,7 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
 
   <div class="main">
     <header class="topbar">
-      <a class="topbar-brand" href="#today" aria-label="Armadarr, Today"><svg aria-hidden="true"><use href="#i-logo"/></svg></a>
+      <a class="topbar-brand" href="#home" aria-label="Armadarr, Home"><svg aria-hidden="true"><use href="#i-logo"/></svg></a>
       <a class="search" id="search-trigger" href="#discover/search"><svg class="icon" aria-hidden="true"><use href="#i-search"/></svg><span class="ellipsis">Search movies, series and people</span></a>
       <div class="global-search" role="search" aria-label="Global search">
         <div class="search-tools">
@@ -882,13 +888,13 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
     </header>
 
     <div id="content">
-    <!-- Today -->
-    <main class="view" id="view-today">
+    <!-- Home -->
+    <main class="view" id="view-home">
       <div class="page-head">
-        <div><h1>Today</h1><p class="lede" id="today-lede"></p></div>
+        <div><h1>Home</h1><p class="lede" id="home-lede"></p></div>
       </div>
 
-      <div class="today">
+      <div class="home">
         <div style="display:grid;gap:var(--s-5)">
           <section class="panel" aria-labelledby="todo-title">
             <div class="panel-head"><h2 id="todo-title">Needs you</h2><span class="spacer"></span><span class="muted" id="todo-count"></span></div>
@@ -900,11 +906,17 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
           <section class="panel" aria-labelledby="dl-panel-title">
             <div class="panel-head"><h2 id="dl-panel-title">Downloads</h2><span class="spacer"></span><a class="link" href="#downloads">Open<svg class="icon sm"><use href="#i-chevron"/></svg></a></div>
             <div class="wake">
-              <div class="figure"><strong id="today-speed">0</strong><span id="today-speed-unit">MB/s</span></div>
-              <svg class="chart" id="today-chart" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="Total download speed over the last 2 minutes"></svg>
+              <div class="figure"><strong id="home-speed">0</strong><span id="home-speed-unit">MB/s</span></div>
+              <svg class="chart" id="home-chart" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="Total download speed over the last 2 minutes"></svg>
               <div class="axis"><span>2 min ago</span><span>now</span></div>
             </div>
-            <ul class="mini-list" id="today-progress"></ul>
+            <ul class="mini-list" id="home-progress"></ul>
+          </section>
+
+          <section class="panel" aria-labelledby="server-title">
+            <div class="panel-head"><h2 id="server-title">Server</h2></div>
+            <dl class="vitals" id="vitals"></dl>
+            <ul class="disks" id="disks" aria-label="Disk space"></ul>
           </section>
 
           <section class="panel" aria-labelledby="lib-title">
@@ -914,10 +926,6 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
               <div><dt>Series</dt><dd>58</dd></div>
               <div><dt>Episodes</dt><dd>2 931</dd></div>
             </dl>
-            <div class="disk">
-              <p><span>/mnt/media</span><span>7.4 of 10 TB used</span></p>
-              <div class="bar" style="--p:74%"><i></i></div>
-            </div>
           </section>
         </div>
       </div>
@@ -1218,7 +1226,7 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
     </main>
 
     <main class="view" id="view-placeholder">
-      <div class="placeholder"><svg class="icon"><use href="#i-sliders"/></svg><h1 id="ph-title"></h1><p>Not mocked yet. Today, Discover, Requests, Movies, Series, Downloads, Indexers, Subtitles, Issues and Settings are.</p></div>
+      <div class="placeholder"><svg class="icon"><use href="#i-sliders"/></svg><h1 id="ph-title"></h1><p>Not mocked yet. Home, Discover, Requests, Movies, Series, Downloads, Indexers, Subtitles, Issues and Settings are.</p></div>
     </main>
     </div>
   </div>
@@ -1518,7 +1526,7 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
 </dialog>
 
 <nav class="tabbar" aria-label="Main">
-  <a href="#today"><svg class="icon"><use href="#i-home"/></svg>Today</a>
+  <a href="#home"><svg class="icon"><use href="#i-home"/></svg>Home</a>
   <a href="#movies"><svg class="icon"><use href="#i-film"/></svg>Movies</a>
   <a href="#series"><svg class="icon"><use href="#i-tv"/></svg>Series</a>
   <a href="#downloads"><svg class="icon"><use href="#i-download"/></svg>Downloads<b class="count" id="tab-dl-count"></b></a>
@@ -1656,7 +1664,7 @@ function drawChart(svg, w, h) {
 }
 
 /* ---------- Routing ---------- */
-const mocked = ['today', 'downloads', 'movies', 'series', 'discover', 'requests', 'indexers', 'subtitles', 'issues', 'settings']
+const mocked = ['home', 'downloads', 'movies', 'series', 'discover', 'requests', 'indexers', 'subtitles', 'issues', 'settings']
 const publicPreview = new URLSearchParams(location.search).get('surface') === 'public'
 if (publicPreview) {
   const nav = $$('.nav a').filter((a) => ['#discover', '#requests'].includes(a.hash))
@@ -1670,7 +1678,7 @@ let firstDownloads = true
 // /settings has no content of its own: it opens its first area.
 const SETTINGS_HOME = '#settings/download-clients'
 function route() {
-  const [page, query] = (location.hash.slice(1) || 'today').split('?')
+  const [page, query] = (location.hash.slice(1) || 'home').split('?')
   const section = page.split('/')[0]
   const titlePage = /^(movie|tv)\/\d+/.test(page)
   if (publicPreview && !titlePage && !['discover', 'requests'].includes(section)) return location.replace('#discover')
@@ -1812,19 +1820,40 @@ function renderSummary() {
   $('#dl-active').textContent = `${active.length} downloading · ${live().filter((i) => i.status === 'queued').length} queued`
   $('#nav-dl-count').textContent = active.length || ''
   $('#tab-dl-count').textContent = active.length || ''
-  $('#today-speed').textContent = num
-  $('#today-speed-unit').textContent = `${unit}/s · ${active.length} downloading`
+  $('#home-speed').textContent = num
+  $('#home-speed-unit').textContent = `${unit}/s · ${active.length} downloading`
   drawChart($('#dl-chart'), 300, 40)
-  drawChart($('#today-chart'), 300, 64)
-  $('#today-progress').innerHTML = live().filter((i) => ['downloading', 'checking', 'queued'].includes(i.status)).slice(0, 4).map((i) => {
+  drawChart($('#home-chart'), 300, 64)
+  $('#home-progress').innerHTML = live().filter((i) => ['downloading', 'checking', 'queued'].includes(i.status)).slice(0, 4).map((i) => {
     const pct = Math.round(i.progress * 100)
     const right = i.status === 'downloading' ? `${pct}% · ${eta(Math.round((i.size * (1 - i.progress)) / i.speed))} left` : `${STATUS[i.status]} · ${pct}%`
     return `<li class="st-${i.status}"><b class="ellipsis">${i.name}</b><span>${right}</span><div class="bar" style="--p:${pct}%"><i></i></div></li>`
   }).join('')
   renderTodo()
+  renderServer()
 }
 
-/* ---------- Today: things that need a decision ---------- */
+/* ---------- Home: server load and disk space ---------- */
+const server = { cpu: 0.18, cores: 4, memory: 5.2 * GB, memoryTotal: 16 * GB }
+const disks = [
+  { path: '/', used: 38 * GB, size: 250 * GB },
+  { path: '/mnt/media', used: 7.4e12, size: 10e12 },
+  { path: '/mnt/downloads', used: 1.84e12, size: 2e12 },
+]
+const loadTone = (r) => r >= 0.95 ? 'st-failed' : r >= 0.85 ? 'st-stalled' : 'st-completed'
+function renderServer() {
+  const mem = server.memory / server.memoryTotal
+  $('#vitals').innerHTML = [
+    ['CPU', `${Math.round(server.cpu * 100)}%`, `${server.cores} cores`, server.cpu],
+    ['Memory', bytes(server.memory), `of ${bytes(server.memoryTotal)}`, mem],
+  ].map(([label, value, detail, r]) => `<div class="${loadTone(r)}"><dt>${label}</dt><dd>${value} <span>${detail}</span></dd><div class="bar" style="--p:${Math.round(r * 100)}%"><i></i></div></div>`).join('')
+  $('#disks').innerHTML = disks.map((d) => {
+    const r = d.used / d.size
+    return `<li class="${loadTone(r)}"><p><b class="mono ellipsis">${d.path}</b><span>${bytes(d.size - d.used)} free of ${bytes(d.size)}</span></p><div class="bar" style="--p:${Math.round(r * 100)}%" role="img" aria-label="${Math.round(r * 100)}% used"><i></i></div></li>`
+  }).join('')
+}
+
+/* ---------- Home: things that need a decision ---------- */
 function renderTodo() {
   const gaps = subtitleGaps()
   $$('[data-subtitle-count]').forEach((badge) => { badge.hidden = !gaps.length; badge.textContent = gaps.length })
@@ -1835,9 +1864,9 @@ function renderTodo() {
     ...(gaps.length ? [{ st: 'stalled', icon: 'captions', title: 'Missing subtitles', text: `${plural(gaps.length, 'video')} with missing subtitle files or tracks.`, action: 'Review', href: '#subtitles' }] : []),
   ]
   const open = issues.filter((i) => !i.dismissed).sort(newestFirst)
-  const more = open.length - TODAY_ISSUES
+  const more = open.length - HOME_ISSUES
   const rows = [
-    ...open.slice(0, TODAY_ISSUES).map((i) => issueItem(i, 'today', viewIssue(i, 'btn sm'))),
+    ...open.slice(0, HOME_ISSUES).map((i) => issueItem(i, 'home', viewIssue(i, 'btn sm'))),
     more > 0 ? `<li class="st-failed"><span class="dot"><svg class="icon sm"><use href="#i-alert"/></svg></span><div><b>${plural(more, 'more issue')}</b></div><a class="btn sm" href="#issues">View all</a></li>` : '',
     ...todo.map((t) => `<li class="st-${t.st}"><span class="dot"><svg class="icon sm"><use href="#i-${t.icon}"/></svg></span><div><b>${t.title}</b><p>${t.text}</p></div><a class="btn sm" href="${t.href}">${t.action}</a></li>`),
   ].filter(Boolean)
@@ -1845,7 +1874,7 @@ function renderTodo() {
   $('#todo-count').textContent = problems ? plural(problems, 'item') : ''
   $('#todo').classList.toggle('all-clear', !rows.length)
   $('#todo').innerHTML = rows.length ? rows.join('') : '<li>Nothing needs you right now.</li>'
-  $('#today-lede').textContent = `${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${problems ? plural(problems, 'thing') + ' to look at' : 'all clear'}`
+  $('#home-lede').textContent = `${new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })} · ${problems ? plural(problems, 'thing') + ' to look at' : 'all clear'}`
 }
 
 function render() { renderPills(); renderTable(); renderSummary() }
@@ -2429,7 +2458,7 @@ const FIX_LINKS = {
   [INDEXER_SOURCE]: (i) => ({ href: `#indexers?focus=${i.scope}`, label: 'Open indexer' }),
 }
 const linkOf = (i) => (FIX_LINKS[`${i.source}/${i.reason}`] ?? FIX_LINKS[i.source])?.(i)
-const TODAY_ISSUES = 3
+const HOME_ISSUES = 3
 const newestFirst = (a, b) => b.firstSeenAt - a.firstSeenAt
 const runIssue = (t) => issues.find((i) => i.source === t.name && i.scope === 'run')
 const sourceLabel = (s) => (s === POLLER_SOURCE ? 'Download clients' : s === INDEXER_SOURCE ? 'Indexers' : s === GRAB_SOURCE ? 'Grabbing' : TASKS.find((t) => t.name === s)?.label ?? s)
@@ -2917,6 +2946,8 @@ setInterval(() => {
     }
   }
   speedSamples.push(totalSpeed()); speedSamples.shift()
+  server.cpu = Math.min(0.97, Math.max(0.04, server.cpu + (Math.random() - 0.5) * 0.12))
+  server.memory = Math.min(server.memoryTotal * 0.9, Math.max(4 * GB, server.memory + (Math.random() - 0.5) * 0.2 * GB))
   if (!loading) render()
 }, 2000)
 setInterval(pump, 5000)
@@ -4327,7 +4358,7 @@ $('#match-dialog').addEventListener('close', () => {
   renderImport()
 })
 
-function currentPage() { return (location.hash.slice(1) || 'today').split('?')[0] }
+function currentPage() { return (location.hash.slice(1) || 'home').split('?')[0] }
 function renderLibraryPage(page) {
   const [section, id] = page.split('/')
   if (section === 'movie' || section === 'tv') return renderTitle()
