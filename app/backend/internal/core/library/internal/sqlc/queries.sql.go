@@ -25,6 +25,25 @@ func (q *Queries) AttachScanFile(ctx context.Context, arg AttachScanFileParams) 
 	return err
 }
 
+const countLibraryOverview = `-- name: CountLibraryOverview :one
+SELECT (SELECT count(*) FROM movies)::integer AS movie_count,
+       (SELECT count(*) FROM series)::integer AS series_count,
+       (SELECT count(*) FROM episodes WHERE media_file_id IS NOT NULL)::integer AS episode_count
+`
+
+type CountLibraryOverviewRow struct {
+	MovieCount   int32
+	SeriesCount  int32
+	EpisodeCount int32
+}
+
+func (q *Queries) CountLibraryOverview(ctx context.Context) (CountLibraryOverviewRow, error) {
+	row := q.db.QueryRow(ctx, countLibraryOverview)
+	var i CountLibraryOverviewRow
+	err := row.Scan(&i.MovieCount, &i.SeriesCount, &i.EpisodeCount)
+	return i, err
+}
+
 const deleteEpisodes = `-- name: DeleteEpisodes :exec
 DELETE FROM episodes WHERE id = ANY($1::integer[])
 `
@@ -755,6 +774,54 @@ func (q *Queries) ListEpisodesForRefresh(ctx context.Context, seriesID int32) ([
 			&i.SeasonNumber,
 			&i.EpisodeNumber,
 			&i.MediaFileID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRecentTitles = `-- name: ListRecentTitles :many
+SELECT kind, id, tmdb_id, title, year, poster_path, added_at FROM (
+  SELECT 'movie'::media_kind AS kind, id, tmdb_id, title, year, poster_path, added_at FROM movies
+  UNION ALL
+  SELECT 'series'::media_kind, id, tmdb_id, title, year, poster_path, added_at FROM series
+) titles
+ORDER BY added_at DESC, kind, id
+LIMIT 12
+`
+
+type ListRecentTitlesRow struct {
+	Kind       MediaKind
+	ID         int32
+	TmdbID     int32
+	Title      string
+	Year       *int32
+	PosterPath *string
+	AddedAt    pgtype.Timestamptz
+}
+
+func (q *Queries) ListRecentTitles(ctx context.Context) ([]ListRecentTitlesRow, error) {
+	rows, err := q.db.Query(ctx, listRecentTitles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRecentTitlesRow
+	for rows.Next() {
+		var i ListRecentTitlesRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.ID,
+			&i.TmdbID,
+			&i.Title,
+			&i.Year,
+			&i.PosterPath,
+			&i.AddedAt,
 		); err != nil {
 			return nil, err
 		}

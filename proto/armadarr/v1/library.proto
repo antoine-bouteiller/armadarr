@@ -31,6 +31,9 @@ service LibraryService {
   rpc DeleteTitle(DeleteTitleRequest) returns (DeleteTitleResponse);
   rpc RefreshTitle(RefreshTitleRequest) returns (RefreshTitleResponse);
   rpc DeleteIssueFile(DeleteIssueFileRequest) returns (DeleteIssueFileResponse);
+  rpc GetLibraryOverview(GetLibraryOverviewRequest) returns (GetLibraryOverviewResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
 service LibrarySettingsService {
@@ -57,6 +60,25 @@ enum LibraryMediaKind {
   LIBRARY_MEDIA_KIND_UNSPECIFIED = 0;
   LIBRARY_MEDIA_KIND_MOVIE = 1;
   LIBRARY_MEDIA_KIND_SERIES = 2;
+}
+
+message GetLibraryOverviewRequest {}
+
+message GetLibraryOverviewResponse {
+  int32 movie_count = 1;
+  int32 series_count = 2;
+  int32 episode_count = 3;
+  repeated RecentTitle recently_added = 4;
+}
+
+message RecentTitle {
+  LibraryMediaKind kind = 1;
+  int32 id = 2;
+  int32 tmdb_id = 3;
+  string title = 4;
+  int32 year = 5;
+  string poster_path = 6;
+  google.protobuf.Timestamp added_at = 7;
 }
 
 enum MinimumAvailability {

@@ -51,6 +51,22 @@ func (s *Service) ListMovies(ctx context.Context, _ *pb.ListMoviesRequest) (*pb.
 	return result, nil
 }
 
+// GetLibraryOverview returns the catalog counts and the newest titles.
+func (s *Service) GetLibraryOverview(ctx context.Context, _ *pb.GetLibraryOverviewRequest) (*pb.GetLibraryOverviewResponse, error) {
+	overview, err := s.catalog.GetOverview(ctx)
+	if err != nil {
+		return nil, rpcError(err, "could not read library overview")
+	}
+	result := &pb.GetLibraryOverviewResponse{
+		MovieCount: overview.MovieCount, SeriesCount: overview.SeriesCount, EpisodeCount: overview.EpisodeCount,
+		RecentlyAdded: make([]*pb.RecentTitle, 0, len(overview.RecentlyAdded)),
+	}
+	for _, title := range overview.RecentlyAdded {
+		result.RecentlyAdded = append(result.RecentlyAdded, encodeRecentTitle(title))
+	}
+	return result, nil
+}
+
 // GetMovie reads the stored movie and file snapshot without probing.
 func (s *Service) GetMovie(ctx context.Context, req *pb.GetMovieRequest) (*pb.GetMovieResponse, error) {
 	movie, err := s.catalog.GetMovie(ctx, req.GetId())

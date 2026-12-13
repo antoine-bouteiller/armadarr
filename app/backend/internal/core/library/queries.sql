@@ -300,3 +300,17 @@ RETURNING (COALESCE(old.original_language_override, old.original_language) <> CO
 UPDATE series s SET quality_profile_id = $2, series_type = $3, original_language_override = sqlc.narg(original_language_override)
 FROM series old WHERE s.id = $1 AND old.id = s.id
 RETURNING (COALESCE(old.original_language_override, old.original_language) <> COALESCE(s.original_language_override, s.original_language))::boolean AS language_changed;
+
+-- name: CountLibraryOverview :one
+SELECT (SELECT count(*) FROM movies)::integer AS movie_count,
+       (SELECT count(*) FROM series)::integer AS series_count,
+       (SELECT count(*) FROM episodes WHERE media_file_id IS NOT NULL)::integer AS episode_count;
+
+-- name: ListRecentTitles :many
+SELECT kind, id, tmdb_id, title, year, poster_path, added_at FROM (
+  SELECT 'movie'::media_kind AS kind, id, tmdb_id, title, year, poster_path, added_at FROM movies
+  UNION ALL
+  SELECT 'series'::media_kind, id, tmdb_id, title, year, poster_path, added_at FROM series
+) titles
+ORDER BY added_at DESC, kind, id
+LIMIT 12;

@@ -49,6 +49,13 @@ func encodeSeriesSummary(series core.Series) *pb.SeriesSummary {
 	}
 }
 
+func encodeRecentTitle(title core.RecentTitle) *pb.RecentTitle {
+	return &pb.RecentTitle{
+		Kind: encodeKind(title.Kind), Id: title.ID, TmdbId: title.TMDBID, Title: title.Title,
+		Year: valueOrZero(title.Year), PosterPath: valueOrZero(title.PosterPath), AddedAt: timestamppb.New(title.AddedAt),
+	}
+}
+
 func encodeMovie(movie core.Movie, scores map[int32]evaluation.Score) *pb.Movie {
 	return &pb.Movie{
 		Summary: encodeMovieSummary(movie), TmdbId: movie.TMDBID, Overview: movie.Overview, Overviews: encodeOverviews(movie.Overviews),

@@ -58,6 +58,9 @@ const (
 	// LibraryServiceDeleteIssueFileProcedure is the procedure name of the LibraryService's
 	// DeleteIssueFile RPC.
 	LibraryServiceDeleteIssueFileProcedure = "/armadarr.v1.LibraryService/DeleteIssueFile"
+	// LibraryServiceGetLibraryOverviewProcedure is the procedure name of the LibraryService's
+	// GetLibraryOverview RPC.
+	LibraryServiceGetLibraryOverviewProcedure = "/armadarr.v1.LibraryService/GetLibraryOverview"
 	// LibrarySettingsServiceListRootFoldersProcedure is the procedure name of the
 	// LibrarySettingsService's ListRootFolders RPC.
 	LibrarySettingsServiceListRootFoldersProcedure = "/armadarr.v1.LibrarySettingsService/ListRootFolders"
@@ -185,6 +188,14 @@ var (
 			Procedure:  LibraryServiceDeleteIssueFileProcedure,
 		}
 	})
+	libraryServiceGetLibraryOverviewSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_armadarr_v1_library_proto.Services().ByName("LibraryService").Methods().ByName("GetLibraryOverview"),
+			Procedure:        LibraryServiceGetLibraryOverviewProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 )
 
 // LibraryServiceClient is a client for the armadarr.v1.LibraryService service.
@@ -202,6 +213,7 @@ type LibraryServiceClient interface {
 	DeleteTitle(context.Context, *v1.DeleteTitleRequest) (*v1.DeleteTitleResponse, error)
 	RefreshTitle(context.Context, *v1.RefreshTitleRequest) (*v1.RefreshTitleResponse, error)
 	DeleteIssueFile(context.Context, *v1.DeleteIssueFileRequest) (*v1.DeleteIssueFileResponse, error)
+	GetLibraryOverview(context.Context, *v1.GetLibraryOverviewRequest) (*v1.GetLibraryOverviewResponse, error)
 }
 
 // NewLibraryServiceClient constructs a client for the armadarr.v1.LibraryService service. Multiple
@@ -225,6 +237,7 @@ type LibraryServiceHandler interface {
 	DeleteTitle(context.Context, *v1.DeleteTitleRequest) (*v1.DeleteTitleResponse, error)
 	RefreshTitle(context.Context, *v1.RefreshTitleRequest) (*v1.RefreshTitleResponse, error)
 	DeleteIssueFile(context.Context, *v1.DeleteIssueFileRequest) (*v1.DeleteIssueFileResponse, error)
+	GetLibraryOverview(context.Context, *v1.GetLibraryOverviewRequest) (*v1.GetLibraryOverviewResponse, error)
 }
 
 // RegisterLibraryServiceHandler registers svc as the armadarr.v1.LibraryService implementation on
@@ -245,6 +258,7 @@ func RegisterLibraryServiceHandler(server *connect.Server, svc LibraryServiceHan
 		connect.Method{Spec: libraryServiceDeleteTitleSpec(), Handler: adapter.deleteTitle},
 		connect.Method{Spec: libraryServiceRefreshTitleSpec(), Handler: adapter.refreshTitle},
 		connect.Method{Spec: libraryServiceDeleteIssueFileSpec(), Handler: adapter.deleteIssueFile},
+		connect.Method{Spec: libraryServiceGetLibraryOverviewSpec(), Handler: adapter.getLibraryOverview},
 	)
 }
 
@@ -301,6 +315,10 @@ func (UnimplementedLibraryServiceHandler) RefreshTitle(context.Context, *v1.Refr
 
 func (UnimplementedLibraryServiceHandler) DeleteIssueFile(context.Context, *v1.DeleteIssueFileRequest) (*v1.DeleteIssueFileResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.LibraryService.DeleteIssueFile is not implemented")
+}
+
+func (UnimplementedLibraryServiceHandler) GetLibraryOverview(context.Context, *v1.GetLibraryOverviewRequest) (*v1.GetLibraryOverviewResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.LibraryService.GetLibraryOverview is not implemented")
 }
 
 type libraryServiceClient struct {
@@ -406,6 +424,14 @@ func (c *libraryServiceClient) RefreshTitle(ctx context.Context, req *v1.Refresh
 func (c *libraryServiceClient) DeleteIssueFile(ctx context.Context, req *v1.DeleteIssueFileRequest) (*v1.DeleteIssueFileResponse, error) {
 	var res v1.DeleteIssueFileResponse
 	if err := c.client.CallUnary(ctx, libraryServiceDeleteIssueFileSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *libraryServiceClient) GetLibraryOverview(ctx context.Context, req *v1.GetLibraryOverviewRequest) (*v1.GetLibraryOverviewResponse, error) {
+	var res v1.GetLibraryOverviewResponse
+	if err := c.client.CallUnary(ctx, libraryServiceGetLibraryOverviewSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -563,6 +589,18 @@ func (h libraryServiceHandler) deleteIssueFile(ctx context.Context, _ connect.Sp
 		return err
 	}
 	res, err := h.svc.DeleteIssueFile(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h libraryServiceHandler) getLibraryOverview(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetLibraryOverviewRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetLibraryOverview(ctx, &req)
 	if err != nil {
 		return err
 	}
