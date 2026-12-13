@@ -44,10 +44,14 @@ operator can see current problems without following logs or notifications.
   settings area.
 - `[G-3]` Keep the current problems reported by jobs and other background sources across
   restarts, and list them on one screen where the operator can dismiss them.
-- `[G-4]` Mark which problems have been notified, so a notifier sends each new problem once and
-  never a dismissed one.
-- `[NG-1]` Sending notifications. The notifications spec, which also takes over Autoscan's Telegram
-  bot, reads and sets `notified_at` through `PendingIssues` and `MarkNotified` (`[CT-3.1]`).
+- ~~`[G-4]` Mark which problems have been notified, so a notifier sends each new problem once and
+  never a dismissed one.~~
+- `[G-4.1]` Record when a problem was last notified, so a notifier never sends a dismissed one and
+  starts again on a changed reason.
+- ~~`[NG-1]` Sending notifications. The notifications spec, which also takes over Autoscan's
+  Telegram bot, reads and sets `notified_at` through `PendingIssues` and `MarkNotified` (`[CT-3.1]`).~~
+- `[NG-1.1]` Sending notifications and when to remind. `docs/notifications.spec.md` reads issues
+  through `ListIssues` and sets `notified_at` through `MarkNotified` (`[CT-3.1]`).
 - `[NG-2]` History of past runs and of resolved problems. Only each job's last run and the current
   problems are stored.
 - `[NG-3]` Problems the operator reports by hand, and Seerr's issues
@@ -96,9 +100,11 @@ operator can see current problems without following logs or notifications.
 - `[SO-5]` The operator lists current issues, dismisses one and restores it. A dismissed issue stays
   hidden while it lasts, and a different problem at the same subject shows again. — demonstrated
   by `[VC-3]`, `[VC-5]`, `[VC-6]`
-- `[SO-6]` A notifier lists the issues neither dismissed nor notified and marks each one it sends,
-  so it sends each problem once and never a dismissed one, and a changed reason is sent again. —
-  demonstrated by `[VC-3]`, `[VC-7]`
+- ~~`[SO-6]` A notifier lists the issues neither dismissed nor notified and marks each one it sends,
+  so it sends each problem once and never a dismissed one, and a changed reason is sent again.~~
+- `[SO-6.1]` A notifier marks each issue it sends with the time of the send. A changed reason
+  clears the mark, and a mark for a problem whose reason changed since it was read changes nothing.
+  — demonstrated by `[VC-3]`, `[VC-7]`
 - `[SO-7]` Every screen showing an issue renders it the same way, from the issue store, with View
   issue and, when the client maps its source, a link to where it is fixed. — demonstrated by
   `[VC-6]`
@@ -266,11 +272,11 @@ or the manager recording a run, makes the stored set match in one transaction:
 - A reconcile with the set already stored writes nothing.
 - `DismissIssue` and `RestoreIssue` set and clear `dismissed_at`. Both return `ErrIssueNotFound`
   for an id no longer stored, such as an issue resolved since it was listed.
-- `PendingIssues` and `MarkNotified` serve the notifier (`[NG-1]`). `MarkNotified` matches on
-  `first_seen_at` too, so a reason change after the notifier read the issue (`[KD-9]`) leaves the
-  new problem pending. A reason change advances `first_seen_at` even when wall time has not
-  advanced at database precision. Acknowledging a gone or changed issue changes nothing,
-  without error.
+- `MarkNotified` serves the notifier (`[NG-1.1]`), which does not read `PendingIssues`.
+  `MarkNotified` matches on `first_seen_at` too, so a reason change after the notifier read the
+  issue (`[KD-9]`) leaves the new problem pending. A reason change advances `first_seen_at` even
+  when wall time has not advanced at database precision. Acknowledging a gone or changed issue
+  changes nothing, without error.
 
 ~~`[CT-4]` encoded issue ids as strings and rejected malformed ids with `InvalidArgument`.~~
 
@@ -452,7 +458,7 @@ issues on the screens of their objects, before the client lands.
 - `[VC-7]` Under the setup of `[VC-1.1]`, given in one scope issues P, Q (dismissed) and R (notified),
   `PendingIssues` returns only P. `MarkNotified` of P with its `first_seen_at` empties
   `PendingIssues`. When a reconcile 1 h later gives P another reason, `MarkNotified` with P's
-  earlier `first_seen_at` changes nothing, and `PendingIssues` returns P. — demonstrates `[SO-6]`
+  earlier `first_seen_at` changes nothing, and `PendingIssues` returns P. — demonstrates `[SO-6.1]`
 - `[VC-8]` On a migrated test database, bind a reporter to a source present in `issue_source`
   but absent from `task_name`. Without starting the manager, reconcile a scope already used by a
   job's issue. A fresh store lists both sources' issues and the reporter writes no `task_runs`

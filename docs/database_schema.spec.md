@@ -150,6 +150,7 @@ Kind: boundary · Anchor: null
 | `users`                                | `users`                                    | `users`                                                                                                                                         | —                           |
 | `requests`                             | `requests`                                 | `media_requests`, `media_request_seasons`, the `requests.defaults` key                                                                          | types, users, settings      |
 | `plex`                                 | `plex`                                     | `plex_items` (`[CT-15]`)                                                                                                                        | types, library, tasks       |
+| `notifications`                        | `notifications`                            | none: `history.notified_at` and the `notifications.telegram` issue source (`docs/notifications.spec.md` `[CT-3]`)                               | tasks, activity             |
 
 `download_client_kind` converts the shipped `download_clients.kind` to an enum (`[KD-4]`).
 
@@ -506,6 +507,7 @@ CREATE TABLE history (
   source_title text        NOT NULL,  -- release name or subtitle file name
   download_id  text,                  -- download client item id, the info-hash for qBittorrent
   data         text        NOT NULL,  -- JSON, shaped by event
+  notified_at  timestamptz,           -- grabbed and imported rows sent by the notifier
   CHECK ((movie_id IS NULL) <> (series_id IS NULL)),
   CHECK (episode_id IS NULL OR series_id IS NOT NULL)
 );
@@ -513,6 +515,7 @@ CREATE INDEX ON history (movie_id, occurred_at);
 CREATE INDEX ON history (series_id, occurred_at);
 CREATE INDEX ON history (download_id) WHERE download_id IS NOT NULL;
 CREATE INDEX ON history (occurred_at);
+CREATE INDEX ON history (id) WHERE notified_at IS NULL AND event IN ('grabbed', 'imported');
 
 CREATE TABLE release_blocklist (
   id           integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
