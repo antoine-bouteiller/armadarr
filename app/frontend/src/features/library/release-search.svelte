@@ -23,6 +23,7 @@
   import { episodeCode, formatBytes } from './format'
   import { reasonLabel } from './reason-label'
   import { groupReleases } from './release-groups'
+  import ScoreTooltip from './score-tooltip.svelte'
 
   interface Props {
     client: Client<typeof GrabbingService>
@@ -313,7 +314,11 @@
                 {@const attributed = coverage(row)}
                 <li class="result">
                   <div class="score">
-                    <strong>{row.score?.toString() ?? '—'}</strong><small>{row.score === undefined ? m.library_unscored() : m.library_score()}</small>
+                    <ScoreTooltip formats={row.matchedFormats} score={row.score}>
+                      <strong>{row.score?.toString() ?? '—'}</strong><small
+                        >{row.score === undefined ? m.library_unscored() : m.library_score()}</small
+                      >
+                    </ScoreTooltip>
                   </div>
                   <div class="info">
                     <b class="release-name">{row.releaseTitle}</b>
@@ -487,6 +492,10 @@
     padding: var(--s-2) var(--s-1);
     background: var(--surface-2);
     border-radius: var(--r-card);
+  }
+  .score strong,
+  .score small {
+    display: block;
   }
   .score strong {
     font: var(--t-title3);

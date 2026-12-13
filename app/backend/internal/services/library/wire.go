@@ -5,6 +5,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/grabbing/evaluation"
 	core "github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
@@ -48,7 +49,7 @@ func encodeSeriesSummary(series core.Series) *pb.SeriesSummary {
 	}
 }
 
-func encodeMovie(movie core.Movie, scores map[int32]int64) *pb.Movie {
+func encodeMovie(movie core.Movie, scores map[int32]evaluation.Score) *pb.Movie {
 	return &pb.Movie{
 		Summary: encodeMovieSummary(movie), TmdbId: movie.TMDBID, Overview: movie.Overview, Overviews: encodeOverviews(movie.Overviews),
 		RuntimeMinutes: valueOrZero(movie.RuntimeMinutes), OriginalLanguage: movie.OriginalLanguage, Path: movie.Path,
@@ -75,7 +76,7 @@ func encodeRating(score *float32, votes *int32) *pb.TitleRating {
 	return &pb.TitleRating{Score: *score, Votes: *votes}
 }
 
-func encodeSeries(series core.Series, scores map[int32]int64) *pb.Series {
+func encodeSeries(series core.Series, scores map[int32]evaluation.Score) *pb.Series {
 	result := &pb.Series{
 		Summary: encodeSeriesSummary(series), TmdbId: series.TMDBID, TvdbId: series.TVDBID, Overview: series.Overview, Overviews: encodeOverviews(series.Overviews),
 		RuntimeMinutes: valueOrZero(series.RuntimeMinutes), OriginalLanguage: series.OriginalLanguage, Path: series.Path,
@@ -105,7 +106,7 @@ func encodeSeries(series core.Series, scores map[int32]int64) *pb.Series {
 	return result
 }
 
-func encodeFile(file *core.MediaFile, scores map[int32]int64) *pb.LibraryMediaFile {
+func encodeFile(file *core.MediaFile, scores map[int32]evaluation.Score) *pb.LibraryMediaFile {
 	if file == nil {
 		return nil
 	}
@@ -114,7 +115,10 @@ func encodeFile(file *core.MediaFile, scores map[int32]int64) *pb.LibraryMediaFi
 		ReleaseGroup: valueOrZero(file.ReleaseGroup), Edition: valueOrZero(file.Edition), MediaInfo: encodeSnapshot(file.Snapshot),
 	}
 	if score, ok := scores[file.ID]; ok {
-		result.FormatScore = &score
+		result.FormatScore = &score.Value
+		for _, format := range score.MatchedFormats {
+			result.MatchedFormats = append(result.MatchedFormats, &pb.LibraryMatchedFormat{Name: format.Name, Value: format.Value})
+		}
 	}
 	for _, sub := range file.Subtitles {
 		result.SubtitleFiles = append(result.SubtitleFiles, &pb.LibrarySubtitleFile{

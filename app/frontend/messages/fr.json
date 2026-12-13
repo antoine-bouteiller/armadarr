@@ -756,6 +756,8 @@
   "library_runtime_minutes": "{minutes} min",
   "library_saved": "Enregistré",
   "library_score": "Score",
+  "library_score_incomplete": "Certains formats personnalisés n’ont pas pu être évalués.",
+  "library_score_no_formats": "Aucun format personnalisé ne correspond.",
   "library_search_again": "Relancer la recherche",
   "library_searched_movie": "Film recherché",
   "library_searching_indexers": "Recherche dans les indexeurs disponibles…",

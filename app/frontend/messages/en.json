@@ -756,6 +756,8 @@
   "library_runtime_minutes": "{minutes} min",
   "library_saved": "Saved",
   "library_score": "Score",
+  "library_score_incomplete": "Some custom formats could not be evaluated.",
+  "library_score_no_formats": "No custom formats matched.",
   "library_search_again": "Search again",
   "library_searched_movie": "Searched movie",
   "library_searching_indexers": "Searching available indexers…",

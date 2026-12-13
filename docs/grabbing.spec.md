@@ -251,7 +251,7 @@ group(row):
   ¬matches target  → 3 "Wrong or unmatched"      # wrong movie, year or coverage; score never moves it
   rejections ≠ ∅   → 2 "Matched but rejected"    # show why
   else             → 1 "Ready to grab"
-within a group: score desc, unscored last; no row preselected; show score, not matched formats
+within a group: score desc, unscored last; no row preselected; show score, with matched formats in its tooltip
 
 "Hide invalid quality": checked on each new search
   hides ¬(quality allowed by profile) in all groups; shows hidden count

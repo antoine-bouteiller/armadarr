@@ -5,6 +5,7 @@
 
   import { formatBytes } from './format'
   import { embeddedSubtitle, externalSubtitle, trackFlags, trackText } from './media-format'
+  import ScoreTooltip from './score-tooltip.svelte'
 
   interface Props {
     file: LibraryMediaFile
@@ -44,7 +45,9 @@
     </div>
     <div>
       <dt>{m.library_score()}</dt>
-      <dd>{file.formatScore?.toString() ?? m.library_unscored()}</dd>
+      <dd>
+        <ScoreTooltip formats={file.matchedFormats} score={file.formatScore}>{file.formatScore?.toString() ?? m.library_unscored()}</ScoreTooltip>
+      </dd>
     </div>
     {#if file.releaseGroup !== ''}
       <div>

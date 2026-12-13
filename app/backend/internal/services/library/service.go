@@ -10,6 +10,7 @@ import (
 
 	"connectrpc.com/connect/v2"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/grabbing/evaluation"
 	core "github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
@@ -17,7 +18,7 @@ import (
 )
 
 type fileScorer interface {
-	FileScores(ctx context.Context, title core.Title, kind core.MediaKind, files []*core.MediaFile) (map[int32]int64, error)
+	FileScores(ctx context.Context, title core.Title, kind core.MediaKind, files []*core.MediaFile) (map[int32]evaluation.Score, error)
 }
 
 // Service delegates both library services to one catalog.

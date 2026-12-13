@@ -54,7 +54,7 @@
     ...unchanged,
     alsoListedBy: ['Mirror indexer'],
     handle: 'ready',
-    matchedFormats: [{ name: 'Not visible', value: 40 }],
+    matchedFormats: [{ name: 'Atmos', value: 40 }],
     releaseTitle: 'Eligible',
     score: 40n,
   }
@@ -115,7 +115,11 @@
     const dialog = await open(canvas)
     await expect(await dialog.findByText('1 release shown · 1 hidden by quality')).toBeVisible()
     await expect(dialog.queryByText(invalid.releaseTitle)).toBeNull()
-    await expect(dialog.queryByText('Not visible')).toBeNull()
+    const formats = dialog.getByRole('tooltip', { hidden: true })
+    await expect(formats).not.toBeVisible()
+    await userEvent.hover(dialog.getByRole('button', { name: /^40/ }))
+    await expect(formats).toHaveTextContent('Atmos +40')
+    await expect(formats).toBeVisible()
     await expect(dialog.getByText('Fixture indexer, Mirror indexer')).toBeVisible()
     await expect(dialog.getByRole('img', { name: 'Seeders: 0' })).toHaveTextContent('0')
     await expect(dialog.getByRole('img', { name: 'Leechers: unknown' })).toHaveTextContent('—')

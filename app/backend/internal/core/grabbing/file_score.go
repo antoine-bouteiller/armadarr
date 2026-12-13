@@ -10,8 +10,8 @@ import (
 
 // FileScores returns each file's custom format score against the title's current profile, as the
 // upgrade check sees it. A file whose score cannot be fully evaluated is absent.
-func (d *Domain) FileScores(ctx context.Context, title library.Title, kind library.MediaKind, files []*library.MediaFile) (map[int32]int64, error) {
-	scores := make(map[int32]int64, len(files))
+func (d *Domain) FileScores(ctx context.Context, title library.Title, kind library.MediaKind, files []*library.MediaFile) (map[int32]evaluation.Score, error) {
+	scores := make(map[int32]evaluation.Score, len(files))
 	if len(files) == 0 {
 		return scores, nil
 	}
@@ -23,7 +23,7 @@ func (d *Domain) FileScores(ctx context.Context, title library.Title, kind libra
 	for _, file := range files {
 		score := profile.Score(existingFile(file, kind, original).Facts, original)
 		if score.Known {
-			scores[file.ID] = score.Value
+			scores[file.ID] = score
 		}
 	}
 	return scores, nil

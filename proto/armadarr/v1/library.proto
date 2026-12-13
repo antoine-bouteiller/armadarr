@@ -187,6 +187,13 @@ message LibraryMediaFile {
   repeated LibrarySubtitleFile subtitle_files = 9;
   // Custom format score against the title's current profile. Unset when it cannot be fully evaluated.
   optional int64 format_score = 10;
+  // The formats that make up format_score. Empty when format_score is unset.
+  repeated LibraryMatchedFormat matched_formats = 11;
+}
+
+message LibraryMatchedFormat {
+  string name = 1;
+  int32 value = 2;
 }
 
 message MediaSnapshot {
