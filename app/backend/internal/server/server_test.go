@@ -9,17 +9,20 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/auth"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/system"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/users"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 	armadarrv1 "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/server"
+	systemservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/system"
 )
 
 func newServer(t *testing.T) *httptest.Server {
@@ -124,7 +127,8 @@ func TestSurfacesMountSelectedServices(t *testing.T) {
 		armadarrv1connect.LibraryServiceGetMovieProcedure,
 		armadarrv1connect.LibrarySettingsServiceListRootFoldersProcedure,
 	}
-	services := append(builtinServices(t), func(s *connect.Server) {
+	watchSystem := systemservice.New(system.New("", nil))
+	services := append(builtinServices(t), watchSystem.Register, func(s *connect.Server) {
 		for _, procedure := range procedures {
 			s.Register(connect.Method{
 				Spec: connect.Spec{Procedure: procedure},
@@ -188,6 +192,25 @@ func TestSurfacesMountSelectedServices(t *testing.T) {
 			}
 			if res.GetSurface() != tc.surface || res.GetLogin() != login {
 				t.Errorf("GetSession = %v, want %s and %s", res, tc.surface, login)
+			}
+
+			watchCtx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			watchCtx, watchInfo := connect.NewClientContext(watchCtx)
+			assertion(watchInfo.RequestHeader().Set)
+			statusClient := armadarrv1connect.NewSystemServiceClient(client)
+			stream, err := statusClient.WatchSystemStatus(watchCtx, &armadarrv1.WatchSystemStatusRequest{})
+			var status *armadarrv1.WatchSystemStatusResponse
+			if err == nil {
+				defer stream.Close()
+				status, err = stream.Receive()
+			}
+			if tc.surface == armadarrv1.Surface_SURFACE_PUBLIC {
+				if err == nil || connect.CodeOf(err) != connect.CodeUnimplemented {
+					t.Errorf("public WatchSystemStatus = %v, %v; want unimplemented", status, err)
+				}
+			} else if err != nil || status.GetStatus() == nil {
+				t.Errorf("private WatchSystemStatus = %v, %v; want a status", status, err)
 			}
 		})
 	}

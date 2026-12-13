@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package armadarr.v1;
+
+service SystemService {
+  rpc WatchSystemStatus(WatchSystemStatusRequest) returns (stream WatchSystemStatusResponse);
+}
+
+message WatchSystemStatusRequest {}
+
+message WatchSystemStatusResponse {
+  SystemStatus status = 1;
+}
+
+message SystemStatus {
+  optional double cpu_usage = 1; // Fraction over the preceding interval.
+  int32 cpu_cores = 2;
+  int64 memory_used_bytes = 3;
+  int64 memory_total_bytes = 4;
+  repeated Filesystem filesystems = 5;
+}
+
+message Filesystem {
+  string mount_point = 1;
+  string fs_type = 2;
+  bool unavailable = 3; // No usable sizes by the probe deadline; byte counts are zero.
+  int64 size_bytes = 4;
+  int64 used_bytes = 5;
+  int64 available_bytes = 6;
+}

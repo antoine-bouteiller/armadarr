@@ -1,6 +1,6 @@
 ---
 title: Home
-status: accepted
+status: implementing
 author: Antoine Bouteiller
 date: 2026-12-13
 module:
@@ -298,5 +298,5 @@ the Server panel shows skeletons. An unknown CPU or memory value shows "—".
 - `[C-6]` The Missing subtitles row (`[KD-12]`) waits for the subtitles job. Until then no source
   reports missing subtitles.
 - `[C-7]` `TestMemoryBudget` (`just memory`, `docs/project_foundation.spec.md` `[CT-10]`) owns the
-  idle memory budget and must still pass with the always-on speed history. It opens no stream, so
-  it does not measure per-stream cost.
+  idle memory budget and must still pass with the always-on speed history. It opens a queue stream but no system-status stream, so
+  it does not measure the cost of a system-status subscriber.

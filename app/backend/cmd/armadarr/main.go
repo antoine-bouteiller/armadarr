@@ -36,6 +36,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/profiles"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/requests"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/rss"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/system"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/transcoding"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/users"
@@ -56,6 +57,7 @@ import (
 	libraryservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/library"
 	profileservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/profiles"
 	requestservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/requests"
+	systemservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/system"
 	taskservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/frontend"
 )
@@ -174,7 +176,7 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		indexerservice.New(indexerDomain, indexerStore, sources).Register,
 		taskservice.New(manager).Register, issueservice.New(taskStore).Register,
 		profileservice.New(profileStore, profileSync).Register, libraryservice.New(catalog, grabber).Register,
-		requestservice.New(requestDomain).Register,
+		requestservice.New(requestDomain).Register, systemservice.New(system.NewHost()).Register,
 	}
 	private, err := openPrivate(ctx, cfg)
 	if err != nil {
