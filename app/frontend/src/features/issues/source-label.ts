@@ -11,6 +11,7 @@ const labels = new Map([
   ['library.refresh', () => m.issues_source_library_refresh()],
   ['library.remove_season', () => m.issues_source_library_remove_season()],
   ['library.scan', () => m.issues_source_library_scan()],
+  ['notifications.telegram', () => m.issues_source_notifications_telegram()],
   ['profiles.sync', () => m.issues_source_profiles_sync()],
   ['rss.sync', () => m.issues_source_rss_sync()],
   ['transcoding.library', () => m.issues_source_transcoding_library()],

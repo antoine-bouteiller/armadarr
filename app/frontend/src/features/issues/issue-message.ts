@@ -51,6 +51,7 @@ const translations = {
   issue_library_scan_unmatched_file: m.issue_library_scan_unmatched_file,
   issue_library_scan_unmatched_folder: m.issue_library_scan_unmatched_folder,
   issue_library_scan_unsupported_language: m.issue_library_scan_unsupported_language,
+  issue_notifications_telegram_telegram_refused: m.issue_notifications_telegram_telegram_refused,
   issue_profiles_sync_duplicate_custom_format_name: m.issue_profiles_sync_duplicate_custom_format_name,
   issue_profiles_sync_group_not_applicable: m.issue_profiles_sync_group_not_applicable,
   issue_profiles_sync_guide_unavailable: m.issue_profiles_sync_guide_unavailable,

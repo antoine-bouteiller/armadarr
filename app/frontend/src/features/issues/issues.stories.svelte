@@ -23,6 +23,7 @@
   } from '@/gen/armadarr/v1/library_pb'
   import type { DeleteIssueFileRequest, MatchFolderRequest, SearchTitlesRequest } from '@/gen/armadarr/v1/library_pb'
   import { ProfileMediaKind, ProfileService } from '@/gen/armadarr/v1/profiles_pb'
+  import { setLocale } from '@/lib/paraglide/runtime'
 
   import IssueDisplay from './issue-display.svelte'
   import Issues from './issues.svelte'
@@ -463,6 +464,17 @@
     await dialog.findByRole('combobox', { name: 'Library title' })
     return dialog
   }
+  const telegramRefused = issueFixture({
+    id: 70,
+    minutes: 4,
+    params: { error: 'Unauthorized', status: '401' },
+    reason: 'telegram_refused',
+    scope: 'send',
+    source: 'notifications.telegram',
+    subject: 'Telegram',
+  })
+  const refusedEnglish = stubIssues({ issues: [telegramRefused] })
+  const refusedFrench = stubIssues({ issues: [telegramRefused] })
   const pending = stubRemovals()
   const pendingChanged = stubRemovals()
 </script>
@@ -1115,4 +1127,40 @@
   }}
 >
   <IssueDisplay issue={dismissedNote} />
+</Story>
+
+<Story
+  name="Telegram refusal"
+  asChild
+  tags={['!dev']}
+  beforeEach={() => refusedEnglish.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Telegram refused the message (HTTP 401): Unauthorized')
+    const row = rowOf(canvas, 'Telegram refused the message (HTTP 401): Unauthorized')
+    await expect(row.getByText(/^Telegram notifications · /)).toBeVisible()
+  }}
+>
+  <Issues client={refusedEnglish.client} />
+</Story>
+
+<Story
+  name="Telegram refusal in French"
+  asChild
+  tags={['!dev']}
+  beforeEach={() => {
+    refusedFrench.reset()
+    void setLocale('fr', { reload: false })
+    return () => {
+      void setLocale('en', { reload: false })
+    }
+  }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('Telegram a refusé le message (HTTP 401) : Unauthorized')
+    const row = rowOf(canvas, 'Telegram a refusé le message (HTTP 401) : Unauthorized')
+    await expect(row.getByText(/^Notifications Telegram · /)).toBeVisible()
+  }}
+>
+  <Issues client={refusedFrench.client} />
 </Story>

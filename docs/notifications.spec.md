@@ -1,6 +1,6 @@
 ---
 title: Notifications
-status: accepted
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-12
 module:
@@ -71,15 +71,17 @@ without repeating it on every run.
 
 ### [CT-1] Notifier loop
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/notifications/notifier.go` `Run`, `app/backend/internal/integrations/telegram/client.go` `Client.Send`, `app/backend/cmd/armadarr/main.go` `runWithGuide`
 
 ```mermaid
 flowchart TD
   T["every 30 s"] --> C{"configured?"}
   C -- no --> M["mark pending grabbed and imported rows notified"]
-  C -- yes --> I["send due issues, oldest first_seen_at first, MarkNotified each"]
-  I --> H["send pending history groups (KD-3), lowest id first, set notified_at"]
-  H --> R["set the notifications.telegram issue"]
+  C -- yes --> I["due issues by first_seen_at, then pending history groups by lowest id"]
+  I --> S["send one message"]
+  S -- accepted --> A["clear a prior refusal, then mark the message notified"]
+  A -- more pending --> S
+  S -- refused --> R["report telegram_refused and end the poll"]
 ```
 
 - One message at a time. A message is marked only after Telegram accepts it, so a crash between
@@ -94,7 +96,8 @@ flowchart TD
   documents as subject to change. The Bot API server answers with the error code as the status
   (`tdlib/telegram-bot-api` `Query::set_error`).
 - The poll's last acceptance or refusal sets the issue: an acceptance clears it, a refusal reports
-  `telegram_refused`. Outages leave it unchanged. An unconfigured poll clears it.
+  `telegram_refused`. Clear a prior refusal before marking the accepted message notified. If the clear
+  fails, the message remains pending. Outages leave the issue unchanged. An unconfigured poll clears it.
 - `notifications.telegram` issues are never due. The refused message stays pending, so the next
   poll retries it and clears the issue once Telegram accepts. If no message is pending, such as
   when the refused message was an issue resolved since, the issue stays until the next send.
@@ -103,7 +106,7 @@ flowchart TD
 
 ### [CT-2] Reminder schedule
 
-Kind: invariant · Anchor: null
+Kind: invariant · Anchor: `app/backend/internal/core/notifications/notifier.go` `due`
 
 ```text
 points(issue) = first_seen_at + {0, 3 d, 7 d, 14 d, 21 d, …}     # every 7 days after day 7
@@ -118,12 +121,13 @@ due(issue) := dismissed_at IS NULL
 - A reason change restarts `first_seen_at` and clears `notified_at` (`docs/tasks.spec.md`
   `[KD-9]`), so the schedule restarts with a first message.
 - An issue deleted and reported again is a new issue (`docs/tasks.spec.md` `[C-2]`).
-- `MarkNotified` matches `first_seen_at`, so a reason change during a send leaves the new problem
+- Before starting a queued issue's send, check that the same `first_seen_at` is still open and
+  undismissed. `MarkNotified` matches `first_seen_at`, so a reason change during a send leaves the new problem
   due (`docs/tasks.spec.md` `[CT-3.1]`).
 
 ### [CT-3] Schema
 
-Kind: schema · Anchor: null
+Kind: schema · Anchor: `app/backend/internal/database/migrations/00023_notifications.sql`
 
 ```sql
 -- app/backend/internal/database/migrations/00023_notifications.sql
@@ -142,7 +146,7 @@ CREATE INDEX ON history (id) WHERE notified_at IS NULL AND event IN ('grabbed', 
 
 ### [CT-4] Messages
 
-Kind: type · Anchor: null
+Kind: type · Anchor: `app/backend/internal/core/notifications/messages.go` `issueMessage`, `historyGroup.message`
 
 ```text
 issue, first     ⚠️ <source> · <reason>                      # notified_at IS NULL
@@ -167,7 +171,7 @@ imported         ✅ Imported <title>[ <episodes>]
 
 ### [CT-5] Environment
 
-Kind: config · Anchor: null
+Kind: config · Anchor: `app/backend/internal/config/config.go` `loadTelegram`, `flake.nix` `services.armadarr.telegram.chatId`
 
 | Variable             | Required | Meaning                                                                 |
 | -------------------- | -------- | ----------------------------------------------------------------------- |
