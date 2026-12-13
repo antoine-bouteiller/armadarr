@@ -4,6 +4,7 @@
 
   import Button from '@/components/ui/actions/button/button.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import CheckRow from '@/components/ui/forms/check-row/check-row.svelte'
@@ -166,7 +167,7 @@
           bind:checked={() => series?.seasonFolder ?? true, (checked) => change((next) => (next.series.seasonFolder = checked))}
         />
       </div>
-      {#if saveFailure !== undefined}<p class="error" role="alert">{saveFailure}</p>{/if}
+      {#if saveFailure !== undefined}<ErrorText>{saveFailure}</ErrorText>{/if}
     </div>
   {/if}
 </Panel>
@@ -203,12 +204,6 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: var(--s-3);
     align-items: end;
-  }
-
-  .error {
-    color: var(--fail);
-    font: var(--t-footnote);
-    overflow-wrap: anywhere;
   }
 
   @media (max-width: 640px) {

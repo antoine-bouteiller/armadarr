@@ -12,6 +12,7 @@
   import { SvelteSet } from 'svelte/reactivity'
 
   import Button from '@/components/ui/actions/button/button.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import Checkbox from '@/components/ui/forms/checkbox/checkbox.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
   import { seasonName } from '@/features/library/format'
@@ -120,7 +121,7 @@
   {#if placement !== undefined}
     <PlacementFields kind={title.kind} {profiles} {settings} bind:profile bind:rootFolder />
   {/if}
-  {#if error !== undefined}<p class="error" role="alert">{error}</p>{/if}
+  {#if error !== undefined}<ErrorText>{error}</ErrorText>{/if}
   {#snippet footer()}
     <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
     <Button disabled={!canSubmit} onclick={submit} variant="primary"
@@ -176,12 +177,5 @@
     margin-top: var(--s-3);
     color: var(--text-muted);
     font: var(--t-footnote);
-  }
-
-  .error {
-    margin-top: var(--s-3);
-    color: var(--fail);
-    font: var(--t-footnote);
-    overflow-wrap: anywhere;
   }
 </style>

@@ -4,6 +4,7 @@
 
   import Button from '@/components/ui/actions/button/button.svelte'
   import Trash from '@/components/ui/data-display/icons/trash.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import CheckRow from '@/components/ui/forms/check-row/check-row.svelte'
   import TextField from '@/components/ui/forms/text-field/text-field.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
@@ -157,7 +158,7 @@
   </div>
   <p class="note">{m.download_clients_categories_note()}</p>
   <CheckRow title={m.download_clients_enabled()} bind:checked={enabled} />
-  {#if failure}<p class="failure" role="alert">{failure}</p>{/if}
+  {#if failure}<ErrorText>{failure}</ErrorText>{/if}
   {#snippet footer()}
     {#if client !== undefined}
       <span class="start"><Button onclick={ask} variant="ghost"><Trash size="sm" />{m.common_delete()}</Button></span>
@@ -175,7 +176,7 @@
   title={client === undefined ? m.download_clients_delete_title() : m.download_clients_delete_named({ name: client.name })}
 >
   <p class="note">{m.download_clients_delete_note()}</p>
-  {#if deleteFailure}<p class="failure" role="alert">{deleteFailure}</p>{/if}
+  {#if deleteFailure}<ErrorText>{deleteFailure}</ErrorText>{/if}
   {#snippet footer()}
     <Button onclick={() => (confirming = false)} variant="ghost">{m.common_cancel()}</Button>
     <Button disabled={deleting} onclick={remove} variant="danger">{m.common_delete()}</Button>
@@ -193,13 +194,6 @@
     color: var(--text-muted);
     font: var(--t-footnote);
     letter-spacing: var(--t-footnote-track);
-  }
-
-  .failure {
-    color: var(--fail);
-    font: var(--t-footnote);
-    letter-spacing: var(--t-footnote-track);
-    overflow-wrap: anywhere;
   }
 
   .start {

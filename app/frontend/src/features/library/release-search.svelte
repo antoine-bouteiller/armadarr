@@ -12,6 +12,7 @@
   import Close from '@/components/ui/data-display/icons/close.svelte'
   import Download from '@/components/ui/data-display/icons/download.svelte'
   import Search from '@/components/ui/data-display/icons/search.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import { failureLabel } from '@/features/indexers/failure-label'
   import type { GrabOffer, GrabRequestSchema, GrabbingService, SearchIndexer, SearchRequestSchema } from '@/gen/armadarr/v1/grabbing_pb'
@@ -252,7 +253,7 @@
     <Button aria-label={m.common_close()} disabled={submitting} onclick={() => dialog?.close()} size="icon" variant="ghost"><Close /></Button>
   </header>
   {#if failure !== undefined}
-    <p bind:this={alert} class="error" role="alert" tabindex="-1">{failure}</p>
+    <div class="inset"><ErrorText bind:ref={alert} tabindex={-1}>{failure}</ErrorText></div>
   {/if}
   {#if needsSearch}
     <div class="retry"><Button onclick={search} size="sm">{m.library_search_again()}</Button></div>
@@ -419,12 +420,8 @@
     cursor: pointer;
   }
   .inset,
-  .error,
   .retry {
     padding: var(--s-3) var(--s-5);
-  }
-  .error {
-    color: var(--fail);
   }
   .results,
   .review {

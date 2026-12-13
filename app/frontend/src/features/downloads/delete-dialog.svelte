@@ -1,9 +1,8 @@
 <script lang="ts">
   import Button from '@/components/ui/actions/button/button.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
   import { m } from '@/lib/paraglide/messages'
-
-  import ErrorText from './error-text.svelte'
 
   interface Props {
     count: number

@@ -6,6 +6,7 @@
   import Alert from '@/components/ui/data-display/icons/alert.svelte'
   import ChevronRight from '@/components/ui/data-display/icons/chevron-right.svelte'
   import Tag from '@/components/ui/data-display/tag/tag.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import type { Issue } from '@/gen/armadarr/v1/issues_pb'
   import { m } from '@/lib/paraglide/messages'
 
@@ -51,7 +52,7 @@
         </p>
         <p class="subject">{issue.subject}</p>
         <p class="meta">{sourceLabel(issue.source)}{issue.firstSeenAt ? ` · ${ago(timestampDate(issue.firstSeenAt))}` : ''}</p>
-        {#if error !== undefined}<p class="error" role="alert">{error}</p>{/if}
+        {#if error !== undefined}<ErrorText>{error}</ErrorText>{/if}
       </div>
       <div class="controls">
         {#if fix}<Button href={fix.href} size="sm">{fix.label}</Button>{/if}
@@ -168,11 +169,8 @@
     color: var(--text-muted);
   }
 
-  .error {
+  .body > :global(.error) {
     margin-top: 2px;
-    color: var(--fail);
-    font: var(--t-footnote);
-    overflow-wrap: anywhere;
   }
 
   .controls {

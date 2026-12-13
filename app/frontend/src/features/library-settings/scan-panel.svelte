@@ -9,6 +9,7 @@
   import Search from '@/components/ui/data-display/icons/search.svelte'
   import Status from '@/components/ui/data-display/status/status.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import { ago } from '@/features/issues/age'
@@ -185,7 +186,7 @@
         <dd>{nextRun}</dd>
       </div>
     </dl>
-    {#if runFailure !== undefined}<p class="error" role="alert">{runFailure}</p>{/if}
+    {#if runFailure !== undefined}<div class="failure"><ErrorText>{runFailure}</ErrorText></div>{/if}
     {#if task.failure !== undefined}
       <div class="failure"><IssueDisplay here="/settings/library" issue={task.failure} /></div>
     {/if}
@@ -193,7 +194,7 @@
     <div aria-busy="true" class="notice"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {/if}
   {#if issueFailure !== undefined}
-    <p class="error" role="alert">{m.library_settings_scan_issues_failed({ failure: issueFailure })}</p>
+    <div class="failure"><ErrorText>{m.library_settings_scan_issues_failed({ failure: issueFailure })}</ErrorText></div>
   {:else if unmatched !== undefined && libraryIssues !== undefined}
     <ul class="links">
       <li class={['row', unmatched.length > 0 ? 'wait' : 'ok']}>
@@ -251,13 +252,6 @@
     margin-top: 2px;
     font: var(--t-subhead);
     font-weight: 600;
-  }
-
-  .error {
-    padding: 0 var(--s-5) var(--s-4);
-    color: var(--fail);
-    font: var(--t-footnote);
-    overflow-wrap: anywhere;
   }
 
   .failure {

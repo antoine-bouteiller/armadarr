@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
 
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
   import type { QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
@@ -55,7 +56,7 @@
       options={[{ label: m.library_original_language_tmdb({ language: languageName(tmdbLanguage) }), value: '' }, ...languageOptions]}
       bind:value={languageOverride}
     />
-    {#if profilesFailure !== undefined}<p class="error" role="alert">{m.library_profiles_failed({ error: profilesFailure })}</p>{/if}
+    {#if profilesFailure !== undefined}<ErrorText>{m.library_profiles_failed({ error: profilesFailure })}</ErrorText>{/if}
   </form>
 </Dialog>
 
@@ -63,11 +64,5 @@
   .fields {
     display: grid;
     gap: var(--s-4);
-  }
-
-  .error {
-    color: var(--fail);
-    font: var(--t-footnote);
-    overflow-wrap: anywhere;
   }
 </style>

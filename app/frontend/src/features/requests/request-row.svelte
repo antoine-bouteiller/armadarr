@@ -3,6 +3,7 @@
   import Film from '@/components/ui/data-display/icons/film.svelte'
   import Tv from '@/components/ui/data-display/icons/tv.svelte'
   import Status from '@/components/ui/data-display/status/status.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import { posterUrl } from '@/features/library/poster'
   import { titleHref } from '@/features/library/title-id'
   import { LibraryMediaKind } from '@/gen/armadarr/v1/library_pb'
@@ -44,7 +45,7 @@
       <p class="meta">{requestKind(request)}</p>
       <p class="meta">{requestLine(row)}</p>
       <Status label={status.label} tone={status.tone} />
-      {#if error !== undefined}<p class="error" role="alert">{error}</p>{/if}
+      {#if error !== undefined}<ErrorText>{error}</ErrorText>{/if}
     </div>
     {#if request.status === RequestStatus.PENDING}
       <div class="actions">
@@ -115,12 +116,6 @@
 
   .body :global(.status) {
     margin-top: var(--s-1);
-  }
-
-  .error {
-    color: var(--fail);
-    font: var(--t-footnote);
-    overflow-wrap: anywhere;
   }
 
   .actions {

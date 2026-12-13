@@ -2,6 +2,7 @@
   import type { Client } from '@connectrpc/connect'
 
   import Button from '@/components/ui/actions/button/button.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
   import { LibraryMediaKind } from '@/gen/armadarr/v1/library_pb'
   import type { LibrarySettingsService, RootFolder } from '@/gen/armadarr/v1/library_pb'
@@ -69,7 +70,7 @@
   <SelectField label={m.library_quality_profile()} options={profileOptions} bind:value={profile} />
 </div>
 {#if choicesFailure !== undefined}
-  <p class="error" role="alert">{m.title_request_choices_failed({ error: choicesFailure })}</p>
+  <ErrorText>{m.title_request_choices_failed({ error: choicesFailure })}</ErrorText>
   {#if retryable}<Button disabled={loading} onclick={load} size="sm">{m.requests_try_again()}</Button>{/if}
 {/if}
 
@@ -78,12 +79,5 @@
     display: grid;
     gap: var(--s-4);
     margin-top: var(--s-4);
-  }
-
-  .error {
-    margin-top: var(--s-3);
-    color: var(--fail);
-    font: var(--t-footnote);
-    overflow-wrap: anywhere;
   }
 </style>

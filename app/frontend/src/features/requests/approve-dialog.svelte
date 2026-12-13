@@ -10,6 +10,7 @@
   import { untrack } from 'svelte'
 
   import Button from '@/components/ui/actions/button/button.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
   import type { LibraryMediaKind, LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
   import type { ProfileService } from '@/gen/armadarr/v1/profiles_pb'
@@ -62,7 +63,7 @@
 <Dialog title={m.requests_approve_title({ what })} bind:open>
   <p class="note">{m.requests_approve_note({ requester })}</p>
   <PlacementFields {kind} {profiles} retryable {settings} bind:profile bind:rootFolder />
-  {#if error !== undefined}<p class="error" role="alert">{error}</p>{/if}
+  {#if error !== undefined}<ErrorText>{error}</ErrorText>{/if}
   {#snippet footer()}
     <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
     <Button disabled={busy} onclick={submit} variant="primary">{m.requests_approve()}</Button>
@@ -73,12 +74,5 @@
   .note {
     color: var(--text-muted);
     font: var(--t-footnote);
-  }
-
-  .error {
-    margin-top: var(--s-3);
-    color: var(--fail);
-    font: var(--t-footnote);
-    overflow-wrap: anywhere;
   }
 </style>

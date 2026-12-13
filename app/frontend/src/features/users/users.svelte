@@ -5,6 +5,7 @@
   import Button from '@/components/ui/actions/button/button.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import CheckRow from '@/components/ui/forms/check-row/check-row.svelte'
@@ -126,9 +127,9 @@
       {:else if defaultFailure === undefined}
         <Skeleton width="60%" />
       {/if}
-      {#if defaultWriteFailure !== undefined}<p class="error" role="alert">{defaultWriteFailure}</p>{/if}
+      {#if defaultWriteFailure !== undefined}<ErrorText>{defaultWriteFailure}</ErrorText>{/if}
       {#if defaultFailure !== undefined}
-        <p class="error" role="alert">{m.users_default_unreadable()} {defaultFailure}</p>
+        <ErrorText>{m.users_default_unreadable()} {defaultFailure}</ErrorText>
         <span class="retry"><Button disabled={busy || loadingDefault} onclick={loadDefault} size="sm">{m.users_try_again()}</Button></span>
       {/if}
     </div>
@@ -149,7 +150,7 @@
       </div>
     {/if}
     {#if rowFailure !== undefined && !users?.some((user) => user.id === rowFailure?.id)}
-      <div class="failure"><p class="error" role="alert">{rowFailure.message}</p></div>
+      <div class="failure"><ErrorText>{rowFailure.message}</ErrorText></div>
     {/if}
     {#if users === undefined && usersFailure === undefined}
       <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
@@ -163,7 +164,7 @@
             <div class="who">
               <b>{user.email}</b>
               <p>{m.users_joined({ count: user.requestCount, date: joined(user) })}</p>
-              {#if rowFailure?.id === user.id}<p class="error" role="alert">{rowFailure.message}</p>{/if}
+              {#if rowFailure?.id === user.id}<ErrorText>{rowFailure.message}</ErrorText>{/if}
             </div>
             <label class="auto">
               <input
@@ -268,13 +269,6 @@
   .who p {
     color: var(--text-muted);
     font: var(--t-footnote);
-  }
-
-  .who .error,
-  .error {
-    color: var(--fail);
-    font: var(--t-footnote);
-    overflow-wrap: anywhere;
   }
 
   .auto {

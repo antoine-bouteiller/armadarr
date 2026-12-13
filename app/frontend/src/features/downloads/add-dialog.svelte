@@ -5,6 +5,7 @@
   import SegmentedControl from '@/components/ui/actions/segmented-control/segmented-control.svelte'
   import FileIcon from '@/components/ui/data-display/icons/file.svelte'
   import Magnet from '@/components/ui/data-display/icons/magnet.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import FileDrop from '@/components/ui/forms/file-drop/file-drop.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
@@ -14,7 +15,6 @@
   import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
-  import ErrorText from './error-text.svelte'
   import { isMagnet } from './magnet'
 
   interface Props {

@@ -3,6 +3,7 @@
   import type { Client } from '@connectrpc/connect'
 
   import Button from '@/components/ui/actions/button/button.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
   import { issueMessage } from '@/features/issues/issue-message'
@@ -13,7 +14,6 @@
   import { m } from '@/lib/paraglide/messages'
 
   import type { DownloadRow } from './download-table.svelte'
-  import ErrorText from './error-text.svelte'
   import { episodeCode } from './link'
 
   interface Props {

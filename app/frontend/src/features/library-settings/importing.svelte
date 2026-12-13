@@ -3,6 +3,7 @@
 
   import Button from '@/components/ui/actions/button/button.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
@@ -72,7 +73,7 @@
     <div class="fields">
       <SelectField label={m.library_settings_import_mode()} options={options()} bind:value={() => importMode ?? 'hardlink', change} />
       <p class="hint">{m.library_settings_importing_hint()}</p>
-      {#if saveFailure !== undefined}<p class="error" role="alert">{saveFailure}</p>{/if}
+      {#if saveFailure !== undefined}<ErrorText>{saveFailure}</ErrorText>{/if}
     </div>
   {/if}
 </Panel>
@@ -97,11 +98,5 @@
   .hint {
     color: var(--text-muted);
     font: var(--t-footnote);
-  }
-
-  .error {
-    color: var(--fail);
-    font: var(--t-footnote);
-    overflow-wrap: anywhere;
   }
 </style>

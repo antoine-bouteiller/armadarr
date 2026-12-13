@@ -6,6 +6,7 @@
   import { onDestroy, untrack } from 'svelte'
 
   import Button from '@/components/ui/actions/button/button.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import CheckRow from '@/components/ui/forms/check-row/check-row.svelte'
   import Combobox from '@/components/ui/forms/combobox/combobox.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
@@ -360,7 +361,7 @@
     </div>
     <p class="hint" id={tierHint}>{m.indexers_tier_hint()}</p>
   </fieldset>
-  {#if failure}<p class="failure" role="alert">{failure}</p>{/if}
+  {#if failure}<ErrorText>{failure}</ErrorText>{/if}
   {#snippet footer()}
     {#if torznab && initial}
       <span class="start"><Button disabled={saving || deleting} onclick={askRemove} variant="ghost">{m.common_remove()}</Button></span>
@@ -373,7 +374,7 @@
 {#if torznab && initial}
   <Dialog bind:open={confirming} closeButton={false} title={m.indexers_remove_title()}>
     <p class="hint">{m.indexers_remove_hint()}</p>
-    {#if deleteFailed}<p class="failure" role="alert">{m.indexers_remove_failed()}</p>{/if}
+    {#if deleteFailed}<ErrorText>{m.indexers_remove_failed()}</ErrorText>{/if}
     {#snippet footer()}
       <Button onclick={() => (confirming = false)} variant="ghost">{m.common_cancel()}</Button>
       <Button disabled={deleting} onclick={remove} variant="danger">{m.common_remove()}</Button>

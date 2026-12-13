@@ -6,6 +6,7 @@
   import Play from '@/components/ui/data-display/icons/play.svelte'
   import Status from '@/components/ui/data-display/status/status.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import { ago } from '@/features/issues/age'
@@ -164,7 +165,7 @@
               <Play size="sm" />{m.tasks_run_now()}
             </Button>
           </span>
-          {#if runFailure?.name === task.name}<p class="error" role="alert">{runFailure.message}</p>{/if}
+          {#if runFailure?.name === task.name}<div class="failure"><ErrorText>{runFailure.message}</ErrorText></div>{/if}
           {#if task.failure !== undefined}
             <div class="failure"><IssueDisplay here="/settings/tasks" issue={task.failure} /></div>
           {/if}
@@ -240,13 +241,6 @@
 
   .run {
     align-self: center;
-  }
-
-  .error {
-    grid-column: 1 / -1;
-    color: var(--fail);
-    font: var(--t-footnote);
-    overflow-wrap: anywhere;
   }
 
   .failure {

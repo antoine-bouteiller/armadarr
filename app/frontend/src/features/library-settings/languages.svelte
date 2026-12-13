@@ -3,6 +3,7 @@
 
   import Button from '@/components/ui/actions/button/button.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
@@ -94,7 +95,7 @@
           <p class="hint">{m.library_settings_languages_foreign_hint()}</p>
         </div>
       </div>
-      {#if saveFailure !== undefined}<p class="error" role="alert">{saveFailure}</p>{/if}
+      {#if saveFailure !== undefined}<ErrorText>{saveFailure}</ErrorText>{/if}
     </div>
   {/if}
 </Panel>
@@ -131,12 +132,6 @@
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: var(--s-3);
-  }
-
-  .error {
-    color: var(--fail);
-    font: var(--t-footnote);
-    overflow-wrap: anywhere;
   }
 
   @media (max-width: 640px) {

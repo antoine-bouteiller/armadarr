@@ -1,5 +1,6 @@
 <script lang="ts">
   import Button from '@/components/ui/actions/button/button.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import Dialog from '@/components/ui/overlays/dialog/dialog.svelte'
   import { m } from '@/lib/paraglide/messages'
 
@@ -34,7 +35,7 @@
 <Dialog bind:open title={m.library_delete_title({ title })}>
   <p class="text">{m.library_delete_folder_warning()}</p>
   <p class="path">{path}</p>
-  {#if error !== undefined}<p class="error" role="alert">{error}</p>{/if}
+  {#if error !== undefined}<ErrorText>{error}</ErrorText>{/if}
   {#snippet footer()}
     <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
     <Button disabled={busy} onclick={confirm} variant="danger">{m.library_delete_folder()}</Button>
@@ -49,13 +50,6 @@
   .path {
     margin-top: var(--s-3);
     font-family: var(--font-mono);
-    overflow-wrap: anywhere;
-  }
-
-  .error {
-    margin-top: var(--s-3);
-    color: var(--fail);
-    font: var(--t-footnote);
     overflow-wrap: anywhere;
   }
 </style>

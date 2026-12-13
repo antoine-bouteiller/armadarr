@@ -4,6 +4,7 @@
   import type { Client } from '@connectrpc/connect'
 
   import Button from '@/components/ui/actions/button/button.svelte'
+  import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import Checkbox from '@/components/ui/forms/checkbox/checkbox.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
   import TextField from '@/components/ui/forms/text-field/text-field.svelte'
@@ -153,7 +154,7 @@
   {#if identifying}
     <p>{m.issues_download_choose()}</p>
     {#if catalogFailure}
-      <p class="error" role="alert">{catalogFailure}</p>
+      <ErrorText>{catalogFailure}</ErrorText>
     {:else if titles === undefined}
       <p aria-busy="true">{m.issues_download_loading_titles()}</p>
     {:else}
@@ -184,7 +185,7 @@
       />
       <SelectField label={m.issues_download_library_title()} {options} bind:value={() => picked, (value) => (picked = value ?? '')} />
       {#if detailError}
-        <p class="error" role="alert">{detailError}</p>
+        <ErrorText>{detailError}</ErrorText>
       {:else if seriesId !== 0 && series === undefined}
         <p aria-busy="true">{m.issues_download_loading_episodes()}</p>
       {:else if series}
@@ -204,7 +205,7 @@
   {:else}
     <p>{m.issues_download_release_help()}</p>
   {/if}
-  {#if failure}<p class="error" role="alert">{failure}</p>{/if}
+  {#if failure}<ErrorText>{failure}</ErrorText>{/if}
   {#snippet footer()}
     <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
     {#if identifying}
@@ -225,10 +226,6 @@
   .subject {
     color: var(--text-muted);
     overflow-wrap: anywhere;
-  }
-
-  .error {
-    color: var(--fail);
   }
 
   .episodes {
