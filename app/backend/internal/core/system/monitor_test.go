@@ -62,6 +62,8 @@ func TestSampleVisibleFilesystems(t *testing.T) {
 35 30 0:52 / /mnt/media rw - nfs4 server:/share rw
 36 30 259:3 / /mnt/my\040disk rw - ext4 /dev/data rw
 37 30 7:0 / /snap/example rw - squashfs /dev/loop0 ro
+38 30 259:5 / /boot rw - vfat /dev/nvme0n1p1 rw
+39 30 0:60 / /var/lib/containers/storage/overlay/abc/merged rw - overlay overlay rw
 41 30 259:2 / /home rw - ext4 /dev/home rw
 43 41 259:4 / /home/media rw - ext4 /dev/hidden rw
 `)

@@ -78,11 +78,13 @@ func visibleParent(point string, visible map[string]string) string {
 	return ""
 }
 
+// overlay mounts are container root filesystems backed by another disk, and
+// vfat is in practice the EFI system partition.
 func ignoredType(fsType string) bool {
 	switch fsType {
 	case "autofs", "bpf", "cgroup", "cgroup2", "configfs", "debugfs", "devpts", "devtmpfs", "efivarfs",
 		"fusectl", "hugetlbfs", "mqueue", "nsfs", "proc", "pstore", "ramfs", "rpc_pipefs", "securityfs",
-		"squashfs", "sysfs", "tmpfs", "tracefs", "binfmt_misc":
+		"squashfs", "sysfs", "tmpfs", "tracefs", "binfmt_misc", "overlay", "vfat":
 		return true
 	}
 	return false
