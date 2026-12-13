@@ -66,6 +66,7 @@
 <style>
   .page {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--s-5);
   }
 
@@ -108,6 +109,7 @@
     }
 
     .filters {
+      min-width: 0;
       flex-basis: 100%;
       order: 1;
     }
