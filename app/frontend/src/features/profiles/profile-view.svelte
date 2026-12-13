@@ -79,7 +79,7 @@
           {#each profile.items as item (item.name)}
             <li class={{ no: !item.allowed }}>
               {#if item.allowed}<Check size="sm" />{:else}<Close size="sm" />{/if}
-              <span class="sr">{item.allowed ? m.profiles_view_allowed() : m.profiles_view_not_allowed()}</span>
+              <span class="visually-hidden">{item.allowed ? m.profiles_view_allowed() : m.profiles_view_not_allowed()}</span>
               <span>
                 {item.name}
                 {#if item.qualities.length > 0}<small>{item.qualities.join(' · ')}</small>{/if}
@@ -189,15 +189,6 @@
 
   .zero {
     color: var(--text-faint);
-  }
-
-  .sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 
   @media (max-width: 640px) {

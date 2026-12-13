@@ -1,4 +1,4 @@
-@layer reset, base;
+@layer reset, base, utilities;
 @import './theme/tokens.css';
 
 @font-face {
@@ -118,5 +118,18 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+  }
+}
+
+@layer utilities {
+  .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }

@@ -71,17 +71,6 @@
     color: var(--text-faint);
   }
 
-  .visually-hidden {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
-
   @media (max-width: 860px) {
     .search:not(.sm) {
       max-width: none;
