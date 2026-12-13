@@ -10,6 +10,6 @@ test('the root opens Requests on the public surface, where the installed app sta
   await expect(openAs(Surface.PUBLIC)).rejects.toMatchObject({ location: '/requests', status: 307 })
 })
 
-test('the root stays on Today on the private surface', async () => {
+test('the root stays on Home on the private surface', async () => {
   await expect(openAs(Surface.PRIVATE)).resolves.toBeUndefined()
 })

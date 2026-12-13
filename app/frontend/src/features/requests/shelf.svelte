@@ -2,23 +2,33 @@
   import type { Snippet } from 'svelte'
 
   interface Props {
+    actions?: Snippet
     children: Snippet
     heading: string
     /** The shelf holds portraits, which are narrower than posters. */
     people?: boolean
   }
 
-  const { children, heading, people = false }: Props = $props()
+  const { actions, children, heading, people = false }: Props = $props()
 
   const headingId = $props.id()
 </script>
 
 <section aria-labelledby={headingId}>
-  <h2 id={headingId}>{heading}</h2>
+  <div class:head={actions !== undefined}>
+    <h2 id={headingId}>{heading}</h2>
+    {@render actions?.()}
+  </div>
   <div class={['shelf', { people }]}>{@render children()}</div>
 </section>
 
 <style>
+  .head {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s-4);
+  }
+
   h2 {
     margin: var(--s-4) 0;
     font: var(--t-title2);

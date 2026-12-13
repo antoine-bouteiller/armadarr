@@ -36,19 +36,19 @@ test('a title page is visible on both surfaces', () => {
   }
 })
 
-test('the private surface shows every route, and starts at Today', () => {
+test('the private surface shows every route, and starts at Home', () => {
   for (const path of ['/', '/settings', '/settings/tasks', '/issues', '/requests/42']) {
     expect(isVisibleOn(Surface.PRIVATE, path)).toBe(true)
   }
   expect(visibleNavGroups(Surface.PRIVATE).flatMap((group) => labels(group.items))).toEqual(
-    expect.arrayContaining(['Today', 'Requests', 'Downloads', 'Indexers', 'Issues', 'Settings'])
+    expect.arrayContaining(['Home', 'Requests', 'Downloads', 'Indexers', 'Issues', 'Settings'])
   )
   expect(startLink(Surface.PRIVATE).href).toBe('/')
 })
 
 test('the tab bar keeps four sections and moves the rest to More', () => {
   const { more, tabs } = tabBarItems(Surface.PRIVATE)
-  expect(labels(tabs)).toEqual(['Today', 'Movies', 'Series', 'Downloads'])
+  expect(labels(tabs)).toEqual(['Home', 'Movies', 'Series', 'Downloads'])
   expect(labels(more)).toEqual(['Discover', 'Requests', 'Subtitles', 'Indexers', 'Activity', 'Issues', 'Settings'])
   expect(more.some((item) => isCurrentPath('/settings/download-clients', item.href))).toBe(true)
 })

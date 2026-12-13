@@ -255,6 +255,90 @@
   "error_trash_guide_unavailable": "Le guide TRaSH n’est pas encore disponible.",
   "error_unsupported_locale": "Cette langue d’interface n’est pas prise en charge.",
   "error_yggreborn_passkey_required": "YggReborn nécessite une clé d’accès.",
+  "home_added": "ajouté {age}",
+  "home_all_clear": "rien à signaler",
+  "home_all_movies": "Tous les films",
+  "home_browse": "Parcourir",
+  "home_cores": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} cœur",
+        "countPlural=*": "{count} cœurs"
+      }
+    }
+  ],
+  "home_counts_unavailable": "Les totaux de la bibliothèque sont indisponibles.",
+  "home_cpu": "CPU",
+  "home_disk_space": "Espace disque",
+  "home_downloading": "{count} en téléchargement",
+  "home_empty": "Rien ne nécessite votre attention pour le moment.",
+  "home_empty_shelf": "Aucun titre ajouté pour le moment.",
+  "home_episodes": "Épisodes",
+  "home_failed": "Échec de {name}",
+  "home_free": "{free} libres sur {size}",
+  "home_item_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} élément",
+        "countPlural=*": "{count} éléments"
+      }
+    }
+  ],
+  "home_memory": "Mémoire",
+  "home_more": "d’autres titres",
+  "home_more_issues": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} autre problème",
+        "countPlural=*": "{count} autres problèmes"
+      }
+    }
+  ],
+  "home_needs_you": "À traiter",
+  "home_now": "maintenant",
+  "home_of_total": "sur {size}",
+  "home_oldest_days": "La plus ancienne date de {count} j.",
+  "home_oldest_hours": "La plus ancienne date de {count} h.",
+  "home_oldest_minutes": "La plus ancienne date de {count} min.",
+  "home_oldest_now": "La plus ancienne vient d’être soumise.",
+  "home_open": "Ouvrir",
+  "home_recently_added": "Ajouts récents",
+  "home_requests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} demande à approuver",
+        "countPlural=*": "{count} demandes à approuver"
+      }
+    }
+  ],
+  "home_review": "Examiner",
+  "home_server": "Serveur",
+  "home_speed_chart": "Vitesse totale de téléchargement sur les 2 dernières minutes",
+  "home_stalled": "{name} est bloqué",
+  "home_status_ended": "Les mesures du serveur ne sont plus mises à jour.",
+  "home_things": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} élément à examiner",
+        "countPlural=*": "{count} éléments à examiner"
+      }
+    }
+  ],
+  "home_time_left": "Encore {eta}",
+  "home_titles_unavailable": "Les titres récemment ajoutés sont indisponibles.",
+  "home_two_minutes": "Il y a 2 min",
+  "home_unavailable": "Indisponible",
+  "home_view_all": "Tout voir",
   "indexers_add_indexer": "Ajouter l’indexeur",
   "indexers_add_torznab": "Ajouter un indexeur Torznab",
   "indexers_advanced": "Avancé",
@@ -946,8 +1030,9 @@
   "nav_activity": "Activité",
   "nav_discover": "Découvrir",
   "nav_downloads": "Téléchargements",
+  "nav_go_to_home": "Aller à l’accueil",
   "nav_go_to_requests": "Aller aux demandes",
-  "nav_go_to_today": "Aller à Aujourd’hui",
+  "nav_home": "Accueil",
   "nav_indexers": "Indexeurs",
   "nav_issues": "Problèmes",
   "nav_library": "Bibliothèque",
@@ -964,7 +1049,6 @@
   "nav_settings_profiles": "Profils",
   "nav_settings_tasks": "Tâches",
   "nav_subtitles": "Sous-titres",
-  "nav_today": "Aujourd’hui",
   "profiles_choices_obsolete": "Certains choix n’existent plus dans le guide.",
   "profiles_dialog_all_selected": "Tous les profils du guide sont sélectionnés.",
   "profiles_dialog_cutoff": "Score cible d’amélioration",

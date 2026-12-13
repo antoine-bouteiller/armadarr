@@ -1,6 +1,6 @@
 ---
 title: Home
-status: implementing
+status: implemented
 author: Antoine Bouteiller
 date: 2026-12-13
 module:
@@ -91,7 +91,7 @@ private surface's start page and links each one to the screen that owns it.
 
 ### [CT-1] System service
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `proto/armadarr/v1/system.proto#SystemService`, `app/backend/internal/services/system/service.go#WatchSystemStatus`
 
 ```proto
 // proto/armadarr/v1/system.proto
@@ -116,7 +116,7 @@ message SystemStatus {
 message Filesystem {
   string mount_point = 1;
   string fs_type = 2;
-  bool unavailable = 3; // statfs failed or is in flight; sizes are 0
+  bool unavailable = 3; // probe failed, timed out or returned unusable sizes; byte counts are 0
   int64 size_bytes = 4; // f_blocks * f_frsize
   int64 used_bytes = 5; // (f_blocks - f_bfree) * f_frsize
   int64 available_bytes = 6; // f_bavail * f_frsize
@@ -132,7 +132,7 @@ because it names mount points (`docs/authentication.spec.md` `[CT-1]`).
 
 ### [CT-2] Host sampling
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/system/monitor.go#Sample`
 
 ```go
 // app/backend/internal/core/system
@@ -168,7 +168,7 @@ flowchart LR
 
 ### [CT-3] Download speed history
 
-Kind: event · Anchor: null
+Kind: event · Anchor: `proto/armadarr/v1/download_clients.proto#SpeedSampled`, `app/backend/internal/core/downloadclients/queue_events.go#Subscribe`
 
 ```proto
 // proto/armadarr/v1/download_clients.proto
@@ -196,7 +196,7 @@ client that is not connected contributes nothing. History starts empty at proces
 
 ### [CT-4] Library overview
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `proto/armadarr/v1/library.proto#GetLibraryOverview`, `app/backend/internal/services/library/service.go#GetLibraryOverview`
 
 ```proto
 // proto/armadarr/v1/library.proto
@@ -229,7 +229,7 @@ message RecentTitle {
 
 ### [CT-5] Page data
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/frontend/src/routes/+page.svelte`, `app/frontend/src/features/home/home.svelte`
 
 | Section        | Source                                                                                                                                       | Refresh |
 | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
@@ -240,8 +240,11 @@ Kind: boundary · Anchor: null
 | Server         | `WatchSystemStatus` (`[CT-1]`)                                                                                                               | 2 s     |
 | Library, shelf | `GetLibraryOverview` (`[CT-4]`)                                                                                                              | on load |
 
-The lede counts open issues plus the failed, stalled and requests rows. Before the first status,
-the Server panel shows skeletons. An unknown CPU or memory value shows "—".
+The Downloads count and progress list use connected clients only. Needs you retains failed and
+stalled items from the last known queue of an unreachable client. The lede counts open issues
+plus the failed, stalled and requests rows. Before the first status, the Server panel shows
+skeletons. An unknown CPU or memory value shows "—". While Home is open, a disconnected
+system-status stream retries with capped backoff and resumes on the next status.
 
 ## Acceptance
 

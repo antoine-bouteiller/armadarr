@@ -37,10 +37,12 @@ const setup = async (context, width, { locale = 'en-US', surface = 1, overrides 
   page.setDefaultTimeout(10_000)
   const calls = []
   const responses = {
+    GetLibraryOverview: {},
     GetPlacement: { defaults: { qualityProfileId: 1, rootFolderId: 1 } },
     GetSession: { surface },
     GetTitle: { title: { kind: 1, name: 'Movie 37', tmdbId: 37 } },
     ListDiscover: {},
+    ListIssues: {},
     ListMyRequests: {},
     ListPersonTitles: { name: person.name, titles: movies },
     ListRequests: {},
@@ -88,6 +90,37 @@ for (const [surface, name, expected] of [
     }
   })
 }
+
+void test('the public root redirects before any private Home data is read', async (context) => {
+  const { calls, page } = await setup(context, 390)
+  await page.goto(`${base}/`)
+  await url(page, '/requests')
+  await page.getByRole('heading', { name: 'No requests' }).waitFor()
+  assert.deepEqual(
+    calls.filter((method) => ['ListIssues', 'ListRequests', 'GetLibraryOverview', 'WatchQueue', 'WatchSystemStatus'].includes(method)),
+    []
+  )
+})
+
+void test('the private root opens both Home streams and shares its requests listing with the navigation', async (context) => {
+  const { calls, page } = await setup(context, 1440, {
+    overrides: {
+      ListRequests: () => ({ requests: [1, 2, 1].map((status, index) => ({ request: { id: index + 1, name: `Requested ${index}`, status } })) }),
+    },
+    surface: 2,
+  })
+  const streams = Promise.all(['WatchQueue', 'WatchSystemStatus'].map((method) => page.waitForRequest(`**/${method}`)))
+  await page.goto(`${base}/`)
+  await page.getByRole('heading', { exact: true, name: 'Home' }).waitFor()
+  await page.getByText('No titles added yet.').waitFor()
+  await page.getByRole('region', { name: 'Needs you' }).getByText('2 requests to approve').waitFor()
+  await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { exact: true, name: 'Requests 2' }).waitFor()
+  await streams
+  assert.equal(await page.title(), 'Home · Armadarr')
+  for (const method of ['ListIssues', 'ListRequests', 'GetLibraryOverview']) {
+    assert.equal(calls.filter((call) => call === method).length, 1, method)
+  }
+})
 
 void test('the locale picker saves changes without a document reload from the sidebar or More', async (context) => {
   let stored = ''

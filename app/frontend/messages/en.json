@@ -255,6 +255,90 @@
   "error_trash_guide_unavailable": "TRaSH guide is not available yet.",
   "error_unsupported_locale": "This interface language is not supported.",
   "error_yggreborn_passkey_required": "YggReborn requires a passkey.",
+  "home_added": "added {age}",
+  "home_all_clear": "all clear",
+  "home_all_movies": "All movies",
+  "home_browse": "Browse",
+  "home_cores": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} core",
+        "countPlural=*": "{count} cores"
+      }
+    }
+  ],
+  "home_counts_unavailable": "Library counts are unavailable.",
+  "home_cpu": "CPU",
+  "home_disk_space": "Disk space",
+  "home_downloading": "{count} downloading",
+  "home_empty": "Nothing needs you right now.",
+  "home_empty_shelf": "No titles added yet.",
+  "home_episodes": "Episodes",
+  "home_failed": "{name} failed",
+  "home_free": "{free} free of {size}",
+  "home_item_count": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} item",
+        "countPlural=*": "{count} items"
+      }
+    }
+  ],
+  "home_memory": "Memory",
+  "home_more": "more",
+  "home_more_issues": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} more issue",
+        "countPlural=*": "{count} more issues"
+      }
+    }
+  ],
+  "home_needs_you": "Needs you",
+  "home_now": "now",
+  "home_of_total": "of {size}",
+  "home_oldest_days": "The oldest is {count} d old.",
+  "home_oldest_hours": "The oldest is {count} h old.",
+  "home_oldest_minutes": "The oldest is {count} min old.",
+  "home_oldest_now": "The oldest was just requested.",
+  "home_open": "Open",
+  "home_recently_added": "Recently added",
+  "home_requests": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} request to approve",
+        "countPlural=*": "{count} requests to approve"
+      }
+    }
+  ],
+  "home_review": "Review",
+  "home_server": "Server",
+  "home_speed_chart": "Total download speed over the last 2 minutes",
+  "home_stalled": "{name} is stalled",
+  "home_status_ended": "Server status is no longer updating.",
+  "home_things": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} thing to look at",
+        "countPlural=*": "{count} things to look at"
+      }
+    }
+  ],
+  "home_time_left": "{eta} left",
+  "home_titles_unavailable": "Recently added titles are unavailable.",
+  "home_two_minutes": "2 min ago",
+  "home_unavailable": "Unavailable",
+  "home_view_all": "View all",
   "indexers_add_indexer": "Add indexer",
   "indexers_add_torznab": "Add Torznab indexer",
   "indexers_advanced": "Advanced",
@@ -946,8 +1030,9 @@
   "nav_activity": "Activity",
   "nav_discover": "Discover",
   "nav_downloads": "Downloads",
+  "nav_go_to_home": "Go to Home",
   "nav_go_to_requests": "Go to Requests",
-  "nav_go_to_today": "Go to Today",
+  "nav_home": "Home",
   "nav_indexers": "Indexers",
   "nav_issues": "Issues",
   "nav_library": "Library",
@@ -964,7 +1049,6 @@
   "nav_settings_profiles": "Profiles",
   "nav_settings_tasks": "Tasks",
   "nav_subtitles": "Subtitles",
-  "nav_today": "Today",
   "profiles_choices_obsolete": "Some choices no longer exist in the guide.",
   "profiles_dialog_all_selected": "Every guide profile is selected.",
   "profiles_dialog_cutoff": "Upgrade until score",

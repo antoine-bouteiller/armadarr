@@ -30,7 +30,7 @@ export const navGroups: readonly { items: readonly NavItem[]; label?: string }[]
         href: '/',
         icon: Home,
         get label() {
-          return m.nav_today()
+          return m.nav_home()
         },
       },
       {

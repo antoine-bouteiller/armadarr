@@ -538,5 +538,5 @@ Kind: invariant · Anchor: `app/frontend/src/routes/+layout.ts#load`, `app/front
 - `[C-8]` No test inspects the unit the NixOS module generates. On the deployment, check that
   `/run/armadarr-private.sock` is `root:caddy` with mode `0660`.
 - `[C-9]` No test installs the client. On the deployment, check that each surface offers to
-  install the app and that the installed app opens on Today on the admin host and on Requests
+  install the app and that the installed app opens on Home on the admin host and on Requests
   through Access.

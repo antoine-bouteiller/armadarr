@@ -1,8 +1,17 @@
 <script lang="ts">
-  import { navGroups } from '@/components/navigation/nav-items'
-  import Placeholder from '@/components/placeholder/placeholder.svelte'
+  import Home from '@/features/home/home.svelte'
+  import { getPendingRequests } from '@/features/requests/pending-requests.svelte'
+  import { issueClient, libraryClient, requestAdminClient, systemClient } from '@/lib/client/api'
+  import { downloadQueue } from '@/lib/client/downloads-api'
 
-  const [today] = navGroups.flatMap((group) => group.items)
+  const pending = getPendingRequests()
 </script>
 
-{#if today}<Placeholder item={today} />{/if}
+<Home
+  {downloadQueue}
+  issues={issueClient}
+  library={libraryClient}
+  requests={requestAdminClient}
+  system={systemClient}
+  oncount={(count) => (pending.count = count)}
+/>

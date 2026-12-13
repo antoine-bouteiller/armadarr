@@ -13,7 +13,7 @@ const titlePage = /^\/(?:movie|tv)\/[1-9]\d*$/
 export const isVisibleOn = (surface: Surface, path: string) => surface === Surface.PRIVATE || publicPaths.has(path) || titlePage.test(path)
 
 export const startLink = (surface: Surface) =>
-  surface === Surface.PRIVATE ? { href: '/', label: m.nav_go_to_today() } : { href: requests, label: m.nav_go_to_requests() }
+  surface === Surface.PRIVATE ? { href: '/', label: m.nav_go_to_home() } : { href: requests, label: m.nav_go_to_requests() }
 
 export const visibleNavGroups = (surface: Surface) =>
   navGroups

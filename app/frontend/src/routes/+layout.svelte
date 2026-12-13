@@ -40,8 +40,10 @@
   const pending = new PendingRequests(requestAdminClient)
   setPendingRequests(pending)
 
+  // Home supplies its own pending count. Elsewhere the shell reads it if it is still unknown.
+  const home = $derived(page.url.pathname === '/')
   $effect(() => {
-    if (data.surface === Surface.PRIVATE) {
+    if (data.surface === Surface.PRIVATE && !home && pending.count === undefined) {
       void pending.load()
     }
   })

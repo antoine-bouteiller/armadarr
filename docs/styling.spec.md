@@ -212,7 +212,7 @@ export const tabHrefs: readonly NavItem['href'][] = ['/', '/movies', '/series', 
   "Search" textbox. — demonstrates `[SO-2]`~~
 - `[VC-2.1]` `app/frontend/src/components/app-shell/app-shell.stories.svelte` renders the shell at
   `/downloads` in a 1280 px wide viewport: the sidebar's Downloads link has `aria-current="page"`
-  and Today does not, no tab bar is visible, and ⌘K focuses the "Search" textbox. — demonstrates
+  and Home does not, no tab bar is visible, and ⌘K focuses the "Search" textbox. — demonstrates
   `[SO-2.1]`
 - `[VC-3]` In the same stories, choosing Dark sets `data-theme="dark"` on `<html>` and stores
   `dark`. Choosing "Follow the system" removes both. — demonstrates `[SO-3]`
@@ -225,7 +225,7 @@ export const tabHrefs: readonly NavItem['href'][] = ['/', '/movies', '/series', 
   `/settings/download-clients`, under More, and gives the public surface the single tab Requests
   and an empty More. — demonstrates `[SO-2.1]`~~
 - `[VC-4.1]` The same stories in a 390 px wide viewport: at `/downloads` the sidebar is not visible,
-  and the tab bar shows Today, Movies, Series, Downloads and More in that order, with Downloads
+  and the tab bar shows Home, Movies, Series, Downloads and More in that order, with Downloads
   current. More opens the "More" dialog listing Discover, Requests, Subtitles, Indexers, Activity
   and Settings, the theme switch and the server status. Choosing Dark there sets
   `data-theme="dark"`, and choosing Settings closes the dialog. `tabBarItems` in

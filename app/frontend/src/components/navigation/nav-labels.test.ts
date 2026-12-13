@@ -16,13 +16,13 @@ describe('navigation labels', () => {
 
   it('follows the current locale', () => {
     expect(labels()[1]).toEqual(['Library', ['Movies', 'Series']])
-    expect(startLink(Surface.PRIVATE).label).toBe('Go to Today')
+    expect(startLink(Surface.PRIVATE).label).toBe('Go to Home')
     expect(settingsAreas[0].label).toBe('Download clients')
 
     void setLocale('fr', { reload: false })
 
     expect(labels()[1]).toEqual(['Bibliothèque', ['Films', 'Séries']])
-    expect(startLink(Surface.PRIVATE).label).toBe('Aller à Aujourd’hui')
+    expect(startLink(Surface.PRIVATE).label).toBe('Aller à l’accueil')
     expect(settingsAreas[0].label).toBe('Clients de téléchargement')
   })
 })
