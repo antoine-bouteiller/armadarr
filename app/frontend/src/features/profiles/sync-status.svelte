@@ -2,6 +2,8 @@
   import { timestampDate } from '@bufbuild/protobuf/wkt'
 
   import Button from '@/components/ui/actions/button/button.svelte'
+  import Fact from '@/components/ui/data-display/facts/fact.svelte'
+  import Facts from '@/components/ui/data-display/facts/facts.svelte'
   import Play from '@/components/ui/data-display/icons/play.svelte'
   import Status from '@/components/ui/data-display/status/status.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
@@ -81,34 +83,25 @@
     </div>
   {/if}
   {#if task !== undefined && status !== undefined}
-    <dl class="facts">
-      <div>
-        <dt>{m.profiles_sync_last()}</dt>
-        <dd>
-          {#if task.finishedAt === undefined}
-            {m.profiles_sync_never()}
-          {:else}
-            {failed ? `${m.profiles_sync_failed()} ` : ''}<time datetime={timestampDate(task.finishedAt).toISOString()}
-              >{ago(timestampDate(task.finishedAt), now)}</time
-            >
-          {/if}
-        </dd>
-      </div>
-      <div>
-        <dt>{m.profiles_sync_commit()}</dt>
-        <dd>
-          {#if status.guideCommit === ''}
-            <span class="none">{m.profiles_sync_commit_none()}</span>
-          {:else}
-            <a class="mono" href={commitUrl(status.guideCommit)} rel="noreferrer" target="_blank">{status.guideCommit.slice(0, 7)}</a>
-          {/if}
-        </dd>
-      </div>
-      <div>
-        <dt>{m.profiles_sync_next()}</dt>
-        <dd>{nextSync(task)}</dd>
-      </div>
-    </dl>
+    <Facts inset>
+      <Fact label={m.profiles_sync_last()}>
+        {#if task.finishedAt === undefined}
+          {m.profiles_sync_never()}
+        {:else}
+          {failed ? `${m.profiles_sync_failed()} ` : ''}<time datetime={timestampDate(task.finishedAt).toISOString()}
+            >{ago(timestampDate(task.finishedAt), now)}</time
+          >
+        {/if}
+      </Fact>
+      <Fact label={m.profiles_sync_commit()}>
+        {#if status.guideCommit === ''}
+          <span class="none">{m.profiles_sync_commit_none()}</span>
+        {:else}
+          <a class="mono" href={commitUrl(status.guideCommit)} rel="noreferrer" target="_blank">{status.guideCommit.slice(0, 7)}</a>
+        {/if}
+      </Fact>
+      <Fact label={m.profiles_sync_next()}>{nextSync(task)}</Fact>
+    </Facts>
     {#if task.failure !== undefined}
       <div class="failure"><IssueDisplay here="/settings/profiles" issue={task.failure} /></div>
     {/if}
@@ -119,24 +112,6 @@
   .notice,
   .failure {
     padding: 0 var(--s-5) var(--s-4);
-  }
-
-  .facts {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--s-4);
-    padding: var(--s-4) var(--s-5);
-  }
-
-  dt {
-    color: var(--text-muted);
-    font: var(--t-footnote);
-  }
-
-  dd {
-    margin-top: 2px;
-    font: var(--t-subhead);
-    font-weight: 600;
   }
 
   a {
@@ -150,11 +125,5 @@
   .none {
     color: var(--text-faint);
     font-weight: 400;
-  }
-
-  @media (max-width: 640px) {
-    .facts {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
   }
 </style>

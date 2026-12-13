@@ -3,6 +3,8 @@
   import type { Client } from '@connectrpc/connect'
 
   import Button from '@/components/ui/actions/button/button.svelte'
+  import Fact from '@/components/ui/data-display/facts/fact.svelte'
+  import Facts from '@/components/ui/data-display/facts/facts.svelte'
   import Alert from '@/components/ui/data-display/icons/alert.svelte'
   import Check from '@/components/ui/data-display/icons/check.svelte'
   import Play from '@/components/ui/data-display/icons/play.svelte'
@@ -164,24 +166,17 @@
       <LoadFailure detail={taskFailure} onretry={loadTasks} title={m.library_settings_scan_read_failed()} />
     </div>
   {:else if task !== undefined}
-    <dl class="facts">
-      <div>
-        <dt>{m.library_settings_scan_last()}</dt>
-        <dd>{task.finishedAt === undefined ? m.library_settings_scan_never() : ago(timestampDate(task.finishedAt), now)}</dd>
-      </div>
-      <div>
-        <dt>{m.library_settings_scan_took()}</dt>
-        <dd>
-          {task.finishedAt === undefined || task.startedAt === undefined
-            ? '—'
-            : took(timestampDate(task.finishedAt).getTime() - timestampDate(task.startedAt).getTime())}
-        </dd>
-      </div>
-      <div>
-        <dt>{m.library_settings_scan_next()}</dt>
-        <dd>{nextRun}</dd>
-      </div>
-    </dl>
+    <Facts inset>
+      <Fact label={m.library_settings_scan_last()}
+        >{task.finishedAt === undefined ? m.library_settings_scan_never() : ago(timestampDate(task.finishedAt), now)}</Fact
+      >
+      <Fact label={m.library_settings_scan_took()}>
+        {task.finishedAt === undefined || task.startedAt === undefined
+          ? '—'
+          : took(timestampDate(task.finishedAt).getTime() - timestampDate(task.startedAt).getTime())}
+      </Fact>
+      <Fact label={m.library_settings_scan_next()}>{nextRun}</Fact>
+    </Facts>
     {#if runFailure !== undefined}<div class="failure"><ErrorText>{runFailure}</ErrorText></div>{/if}
     {#if task.failure !== undefined}
       <div class="failure"><IssueDisplay here="/settings/library" issue={task.failure} /></div>
@@ -226,24 +221,6 @@
     display: grid;
     gap: var(--s-3);
     padding: var(--s-5);
-  }
-
-  .facts {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: var(--s-4);
-    padding: var(--s-4) var(--s-5);
-  }
-
-  dt {
-    color: var(--text-muted);
-    font: var(--t-footnote);
-  }
-
-  dd {
-    margin-top: 2px;
-    font: var(--t-subhead);
-    font-weight: 600;
   }
 
   .failure {
@@ -301,11 +278,5 @@
     margin-top: 2px;
     color: var(--text-muted);
     font: var(--t-footnote);
-  }
-
-  @media (max-width: 640px) {
-    .facts {
-      grid-template-columns: 1fr;
-    }
   }
 </style>

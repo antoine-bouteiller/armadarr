@@ -5,6 +5,8 @@
   import { getAbortSignal, onMount, tick } from 'svelte'
 
   import TextLink from '@/components/ui/actions/text-link/text-link.svelte'
+  import Fact from '@/components/ui/data-display/facts/fact.svelte'
+  import Facts from '@/components/ui/data-display/facts/facts.svelte'
   import PosterCard from '@/components/ui/data-display/poster-card/poster-card.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
@@ -104,20 +106,11 @@
       {#snippet actions()}<TextLink href="/movies">{m.home_browse()}</TextLink>{/snippet}
       {#await overview}<Skeleton width="70%" />
       {:then totals}
-        <dl class="facts">
-          <div>
-            <dt><a href="/movies">{m.nav_movies()}</a></dt>
-            <dd>{numberFormat().format(totals.movieCount)}</dd>
-          </div>
-          <div>
-            <dt><a href="/series">{m.nav_series()}</a></dt>
-            <dd>{numberFormat().format(totals.seriesCount)}</dd>
-          </div>
-          <div>
-            <dt><a href="/series">{m.home_episodes()}</a></dt>
-            <dd>{numberFormat().format(totals.episodeCount)}</dd>
-          </div>
-        </dl>
+        <Facts inset>
+          <Fact href="/movies" label={m.nav_movies()}>{numberFormat().format(totals.movieCount)}</Fact>
+          <Fact href="/series" label={m.nav_series()}>{numberFormat().format(totals.seriesCount)}</Fact>
+          <Fact href="/series" label={m.home_episodes()}>{numberFormat().format(totals.episodeCount)}</Fact>
+        </Facts>
       {:catch error}<Banner
           ><p><b>{m.home_counts_unavailable()}</b></p>
           <p>{connectMessage(error)}</p></Banner
@@ -142,22 +135,6 @@
 </Shelf>
 
 <style>
-  .facts {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    padding: var(--s-4) var(--s-5);
-    gap: var(--s-4);
-  }
-  dt {
-    font: var(--t-footnote);
-    color: var(--text-muted);
-  }
-  dt a:hover {
-    text-decoration: underline;
-  }
-  dd {
-    font: var(--t-title3);
-  }
   .shelf-error {
     color: var(--text-muted);
   }

@@ -1,6 +1,8 @@
 <script lang="ts">
   import type { Client } from '@connectrpc/connect'
 
+  import Fact from '@/components/ui/data-display/facts/fact.svelte'
+  import Facts from '@/components/ui/data-display/facts/facts.svelte'
   import Check from '@/components/ui/data-display/icons/check.svelte'
   import Close from '@/components/ui/data-display/icons/close.svelte'
   import Tag from '@/components/ui/data-display/tag/tag.svelte'
@@ -54,24 +56,12 @@
   {:else if profile === undefined}
     <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else}
-    <dl class="facts">
-      <div>
-        <dt>{m.profiles_view_min()}</dt>
-        <dd>{profile.minFormatScore}</dd>
-      </div>
-      <div>
-        <dt>{m.profiles_view_cutoff()}</dt>
-        <dd>{profile.cutoffFormatScore}</dd>
-      </div>
-      <div>
-        <dt>{m.profiles_view_step()}</dt>
-        <dd>{profile.minUpgradeFormatScore}</dd>
-      </div>
-      <div>
-        <dt>{m.profiles_upgrades()}</dt>
-        <dd>{profile.upgradeAllowed ? m.profiles_on() : m.profiles_off()}</dd>
-      </div>
-    </dl>
+    <Facts columns={4}>
+      <Fact label={m.profiles_view_min()}>{profile.minFormatScore}</Fact>
+      <Fact label={m.profiles_view_cutoff()}>{profile.cutoffFormatScore}</Fact>
+      <Fact label={m.profiles_view_step()}>{profile.minUpgradeFormatScore}</Fact>
+      <Fact label={m.profiles_upgrades()}>{profile.upgradeAllowed ? m.profiles_on() : m.profiles_off()}</Fact>
+    </Facts>
     <div class="columns">
       <section>
         <h3 id="ladder-title">{m.profiles_view_ladder()}</h3>
@@ -114,23 +104,6 @@
     color: var(--fail);
     font: var(--t-footnote);
     overflow-wrap: anywhere;
-  }
-
-  .facts {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: var(--s-4);
-  }
-
-  dt {
-    color: var(--text-muted);
-    font: var(--t-footnote);
-  }
-
-  dd {
-    margin-top: 2px;
-    font: var(--t-subhead);
-    font-weight: 600;
   }
 
   .columns {
@@ -192,10 +165,6 @@
   }
 
   @media (max-width: 640px) {
-    .facts {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-
     .columns {
       grid-template-columns: 1fr;
     }
