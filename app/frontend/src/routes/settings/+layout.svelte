@@ -9,6 +9,7 @@
   import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
   import Sliders from '@/components/ui/data-display/icons/sliders.svelte'
   import User from '@/components/ui/data-display/icons/user.svelte'
+  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
   import { m } from '@/lib/paraglide/messages'
 
   import { settingsAreas } from './areas'
@@ -26,7 +27,7 @@
 </script>
 
 <header class="head">
-  <h1>{m.nav_settings()}</h1>
+  <PageTitle>{m.nav_settings()}</PageTitle>
 </header>
 <div class="settings">
   <nav aria-label={m.nav_settings()} class="menu">
@@ -44,11 +45,6 @@
 <style>
   .head {
     margin-bottom: var(--s-6);
-  }
-
-  h1 {
-    font: var(--t-title1);
-    letter-spacing: var(--t-title1-track);
   }
 
   .settings {
@@ -99,11 +95,6 @@
   }
 
   @media (max-width: 860px) {
-    h1 {
-      font: var(--t-title2);
-      letter-spacing: var(--t-title2-track);
-    }
-
     .settings {
       grid-template-columns: minmax(0, 1fr);
     }

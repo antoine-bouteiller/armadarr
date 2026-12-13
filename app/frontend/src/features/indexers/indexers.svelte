@@ -6,6 +6,7 @@
   import Add from '@/components/ui/data-display/icons/add.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
+  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
   import type { Indexer, IndexerService, IndexerStats } from '@/gen/armadarr/v1/indexers_pb'
   import type { Issue, IssueService } from '@/gen/armadarr/v1/issues_pb'
   import { m } from '@/lib/paraglide/messages'
@@ -110,7 +111,7 @@
 </script>
 
 <header>
-  <h1>{m.indexers_title()}</h1>
+  <PageTitle>{m.indexers_title()}</PageTitle>
   <p>{m.indexers_intro()}</p>
 </header>
 <div class="period">
@@ -151,11 +152,6 @@
 <style>
   header {
     margin-bottom: var(--s-5);
-  }
-
-  h1 {
-    font: var(--t-title1);
-    letter-spacing: var(--t-title1-track);
   }
 
   header p {

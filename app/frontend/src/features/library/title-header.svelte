@@ -2,6 +2,7 @@
   import type { ComponentProps, Snippet } from 'svelte'
 
   import Status from '@/components/ui/data-display/status/status.svelte'
+  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
   import type { TitleRating } from '@/gen/armadarr/v1/library_pb'
   import { m } from '@/lib/paraglide/messages'
 
@@ -71,7 +72,7 @@
   </div>
   <div class="intro">
     <div class="title">
-      <h1 bind:this={heading} tabindex="-1">{title}</h1>
+      <PageTitle bind:ref={heading} tabindex={-1}>{title}</PageTitle>
       {@render corner?.()}
     </div>
     <div class="meta">
@@ -165,11 +166,9 @@
     gap: var(--s-3);
   }
 
-  h1 {
+  .title > :global(h1) {
     flex: 1;
     min-width: 0;
-    font: var(--t-title1);
-    letter-spacing: var(--t-title1-track);
     overflow-wrap: anywhere;
   }
 
@@ -338,11 +337,6 @@
       -webkit-box-orient: vertical;
       -webkit-line-clamp: 3;
       line-clamp: 3;
-    }
-
-    h1 {
-      font: var(--t-title2);
-      letter-spacing: var(--t-title2-track);
     }
   }
 </style>

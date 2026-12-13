@@ -13,6 +13,7 @@
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
+  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
   import ActionBar from '@/components/ui/overlays/action-bar/action-bar.svelte'
   import IssueDisplay from '@/features/issues/issue-display.svelte'
   import type { DownloadActivityService } from '@/gen/armadarr/v1/download_activity_pb'
@@ -302,7 +303,7 @@
 
 <div class="page">
   <header class="head">
-    <h1>{m.downloads_title()}</h1>
+    <PageTitle>{m.downloads_title()}</PageTitle>
     <Button disabled={addOptions.length === 0} onclick={() => (adding = true)} variant="primary"><Add size="sm" />{m.downloads_add_torrent()}</Button>
   </header>
 
@@ -445,11 +446,6 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--s-5);
-  }
-
-  h1 {
-    font: var(--t-title1);
-    letter-spacing: var(--t-title1-track);
   }
 
   .clients {

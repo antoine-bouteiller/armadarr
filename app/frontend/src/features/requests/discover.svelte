@@ -4,6 +4,7 @@
   import Button from '@/components/ui/actions/button/button.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
+  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
   import type { DiscoverRow, RequestService } from '@/gen/armadarr/v1/requests_pb'
   import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
@@ -38,7 +39,7 @@
 
 <div class="page">
   <header>
-    <h1>{m.nav_discover()}</h1>
+    <PageTitle>{m.nav_discover()}</PageTitle>
     <p class="lede">{m.discover_lede()}</p>
   </header>
 
@@ -68,11 +69,6 @@
     min-width: 0;
   }
 
-  h1 {
-    font: var(--t-title1);
-    letter-spacing: var(--t-title1-track);
-  }
-
   .lede {
     margin-top: var(--s-1);
     color: var(--text-muted);
@@ -87,12 +83,5 @@
 
   .retry {
     justify-self: start;
-  }
-
-  @media (max-width: 860px) {
-    h1 {
-      font: var(--t-title2);
-      letter-spacing: var(--t-title2-track);
-    }
   }
 </style>

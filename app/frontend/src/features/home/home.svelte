@@ -8,6 +8,7 @@
   import PosterCard from '@/components/ui/data-display/poster-card/poster-card.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
+  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import { ago } from '@/features/issues/age'
   import { posterUrl } from '@/features/library/poster'
@@ -94,7 +95,7 @@
 <svelte:head><title>{m.nav_page_title({ name: m.nav_home() })}</title></svelte:head>
 
 <header>
-  <h1>{m.nav_home()}</h1>
+  <PageTitle>{m.nav_home()}</PageTitle>
   <p class="lede">{today}{count === undefined ? '' : ` · ${count ? m.home_things({ count }) : m.home_all_clear()}`}</p>
 </header>
 <div class="dashboard" bind:this={dashboard}>
@@ -144,10 +145,6 @@
 </Shelf>
 
 <style>
-  h1 {
-    font: var(--t-title1);
-    letter-spacing: var(--t-title1-track);
-  }
   .facts {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -184,12 +181,6 @@
   @media (max-width: 1100px) {
     .dashboard {
       grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  @media (max-width: 860px) {
-    h1 {
-      font: var(--t-title2);
-      letter-spacing: var(--t-title2-track);
     }
   }
 </style>

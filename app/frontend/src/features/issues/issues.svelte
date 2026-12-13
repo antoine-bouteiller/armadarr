@@ -8,6 +8,7 @@
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import Checkbox from '@/components/ui/forms/checkbox/checkbox.svelte'
+  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
   import type { DownloadActivityService } from '@/gen/armadarr/v1/download_activity_pb'
   import type { Issue, IssueService } from '@/gen/armadarr/v1/issues_pb'
   import type { LibraryService, LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
@@ -140,7 +141,7 @@
 <div class="page">
   <header class="head">
     <div>
-      <h1>{m.issues_heading()}</h1>
+      <PageTitle>{m.issues_heading()}</PageTitle>
     </div>
     <label class="filter"><Checkbox bind:checked={showDismissed} />{m.issues_show_dismissed()}</label>
   </header>
@@ -245,11 +246,6 @@
     justify-content: space-between;
   }
 
-  h1 {
-    font: var(--t-title1);
-    letter-spacing: var(--t-title1-track);
-  }
-
   .filter {
     display: inline-flex;
     align-items: center;
@@ -285,12 +281,5 @@
 
   .retry {
     justify-self: start;
-  }
-
-  @media (max-width: 860px) {
-    h1 {
-      font: var(--t-title2);
-      letter-spacing: var(--t-title2-track);
-    }
   }
 </style>

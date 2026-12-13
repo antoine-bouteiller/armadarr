@@ -10,6 +10,7 @@
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
+  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
   import type { LibraryMediaKind, LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
   import type { ProfileService } from '@/gen/armadarr/v1/profiles_pb'
   import type { RequestAdminService, RequestService, TitlePlacement } from '@/gen/armadarr/v1/requests_pb'
@@ -192,7 +193,7 @@
 <div class="page">
   <header class="head">
     <div>
-      <h1>{m.nav_requests()}</h1>
+      <PageTitle>{m.nav_requests()}</PageTitle>
       <p class="lede">{isPrivate ? m.requests_lede_private() : m.requests_lede_public()}</p>
     </div>
     {#if counts !== undefined && tab !== undefined}
@@ -276,11 +277,6 @@
     gap: var(--s-4);
   }
 
-  h1 {
-    font: var(--t-title1);
-    letter-spacing: var(--t-title1-track);
-  }
-
   .lede {
     margin-top: var(--s-1);
     color: var(--text-muted);
@@ -309,12 +305,5 @@
 
   .retry {
     justify-self: start;
-  }
-
-  @media (max-width: 860px) {
-    h1 {
-      font: var(--t-title2);
-      letter-spacing: var(--t-title2-track);
-    }
   }
 </style>

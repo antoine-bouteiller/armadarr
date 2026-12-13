@@ -8,6 +8,7 @@
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
+  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
   import { m } from '@/lib/paraglide/messages'
 
   interface Props {
@@ -34,7 +35,7 @@
 
 <div class="page">
   <header class="head">
-    <h1>{title}</h1>
+    <PageTitle>{title}</PageTitle>
     {#if !loading && failure === undefined}
       <div class="filters"><FilterPills aria-label={m.library_filter_show()} options={filters} bind:value={filter} /></div>
     {/if}
@@ -77,11 +78,6 @@
     gap: var(--s-4);
   }
 
-  h1 {
-    font: var(--t-title1);
-    letter-spacing: var(--t-title1-track);
-  }
-
   .add {
     margin-left: auto;
   }
@@ -103,11 +99,6 @@
   }
 
   @media (max-width: 860px) {
-    h1 {
-      font: var(--t-title2);
-      letter-spacing: var(--t-title2-track);
-    }
-
     .filters {
       min-width: 0;
       flex-basis: 100%;
