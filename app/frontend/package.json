@@ -23,7 +23,7 @@
     "@inlang/paraglide-js": "3.5.1",
     "@inlang/plugin-message-format": "4.6.4",
     "@storybook/addon-vitest": "11.0.5",
-    "@storybook/sveltekit": "11.0.4",
+    "@storybook/sveltekit": "11.0.5",
     "@sveltejs/adapter-static": "4.0.1",
     "@sveltejs/kit": "3.5.2",
     "@sveltejs/vite-plugin-svelte": "7.3.3",
