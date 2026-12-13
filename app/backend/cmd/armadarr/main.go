@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"runtime/debug"
+	"sync"
 	"syscall"
 	"time"
 
@@ -31,6 +32,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/torznab"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/yggreborn"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/notifications"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/profiles"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/requests"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/rss"
@@ -41,6 +43,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/byparr"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/ffmpeg"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/ffprobe"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/telegram"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/tmdb"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/trash"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/tvdb"
@@ -214,9 +217,14 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		return errors.Join(err, <-managerDone)
 	case <-queue.Ready():
 	}
-	importsDone := make(chan struct{})
-	go func() { defer close(importsDone); importer.Run(workCtx) }()
-	defer func() { cancelWork(); <-importsDone }()
+	var chat *telegram.Client
+	if cfg.Telegram.BotToken != "" {
+		chat = telegram.New(cfg.Telegram.BotToken, cfg.Telegram.ChatID, nil)
+	}
+	var workers sync.WaitGroup
+	workers.Go(func() { importer.Run(workCtx) })
+	workers.Go(func() { notifications.Run(workCtx, pool, chat) })
+	defer func() { cancelWork(); workers.Wait() }()
 	if err := notifyReady(cfg.NotifySocket); err != nil {
 		cancelWork()
 		return errors.Join(err, <-queueDone, <-managerDone)
