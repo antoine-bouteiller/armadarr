@@ -9,7 +9,7 @@
   import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
   import Sliders from '@/components/ui/data-display/icons/sliders.svelte'
   import User from '@/components/ui/data-display/icons/user.svelte'
-  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
+  import PageHeader from '@/components/ui/layout/page-header/page-header.svelte'
   import { m } from '@/lib/paraglide/messages'
 
   import { settingsAreas } from './areas'
@@ -26,9 +26,7 @@
   const { children }: { children: Snippet } = $props()
 </script>
 
-<header class="head">
-  <PageTitle>{m.nav_settings()}</PageTitle>
-</header>
+<div class="head"><PageHeader title={m.nav_settings()} /></div>
 <div class="settings">
   <nav aria-label={m.nav_settings()} class="menu">
     {#each settingsAreas as area (area.href)}

@@ -10,7 +10,7 @@
   import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
-  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
+  import PageHeader from '@/components/ui/layout/page-header/page-header.svelte'
   import type { LibraryMediaKind, LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
   import type { ProfileService } from '@/gen/armadarr/v1/profiles_pb'
   import type { RequestAdminService, RequestService, TitlePlacement } from '@/gen/armadarr/v1/requests_pb'
@@ -191,19 +191,17 @@
 <svelte:head><title>{m.nav_page_title({ name: m.nav_requests() })}</title></svelte:head>
 
 <div class="page">
-  <header class="head">
-    <div>
-      <PageTitle>{m.nav_requests()}</PageTitle>
-      <p class="lede">{isPrivate ? m.requests_lede_private() : m.requests_lede_public()}</p>
-    </div>
-    {#if counts !== undefined && tab !== undefined}
-      <FilterPills
-        aria-label={m.library_filter_show()}
-        options={counts.map(({ count, value }) => ({ count, label: tabLabel(value), value }))}
-        bind:value={tab}
-      />
-    {/if}
-  </header>
+  <PageHeader lede={isPrivate ? m.requests_lede_private() : m.requests_lede_public()} title={m.nav_requests()}>
+    {#snippet actions()}
+      {#if counts !== undefined && tab !== undefined}
+        <FilterPills
+          aria-label={m.library_filter_show()}
+          options={counts.map(({ count, value }) => ({ count, label: tabLabel(value), value }))}
+          bind:value={tab}
+        />
+      {/if}
+    {/snippet}
+  </PageHeader>
 
   {#if rowFailure !== undefined && !shown?.some((row) => row.request.id === rowFailure?.id)}
     <Banner><p role="alert">{rowFailure.message}</p></Banner>
@@ -261,20 +259,6 @@
   .page {
     display: grid;
     gap: var(--s-5);
-  }
-
-  .head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: var(--s-4);
-  }
-
-  .lede {
-    margin-top: var(--s-1);
-    color: var(--text-muted);
-    font: var(--t-subhead);
   }
 
   .panel {

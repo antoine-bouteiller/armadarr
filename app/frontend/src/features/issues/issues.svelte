@@ -9,7 +9,7 @@
   import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import Checkbox from '@/components/ui/forms/checkbox/checkbox.svelte'
-  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
+  import PageHeader from '@/components/ui/layout/page-header/page-header.svelte'
   import type { DownloadActivityService } from '@/gen/armadarr/v1/download_activity_pb'
   import type { Issue, IssueService } from '@/gen/armadarr/v1/issues_pb'
   import type { LibraryService, LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
@@ -140,12 +140,11 @@
 <svelte:head><title>{m.issues_title()}</title></svelte:head>
 
 <div class="page">
-  <header class="head">
-    <div>
-      <PageTitle>{m.issues_heading()}</PageTitle>
-    </div>
-    <label class="filter"><Checkbox bind:checked={showDismissed} />{m.issues_show_dismissed()}</label>
-  </header>
+  <PageHeader title={m.issues_heading()}>
+    {#snippet actions()}
+      <label class="filter"><Checkbox bind:checked={showDismissed} />{m.issues_show_dismissed()}</label>
+    {/snippet}
+  </PageHeader>
 
   {#if staleDecision}
     <Banner><p>{m.issues_stale_decision()}</p></Banner>
@@ -231,14 +230,6 @@
   .page {
     display: grid;
     gap: var(--s-5);
-  }
-
-  .head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s-4);
-    justify-content: space-between;
   }
 
   .filter {

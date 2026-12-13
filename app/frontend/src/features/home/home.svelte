@@ -8,7 +8,7 @@
   import PosterCard from '@/components/ui/data-display/poster-card/poster-card.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
-  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
+  import PageHeader from '@/components/ui/layout/page-header/page-header.svelte'
   import Panel from '@/components/ui/layout/panel/panel.svelte'
   import { ago } from '@/features/issues/age'
   import { posterUrl } from '@/features/library/poster'
@@ -94,10 +94,7 @@
 
 <svelte:head><title>{m.nav_page_title({ name: m.nav_home() })}</title></svelte:head>
 
-<header>
-  <PageTitle>{m.nav_home()}</PageTitle>
-  <p class="lede">{today}{count === undefined ? '' : ` · ${count ? m.home_things({ count }) : m.home_all_clear()}`}</p>
-</header>
+<PageHeader lede={`${today}${count === undefined ? '' : ` · ${count ? m.home_things({ count }) : m.home_all_clear()}`}`} title={m.nav_home()} />
 <div class="dashboard" bind:this={dashboard}>
   <NeedsYou {count} {failures} issues={open} {pending} {problems} />
   <div class="side">
@@ -162,10 +159,6 @@
     font: var(--t-title3);
   }
   .shelf-error {
-    color: var(--text-muted);
-  }
-  .lede {
-    margin-top: var(--s-2);
     color: var(--text-muted);
   }
   .dashboard,

@@ -13,7 +13,7 @@
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
-  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
+  import PageHeader from '@/components/ui/layout/page-header/page-header.svelte'
   import ActionBar from '@/components/ui/overlays/action-bar/action-bar.svelte'
   import IssueDisplay from '@/features/issues/issue-display.svelte'
   import type { DownloadActivityService } from '@/gen/armadarr/v1/download_activity_pb'
@@ -302,10 +302,13 @@
 <svelte:head><title>{m.downloads_page_title()}</title></svelte:head>
 
 <div class="page">
-  <header class="head">
-    <PageTitle>{m.downloads_title()}</PageTitle>
-    <Button disabled={addOptions.length === 0} onclick={() => (adding = true)} variant="primary"><Add size="sm" />{m.downloads_add_torrent()}</Button>
-  </header>
+  <PageHeader title={m.downloads_title()}>
+    {#snippet actions()}
+      <Button disabled={addOptions.length === 0} onclick={() => (adding = true)} variant="primary"
+        ><Add size="sm" />{m.downloads_add_torrent()}</Button
+      >
+    {/snippet}
+  </PageHeader>
 
   {#if enabledClients && enabledClients.length > 0}
     <ul aria-label={m.download_clients_title()} class="clients">
@@ -438,13 +441,6 @@
 <style>
   .page {
     display: grid;
-    gap: var(--s-5);
-  }
-
-  .head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     gap: var(--s-5);
   }
 

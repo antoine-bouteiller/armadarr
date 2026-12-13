@@ -3,7 +3,7 @@
 
   import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
-  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
+  import PageHeader from '@/components/ui/layout/page-header/page-header.svelte'
   import type { DiscoverRow, RequestService } from '@/gen/armadarr/v1/requests_pb'
   import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
@@ -37,10 +37,7 @@
 <svelte:head><title>{m.nav_page_title({ name: m.nav_discover() })}</title></svelte:head>
 
 <div class="page">
-  <header>
-    <PageTitle>{m.nav_discover()}</PageTitle>
-    <p class="lede">{m.discover_lede()}</p>
-  </header>
+  <PageHeader lede={m.discover_lede()} title={m.nav_discover()} />
 
   {#if failure !== undefined}
     <LoadFailure detail={failure} onretry={load} title={m.discover_unreadable()} />
@@ -60,12 +57,6 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s-5);
     min-width: 0;
-  }
-
-  .lede {
-    margin-top: var(--s-1);
-    color: var(--text-muted);
-    font: var(--t-subhead);
   }
 
   .loading {

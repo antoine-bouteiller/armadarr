@@ -8,7 +8,7 @@
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import LoadFailure from '@/components/ui/feedback/load-failure/load-failure.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
-  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
+  import PageHeader from '@/components/ui/layout/page-header/page-header.svelte'
   import { m } from '@/lib/paraglide/messages'
 
   interface Props {
@@ -34,15 +34,14 @@
 </script>
 
 <div class="page">
-  <header class="head">
-    <PageTitle>{title}</PageTitle>
+  <PageHeader {title}>
     {#if !loading && failure === undefined}
       <div class="filters"><FilterPills aria-label={m.library_filter_show()} options={filters} bind:value={filter} /></div>
     {/if}
-    <span class="add">
+    {#snippet actions()}
       <Button href="/discover" variant="primary"><Add size="sm" />{add}</Button>
-    </span>
-  </header>
+    {/snippet}
+  </PageHeader>
 
   {#if failure !== undefined}
     <LoadFailure detail={failure} {onretry} title={m.library_list_failed({ title })} />
@@ -63,17 +62,6 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s-5);
-  }
-
-  .head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--s-4);
-  }
-
-  .add {
-    margin-left: auto;
   }
 
   .grid {

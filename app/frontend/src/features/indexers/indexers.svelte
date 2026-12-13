@@ -6,7 +6,7 @@
   import Add from '@/components/ui/data-display/icons/add.svelte'
   import Banner from '@/components/ui/feedback/banner/banner.svelte'
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
-  import PageTitle from '@/components/ui/layout/page-title/page-title.svelte'
+  import PageHeader from '@/components/ui/layout/page-header/page-header.svelte'
   import type { Indexer, IndexerService, IndexerStats } from '@/gen/armadarr/v1/indexers_pb'
   import type { Issue, IssueService } from '@/gen/armadarr/v1/issues_pb'
   import { m } from '@/lib/paraglide/messages'
@@ -110,10 +110,7 @@
   })
 </script>
 
-<header>
-  <PageTitle>{m.indexers_title()}</PageTitle>
-  <p>{m.indexers_intro()}</p>
-</header>
+<div class="head"><PageHeader lede={m.indexers_intro()} title={m.indexers_title()} /></div>
 <div class="period">
   <span>{m.indexers_period()}</span>
   <SegmentedControl aria-label={m.indexers_period()} options={periods} bind:value={days} />
@@ -150,13 +147,8 @@
 {/if}
 
 <style>
-  header {
+  .head {
     margin-bottom: var(--s-5);
-  }
-
-  header p {
-    margin-top: var(--s-1);
-    color: var(--text-muted);
   }
 
   .period {
