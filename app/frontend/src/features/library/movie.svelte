@@ -12,6 +12,7 @@
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import SelectField from '@/components/ui/forms/select-field/select-field.svelte'
+  import Panel from '@/components/ui/layout/panel/panel.svelte'
   import type { GrabbingService } from '@/gen/armadarr/v1/grabbing_pb'
   import { LibraryMediaKind, MinimumAvailability } from '@/gen/armadarr/v1/library_pb'
   import type { LibraryService, Movie } from '@/gen/armadarr/v1/library_pb'
@@ -197,12 +198,12 @@
     {#if movie?.file !== undefined}
       <MediaFileCard file={movie.file} />
     {:else}
-      <section aria-label={m.library_media()} class="none">
+      <Panel aria-label={m.library_media()}>
         <EmptyState title={m.library_no_file()}>
           {#snippet icon()}<File />{/snippet}
           {summary?.missing ? m.library_movie_missing_hint() : m.library_movie_unavailable_hint()}
         </EmptyState>
-      </section>
+      </Panel>
     {/if}
   </TitleState>
 {/snippet}
@@ -244,9 +245,4 @@
 {/if}
 
 <style>
-  .none {
-    border: 1px solid var(--line);
-    border-radius: var(--r-panel);
-    background: var(--surface-1);
-  }
 </style>

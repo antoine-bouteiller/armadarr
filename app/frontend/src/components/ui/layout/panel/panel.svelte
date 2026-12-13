@@ -3,19 +3,28 @@
 
   interface PanelProps {
     actions?: Snippet
+    /** Names a panel that has no title. */
+    'aria-label'?: string
     children: Snippet
-    title: string
+    description?: string
+    /** Without a title, the panel is a bare surface with no header. */
+    title?: string
   }
 
-  const { actions, children, title }: PanelProps = $props()
+  const { actions, 'aria-label': ariaLabel, children, description, title }: PanelProps = $props()
   const titleId = $props.id()
 </script>
 
-<section aria-labelledby={titleId} class="panel">
-  <div class="head">
-    <h2 id={titleId}>{title}</h2>
-    {#if actions}<div class="actions">{@render actions()}</div>{/if}
-  </div>
+<section aria-label={ariaLabel} aria-labelledby={title === undefined ? undefined : titleId} class="panel">
+  {#if title !== undefined}
+    <div class="head">
+      <div class="heading">
+        <h2 id={titleId}>{title}</h2>
+        {#if description !== undefined}<p class="description">{description}</p>{/if}
+      </div>
+      {#if actions}<div class="actions">{@render actions()}</div>{/if}
+    </div>
+  {/if}
   {@render children()}
 </section>
 
@@ -34,10 +43,20 @@
     border-bottom: 1px solid var(--line);
   }
 
-  h2 {
+  .heading {
     flex: 1;
+    min-width: 0;
+  }
+
+  h2 {
     font: var(--t-title3);
     letter-spacing: var(--t-title3-track);
+  }
+
+  .description {
+    margin-top: var(--s-1);
+    color: var(--text-muted);
+    font: var(--t-footnote);
   }
 
   .actions {

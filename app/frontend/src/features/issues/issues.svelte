@@ -10,6 +10,7 @@
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import Checkbox from '@/components/ui/forms/checkbox/checkbox.svelte'
   import PageHeader from '@/components/ui/layout/page-header/page-header.svelte'
+  import Panel from '@/components/ui/layout/panel/panel.svelte'
   import type { DownloadActivityService } from '@/gen/armadarr/v1/download_activity_pb'
   import type { Issue, IssueService } from '@/gen/armadarr/v1/issues_pb'
   import type { LibraryService, LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
@@ -155,11 +156,11 @@
   {:else if visible === undefined}
     <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else if visible.length === 0}
-    <div class="panel">
+    <Panel>
       <EmptyState title={m.issues_empty()}>
         {#snippet icon()}<Check />{/snippet}
       </EmptyState>
-    </div>
+    </Panel>
   {:else}
     <ul class="panel list">
       {#each visible as issue (issue.id)}
@@ -239,12 +240,6 @@
     color: var(--text-muted);
     font: var(--t-subhead);
     cursor: pointer;
-  }
-
-  .panel {
-    border: 1px solid var(--line);
-    border-radius: var(--r-panel);
-    background: var(--surface-1);
   }
 
   .item {

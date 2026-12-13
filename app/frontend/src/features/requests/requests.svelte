@@ -11,6 +11,7 @@
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import PageHeader from '@/components/ui/layout/page-header/page-header.svelte'
+  import Panel from '@/components/ui/layout/panel/panel.svelte'
   import type { LibraryMediaKind, LibrarySettingsService } from '@/gen/armadarr/v1/library_pb'
   import type { ProfileService } from '@/gen/armadarr/v1/profiles_pb'
   import type { RequestAdminService, RequestService, TitlePlacement } from '@/gen/armadarr/v1/requests_pb'
@@ -212,12 +213,12 @@
   {#if shown === undefined && failure === undefined}
     <div aria-busy="true" class="loading"><Skeleton width="40%" /><Skeleton width="70%" /></div>
   {:else if shown?.length === 0}
-    <div class="panel">
+    <Panel>
       <EmptyState title={tab === 'pending' ? m.requests_empty_pending() : m.requests_empty()}>
         {#snippet icon()}<Inbox />{/snippet}
         {isPrivate ? m.requests_empty_text_private() : m.requests_empty_text_public()}
       </EmptyState>
-    </div>
+    </Panel>
   {:else if shown !== undefined}
     <ul class="panel list">
       {#each shown as row (row.request.id)}
@@ -259,12 +260,6 @@
   .page {
     display: grid;
     gap: var(--s-5);
-  }
-
-  .panel {
-    border: 1px solid var(--line);
-    border-radius: var(--r-panel);
-    background: var(--surface-1);
   }
 
   .item {

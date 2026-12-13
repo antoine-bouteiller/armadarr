@@ -14,6 +14,7 @@
   import EmptyState from '@/components/ui/feedback/empty-state/empty-state.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import PageHeader from '@/components/ui/layout/page-header/page-header.svelte'
+  import Panel from '@/components/ui/layout/panel/panel.svelte'
   import ActionBar from '@/components/ui/overlays/action-bar/action-bar.svelte'
   import IssueDisplay from '@/features/issues/issue-display.svelte'
   import type { DownloadActivityService } from '@/gen/armadarr/v1/download_activity_pb'
@@ -336,12 +337,12 @@
   {/each}
 
   {#if enabledClients?.length === 0}
-    <div class="no-client">
+    <Panel>
       <EmptyState title={clients?.length === 0 ? m.downloads_no_client() : m.downloads_no_enabled_client()}>
         {#snippet icon()}<Monitor />{/snippet}
         {#snippet action()}<Button href={settingsHref} variant="primary">{m.downloads_open_settings()}</Button>{/snippet}
       </EmptyState>
-    </div>
+    </Panel>
   {:else}
     <DownloadTable {library} {loading} {rows} bind:selected showClient={(clients?.length ?? 0) > 1} target={focusScope}>
       {#snippet importIssues(row)}
@@ -485,11 +486,5 @@
     color: var(--text-muted);
     font: var(--t-footnote);
     overflow-wrap: anywhere;
-  }
-
-  .no-client {
-    border: 1px solid var(--line);
-    border-radius: var(--r-panel);
-    background: var(--surface-1);
   }
 </style>

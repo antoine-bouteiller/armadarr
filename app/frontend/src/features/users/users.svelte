@@ -9,6 +9,7 @@
   import Skeleton from '@/components/ui/feedback/skeleton/skeleton.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import CheckRow from '@/components/ui/forms/check-row/check-row.svelte'
+  import Panel from '@/components/ui/layout/panel/panel.svelte'
   import type { RequestAdminService, RequestUser } from '@/gen/armadarr/v1/requests_pb'
   import { connectMessage } from '@/lib/i18n/error-message'
   import { dateTimeFormat } from '@/lib/i18n/format'
@@ -110,11 +111,7 @@
 <svelte:head><title>{m.nav_page_title({ name: m.users_title() })}</title></svelte:head>
 
 <div class="stack">
-  <section aria-labelledby="new-users-title" class="panel">
-    <div class="head">
-      <h2 id="new-users-title">{m.users_new_title()}</h2>
-      <p class="hint">{m.users_new_hint()}</p>
-    </div>
+  <Panel description={m.users_new_hint()} title={m.users_new_title()}>
     <div class="fields">
       {#if defaultApprove !== undefined}
         <fieldset disabled={busy || loadingDefault || defaultFailure !== undefined}>
@@ -133,13 +130,9 @@
         <span class="retry"><Button disabled={busy || loadingDefault} onclick={loadDefault} size="sm">{m.users_try_again()}</Button></span>
       {/if}
     </div>
-  </section>
+  </Panel>
 
-  <section aria-labelledby="users-title" class="panel">
-    <div class="head">
-      <h2 id="users-title">{m.users_title()}</h2>
-      <p class="hint">{m.users_list_hint()}</p>
-    </div>
+  <Panel description={m.users_list_hint()} title={m.users_title()}>
     {#if usersFailure !== undefined}
       <div class="failure">
         <LoadFailure detail={usersFailure} disabled={busy || loadingUsers} onretry={loadUsers} title={m.users_unreadable()} />
@@ -179,7 +172,7 @@
         {/each}
       </ul>
     {/if}
-  </section>
+  </Panel>
 </div>
 
 <style>
@@ -188,30 +181,10 @@
     gap: var(--s-5);
   }
 
-  .panel {
-    border: 1px solid var(--line);
-    border-radius: var(--r-panel);
-    background: var(--surface-1);
-  }
-
-  .head {
-    padding: var(--s-4) var(--s-5);
-  }
-
-  h2 {
-    font: var(--t-title3);
-  }
-
-  .hint {
-    margin-top: var(--s-1);
-    color: var(--text-muted);
-    font: var(--t-footnote);
-  }
-
   .fields {
     display: grid;
     gap: var(--s-3);
-    padding: 0 var(--s-5) var(--s-5);
+    padding: var(--s-4) var(--s-5) var(--s-5);
   }
 
   fieldset {
@@ -238,6 +211,9 @@
     align-items: center;
     gap: var(--s-3) var(--s-4);
     padding: var(--s-4) var(--s-5);
+  }
+
+  .user:not(:first-child) {
     border-top: 1px solid var(--line);
   }
 
@@ -280,7 +256,7 @@
   .loading {
     display: grid;
     gap: var(--s-3);
-    padding: 0 var(--s-5) var(--s-5);
+    padding: var(--s-5);
   }
 
   .retry {
