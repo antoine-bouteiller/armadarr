@@ -153,3 +153,38 @@ func TestMigrationSessionStateDoesNotReachPool(t *testing.T) {
 		t.Fatalf("pool statement_timeout = %s, want the default", timeout)
 	}
 }
+
+func TestNotificationsUpgradeMarksExistingHistoryNotified(t *testing.T) {
+	ctx := t.Context()
+	pool := open(t, dbtest.NewUnmigrated(t))
+	db := stdlib.OpenDB(*pool.Config().ConnConfig)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS("migrations"), goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 22); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO quality_profiles(media_kind,name,upgrade_allowed,items,cutoff,min_format_score,cutoff_format_score,min_upgrade_format_score,trash_id)
+		VALUES ('movie','Test',true,'[]','DVD',0,0,0,'test');
+		INSERT INTO movies(tmdb_id,title,clean_title,overview,original_language,metadata_language,path,minimum_availability,quality_profile_id,added_at)
+		VALUES (1,'Movie','movie','','en','en','/movies/1','released',1,now());
+		INSERT INTO history(occurred_at,event,movie_id,source_title,data) VALUES
+		('2024-01-02 03:04:05+00','grabbed',1,'old grab','{}'),('2024-02-03 04:05:06+00','imported',1,'old import','{}')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+
+	if marked := scalar[int](t, pool, "SELECT count(*) FROM history WHERE notified_at = occurred_at"); marked != 2 {
+		t.Fatalf("history rows marked with their event time = %d, want both", marked)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO history(occurred_at,event,movie_id,source_title,data) VALUES (now(),'grabbed',1,'new grab','{}')`); err != nil {
+		t.Fatal(err)
+	}
+	if pending := scalar[int](t, pool, "SELECT count(*) FROM history WHERE notified_at IS NULL"); pending != 1 {
+		t.Fatalf("pending history after a new event = %d, want 1", pending)
+	}
+}

@@ -296,6 +296,7 @@ const (
 	IssueReasonMissingPattern              IssueReason = "missing_pattern"
 	IssueReasonInvalidFormatSpecifications IssueReason = "invalid_format_specifications"
 	IssueReasonNothingGrabbed              IssueReason = "nothing_grabbed"
+	IssueReasonTelegramRefused             IssueReason = "telegram_refused"
 )
 
 func (e *IssueReason) Scan(src interface{}) error {
@@ -348,6 +349,7 @@ const (
 	IssueSourceGrabbingsearchMissing IssueSource = "grabbing.search_missing"
 	IssueSourceTranscodinglibrary    IssueSource = "transcoding.library"
 	IssueSourceDownloadsimport       IssueSource = "downloads.import"
+	IssueSourceNotificationstelegram IssueSource = "notifications.telegram"
 )
 
 func (e *IssueSource) Scan(src interface{}) error {
@@ -1148,6 +1150,7 @@ type History struct {
 	SourceTitle string
 	DownloadID  pgtype.Text
 	Data        string
+	NotifiedAt  *time.Time
 }
 
 type ImportAssignment struct {
