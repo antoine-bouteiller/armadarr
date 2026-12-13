@@ -32,6 +32,9 @@ func databaseEnv(db config.Postgres) map[string]string {
 		"TVDB_API_KEY_FILE":            "",
 		"TVDB_PIN":                     "",
 		"TVDB_PIN_FILE":                "",
+		"TELEGRAM_BOT_TOKEN":           "",
+		"TELEGRAM_BOT_TOKEN_FILE":      "",
+		"TELEGRAM_CHAT_ID":             "",
 	}
 }
 

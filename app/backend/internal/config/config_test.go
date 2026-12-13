@@ -268,3 +268,74 @@ func TestLoadRejectsInvalidByparrSettings(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadReadsTelegramFromEnvironmentOrTokenFile(t *testing.T) {
+	vars := with(with(validEnv(), "TELEGRAM_BOT_TOKEN", "env-token"), "TELEGRAM_CHAT_ID", "-100123")
+	vars["TELEGRAM_BOT_TOKEN_FILE"] = " \t"
+	cfg, err := config.Load(env(vars))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Telegram.BotToken != "env-token" || cfg.Telegram.ChatID != "-100123" {
+		t.Fatalf("Telegram = %+v", cfg.Telegram)
+	}
+
+	vars["TELEGRAM_BOT_TOKEN_FILE"] = writeFile(t, "file-token\n")
+	cfg, err = config.Load(env(vars))
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if cfg.Telegram.BotToken != "file-token" {
+		t.Fatalf("BotToken = %q, want the file's token", cfg.Telegram.BotToken)
+	}
+}
+
+func TestLoadLeavesTelegramUnconfiguredWhenBothAreUnsetOrBlank(t *testing.T) {
+	for name, vars := range map[string]map[string]string{
+		"unset": validEnv(),
+		"blank": with(with(validEnv(), "TELEGRAM_BOT_TOKEN", " "), "TELEGRAM_CHAT_ID", ""),
+		"blank token file": with(with(validEnv(), "TELEGRAM_BOT_TOKEN_FILE", writeFile(t, "\n")),
+			"TELEGRAM_CHAT_ID", " "),
+	} {
+		t.Run(name, func(t *testing.T) {
+			cfg, err := config.Load(env(vars))
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if cfg.Telegram != (config.Telegram{}) {
+				t.Fatalf("Telegram = %+v, want zero", cfg.Telegram)
+			}
+		})
+	}
+}
+
+func TestLoadDoesNotEchoTelegramCredentialPassedAsFile(t *testing.T) {
+	const token = "12345:example-bot-token"
+	vars := with(validEnv(), "TELEGRAM_BOT_TOKEN_FILE", token)
+	_, err := config.Load(env(vars))
+	if err == nil || !strings.Contains(err.Error(), "TELEGRAM_BOT_TOKEN_FILE") || strings.Contains(err.Error(), token) {
+		t.Fatal("expected a token file error without the supplied value")
+	}
+}
+
+func TestLoadRejectsHalfConfiguredTelegram(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		vars map[string]string
+		want string
+	}{
+		{"chat unset", with(validEnv(), "TELEGRAM_BOT_TOKEN", "t"), "TELEGRAM_CHAT_ID"},
+		{"chat blank", with(with(validEnv(), "TELEGRAM_BOT_TOKEN", "t"), "TELEGRAM_CHAT_ID", " "), "TELEGRAM_CHAT_ID"},
+		{"token unset", with(validEnv(), "TELEGRAM_CHAT_ID", "1"), "TELEGRAM_BOT_TOKEN"},
+		{"token blank", with(with(validEnv(), "TELEGRAM_CHAT_ID", "1"), "TELEGRAM_BOT_TOKEN", " "), "TELEGRAM_BOT_TOKEN"},
+		{"token file blank", with(with(validEnv(), "TELEGRAM_CHAT_ID", "1"), "TELEGRAM_BOT_TOKEN_FILE", writeFile(t, "\n")), "TELEGRAM_BOT_TOKEN"},
+		{"token file missing", with(with(validEnv(), "TELEGRAM_CHAT_ID", "1"), "TELEGRAM_BOT_TOKEN_FILE", filepath.Join(t.TempDir(), "absent")), "TELEGRAM_BOT_TOKEN_FILE"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			_, err := config.Load(env(tc.vars))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("Load error = %v, want an error naming %s", err, tc.want)
+			}
+		})
+	}
+}

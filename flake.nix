@@ -296,6 +296,16 @@
               default = null;
               description = "File holding the TVDB subscriber PIN, if required.";
             };
+            telegramBotTokenFile = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "File holding the Telegram bot token. Set it with telegram.chatId, or leave both null to disable notifications.";
+            };
+          };
+          telegram.chatId = lib.mkOption {
+            type = lib.types.nullOr lib.types.str;
+            default = null;
+            description = "Telegram chat that receives notifications. Set it with secrets.telegramBotTokenFile, or leave both null to disable notifications.";
           };
           byparr.enable = lib.mkEnableOption "a Byparr companion on 127.0.0.1:8191 that solves Cloudflare challenges on source requests";
           user = lib.mkOption {
@@ -389,6 +399,12 @@
               }
               // lib.optionalAttrs (cfg.secrets.tvdbPinFile != null) {
                 TVDB_PIN_FILE = cfg.secrets.tvdbPinFile;
+              }
+              // lib.optionalAttrs (cfg.secrets.telegramBotTokenFile != null) {
+                TELEGRAM_BOT_TOKEN_FILE = cfg.secrets.telegramBotTokenFile;
+              }
+              // lib.optionalAttrs (cfg.telegram.chatId != null) {
+                TELEGRAM_CHAT_ID = cfg.telegram.chatId;
               }
               // lib.optionalAttrs cfg.byparr.enable {
                 BYPARR_API_URL = "http://127.0.0.1:8191";

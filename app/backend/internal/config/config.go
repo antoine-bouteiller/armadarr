@@ -32,6 +32,13 @@ type Config struct {
 	TMDB          TMDB
 	TVDB          TVDB
 	Byparr        Byparr
+	Telegram      Telegram
+}
+
+// Telegram configures notifications. Both fields are empty when they are disabled.
+type Telegram struct {
+	BotToken string
+	ChatID   string
 }
 
 // Byparr configures the challenge solver for source requests.
@@ -139,7 +146,31 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.Byparr, err = loadByparr(getenv); err != nil {
 		return Config{}, err
 	}
+	if cfg.Telegram, err = loadTelegram(getenv); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
+}
+
+func loadTelegram(getenv func(string) string) (Telegram, error) {
+	token := getenv("TELEGRAM_BOT_TOKEN")
+	if path := getenv("TELEGRAM_BOT_TOKEN_FILE"); strings.TrimSpace(path) != "" {
+		raw, err := os.ReadFile(path) //nolint:gosec // the operator names the file
+		if err != nil {
+			return Telegram{}, errors.New("could not read TELEGRAM_BOT_TOKEN_FILE")
+		}
+		token = string(raw)
+	}
+	telegram := Telegram{BotToken: strings.TrimSpace(token), ChatID: strings.TrimSpace(getenv("TELEGRAM_CHAT_ID"))}
+	switch {
+	case telegram.BotToken == "" && telegram.ChatID == "":
+		return Telegram{}, nil
+	case telegram.BotToken == "":
+		return Telegram{}, errors.New("TELEGRAM_BOT_TOKEN is required with TELEGRAM_CHAT_ID")
+	case telegram.ChatID == "":
+		return Telegram{}, errors.New("TELEGRAM_CHAT_ID is required with TELEGRAM_BOT_TOKEN")
+	}
+	return telegram, nil
 }
 
 func loadByparr(getenv func(string) string) (Byparr, error) {
