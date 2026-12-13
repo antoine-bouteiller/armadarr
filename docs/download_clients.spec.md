@@ -123,8 +123,8 @@ torrents, and add one by hand.
   consecutive failed polls or a session that cannot open create an issue, shown on Issues,
   Downloads and the client's settings row. It clears on recovery, disable or delete. —
   demonstrated by `[VC-6]`, `[VC-16.1]`, `[VC-18]`, `[VC-19]`
-- `[SO-5]` `WatchQueue` starts with a snapshot, then carries only changed items, and never skips
-  changes silently. — demonstrated by `[VC-7]`, `[VC-8]`
+- `[SO-5]` `WatchQueue` starts with a snapshot, then carries item deltas, client events and two-second speed totals. It never
+  skips changes silently. — demonstrated by `[VC-7]`, `[VC-8]`
 - ~~`[SO-6]` Updating or deleting a client restarts or stops its poller without restarting
   Armadarr. — demonstrated by `[VC-5]`~~
 - ~~`[SO-7]` Client passwords never appear in API responses. — demonstrated by `[VC-4]`~~
@@ -368,8 +368,8 @@ func NewQueue(store *Store, drivers []Driver, issues *tasks.Reporter) *Queue
 // Run starts a poller for every enabled client and returns when ctx is done and every poller has stopped.
 func (q *Queue) Run(ctx context.Context) error
 func (q *Queue) Snapshot() []ClientQueue
-// Subscribe returns the snapshot and the events after it. The channel closes after Resync or when ctx is done.
-func (q *Queue) Subscribe(ctx context.Context) ([]ClientQueue, <-chan Event)
+// Subscribe returns client queues and speed history at the same boundary as the event stream.
+func (q *Queue) Subscribe(ctx context.Context) (QueueSnapshot, <-chan Event)
 func (q *Queue) Start(client Client) // restarts a running poller
 func (q *Queue) Stop(id int32)
 
@@ -400,7 +400,12 @@ type ClientQueue struct {
 	Items    []Item
 }
 
-// Event is one of ItemsChanged, ClientStateChanged, ClientRemoved or Resync.
+type QueueSnapshot struct {
+	Queues       []ClientQueue
+	SpeedHistory []int64 // bytes per second, oldest first, at most 60
+}
+
+// Event is one of ItemsChanged, ClientStateChanged, ClientRemoved, SpeedSampled or Resync.
 type Event interface{ isEvent() }
 
 type ItemsChanged struct {
@@ -413,6 +418,7 @@ type ClientStateChanged struct {
 	State    ClientState
 }
 type ClientRemoved struct{ ClientID int32 }
+type SpeedSampled struct{ BytesPerSecond int64 }
 type Resync struct{}
 ```
 
@@ -480,6 +486,7 @@ message WatchQueueResponse {
     ClientStateChanged client_state_changed = 3;
     ClientRemoved client_removed = 4;
     Resync resync = 5;
+    SpeedSampled speed_sampled = 6;
   }
 }
 
@@ -655,8 +662,8 @@ coverage intact and may be retried at the next qualifying sample. Cleanup does n
   state is unreachable with `stub down`, retries happen at 2 s, 4 s and 8 s, and the state then
   becomes connected with `fake-item` in the snapshot. — demonstrates `[SO-4.2]`
 - `[VC-7]` A `WatchQueue` stream receives `snapshot` first. When one of two items changes its
-  progress, the next message is `items_changed` with exactly that item. A poll with no change
-  publishes nothing. — demonstrates `[SO-5]`
+  progress, the next item event is `items_changed` with exactly that item. A poll with no change
+  publishes no item event. — demonstrates `[SO-5]`
 - `[VC-8]` A `Subscribe` caller that reads nothing while 257 events are published receives `Resync`
   and then a closed channel. — demonstrates `[SO-5]`
 - `[VC-9]` Given stub qBittorrents reporting WebAPI `2.11.0` and `2.10.4`, with ids A and B: the
@@ -775,8 +782,8 @@ coverage intact and may be retried at the next qualifying sample. Cleanup does n
   the private listener serves them, to whoever Caddy admits over Tailscale
   (`docs/authentication.spec.md` `[G-2.3]`). Adding either to `publicServices` would let anyone
   Cloudflare Access admits change client credentials and delete downloaded files.
-- `[C-5]` `WatchQueue` sends nothing while the queue is unchanged. A proxy with an idle timeout
-  closes the stream, and the client reconnects and receives a new snapshot.
+- `[C-5]` `WatchQueue` sends a speed total every two seconds even when no items change
+  (`docs/home.spec.md` `[CT-3]`). After a disconnect, the client receives a new snapshot.
 - `[C-6]` An action takes effect on the client at once, but the page shows it only after the next
   poll, up to 2 s later (`[KD-4]`).
 - ~~`[C-7]` The standalone queue writes no history or blocklist on delete. Once grabbing tracks

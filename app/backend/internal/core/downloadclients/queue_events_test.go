@@ -24,30 +24,26 @@ func TestQueuePublishesOnlyPollChangesAfterSnapshot(t *testing.T) {
 			return items, nil
 		}})
 		snapshot, events := queue.Subscribe(t.Context())
-		if len(snapshot) != 1 || snapshot[0].ClientID != client.ID || !slices.Equal(snapshot[0].Items, []Item{first, second}) {
+		if len(snapshot.Queues) != 1 || snapshot.Queues[0].ClientID != client.ID || !slices.Equal(snapshot.Queues[0].Items, []Item{first, second}) {
 			t.Fatalf("initial snapshot = %+v, want items %+v", snapshot, []Item{first, second})
 		}
 
 		time.Sleep(2 * time.Second)
 		synctest.Wait()
-		changed, ok := nextQueueEvent(t, events).(ItemsChanged)
+		changed, ok := nextQueueChange(t, events).(ItemsChanged)
 		if !ok || changed.ClientID != client.ID || !slices.Equal(changed.Upserted, []Item{updated}) || len(changed.Removed) != 0 {
 			t.Fatalf("changed poll: got %+v, want only %+v upserted", changed, updated)
 		}
 		time.Sleep(2 * time.Second)
 		synctest.Wait()
-		select {
-		case event := <-events:
-			t.Fatalf("reordering items published an event: %+v", event)
-		default:
-		}
+		assertNoQueueChanges(t, events)
 		time.Sleep(2 * time.Second)
 		synctest.Wait()
-		changed, ok = nextQueueEvent(t, events).(ItemsChanged)
+		changed, ok = nextQueueChange(t, events).(ItemsChanged)
 		if !ok || changed.ClientID != client.ID || len(changed.Upserted) != 0 || !slices.Equal(changed.Removed, []string{second.ID}) {
 			t.Fatalf("removed item: got %+v, want only %s removed", changed, second.ID)
 		}
-		assertClientQueue(t, queue, client.ID, ClientState{Status: Connected, SessionID: snapshot[0].State.SessionID}, updated)
+		assertClientQueue(t, queue, client.ID, ClientState{Status: Connected, SessionID: snapshot.Queues[0].State.SessionID}, updated)
 	})
 }
 
@@ -92,14 +88,10 @@ func TestQueuePublishesLinkChangesThatLeavePredictionAndImportedUntouched(t *tes
 			time.Sleep(2 * time.Second)
 			synctest.Wait()
 			if tc.want == nil {
-				select {
-				case event := <-events:
-					t.Fatalf("%s published %+v", tc.name, event)
-				default:
-				}
+				assertNoQueueChanges(t, events)
 				continue
 			}
-			changed, ok := nextQueueEvent(t, events).(ItemsChanged)
+			changed, ok := nextQueueChange(t, events).(ItemsChanged)
 			if !ok || changed.ClientID != client.ID || len(changed.Removed) != 0 || len(changed.Upserted) != 1 {
 				t.Fatalf("%s: got %+v, want one upserted item", tc.name, changed)
 			}
@@ -133,11 +125,13 @@ func TestQueueResyncsSlowSubscriber(t *testing.T) {
 		_, slow := queue.Subscribe(t.Context())
 		_, current := queue.Subscribe(t.Context())
 		var atCapacity <-chan Event
-		for step := int64(1); step <= 257; step++ {
+		// Each tick publishes an item change and a speed sample. The slow subscriber
+		// fills at 128 ticks; the one started a tick later fills without overflowing.
+		for step := int64(1); step <= 129; step++ {
 			time.Sleep(2 * time.Second)
 			synctest.Wait()
 			want := Item{ID: "x", DownloadSpeed: step + 1}
-			change, ok := nextQueueEvent(t, current).(ItemsChanged)
+			change, ok := nextQueueChange(t, current).(ItemsChanged)
 			if !ok || change.ClientID != client.ID || !slices.Equal(change.Upserted, []Item{want}) {
 				t.Fatalf("event %d for current subscriber = %+v, want %+v", step, change, want)
 			}
@@ -145,9 +139,9 @@ func TestQueueResyncsSlowSubscriber(t *testing.T) {
 				_, atCapacity = queue.Subscribe(t.Context())
 			}
 		}
-		for i := int64(2); i <= 257; i++ {
+		for i := int64(2); i <= 129; i++ {
 			want := Item{ID: "x", DownloadSpeed: i + 1}
-			change, ok := nextQueueEvent(t, atCapacity).(ItemsChanged)
+			change, ok := nextQueueChange(t, atCapacity).(ItemsChanged)
 			if !ok || change.ClientID != client.ID || !slices.Equal(change.Upserted, []Item{want}) {
 				t.Fatalf("buffered event %d = %+v, want %+v", i, change, want)
 			}
@@ -182,6 +176,30 @@ func nextQueueEvent(t *testing.T, events <-chan Event) Event {
 	}
 	t.Fatal("expected a queue event")
 	return nil
+}
+
+func nextQueueChange(t *testing.T, events <-chan Event) Event {
+	t.Helper()
+	for {
+		event := nextQueueEvent(t, events)
+		if _, sampled := event.(SpeedSampled); !sampled {
+			return event
+		}
+	}
+}
+
+func assertNoQueueChanges(t *testing.T, events <-chan Event) {
+	t.Helper()
+	for {
+		select {
+		case event := <-events:
+			if _, sampled := event.(SpeedSampled); !sampled {
+				t.Fatalf("unexpected queue change: %+v", event)
+			}
+		default:
+			return
+		}
+	}
 }
 
 func assertEventsClosed(t *testing.T, events <-chan Event) {

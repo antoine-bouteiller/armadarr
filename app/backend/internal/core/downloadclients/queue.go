@@ -41,10 +41,11 @@ type Queue struct {
 	ctx       context.Context
 	group     *task.Group[int32]
 
-	mu          sync.Mutex
-	clients     map[int32]*clientPoller
-	subscribers map[chan Event]func() bool
-	closed      bool
+	mu           sync.Mutex
+	clients      map[int32]*clientPoller
+	subscribers  map[chan Event]func() bool
+	speedHistory []int64
+	closed       bool
 }
 
 type clientPoller struct {
@@ -117,12 +118,20 @@ func (q *Queue) run(ctx context.Context, clients []Client) {
 			q.start(client)
 		}
 	}
+	ticker := time.NewTicker(speedSampleInterval)
 	if ctx.Err() == nil {
 		close(q.ready)
 	}
 	q.lifecycle.Unlock()
 
-	<-ctx.Done()
+	for ctx.Err() == nil {
+		select {
+		case <-ctx.Done():
+		case <-ticker.C:
+			q.sampleSpeed()
+		}
+	}
+	ticker.Stop()
 	q.closeSubscriptions()
 	group.Wait()
 	q.lifecycle.Lock()

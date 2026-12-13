@@ -12,6 +12,7 @@ export interface WatchedClient {
 
 const MIN_RETRY_MS = 1000
 const MAX_RETRY_MS = 30_000
+const SPEED_HISTORY_SIZE = 60
 
 /** Resolves after `ms`, or as soon as `signal` aborts. */
 const sleep = (ms: number, signal: AbortSignal) =>
@@ -26,7 +27,7 @@ const sleep = (ms: number, signal: AbortSignal) =>
   })
 
 /**
- * The download queue as `WatchQueue` reports it: every client's connection state and items.
+ * The download queue as `WatchQueue` reports it: client states, items and total download speed history.
  *
  * `watch` applies each stream's snapshot, then its events. It starts again from a new snapshot when the stream
  * ends, fails or sends `resync`.
@@ -36,6 +37,8 @@ export class WatchQueue {
   snapshots = $state(0)
   /** The clients the queue knows, by id. Replaced, never changed in place. */
   queues = $state.raw<ReadonlyMap<number, WatchedClient>>(new Map())
+  /** Up to 60 total download speeds in bytes per second, oldest first. */
+  speedHistory = $state.raw<readonly bigint[]>([])
 
   readonly #client: Client<typeof DownloadQueueService>
 
@@ -93,6 +96,7 @@ export class WatchQueue {
             },
           ])
         )
+        this.speedHistory = event.value.speedHistory
         this.snapshots += 1
         break
       }
@@ -118,6 +122,10 @@ export class WatchQueue {
         const queues = new Map(this.queues)
         queues.delete(event.value.clientId)
         this.queues = queues
+        break
+      }
+      case 'speedSampled': {
+        this.speedHistory = [...this.speedHistory.slice(1 - SPEED_HISTORY_SIZE), event.value.bytesPerSecond]
         break
       }
       default:

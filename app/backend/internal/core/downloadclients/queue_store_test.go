@@ -79,8 +79,8 @@ func TestQueueLoadsPersistedClientsAndShutsDown(t *testing.T) {
 		sealed.ID: {Status: Connecting},
 		broken.ID: {Status: ConnectionUnreachable, Error: "stored credentials cannot be decrypted, enter them again"},
 	}
-	states := make(map[int32]ClientState, len(snapshot))
-	for _, row := range snapshot {
+	states := make(map[int32]ClientState, len(snapshot.Queues))
+	for _, row := range snapshot.Queues {
 		if row.ClientID == plain.ID || row.ClientID == sealed.ID {
 			if row.State.SessionID == uuid.Nil {
 				t.Fatalf("opened session for %d has no ID", row.ClientID)

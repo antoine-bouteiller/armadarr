@@ -149,7 +149,7 @@ func TestMemoryChild(t *testing.T) {
 		getPage(t, base+"/")
 	}
 	time.Sleep(memoryIdle)
-	if next, err := watch.Receive(); err != nil || len(next.GetItemsChanged().GetUpserted()) != memoryChanges {
+	if next, err := receiveQueueChange(watch); err != nil || len(next.GetItemsChanged().GetUpserted()) != memoryChanges {
 		t.Fatalf("watch after idle = %v, %v; want %d changed torrents", next, err, memoryChanges)
 	}
 	// The first GC moves sync.Pool contents to the victim cache, and FreeOSMemory's GC drops them. It then

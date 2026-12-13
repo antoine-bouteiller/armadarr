@@ -25,7 +25,7 @@ func (s *Service) WatchQueue(ctx context.Context, _ *pb.WatchQueueRequest, strea
 	defer cancel()
 	snapshot, events := s.queue.Subscribe(ctx)
 	if err := stream.Send(&pb.WatchQueueResponse{Event: &pb.WatchQueueResponse_Snapshot{
-		Snapshot: &pb.QueueSnapshot{Queues: encodeQueues(snapshot)},
+		Snapshot: &pb.QueueSnapshot{Queues: encodeQueues(snapshot.Queues), SpeedHistory: snapshot.SpeedHistory},
 	}}); err != nil {
 		return err
 	}
@@ -42,6 +42,8 @@ func (s *Service) WatchQueue(ctx context.Context, _ *pb.WatchQueueRequest, strea
 			}}
 		case downloadclients.ClientRemoved:
 			msg.Event = &pb.WatchQueueResponse_ClientRemoved{ClientRemoved: &pb.ClientRemoved{ClientId: event.ClientID}}
+		case downloadclients.SpeedSampled:
+			msg.Event = &pb.WatchQueueResponse_SpeedSampled{SpeedSampled: &pb.SpeedSampled{BytesPerSecond: event.BytesPerSecond}}
 		case downloadclients.Resync:
 			msg.Event = &pb.WatchQueueResponse_Resync{Resync: &pb.Resync{}}
 			return stream.Send(msg)

@@ -132,6 +132,56 @@ func TestGetQueueEncodesDomainItem(t *testing.T) {
 	}
 }
 
+func TestWatchQueueStreamsSpeedAndIncludesItInNewSnapshots(t *testing.T) {
+	t.Parallel()
+	store := testStore(t)
+	if _, err := store.Create(t.Context(), downloadclients.Client{
+		Name: "box", Kind: downloadclients.KindQbittorrent, Enabled: true,
+		Settings: json.RawMessage(`{"url":"http://seedbox.test"}`),
+	}, nil); err != nil {
+		t.Fatal(err)
+	}
+	const speed = 5_000_000_000
+	api := armadarrv1connect.NewDownloadQueueServiceClient(serveDownloads(t, store, staticDriver{itemSession{item: downloadclients.Item{
+		ID: "item", DownloadSpeed: speed,
+	}}}))
+	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
+	defer cancel()
+	for {
+		res, err := api.GetQueue(ctx, &pb.GetQueueRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(res.GetQueues()) == 1 && res.GetQueues()[0].GetState().GetStatus() == pb.ConnectionStatus_CONNECTION_STATUS_CONNECTED {
+			break
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+
+	watch, err := api.WatchQueue(ctx, &pb.WatchQueueRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer watch.Close()
+	if first, err := watch.Receive(); err != nil || first.GetSnapshot() == nil {
+		t.Fatalf("first message = %v, %v; want queue snapshot", first, err)
+	}
+	if next, err := watch.Receive(); err != nil || next.GetSpeedSampled().GetBytesPerSecond() != speed {
+		t.Fatalf("next message = %v, %v; want speed sample of %d bytes/s", next, err, speed)
+	}
+
+	late, err := api.WatchQueue(ctx, &pb.WatchQueueRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer late.Close()
+	first, err := late.Receive()
+	history := first.GetSnapshot().GetSpeedHistory()
+	if err != nil || len(history) == 0 || history[len(history)-1] != speed {
+		t.Fatalf("new snapshot = %v, %v; want speed history ending in %d bytes/s", first, err, speed)
+	}
+}
+
 type actionSession struct {
 	downloadclients.Session
 	added       chan downloadclients.Addition

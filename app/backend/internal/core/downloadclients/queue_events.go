@@ -31,7 +31,13 @@ type ClientQueue struct {
 	Items    []Item
 }
 
-// Event is one of ItemsChanged, ClientStateChanged, ClientRemoved or Resync.
+// QueueSnapshot is the initial view and recent speed samples for a subscription.
+type QueueSnapshot struct {
+	Queues       []ClientQueue
+	SpeedHistory []int64 // bytes per second, oldest first
+}
+
+// Event is one of ItemsChanged, ClientStateChanged, ClientRemoved, SpeedSampled or Resync.
 type Event interface{ isEvent() }
 
 // ItemsChanged contains only upserts and removals since the previous successful poll.
@@ -50,17 +56,21 @@ type ClientStateChanged struct {
 // ClientRemoved reports that a disabled or deleted client no longer has a queue view.
 type ClientRemoved struct{ ClientID int32 }
 
+// SpeedSampled reports the total download speed of the connected clients.
+type SpeedSampled struct{ BytesPerSecond int64 }
+
 // Resync tells a slow subscriber to subscribe again for a fresh snapshot.
 type Resync struct{}
 
 func (ItemsChanged) isEvent()       {}
 func (ClientStateChanged) isEvent() {}
 func (ClientRemoved) isEvent()      {}
+func (SpeedSampled) isEvent()       {}
 func (Resync) isEvent()             {}
 
 // Subscribe atomically returns the snapshot and a stream of events after it. The channel closes
 // after Resync, when ctx is done, or when the queue shuts down.
-func (q *Queue) Subscribe(ctx context.Context) ([]ClientQueue, <-chan Event) {
+func (q *Queue) Subscribe(ctx context.Context) (QueueSnapshot, <-chan Event) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 	events := make(chan Event, 256)
@@ -73,7 +83,7 @@ func (q *Queue) Subscribe(ctx context.Context) ([]ClientQueue, <-chan Event) {
 			q.unsubscribe(events)
 		})
 	}
-	return q.snapshot(), events
+	return QueueSnapshot{Queues: q.snapshot(), SpeedHistory: slices.Clone(q.speedHistory)}, events
 }
 
 // publish and unsubscribe are called with mu held. Only publishers send on these channels,

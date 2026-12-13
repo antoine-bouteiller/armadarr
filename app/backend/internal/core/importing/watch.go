@@ -79,8 +79,8 @@ type completion struct {
 func (s *Service) Run(ctx context.Context) {
 	ctx, cancel := context.WithCancel(ctx)
 	pending := schedule{}
-	views, events := s.queue.Subscribe(ctx)
-	pending.observe(views, time.Now())
+	snapshot, events := s.queue.Subscribe(ctx)
+	pending.observe(snapshot.Queues, time.Now())
 	done := make(chan completion, 1)
 	busy := false
 	defer func() {
@@ -114,8 +114,13 @@ func (s *Service) Run(ctx context.Context) {
 				}
 				return
 			}
+			if _, sampled := event.(downloadclients.SpeedSampled); sampled {
+				break // speed samples do not change import work
+			}
+			var views []downloadclients.ClientQueue
 			if _, resync := event.(downloadclients.Resync); resync {
-				views, events = s.queue.Subscribe(ctx)
+				snapshot, events = s.queue.Subscribe(ctx)
+				views = snapshot.Queues
 			} else {
 				if state, changed := event.(downloadclients.ClientStateChanged); changed && state.State.Status != downloadclients.Connected {
 					for key := range pending {

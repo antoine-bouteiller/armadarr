@@ -92,10 +92,36 @@ test('keeps the items an itemsChanged event did not touch', async () => {
   await done
 })
 
+test('starts with the server history and retains the latest 60 samples', async () => {
+  const history = Array.from({ length: 59 }, (_sample, index) => BigInt(index + 1))
+  const { client } = fakeClient({
+    end: 'hang',
+    events: [
+      { case: 'snapshot', value: { speedHistory: history } },
+      { case: 'speedSampled', value: { bytesPerSecond: 5_000_000_000n } },
+      { case: 'speedSampled', value: { bytesPerSecond: 0n } },
+    ],
+  })
+  const queue = new WatchQueue(client)
+  const { controller, done } = run(queue)
+  try {
+    await vi.waitFor(() => expect(queue.speedHistory).toEqual([...history.slice(1), 5_000_000_000n, 0n]))
+  } finally {
+    controller.abort()
+    await done
+  }
+})
+
 test('starts again from the new snapshot at once after a resync', async () => {
   const { client, watchQueue } = fakeClient(
-    { end: 'close', events: [snapshot({ clientId: 1, items: [item('old')] }), { case: 'resync', value: {} }] },
-    { end: 'hang', events: [snapshot({ clientId: 1, items: [item('new')] })] }
+    {
+      end: 'close',
+      events: [
+        { case: 'snapshot', value: { queues: [{ clientId: 1, items: [item('old')] }], speedHistory: [1n, 2n] } },
+        { case: 'resync', value: {} },
+      ],
+    },
+    { end: 'hang', events: [{ case: 'snapshot', value: { queues: [{ clientId: 1, items: [item('new')] }], speedHistory: [2n, 3n] } }] }
   )
   const queue = new WatchQueue(client)
   const { controller, done } = run(queue)
@@ -105,6 +131,7 @@ test('starts again from the new snapshot at once after a resync', async () => {
   expect([...(queue.queues.get(1)?.items.keys() ?? [])]).toEqual(['new'])
   controller.abort()
   await done
+  expect(queue.speedHistory).toEqual([2n, 3n])
 })
 
 test('reconnects when the stream ends after a snapshot', async () => {

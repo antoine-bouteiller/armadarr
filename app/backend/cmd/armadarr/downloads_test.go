@@ -109,6 +109,16 @@ func waitForQueue(t *testing.T, rpc downloadClients, match func([]*pb.ClientQueu
 	return nil
 }
 
+// receiveQueueChange ignores only the regular speed samples, leaving every queue change visible.
+func receiveQueueChange(watch armadarrv1connect.DownloadQueueServiceWatchQueueClientStream) (*pb.WatchQueueResponse, error) {
+	for {
+		msg, err := watch.Receive()
+		if err != nil || msg.GetSpeedSampled() == nil {
+			return msg, err
+		}
+	}
+}
+
 func downloadQueueHasOne(name string) func([]*pb.ClientQueue) bool {
 	return func(queues []*pb.ClientQueue) bool {
 		return len(queues) == 1 && len(queues[0].GetItems()) == 1 && queues[0].GetItems()[0].GetName() == name
@@ -343,14 +353,14 @@ func TestWatchQueueStartsWithSnapshotAndOnlySendsChangedItems(t *testing.T) {
 		t.Fatalf("first event should be the two-item snapshot: %v, %v", first, err)
 	}
 	changed.Store(true)
-	next, err := watch.Receive()
+	next, err := receiveQueueChange(watch)
 	items := next.GetItemsChanged().GetUpserted()
 	if err != nil || len(items) != 1 || items[0].GetId() != testHash || items[0].GetProgress() != 0.2 || len(next.GetItemsChanged().GetRemoved()) != 0 {
 		t.Fatalf("next event should only change the first torrent's progress: %v, %v", next, err)
 	}
 	unexpected := make(chan string, 1)
 	go func() {
-		msg, err := watch.Receive()
+		msg, err := receiveQueueChange(watch)
 		unexpected <- fmt.Sprintf("stream sent %v or closed early: %v", msg, err)
 	}()
 	select {
@@ -512,7 +522,7 @@ func TestPauseDownloadClientErrorsAndPollEffect(t *testing.T) {
 	if err := pause(enabled); err != nil {
 		t.Fatal(err)
 	}
-	next, err := watch.Receive()
+	next, err := receiveQueueChange(watch)
 	change := next.GetItemsChanged()
 	if err != nil || change.GetClientId() != enabled || len(change.GetUpserted()) != 1 || change.GetUpserted()[0].GetId() != testHash || change.GetUpserted()[0].GetStatus() != pb.DownloadStatus_DOWNLOAD_STATUS_PAUSED {
 		t.Fatalf("expected the poll to publish the paused torrent: %v, %v", next, err)

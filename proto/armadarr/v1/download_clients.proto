@@ -102,6 +102,11 @@ message ClientQueue {
 
 message QueueSnapshot {
   repeated ClientQueue queues = 1;
+  repeated int64 speed_history = 2; // bytes per second, oldest first, at most 60
+}
+
+message SpeedSampled {
+  int64 bytes_per_second = 1;
 }
 
 message ItemsChanged {
@@ -170,6 +175,7 @@ message WatchQueueResponse {
     ClientStateChanged client_state_changed = 3;
     ClientRemoved client_removed = 4;
     Resync resync = 5;
+    SpeedSampled speed_sampled = 6;
   }
 }
 

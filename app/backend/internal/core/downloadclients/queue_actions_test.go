@@ -61,7 +61,7 @@ func TestQueueReplacementKeepsInFlightDelete(t *testing.T) {
 		<-queue.Ready()
 		<-pollStarted
 		snapshot, events := queue.Subscribe(ctx)
-		oldState := snapshot[0].State
+		oldState := snapshot.Queues[0].State
 		if oldState.Status != Connecting || oldState.SessionID == uuid.Nil {
 			t.Fatalf("old session state = %+v, want Connecting with a session ID", oldState)
 		}
