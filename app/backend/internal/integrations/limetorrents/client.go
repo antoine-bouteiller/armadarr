@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -18,9 +19,12 @@ import (
 // DefaultURL is the built-in mirror.
 const DefaultURL = "https://www.limetorrents.fun/"
 
-// firstAttempt bounds the first page request. The site's origin sometimes stalls until Cloudflare
-// answers 504 after 60 s, while an immediate retry usually succeeds.
-const firstAttempt = 15 * time.Second
+// The site's origin sometimes stalls until Cloudflare answers 504 after 60 s, while another request
+// for the same page usually answers at once. A normal page answers in about 1 s.
+const (
+	hedgeDelay   = 2500 * time.Millisecond
+	replaceDelay = 5 * time.Second
+)
 
 // Row is one LimeTorrents table entry.
 type Row struct {
@@ -165,15 +169,61 @@ func Download(ctx context.Context, client *http.Client, source *url.URL) ([]byte
 	return sitehtml.Read(client, req, indexerhttp.FileLimit)
 }
 
-// document retries once, with the caller's remaining deadline, a first attempt that timed out.
+// document requests a page up to three times and returns the first success. A second request
+// starts at hedgeDelay. At replaceDelay the first is cancelled and a third starts, so at most two
+// are in flight. A failure is returned once none is in flight.
 func document(ctx context.Context, client *http.Client, source *url.URL) (*html.Node, error) {
-	first, cancel := context.WithTimeout(ctx, firstAttempt)
-	defer cancel()
-	doc, err := get(first, client, source)
-	if err == nil || ctx.Err() != nil || first.Err() == nil {
-		return doc, err
+	type result struct {
+		attempt int
+		doc     *html.Node
+		err     error
 	}
-	return get(ctx, client, source)
+	results := make(chan result, 3)
+	var cancels []context.CancelFunc
+	var live [3]bool
+	defer func() {
+		for _, cancel := range cancels {
+			cancel()
+		}
+	}()
+	start := func() {
+		attempt := len(cancels)
+		attemptCtx, cancel := context.WithCancel(ctx)
+		cancels = append(cancels, cancel)
+		live[attempt] = true
+		go func() {
+			doc, err := get(attemptCtx, client, source)
+			results <- result{attempt, doc, err}
+		}()
+	}
+	start()
+	hedge := time.NewTimer(hedgeDelay)
+	defer hedge.Stop()
+	replace := time.NewTimer(replaceDelay)
+	defer replace.Stop()
+	for {
+		select {
+		case <-hedge.C:
+			start()
+		case <-replace.C:
+			if live[0] {
+				cancels[0]()
+				live[0] = false
+			}
+			start()
+		case done := <-results:
+			if done.err == nil {
+				return done.doc, nil
+			}
+			if !live[done.attempt] {
+				continue
+			}
+			live[done.attempt] = false
+			if !slices.Contains(live[:], true) {
+				return nil, done.err
+			}
+		}
+	}
 }
 
 func get(ctx context.Context, client *http.Client, source *url.URL) (*html.Node, error) {

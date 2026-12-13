@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -63,31 +64,45 @@ func TestList(t *testing.T) {
 	}
 }
 
-func TestSearchRetriesStalledPage(t *testing.T) {
+func TestSearchHedgesStalledPage(t *testing.T) {
 	body := string(readFixture(t, "list.synthetic.html"))
-	synctest.Test(t, func(t *testing.T) {
-		requests := 0
-		client := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
-			requests++
-			if requests == 1 {
-				<-r.Context().Done()
-				return nil, r.Context().Err()
-			}
-			// Slower than the first attempt's bound: the retry must get the caller's remaining deadline.
-			time.Sleep(20 * time.Second)
-			return page(http.StatusOK, body), nil
-		})}
-		session, err := (limetorrents.Driver{}).Open(json.RawMessage(`{"url":"https://mirror.example"}`), nil, client)
-		if err != nil {
-			t.Fatal(err)
-		}
-		ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-		defer cancel()
-		got, err := session.Search(ctx, indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Fixture"}})
-		if err != nil || len(got) == 0 || requests != 2 {
-			t.Fatalf("Search = %d releases, err=%v, requests=%d; want releases from the second of two requests", len(got), err, requests)
-		}
-	})
+	for _, tc := range []struct {
+		name    string
+		stalled int32
+	}{{"first stalls", 1}, {"first two stall", 2}} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				var requests atomic.Int32
+				first := make(chan context.Context, 1)
+				client := &http.Client{Transport: roundTrip(func(r *http.Request) (*http.Response, error) {
+					request := requests.Add(1)
+					if request == 1 {
+						first <- r.Context()
+					}
+					if request == 3 && (<-first).Err() == nil {
+						t.Error("third request started while the first was in flight")
+					}
+					if request <= tc.stalled {
+						// The bubble deadlocks unless every losing request is cancelled.
+						<-r.Context().Done()
+						return nil, r.Context().Err()
+					}
+					return page(http.StatusOK, body), nil
+				})}
+				session, err := (limetorrents.Driver{}).Open(json.RawMessage(`{"url":"https://mirror.example"}`), nil, client)
+				if err != nil {
+					t.Fatal(err)
+				}
+				ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+				defer cancel()
+				start := time.Now()
+				got, err := session.Search(ctx, indexers.Query{MediaKind: indexers.Movie, Titles: []string{"Fixture"}})
+				if elapsed := time.Since(start); err != nil || len(got) == 0 || requests.Load() != tc.stalled+1 || elapsed > 5*time.Second {
+					t.Fatalf("Search = %d releases, err=%v, requests=%d after %v; want releases from request %d within 5s", len(got), err, requests.Load(), elapsed, tc.stalled+1)
+				}
+			})
+		})
+	}
 }
 
 type transport func(*http.Request) *http.Response
