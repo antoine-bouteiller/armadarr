@@ -12,29 +12,45 @@ import (
 func TestIssueMessage(t *testing.T) {
 	firstSeen := time.Date(2026, 12, 12, 9, 0, 0, 0, time.UTC)
 	notified := firstSeen.Add(3 * 24 * time.Hour)
-	issue := tasks.StoredIssue{
-		Source: "downloads.activity",
-		Issue: tasks.Issue{
-			Subject: "Release [Group]",
-			Reason:  "ambiguous_download",
-			Params:  map[string]string{"release": "A_B", "client": "Client & Co"},
-		},
-		FirstSeenAt: firstSeen,
-	}
 	now := firstSeen.Add(8*24*time.Hour + 23*time.Hour)
 	for _, test := range []struct {
 		name       string
+		issue      tasks.StoredIssue
 		notifiedAt *time.Time
-		wantHeader string
+		want       string
 	}{
-		{"first message", nil, "⚠️ downloads.activity · ambiguous_download"},
-		{"reminder uses whole days since first seen", &notified, "⏰ Still open after 8 days · downloads.activity · ambiguous_download"},
+		{
+			name:  "first message is in English and names the subject",
+			issue: tasks.StoredIssue{Source: "indexers.calls", Issue: tasks.Issue{Subject: "YggReborn", Reason: "indexer_failing", Params: map[string]string{"failure": "blocked"}}},
+			want:  "⚠️ Indexers · Indexer failed: request blocked.\nYggReborn",
+		},
+		{
+			name:  "unmatched selector value uses the fallback variant",
+			issue: tasks.StoredIssue{Source: "indexers.calls", Issue: tasks.Issue{Subject: "YggReborn", Reason: "indexer_failing", Params: map[string]string{"failure": "other"}}},
+			want:  "⚠️ Indexers · Indexer failed.\nYggReborn",
+		},
+		{
+			name:  "params fill placeholders",
+			issue: tasks.StoredIssue{Source: "downloads.poller", Issue: tasks.Issue{Subject: "7", Reason: "client_unreachable", Params: map[string]string{"name": "seedbox", "error": "timeout"}}},
+			want:  "⚠️ Download clients · seedbox is unreachable: timeout\n7",
+		},
+		{
+			name:       "reminder uses whole days since first seen",
+			issue:      tasks.StoredIssue{Source: "indexers.calls", Issue: tasks.Issue{Subject: "YggReborn", Reason: "indexer_failing", Params: map[string]string{"failure": "blocked"}}},
+			notifiedAt: &notified,
+			want:       "⏰ Still open after 8 days · Indexers · Indexer failed: request blocked.\nYggReborn",
+		},
+		{
+			name:  "unknown source and reason keep the source name and an unknown text",
+			issue: tasks.StoredIssue{Source: "nowhere.job", Issue: tasks.Issue{Subject: "thing", Reason: "gone"}},
+			want:  "⚠️ nowhere.job · Details for this issue are unavailable.\nthing",
+		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			issue.NotifiedAt = test.notifiedAt
-			want := test.wantHeader + "\nRelease [Group]\nclient: Client & Co\nrelease: A_B"
-			if got := issueMessage(issue, now); got != want {
-				t.Errorf("message = %q, want %q", got, want)
+			test.issue.FirstSeenAt = firstSeen
+			test.issue.NotifiedAt = test.notifiedAt
+			if got := issueMessage(test.issue, now); got != test.want {
+				t.Errorf("message = %q, want %q", got, test.want)
 			}
 		})
 	}
@@ -52,7 +68,7 @@ func TestHistoryMessageTruncates(t *testing.T) {
 }
 
 func TestIssueMessageTruncatesAtUTF16Boundary(t *testing.T) {
-	const header = "⚠️ downloads.activity · ambiguous_download\n"
+	const header = "⚠️ Indexers · Indexer failed.\n"
 	// The header is all BMP characters; the emoji in each tail costs two units.
 	prefix := strings.Repeat("a", 4094-len([]rune(header)))
 	for _, test := range []struct {
@@ -65,8 +81,8 @@ func TestIssueMessageTruncatesAtUTF16Boundary(t *testing.T) {
 		{"supplementary character fits before ellipsis", prefix[:len(prefix)-1] + "🐋zz", prefix[:len(prefix)-1] + "🐋…"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			issue := tasks.StoredIssue{Source: "downloads.activity", Issue: tasks.Issue{
-				Reason: "ambiguous_download", Subject: test.subject,
+			issue := tasks.StoredIssue{Source: "indexers.calls", Issue: tasks.Issue{
+				Reason: "indexer_failing", Subject: test.subject,
 			}}
 			if got, want := issueMessage(issue, time.Time{}), header+test.want; got != want {
 				t.Errorf("message did not preserve the expected prefix and tail; got %d bytes, want %d", len(got), len(want))

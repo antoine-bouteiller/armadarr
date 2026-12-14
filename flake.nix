@@ -171,6 +171,7 @@
               ./app/backend/internal/database/migrations
               ./app/backend/cmd/armadarr/testdata
               ./app/frontend/embed.go
+              ./app/frontend/messages/en.json
               ./app/frontend/dist/.gitkeep
             ];
           };

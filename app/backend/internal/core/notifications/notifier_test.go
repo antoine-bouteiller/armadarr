@@ -113,7 +113,7 @@ func TestIssueReminderTrace(t *testing.T) {
 				ctx := t.Context()
 				store := tasks.NewStore(pool)
 				reporter := store.Reporter("downloads.poller")
-				issue := tasks.Issue{Reason: "client_unreachable", Subject: "seedbox"}
+				issue := tasks.Issue{Reason: "client_unreachable", Subject: "7", Params: map[string]string{"name": "seedbox", "error": "timeout"}}
 				must(t, reporter.Reconcile(ctx, "7", []tasks.Issue{issue}))
 				issues, err := store.ListIssues(ctx, false)
 				must(t, err)
@@ -146,15 +146,15 @@ func TestIssueReminderTrace(t *testing.T) {
 					t.Fatalf("message days = %v, want %v", days, tc.sends)
 				}
 				for i, age := range tc.ages {
-					reason := "client_unreachable"
+					text := "unreachable"
 					if tc.change != 0 && tc.sends[i] >= tc.change {
-						reason = "client_misconfigured"
+						text = "misconfigured"
 					}
 					prefix := "⚠️ "
 					if age != 0 {
 						prefix = fmt.Sprintf("⏰ Still open after %d days · ", age)
 					}
-					if want := prefix + "downloads.poller · " + reason + "\nseedbox"; chat.attempts[i].text != want {
+					if want := prefix + "Download clients · seedbox is " + text + ": timeout\n7"; chat.attempts[i].text != want {
 						t.Fatalf("day %d: got %q, want %q", tc.sends[i], chat.attempts[i].text, want)
 					}
 				}

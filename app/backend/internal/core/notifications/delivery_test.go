@@ -53,7 +53,7 @@ func TestUnconfiguredPollSkipsOnlyPastHistoryAndClearsRefusal(t *testing.T) {
 		grab(t, pool, "current")
 		chat := new(chat)
 		defer start(t, pool, chat.client())()
-		if want := []string{"⚠️ downloads.poller · client_unreachable\nseedbox", "⬇️ Grabbed Movie\ncurrent\nDVD · Source → Client · manual"}; !slices.Equal(chat.texts(), want) {
+		if want := []string{"⚠️ Download clients ·  is unreachable: \nseedbox", "⬇️ Grabbed Movie\ncurrent\nDVD · Source → Client · manual"}; !slices.Equal(chat.texts(), want) {
 			t.Fatalf("sent %q, want %q", chat.texts(), want)
 		}
 	})
@@ -157,7 +157,7 @@ func TestChangedReasonDuringSendRemainsDue(t *testing.T) {
 		defer stop()
 		synctest.Wait()
 		advance(30 * time.Second)
-		if want := []string{"⚠️ downloads.poller · client_unreachable\nseedbox", "⚠️ downloads.poller · client_misconfigured\nseedbox"}; !slices.Equal(chat.texts(), want) {
+		if want := []string{"⚠️ Download clients ·  is unreachable: \nseedbox", "⚠️ Download clients ·  is misconfigured: \nseedbox"}; !slices.Equal(chat.texts(), want) {
 			t.Fatalf("sent %q, want %q", chat.texts(), want)
 		}
 	})
@@ -207,7 +207,7 @@ func TestQueuedIssueDismissedDuringEarlierSendIsNotSent(t *testing.T) {
 		defer stop()
 		must(t, err)
 		synctest.Wait()
-		if want := []string{"⚠️ downloads.poller · client_unreachable\nfirst"}; !slices.Equal(chat.texts(), want) {
+		if want := []string{"⚠️ Download clients ·  is unreachable: \nfirst"}; !slices.Equal(chat.texts(), want) {
 			t.Fatalf("sent %q, want %q", chat.texts(), want)
 		}
 		if later := issuesIn(t, pool)[0]; later.NotifiedAt != nil {
