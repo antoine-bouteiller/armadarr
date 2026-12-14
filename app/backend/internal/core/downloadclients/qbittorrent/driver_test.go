@@ -63,7 +63,7 @@ func TestPollMergesTorrentDeltaIntoNormalizedQueue(t *testing.T) {
 		}
 		switch rid {
 		case "0":
-			fmt.Fprintf(w, `{"rid":1,"full_update":true,"torrents":{"%s":{"name":"Alpha","category":"movies","state":"downloading","error":"boom","content_path":"/d/n","progress":0.25,"size":100,"amount_left":75,"dlspeed":5,"eta":8640001,"added_on":1700000000},"%s":{"name":"Beta"}}}`, hashA, hashB)
+			fmt.Fprintf(w, `{"rid":1,"full_update":true,"torrents":{"%s":{"name":"Alpha","category":"movies","state":"downloading","error":"boom","content_path":"/d/n","progress":0.25,"size":100,"amount_left":75,"dlspeed":5,"upspeed":3,"num_complete":30,"num_seeds":4,"num_incomplete":12,"num_leechs":2,"eta":8640001,"added_on":1700000000},"%s":{"name":"Beta"}}}`, hashA, hashB)
 		case "1":
 			fmt.Fprintf(w, `{"rid":2,"torrents":{"%s":{"state":"stalledDL"}},"torrents_removed":["%s"]}`, hashA, hashB)
 		default:
@@ -82,6 +82,7 @@ func TestPollMergesTorrentDeltaIntoNormalizedQueue(t *testing.T) {
 	want := downloadclients.Item{
 		ID: hashA, Name: "Alpha", Category: "movies", Status: downloadclients.Stalled, Message: "boom",
 		Progress: 0.25, SizeBytes: 100, RemainingBytes: 75, DownloadSpeed: 5, ETA: 8640001 * time.Second,
+		UploadSpeed: 3, Seeders: 30, ConnectedSeeders: 4, Leechers: 12, ConnectedLeechers: 2,
 		ContentPath: "/d/n", AddedAt: time.Unix(1700000000, 0),
 	}
 	got, err := session.Poll(t.Context())

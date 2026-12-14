@@ -60,11 +60,11 @@
   "downloads_client_unreachable_detail": "Ses derniers téléchargements connus restent dans la liste, estompés, et ne peuvent pas être modifiés tant qu’il n’est pas de retour.",
   "downloads_clients_load_failed": "Impossible de charger les clients de téléchargement :",
   "downloads_column_eta": "Temps restant",
+  "downloads_column_peers": "Pairs",
   "downloads_column_progress": "Progression",
   "downloads_column_size": "Taille",
   "downloads_column_speed": "Vitesse",
   "downloads_column_status": "Statut",
-  "downloads_column_tracked": "Suivi",
   "downloads_connection_connected": "Connecté",
   "downloads_connection_connecting": "Connexion",
   "downloads_connection_unreachable": "Injoignable",
@@ -99,6 +99,7 @@
       }
     }
   ],
+  "downloads_download_speed": "Réception : {value}",
   "downloads_empty": "Aucun téléchargement",
   "downloads_episode": "Épisode",
   "downloads_file_hint": "8 Mio maximum",
@@ -113,6 +114,7 @@
   "downloads_invalid_restarted": "{client} a été redémarré ou reconfiguré. Rien n’a été supprimé : sélectionnez à nouveau les torrents.",
   "downloads_invalid_unreachable": "{client} est injoignable. Rien n’a été supprimé : sélectionnez à nouveau les torrents.",
   "downloads_last_known_state": "Dernier état connu",
+  "downloads_leechers": "Pairs en téléchargement, connectés (essaim) : {value}",
   "downloads_linked_movie": "Film lié",
   "downloads_linked_series": "Série liée",
   "downloads_loading_episodes": "Chargement des épisodes…",
@@ -147,6 +149,7 @@
       }
     }
   ],
+  "downloads_seeders": "Sources, connectées (essaim) : {value}",
   "downloads_selected_count": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -169,7 +172,9 @@
   "downloads_status_unknown": "Inconnu",
   "downloads_title": "Téléchargements",
   "downloads_torrent_file": "Fichier torrent",
+  "downloads_torrent_name": "Nom du torrent",
   "downloads_unreachable_option": "{name} (injoignable)",
+  "downloads_upload_speed": "Envoi : {value}",
   "error_builtin_indexer_delete_blocked": "Les indexeurs intégrés ne peuvent pas être supprimés.",
   "error_download_attribution_changed": "L’association du téléchargement a changé. Actualisez la liste des problèmes.",
   "error_download_blocklist_choice_required": "Indiquez le client de téléchargement, l’élément, l’identifiant du problème et si la release doit être bloquée.",

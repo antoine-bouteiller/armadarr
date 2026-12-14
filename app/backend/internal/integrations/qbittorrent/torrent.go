@@ -8,20 +8,25 @@ import (
 // Torrent is the part of a qBittorrent torrent that Armadarr reads. The sync endpoint sends
 // partial objects, so every field keeps its previous value until a delta overwrites it.
 type Torrent struct {
-	Hash        string  `json:"hash"`
-	InfoHashV1  string  `json:"infohash_v1"`
-	InfoHashV2  string  `json:"infohash_v2"`
-	Name        string  `json:"name"`
-	Category    string  `json:"category"`
-	State       string  `json:"state"`
-	Error       string  `json:"error"`
-	ContentPath string  `json:"content_path"`
-	Progress    float64 `json:"progress"`
-	Size        int64   `json:"size"`
-	AmountLeft  int64   `json:"amount_left"`
-	DLSpeed     int64   `json:"dlspeed"`
-	ETA         int64   `json:"eta"`
-	AddedOn     int64   `json:"added_on"`
+	Hash          string  `json:"hash"`
+	InfoHashV1    string  `json:"infohash_v1"`
+	InfoHashV2    string  `json:"infohash_v2"`
+	Name          string  `json:"name"`
+	Category      string  `json:"category"`
+	State         string  `json:"state"`
+	Error         string  `json:"error"`
+	ContentPath   string  `json:"content_path"`
+	Progress      float64 `json:"progress"`
+	Size          int64   `json:"size"`
+	AmountLeft    int64   `json:"amount_left"`
+	DLSpeed       int64   `json:"dlspeed"`
+	UpSpeed       int64   `json:"upspeed"`
+	ETA           int64   `json:"eta"`
+	AddedOn       int64   `json:"added_on"`
+	NumComplete   int64   `json:"num_complete"`
+	NumSeeds      int64   `json:"num_seeds"`
+	NumIncomplete int64   `json:"num_incomplete"`
+	NumLeechs     int64   `json:"num_leechs"`
 }
 
 // Addition is one torrent to add. Set exactly one of Magnet and TorrentFile.

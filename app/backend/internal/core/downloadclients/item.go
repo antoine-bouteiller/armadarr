@@ -24,20 +24,25 @@ const (
 
 // Item describes one download in a client's queue.
 type Item struct {
-	ID             string // stable per client: the torrent info-hash for qBittorrent
-	AlternateID    string // other addressable hash of a hybrid torrent, when known
-	Name           string
-	Category       string // empty when none
-	Status         Status
-	Message        string  // client-reported error, empty when none
-	Progress       float64 // 0..1
-	SizeBytes      int64
-	RemainingBytes int64
-	DownloadSpeed  int64         // bytes per second
-	ETA            time.Duration // 0 when the client reports none or infinity
-	ContentPath    string
-	AddedAt        time.Time
-	Link           *activity.Link // nil until the item is attributed to exact catalog coverage
+	ID                string // stable per client: the torrent info-hash for qBittorrent
+	AlternateID       string // other addressable hash of a hybrid torrent, when known
+	Name              string
+	Category          string // empty when none
+	Status            Status
+	Message           string  // client-reported error, empty when none
+	Progress          float64 // 0..1
+	SizeBytes         int64
+	RemainingBytes    int64
+	DownloadSpeed     int64         // bytes per second
+	UploadSpeed       int64         // bytes per second
+	ETA               time.Duration // 0 when the client reports none or infinity
+	Seeders           int64         // in the swarm
+	ConnectedSeeders  int64
+	Leechers          int64 // in the swarm
+	ConnectedLeechers int64
+	ContentPath       string
+	AddedAt           time.Time
+	Link              *activity.Link // nil until the item is attributed to exact catalog coverage
 }
 
 func (item Item) clone() Item {

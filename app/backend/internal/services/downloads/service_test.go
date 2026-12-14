@@ -102,6 +102,7 @@ func TestGetQueueEncodesDomainItem(t *testing.T) {
 	domainItem := downloadclients.Item{
 		ID: "item", Name: "example", Category: "tv", Status: downloadclients.Unknown, Message: "detail",
 		Progress: 0.25, SizeBytes: 12 << 30, RemainingBytes: 9 << 30, DownloadSpeed: 1024,
+		UploadSpeed: 512, Seeders: 30, ConnectedSeeders: 4, Leechers: 12, ConnectedLeechers: 2,
 		ETA: 1500 * time.Millisecond, ContentPath: "/media/example", AddedAt: added,
 	}
 	api := armadarrv1connect.NewDownloadQueueServiceClient(serveDownloads(t, store, staticDriver{itemSession{item: domainItem}}))
@@ -122,7 +123,9 @@ func TestGetQueueEncodesDomainItem(t *testing.T) {
 				got.GetId() != "item" || got.GetName() != "example" || got.GetCategory() != "tv" ||
 				got.GetStatus() != pb.DownloadStatus_DOWNLOAD_STATUS_UNKNOWN || got.GetMessage() != "detail" ||
 				got.GetProgress() != 0.25 || got.GetSizeBytes() != 12<<30 || got.GetRemainingBytes() != 9<<30 ||
-				got.GetDownloadSpeed() != 1024 || got.GetEta().AsDuration() != 1500*time.Millisecond ||
+				got.GetDownloadSpeed() != 1024 || got.GetUploadSpeed() != 512 ||
+				got.GetSeeders() != 30 || got.GetConnectedSeeders() != 4 || got.GetLeechers() != 12 || got.GetConnectedLeechers() != 2 ||
+				got.GetEta().AsDuration() != 1500*time.Millisecond ||
 				got.GetContentPath() != "/media/example" || !got.GetAddedAt().AsTime().Equal(added) {
 				t.Fatalf("unexpected queue: %v", queues[0])
 			}

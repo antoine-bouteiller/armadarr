@@ -26,6 +26,7 @@ ICONS = {
     'history': 'History',
     'home': 'Home01',
     'inbox': 'Inbox',
+    'info': 'InformationCircle',
     'magnet': 'Magnet',
     'menu': 'Menu01',
     'monitor': 'Computer',
@@ -43,6 +44,7 @@ ICONS = {
     'sun': 'Sun03',
     'trash': 'Delete02',
     'tv': 'Tv01',
+    'user': 'UserRound',
     'x': 'Cancel01',
 }
 # The .icon class sets these, so a smaller size can use a heavier stroke.

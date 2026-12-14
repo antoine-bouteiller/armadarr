@@ -17,6 +17,7 @@
   import History from './history.svelte'
   import Home from './home.svelte'
   import Inbox from './inbox.svelte'
+  import Info from './info.svelte'
   import Magnet from './magnet.svelte'
   import Menu from './menu.svelte'
   import Monitor from './monitor.svelte'
@@ -52,6 +53,7 @@
     ['history', History],
     ['home', Home],
     ['inbox', Inbox],
+    ['info', Info],
     ['magnet', Magnet],
     ['menu', Menu],
     ['monitor', Monitor],

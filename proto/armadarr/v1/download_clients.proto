@@ -86,6 +86,11 @@ message DownloadItem {
   string content_path = 11;
   google.protobuf.Timestamp added_at = 12;
   DownloadLink link = 13; // unset until exact library coverage is known
+  int64 upload_speed = 14; // bytes per second
+  int64 seeders = 15; // in the swarm
+  int64 connected_seeders = 16;
+  int64 leechers = 17; // in the swarm
+  int64 connected_leechers = 18;
 }
 
 message ClientState {

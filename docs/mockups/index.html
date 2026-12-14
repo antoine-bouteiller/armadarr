@@ -268,15 +268,25 @@ tbody tr[aria-selected='true']:hover { background: color-mix(in oklab, var(--acc
 tbody tr.stale td:not(:first-child) { opacity: .5; }
 .c-check { width: 44px; }
 .c-name { width: 100%; max-width: 0; }
-.c-name .line { display: flex; align-items: center; gap: var(--s-2); min-width: 0; }
+.c-name .line { display: flex; align-items: baseline; gap: var(--s-2); min-width: 0; }
 .c-name .title { min-width: 0; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
 .c-name .line .tag { flex: none; }
 .c-name .sub { display: flex; align-items: center; gap: var(--s-2); margin-top: 3px; color: var(--text-faint); font: var(--t-footnote); }
 .c-name .sub .err { color: var(--fail); }
-.c-tracked { max-width: 220px; }
-.c-tracked a { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
-.c-tracked a:hover { text-decoration: underline; }
-.c-tracked small { display: block; font: var(--t-footnote); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; }
+.c-name .title a { display: block; overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+.c-name .title a:hover { text-decoration: underline; }
+.c-name .title small { display: block; overflow: hidden; text-overflow: ellipsis; font: var(--t-footnote); color: var(--text-muted); }
+.tip-trigger { flex: none; align-self: flex-start; height: 1lh; display: inline-flex; align-items: center; color: var(--text-faint); cursor: help; }
+.tip-trigger:hover, .tip-trigger:focus-visible { color: var(--text-muted); }
+.tip {
+  inset: auto; margin: var(--s-1) 0; position-area: block-start; position-try-fallbacks: flip-block;
+  max-width: min(320px, calc(100vw - 2 * var(--s-3))); padding: var(--s-2) var(--s-3); white-space: normal; overflow-wrap: anywhere;
+  border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--surface-1); color: var(--text); box-shadow: var(--shadow-modal); font: var(--t-footnote);
+}
+.stat { white-space: nowrap; }
+.stat + .stat { margin-left: var(--s-2); }
+.stat.seeders { color: var(--ok); }
+.stat.leechers { color: var(--fail); }
 .c-progress { width: 180px; }
 .c-progress .row { display: flex; align-items: center; gap: var(--s-2); }
 .c-progress .bar { flex: 1; min-width: 100px; }
@@ -773,12 +783,9 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
   tbody td.c-check { position: absolute; left: var(--s-4); top: var(--s-3); width: auto; }
   .c-name { flex: 1 0 100%; max-width: 100%; }
   .c-name .title { white-space: normal; overflow-wrap: anywhere; }
-  .c-name .line { align-items: baseline; }
+  .c-name .title a, .c-name .title small { display: inline; }
+  .c-name .title small::before { content: ' · '; }
   .c-progress { flex: 1 0 100%; width: auto; order: 1; }
-  .c-tracked { flex: 1 0 100%; max-width: 100%; }
-  .c-tracked a, .c-tracked small { display: inline; }
-  .c-tracked small::before { content: ' · '; }
-  td.c-tracked.blank { display: none; }
   .status-cell, td.num, td.c-client { order: 2; }
   .status-cell small { display: inline; margin-left: var(--s-2); }
   td.num, td.c-client { font: var(--t-footnote); color: var(--text-muted); }
@@ -815,6 +822,7 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
   <symbol id="i-history" viewBox="0 0 24 24"><path d="M3.49902 14.9656C4.72475 18.4791 8.06749 21 11.999 21C16.9696 21 20.999 16.9706 20.999 12C20.999 7.02944 16.9696 3 11.999 3C8.29827 3 4.8984 5.6756 3.68943 8.5"/><path d="M11.999 7V12L14.999 14"/><path d="M7.49751 8.74363C7.49751 8.74363 3.81388 9.3026 3.25487 8.7436C2.69585 8.1846 3.25488 4.50098 3.25488 4.50098"/></symbol>
   <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.9896V14.5C3 17.7998 3 19.4497 4.02513 20.4749C5.05025 21.5 6.70017 21.5 10 21.5H14C17.2998 21.5 18.9497 21.5 19.9749 20.4749C21 19.4497 21 17.7998 21 14.5V11.9896C21 10.3083 21 9.46773 20.6441 8.74005C20.2882 8.01237 19.6247 7.49628 18.2976 6.46411L16.2976 4.90855C14.2331 3.30285 13.2009 2.5 12 2.5C10.7991 2.5 9.76689 3.30285 7.70242 4.90855L5.70241 6.46411C4.37533 7.49628 3.71179 8.01237 3.3559 8.74005C3 9.46773 3 10.3083 3 11.9896Z"/></symbol>
   <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z"/><path d="M21.5 13.5H16.5743C15.7322 13.5 15.0706 14.2036 14.6995 14.9472C14.2963 15.7551 13.4889 16.5 12 16.5C10.5111 16.5 9.70373 15.7551 9.30054 14.9472C8.92942 14.2036 8.26777 13.5 7.42566 13.5H2.5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16V12"/><path d="M12.125 8.25H12M12.25 8.25C12.25 8.11193 12.1381 8 12 8C11.8619 8 11.75 8.11193 11.75 8.25C11.75 8.38807 11.8619 8.5 12 8.5C12.1381 8.5 12.25 8.38807 12.25 8.25Z"/></symbol>
   <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M3.925 2.5H9.15C9.15 2.5 8.2 7.7 8.2 10.1C8.2 13.1 10.1 15.5 12 15.5C13.9 15.5 15.8 13.1 15.8 10.1C15.8 7.7 14.85 2.5 14.85 2.5H20.075C20.075 2.5 21.5 7.13842 21.5 11.5C21.5 17 17.7 21.5 12 21.5C6.3 21.5 2.5 17 2.5 11.5C2.5 7.13842 3.925 2.5 3.925 2.5Z"/><path d="M2.97266 7.25H8.19766M15.7977 7.25L21.0227 7.25"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 5L20 5"/><path d="M4 12L20 12"/><path d="M4 19L20 19"/></symbol>
   <symbol id="i-monitor" viewBox="0 0 24 24"><path d="M14 21H16M14 21C13.1716 21 12.5 20.3284 12.5 19.5V17L12 17M14 21H10M10 21H8M10 21C10.8284 21 11.5 20.3284 11.5 19.5V17L12 17M12 17V21"/><path d="M16 3H8C5.17157 3 3.75736 3 2.87868 3.87868C2 4.75736 2 6.17157 2 9V11C2 13.8284 2 15.2426 2.87868 16.1213C3.75736 17 5.17157 17 8 17H16C18.8284 17 20.2426 17 21.1213 16.1213C22 15.2426 22 13.8284 22 11V9C22 6.17157 22 4.75736 21.1213 3.87868C20.2426 3 18.8284 3 16 3Z"/></symbol>
@@ -832,7 +840,7 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
   <symbol id="i-sun" viewBox="0 0 24 24"><path d="M17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12Z"/><path d="M12 2V3.5M12 20.5V22M19.0708 19.0713L18.0101 18.0106M5.98926 5.98926L4.9286 4.9286M22 12H20.5M3.5 12H2M19.0713 4.92871L18.0106 5.98937M5.98975 18.0107L4.92909 19.0714"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M18.8516 16.3743L19.5 6H4.5L5.14839 16.3743C5.315 19.0401 5.39831 20.373 6.26426 21.1865C7.13021 22 8.46571 22 11.1367 22H12.8633C15.5343 22 16.8698 22 17.7357 21.1865C18.6017 20.373 18.685 19.0401 18.8516 16.3743Z"/><path d="M16 6H21M16 6L15.3778 4.34082C15.0007 3.33524 14.8122 2.83245 14.4402 2.50292C14.3213 2.39765 14.1904 2.3069 14.0501 2.2326C13.6109 2 13.074 2 12 2C10.926 2 10.3891 2 9.9499 2.2326C9.8096 2.3069 9.67865 2.39765 9.55982 2.50292C9.18783 2.83245 8.99928 3.33524 8.62219 4.34082L8 6M16 6H8M3 6H8"/><path d="M9.5 11V17M14.5 11V17"/></symbol>
   <symbol id="i-tv" viewBox="0 0 24 24"><path d="M2 14C2 10.2288 2 8.34315 3.17157 7.17157C4.34315 6 6.22876 6 10 6H14C17.7712 6 19.6569 6 20.8284 7.17157C22 8.34315 22 10.2288 22 14C22 17.7712 22 19.6569 20.8284 20.8284C19.6569 22 17.7712 22 14 22H10C6.22876 22 4.34315 22 3.17157 20.8284C2 19.6569 2 17.7712 2 14Z"/><path d="M9 3L12 6L16 2"/></symbol>
-  <symbol id="i-user" viewBox="0 0 24 24"><path d="M17 8.5C17 11.2614 14.7614 13.5 12 13.5C9.23858 13.5 7 11.2614 7 8.5C7 5.73858 9.23858 3.5 12 3.5C14.7614 3.5 17 5.73858 17 8.5Z"/><path d="M19 20.5C19 17.4624 15.866 15 12 15C8.13401 15 5 17.4624 5 20.5"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M17 8.5C17 5.73858 14.7614 3.5 12 3.5C9.23858 3.5 7 5.73858 7 8.5C7 11.2614 9.23858 13.5 12 13.5C14.7614 13.5 17 11.2614 17 8.5Z"/><path d="M19 20.5C19 16.634 15.866 13.5 12 13.5C8.13401 13.5 5 16.634 5 20.5"/></symbol>
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18.9991 19L5 5.00098"/><path d="M19 5L5.00092 18.999"/></symbol>
   <!-- hugeicons:end -->
 </svg>
@@ -962,11 +970,11 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
             <tr>
               <th class="c-check"><input type="checkbox" id="sel-all" aria-label="Select all" /></th>
               <th>Name</th>
-              <th>Tracked</th>
               <th>Client</th>
               <th>Progress</th>
               <th>Status</th>
               <th class="num">Size</th>
+              <th class="num">Peers</th>
               <th class="num">Speed</th>
               <th class="num">ETA</th>
             </tr>
@@ -1597,20 +1605,20 @@ const CONN = { connected: ['Connected', 'st-completed'], connecting: ['Connectin
 const STATUS = { downloading: 'Downloading', queued: 'Queued', stalled: 'Stalled', paused: 'Paused', checking: 'Checking', completed: 'Completed', failed: 'Failed' }
 const GB = 1e9, MB = 1e6
 let items = [
-  ['qb', 'Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.HDR.H.265', 'movies', 'downloading', .62, 24.1 * GB, 18.4 * MB, 18],
-  ['qb', 'Severance.S02E07.1080p.ATVP.WEB-DL.DDP5.1.H.264', 'tv', 'downloading', .31, 3.2 * GB, 11.2 * MB, 9],
-  ['qb', 'Arcane.S02E01.Heavy.Is.the.Crown.1080p.NF.WEB-DL', 'tv', 'downloading', .08, 2.4 * GB, 2.1 * MB, 4],
-  ['qb', 'The.Bear.S03.1080p.DSNP.WEB-DL.DDP5.1.H.264', 'tv', 'queued', 0, 18.6 * GB, 0, 3],
-  ['qb', 'Shogun.2024.S01E04.The.Eightfold.Fence.1080p.WEB-DL', 'tv', 'stalled', .48, 4.1 * GB, 0, 220],
-  ['qb', 'Andor.S02E03.1080p.DSNP.WEB-DL.DDP5.1.Atmos', 'tv', 'checking', .91, 3.7 * GB, 0, 32],
-  ['qb', 'Oppenheimer.2023.1080p.BluRay.DTS-HD.MA.5.1.x264', 'movies', 'paused', .12, 21.3 * GB, 0, 1500],
-  ['qb', 'The.Holdovers.2023.1080p.AMZN.WEB-DL.DDP5.1.H.264', 'movies', 'failed', .74, 6.2 * GB, 0, 340, 'No space left on device'],
-  ['qb', 'Slow.Horses.S04E02.1080p.ATVP.WEB-DL.DDP5.1', 'tv', 'completed', 1, 2.9 * GB, 0, 2900],
-  ['qb', 'Past.Lives.2023.1080p.WEB-DL.DDP5.1.H.264', 'movies', 'completed', 1, 5.8 * GB, 0, 4400],
-  ['qb', 'ubuntu-24.04.1-desktop-amd64.iso', 'manual', 'completed', 1, 6.1 * GB, 0, 10100],
-  ['sb', 'Perfect.Days.2023.1080p.MUBI.WEB-DL.AAC2.0', 'movies', 'downloading', .55, 4.4 * GB, 3.3 * MB, 61],
-  ['sb', 'Fallout.S01E05.The.Past.1080p.AMZN.WEB-DL.DDP5.1', 'tv', 'completed', 1, 3.1 * GB, 0, 1800],
-].map(([client, name, category, status, progress, size, speed, added, message = '']) => ({ id: hash(name), client, name, category, status, progress, size, speed, added, message }))
+  ['qb', 'Dune.Part.Two.2024.2160p.WEB-DL.DDP5.1.Atmos.HDR.H.265', 'movies', 'downloading', .62, 24.1 * GB, 18.4 * MB, 1.2 * MB, [14, 412, 6, 88], 18],
+  ['qb', 'Severance.S02E07.1080p.ATVP.WEB-DL.DDP5.1.H.264', 'tv', 'downloading', .31, 3.2 * GB, 11.2 * MB, 640e3, [9, 156, 4, 37], 9],
+  ['qb', 'Arcane.S02E01.Heavy.Is.the.Crown.1080p.NF.WEB-DL', 'tv', 'downloading', .08, 2.4 * GB, 2.1 * MB, 85e3, [3, 61, 1, 12], 4],
+  ['qb', 'The.Bear.S03.1080p.DSNP.WEB-DL.DDP5.1.H.264', 'tv', 'queued', 0, 18.6 * GB, 0, 0, [0, 203, 0, 19], 3],
+  ['qb', 'Shogun.2024.S01E04.The.Eightfold.Fence.1080p.WEB-DL', 'tv', 'stalled', .48, 4.1 * GB, 0, 0, [0, 0, 0, 4], 220],
+  ['qb', 'Andor.S02E03.1080p.DSNP.WEB-DL.DDP5.1.Atmos', 'tv', 'checking', .91, 3.7 * GB, 0, 0, [0, 98, 0, 11], 32],
+  ['qb', 'Oppenheimer.2023.1080p.BluRay.DTS-HD.MA.5.1.x264', 'movies', 'paused', .12, 21.3 * GB, 0, 0, [0, 0, 0, 0], 1500],
+  ['qb', 'The.Holdovers.2023.1080p.AMZN.WEB-DL.DDP5.1.H.264', 'movies', 'failed', .74, 6.2 * GB, 0, 0, [0, 0, 0, 0], 340, 'No space left on device'],
+  ['qb', 'Slow.Horses.S04E02.1080p.ATVP.WEB-DL.DDP5.1', 'tv', 'completed', 1, 2.9 * GB, 0, 420e3, [0, 182, 2, 14], 2900],
+  ['qb', 'Past.Lives.2023.1080p.WEB-DL.DDP5.1.H.264', 'movies', 'completed', 1, 5.8 * GB, 0, 0, [0, 95, 0, 3], 4400],
+  ['qb', 'ubuntu-24.04.1-desktop-amd64.iso', 'manual', 'completed', 1, 6.1 * GB, 0, 2.4 * MB, [0, 1840, 7, 112], 10100],
+  ['sb', 'Perfect.Days.2023.1080p.MUBI.WEB-DL.AAC2.0', 'movies', 'downloading', .55, 4.4 * GB, 3.3 * MB, 210e3, [5, 44, 2, 9], 61],
+  ['sb', 'Fallout.S01E05.The.Past.1080p.AMZN.WEB-DL.DDP5.1', 'tv', 'completed', 1, 3.1 * GB, 0, 0, [0, 130, 0, 6], 1800],
+].map(([client, name, category, status, progress, size, speed, up, peers, added, message = '']) => ({ id: hash(name), client, name, category, status, progress, size, speed, up, peers, added, message }))
 
 Object.assign(items.find((it) => it.name.startsWith('Dune.Part.Two.')), { trackedTitleId: 'dune-part-two', coverage: [] })
 Object.assign(items.find((it) => it.name.startsWith('Severance.S02E07.')), { trackedTitleId: 'severance', coverage: ['S02E07'] })
@@ -1643,7 +1651,7 @@ function submitMockGrab(titleId, name, coverage, size) {
     return 'This torrent is already in the queue with different or unknown attribution. Nothing was added.'
   }
   items.unshift({ id, client: client.id, name, trackedTitleId: titleId, coverage: [...coverage],
-    category: t.kind === 'movie' ? client.movieCategory : client.seriesCategory, status: 'queued', progress: 0, size, speed: 0, added: 0, message: '' })
+    category: t.kind === 'movie' ? client.movieCategory : client.seriesCategory, status: 'queued', progress: 0, size, speed: 0, up: 0, peers: [0, 0, 0, 0], added: 0, message: '' })
   render()
   return ''
 }
@@ -1768,30 +1776,40 @@ function row(it) {
   const sub = it.message ? `<div class="sub"><span class="err">${it.message}</span></div>` : ''
   const title = it.trackedTitleId && [...movies, ...series].find((t) => t.id === it.trackedTitleId)
   const episodes = it.coverage?.length ? `<small title="${it.coverage.join(', ')}">${it.coverage.length > 3 ? `${it.coverage.slice(0, 3).join(', ')} +${it.coverage.length - 3}` : it.coverage.join(', ')}</small>` : ''
-  const tracked = title
-    ? `<td class="c-tracked"><a href="${titleHref(title)}" title="${title.title}">${title.title}</a>${episodes}</td>`
-    : `<td class="c-tracked muted blank">—</td>`
+  const name = title
+    ? `<div class="title"><a href="${titleHref(title)}" title="${title.title}">${title.title}</a>${episodes}</div><button class="tip-trigger" type="button" popovertarget="tip-${it.id}" style="anchor-name: --tip-${it.id}" aria-label="Torrent name" aria-describedby="tip-${it.id}"><svg class="icon sm" aria-hidden="true"><use href="#i-info"/></svg></button><div class="tip" id="tip-${it.id}" popover role="tooltip" style="position-anchor: --tip-${it.id}">${it.name}</div>`
+    : `<div class="title" title="${it.name}">${it.name}</div>`
   const note = stale(it) ? '<small>Last known state</small>' : ''
+  const [seedsOn, seeds, leechesOn, leeches] = it.peers
+  const stat = (text, label, tone = '') => `<span class="stat ${tone}" role="img" aria-label="${label}: ${text}">${text}</span>`
+  const peers = [
+    (seedsOn || seeds) && stat(`↑ ${seedsOn} (${seeds})`, 'Seeders, connected (swarm)', 'seeders'),
+    (leechesOn || leeches) && stat(`↓ ${leechesOn} (${leeches})`, 'Leechers, connected (swarm)', 'leechers'),
+  ].filter(Boolean).join('')
+  const speeds = [it.speed && stat(`↓ ${bytes(it.speed)}/s`, 'Download'), it.up && stat(`↑ ${bytes(it.up)}/s`, 'Upload')].filter(Boolean).join('')
   return `<tr data-id="${it.id}" aria-selected="${selected.has(it.id)}" class="${stale(it) ? 'stale' : ''}">
     <td class="c-check"><input type="checkbox" ${selected.has(it.id) ? 'checked' : ''} ${stale(it) ? 'disabled' : ''} aria-label="Select ${it.name}" /></td>
-    <td class="c-name"><div class="line"><div class="title" title="${it.name}">${it.name}</div><span class="tag">${it.category || 'no category'}</span></div>${sub}</td>
-    ${tracked}
+    <td class="c-name"><div class="line">${name}<span class="tag">${it.category || 'no category'}</span></div>${sub}</td>
     <td class="muted c-client">${clientOf(it).name}</td>
     <td class="c-progress st-${it.status}"><div class="row"><div class="bar" style="--p:${pct}%"><i></i></div><span class="pct">${pct}%</span></div></td>
     <td class="status-cell"><span class="status st-${it.status}">${STATUS[it.status]}</span>${note}</td>
     <td class="num">${bytes(it.size)}</td>
-    <td class="num ${it.speed ? '' : 'blank'}">${it.speed ? bytes(it.speed) + '/s' : '—'}</td>
+    <td class="num ${peers ? '' : 'blank'}" data-label="Peers">${peers || '—'}</td>
+    <td class="num ${speeds ? '' : 'blank'}">${speeds || '—'}</td>
     <td class="num ${left ? '' : 'blank'}" data-label="ETA">${eta(left)}</td>
   </tr>`
 }
 
 const skeleton = () => Array.from({ length: 8 }, (_, k) =>
-  `<tr class="skeleton"><td class="c-check"></td><td><span class="sk" style="width:${55 + (k * 13) % 35}%"></span></td><td><span class="sk" style="width:90px"></span></td><td><span class="sk" style="width:70px"></span></td><td><span class="sk" style="width:140px"></span></td><td><span class="sk" style="width:80px"></span></td><td colspan="3"><span class="sk"></span></td></tr>`).join('')
+  `<tr class="skeleton"><td class="c-check"></td><td><span class="sk" style="width:${55 + (k * 13) % 35}%"></span></td><td><span class="sk" style="width:70px"></span></td><td><span class="sk" style="width:140px"></span></td><td><span class="sk" style="width:80px"></span></td><td colspan="4"><span class="sk"></span></td></tr>`).join('')
 
 function renderTable() {
   if (loading) { $('#dl-rows').innerHTML = skeleton(); $('#dl-empty').hidden = true; return }
   const rows = visible()
+  // The 2 s poll re-renders the rows, so reopen the tip it would close.
+  const openTip = $('#dl-rows .tip:popover-open')?.id
   $('#dl-rows').innerHTML = rows.map(row).join('')
+  if (openTip) document.getElementById(openTip)?.showPopover()
   const empty = $('#dl-empty')
   empty.hidden = rows.length > 0
   if (!rows.length) {
@@ -1893,11 +1911,19 @@ $('#dl-rows').addEventListener('change', (e) => {
 })
 $('#dl-rows').addEventListener('click', (e) => {
   const tr = e.target.closest('tr[data-id]')
-  if (!tr || e.target.matches('input') || tr.classList.contains('stale')) return
+  if (!tr || e.target.closest('input, a, button, [popover]') || tr.classList.contains('stale')) return
   const id = tr.dataset.id
   selected.has(id) ? selected.delete(id) : selected.add(id)
   renderTable()
 })
+// A mouse shows a tip on hover. Touch and keyboard press the trigger, and light dismiss hides it.
+for (const [type, show] of [['pointerover', true], ['pointerout', false]]) {
+  $('#dl-rows').addEventListener(type, (e) => {
+    const trigger = e.pointerType === 'mouse' && e.target.closest('.tip-trigger')
+    const tip = trigger && document.getElementById(trigger.getAttribute('popovertarget'))
+    if (tip && tip.matches(':popover-open') !== show) show ? tip.showPopover() : tip.hidePopover()
+  })
+}
 $('#sel-all').addEventListener('change', (e) => {
   visible().filter((r) => !stale(r)).forEach((r) => (e.target.checked ? selected.add(r.id) : selected.delete(r.id)))
   renderTable()
@@ -1923,8 +1949,8 @@ function act(verb, apply) {
   toast(`${verb} ${plural(sel.length, 'torrent')} on ${names.join(' and ')}`)
   setTimeout(() => { sel.forEach(apply); render() }, 1200)
 }
-$('#btn-pause').addEventListener('click', () => act('Paused', (i) => { if (!['completed', 'failed'].includes(i.status)) { i.status = 'paused'; i.speed = 0 } }))
-$('#btn-resume').addEventListener('click', () => act('Resumed', (i) => { if (i.status === 'paused') { i.status = 'downloading'; i.speed = 6 * MB } }))
+$('#btn-pause').addEventListener('click', () => act('Paused', (i) => { if (!['completed', 'failed'].includes(i.status)) { i.status = 'paused'; i.speed = 0; i.up = 0; i.peers = [0, 0, 0, 0] } }))
+$('#btn-resume').addEventListener('click', () => act('Resumed', (i) => { if (i.status === 'paused') { i.status = 'downloading'; i.speed = 6 * MB; i.up = 150e3; i.peers = [8, 120, 2, 15] } }))
 let deletingItems = []
 $('#btn-delete').addEventListener('click', () => {
   deletingItems = items.filter((it) => selected.has(it.id) && !stale(it))
@@ -1997,7 +2023,7 @@ $('#add-dialog').addEventListener('close', () => {
   const cat = $('#add-category').value
   const name = source === 'file' ? file.name.replace(/\.torrent$/, '') : decodeURIComponent(($('#magnet').value.match(/dn=([^&]+)/) ?? [, 'New torrent'])[1]).replace(/\+/g, '.')
   toast(`Added to ${client.name}${cat ? ' in ' + cat : ''}`)
-  setTimeout(() => { items.unshift({ id: hash(name + Date.now()), client: client.id, name, category: cat, status: 'checking', progress: 0, size: 1.4 * GB, speed: 0, added: 0, message: '' }); render() }, 1200)
+  setTimeout(() => { items.unshift({ id: hash(name + Date.now()), client: client.id, name, category: cat, status: 'checking', progress: 0, size: 1.4 * GB, speed: 0, up: 0, peers: [0, 0, 0, 0], added: 0, message: '' }); render() }, 1200)
 })
 
 /* ---------- Settings: download clients ---------- */
@@ -2936,10 +2962,11 @@ $('#more-sheet').addEventListener('click', (e) => {
 /* ---------- Live polling, every 2 s like the real poller ---------- */
 setInterval(() => {
   for (const i of live()) {
+    if (i.up) i.up = Math.max(20e3, i.up * (0.85 + Math.random() * 0.3))
     if (i.status === 'downloading') {
       i.speed = Math.max(0.5 * MB, i.speed * (0.85 + Math.random() * 0.3))
       i.progress = Math.min(1, i.progress + (i.speed * 2) / i.size)
-      if (i.progress >= 1) { i.status = 'completed'; i.speed = 0 }
+      if (i.progress >= 1) { i.status = 'completed'; i.speed = 0; i.peers[0] = 0 }
     } else if (i.status === 'checking') {
       i.progress = Math.min(1, i.progress + 0.02)
       if (i.progress >= 1) i.status = 'completed'

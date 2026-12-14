@@ -94,7 +94,9 @@ func encodeItems(items []downloadclients.Item) []*pb.DownloadItem {
 		result = append(result, &pb.DownloadItem{
 			Id: item.ID, Name: item.Name, Category: item.Category, Status: encodeStatus(item.Status),
 			Message: item.Message, Progress: item.Progress, SizeBytes: item.SizeBytes,
-			RemainingBytes: item.RemainingBytes, DownloadSpeed: item.DownloadSpeed,
+			RemainingBytes: item.RemainingBytes, DownloadSpeed: item.DownloadSpeed, UploadSpeed: item.UploadSpeed,
+			Seeders: item.Seeders, ConnectedSeeders: item.ConnectedSeeders,
+			Leechers: item.Leechers, ConnectedLeechers: item.ConnectedLeechers,
 			Eta: durationpb.New(item.ETA), ContentPath: item.ContentPath, AddedAt: addedAt,
 			Link: encodeLink(item.Link),
 		})

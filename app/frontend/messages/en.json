@@ -60,11 +60,11 @@
   "downloads_client_unreachable_detail": "Its last known downloads stay in the list, dimmed, and can't be changed until it's back.",
   "downloads_clients_load_failed": "Could not load the download clients:",
   "downloads_column_eta": "ETA",
+  "downloads_column_peers": "Peers",
   "downloads_column_progress": "Progress",
   "downloads_column_size": "Size",
   "downloads_column_speed": "Speed",
   "downloads_column_status": "Status",
-  "downloads_column_tracked": "Tracked",
   "downloads_connection_connected": "Connected",
   "downloads_connection_connecting": "Connecting",
   "downloads_connection_unreachable": "Unreachable",
@@ -99,6 +99,7 @@
       }
     }
   ],
+  "downloads_download_speed": "Download: {value}",
   "downloads_empty": "No downloads",
   "downloads_episode": "Episode",
   "downloads_file_hint": "8 MiB at most",
@@ -113,6 +114,7 @@
   "downloads_invalid_restarted": "{client} was restarted or reconfigured. Nothing was deleted: select the torrents again.",
   "downloads_invalid_unreachable": "{client} is unreachable. Nothing was deleted: select the torrents again.",
   "downloads_last_known_state": "Last known state",
+  "downloads_leechers": "Leechers, connected (swarm): {value}",
   "downloads_linked_movie": "Linked movie",
   "downloads_linked_series": "Linked series",
   "downloads_loading_episodes": "Loading episodes…",
@@ -147,6 +149,7 @@
       }
     }
   ],
+  "downloads_seeders": "Seeders, connected (swarm): {value}",
   "downloads_selected_count": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -169,7 +172,9 @@
   "downloads_status_unknown": "Unknown",
   "downloads_title": "Downloads",
   "downloads_torrent_file": "Torrent file",
+  "downloads_torrent_name": "Torrent name",
   "downloads_unreachable_option": "{name} (unreachable)",
+  "downloads_upload_speed": "Upload: {value}",
   "error_builtin_indexer_delete_blocked": "Built-in indexers cannot be deleted.",
   "error_download_attribution_changed": "Download attribution changed; refresh the issue list.",
   "error_download_blocklist_choice_required": "A download client, item, issue ID and blocklist choice are required.",

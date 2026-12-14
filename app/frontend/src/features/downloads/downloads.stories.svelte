@@ -34,12 +34,17 @@
   interface ItemInit {
     addedAt?: bigint
     category?: string
+    connectedLeechers?: bigint
+    connectedSeeders?: bigint
     downloadSpeed?: bigint
     etaSeconds?: bigint
+    leechers?: bigint
     link?: MessageInitShape<typeof DownloadLinkSchema>
     message?: string
     progress?: number
+    seeders?: bigint
     status?: DownloadStatus
+    uploadSpeed?: bigint
   }
 
   const item = (id: string, name: string, { addedAt = releaseTime, etaSeconds, ...init }: ItemInit = {}) =>
@@ -73,9 +78,14 @@
   const downloadsOf = () => [
     item('a1', 'Dune.Part.Two.2024', {
       addedAt: releaseTime + 60n,
+      connectedLeechers: 3n,
+      connectedSeeders: 12n,
       downloadSpeed: 18_400_000n,
       etaSeconds: 3660n,
+      leechers: 41n,
       progress: 0.62,
+      seeders: 340n,
+      uploadSpeed: 1_200_000n,
     }),
     item('a2', 'Severance.S02E07', { message: 'No space left on device', status: DownloadStatus.FAILED }),
   ]
@@ -482,11 +492,11 @@
     await expect(table.getAllByRole('columnheader').map((header) => header.textContent?.trim())).toEqual([
       'Select all',
       'Name',
-      'Tracked',
       'Client',
       'Progress',
       'Status',
       'Size',
+      'Peers',
       'Speed',
       'ETA',
     ])
@@ -494,7 +504,10 @@
     await expect(dune.getByRole('progressbar', { name: 'Dune.Part.Two.2024 progress' })).toHaveAttribute('aria-valuenow', '62')
     await expect(dune.getByText('Downloading')).toBeVisible()
     await expect(dune.getByText('3.2 GB')).toBeVisible()
-    await expect(dune.getByText('18 MB/s')).toBeVisible()
+    await expect(dune.getByRole('img', { name: 'Seeders, connected (swarm): 12 (340)' })).toHaveTextContent('↑ 12 (340)')
+    await expect(dune.getByRole('img', { name: 'Leechers, connected (swarm): 3 (41)' })).toHaveTextContent('↓ 3 (41)')
+    await expect(dune.getByRole('img', { name: 'Download: 18 MB/s' })).toHaveTextContent('↓ 18 MB/s')
+    await expect(dune.getByRole('img', { name: 'Upload: 1.2 MB/s' })).toHaveTextContent('↑ 1.2 MB/s')
     await expect(dune.getByText('1 h 1 min')).toBeVisible()
     await expect(dune.getByText('tv')).toBeVisible()
     await expect(dune.getByText('qBittorrent')).toBeVisible()
@@ -529,6 +542,13 @@
     const row = within(await canvas.findByRole('row', { name: /Example\.Show\.S01/ }))
     await expect(await row.findByRole('link', { name: 'Example Show' })).toHaveAttribute('href', `/series/${seriesId}`)
     await expect(await row.findByText('S01E01, S01E02')).toBeVisible()
+    // The tracked title replaces the torrent name, which stays one press away.
+    await expect(row.getByText('Example.Show.S01')).not.toBeVisible()
+    await userEvent.click(row.getByRole('button', { name: 'Torrent name' }))
+    await expect(row.getByRole('tooltip')).toHaveTextContent('Example.Show.S01')
+    await expect(row.getByText('Example.Show.S01')).toBeVisible()
+    await expect(row.getByRole('checkbox')).not.toBeChecked()
+    await userEvent.keyboard('{Escape}')
 
     // Metadata renumbered a retained episode and added another. Hold the catalog response
     // while the queue already shows the new automatic coverage for the same torrent.
@@ -930,10 +950,12 @@
     await expect(table.getByText('Select all')).toBeVisible()
     await expect(table.queryByRole('columnheader', { name: 'Name' })).toBeNull()
     await expect(getComputedStyle(row.getByText('1 h 1 min'), '::before').content).toContain('ETA')
-    await expect(row.getByText('18 MB/s')).toBeVisible()
+    await expect(row.getByText('↑ 12 (340)')).toBeVisible()
+    await expect(row.getByText('↓ 3 (41)')).toBeVisible()
+    await expect(row.getByRole('img', { name: 'Download: 18 MB/s' })).toBeVisible()
     await expect(row.getByRole('progressbar')).toBeVisible()
 
-    // An untracked paused torrent has no tracked title, speed or estimate, so those cells take no room:
+    // An untracked paused torrent has no tracked title, peers, speed or estimate, so those cells take no room:
     // only the checkbox, name, client, progress, status and size cells are left.
     const paused = within(table.getByRole('row', { name: /Perfect\.Days/ }))
     await expect(paused.getAllByRole('cell')).toHaveLength(6)

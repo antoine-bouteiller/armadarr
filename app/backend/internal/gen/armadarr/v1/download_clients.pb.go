@@ -326,22 +326,27 @@ func (x *QbittorrentSettings) GetSeriesCategory() string {
 }
 
 type DownloadItem struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Id             string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name           string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Category       string                 `protobuf:"bytes,3,opt,name=category,proto3" json:"category,omitempty"` // "" when none
-	Status         DownloadStatus         `protobuf:"varint,4,opt,name=status,proto3,enum=armadarr.v1.DownloadStatus" json:"status,omitempty"`
-	Message        string                 `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`     // client-reported error, "" when none
-	Progress       float64                `protobuf:"fixed64,6,opt,name=progress,proto3" json:"progress,omitempty"` // 0..1
-	SizeBytes      int64                  `protobuf:"varint,7,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
-	RemainingBytes int64                  `protobuf:"varint,8,opt,name=remaining_bytes,json=remainingBytes,proto3" json:"remaining_bytes,omitempty"`
-	DownloadSpeed  int64                  `protobuf:"varint,9,opt,name=download_speed,json=downloadSpeed,proto3" json:"download_speed,omitempty"` // bytes per second
-	Eta            *durationpb.Duration   `protobuf:"bytes,10,opt,name=eta,proto3" json:"eta,omitempty"`                                          // zero when the client reports none
-	ContentPath    string                 `protobuf:"bytes,11,opt,name=content_path,json=contentPath,proto3" json:"content_path,omitempty"`
-	AddedAt        *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
-	Link           *DownloadLink          `protobuf:"bytes,13,opt,name=link,proto3" json:"link,omitempty"` // unset until exact library coverage is known
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Id                string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Name              string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Category          string                 `protobuf:"bytes,3,opt,name=category,proto3" json:"category,omitempty"` // "" when none
+	Status            DownloadStatus         `protobuf:"varint,4,opt,name=status,proto3,enum=armadarr.v1.DownloadStatus" json:"status,omitempty"`
+	Message           string                 `protobuf:"bytes,5,opt,name=message,proto3" json:"message,omitempty"`     // client-reported error, "" when none
+	Progress          float64                `protobuf:"fixed64,6,opt,name=progress,proto3" json:"progress,omitempty"` // 0..1
+	SizeBytes         int64                  `protobuf:"varint,7,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	RemainingBytes    int64                  `protobuf:"varint,8,opt,name=remaining_bytes,json=remainingBytes,proto3" json:"remaining_bytes,omitempty"`
+	DownloadSpeed     int64                  `protobuf:"varint,9,opt,name=download_speed,json=downloadSpeed,proto3" json:"download_speed,omitempty"` // bytes per second
+	Eta               *durationpb.Duration   `protobuf:"bytes,10,opt,name=eta,proto3" json:"eta,omitempty"`                                          // zero when the client reports none
+	ContentPath       string                 `protobuf:"bytes,11,opt,name=content_path,json=contentPath,proto3" json:"content_path,omitempty"`
+	AddedAt           *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=added_at,json=addedAt,proto3" json:"added_at,omitempty"`
+	Link              *DownloadLink          `protobuf:"bytes,13,opt,name=link,proto3" json:"link,omitempty"`                                   // unset until exact library coverage is known
+	UploadSpeed       int64                  `protobuf:"varint,14,opt,name=upload_speed,json=uploadSpeed,proto3" json:"upload_speed,omitempty"` // bytes per second
+	Seeders           int64                  `protobuf:"varint,15,opt,name=seeders,proto3" json:"seeders,omitempty"`                            // in the swarm
+	ConnectedSeeders  int64                  `protobuf:"varint,16,opt,name=connected_seeders,json=connectedSeeders,proto3" json:"connected_seeders,omitempty"`
+	Leechers          int64                  `protobuf:"varint,17,opt,name=leechers,proto3" json:"leechers,omitempty"` // in the swarm
+	ConnectedLeechers int64                  `protobuf:"varint,18,opt,name=connected_leechers,json=connectedLeechers,proto3" json:"connected_leechers,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *DownloadItem) Reset() {
@@ -463,6 +468,41 @@ func (x *DownloadItem) GetLink() *DownloadLink {
 		return x.Link
 	}
 	return nil
+}
+
+func (x *DownloadItem) GetUploadSpeed() int64 {
+	if x != nil {
+		return x.UploadSpeed
+	}
+	return 0
+}
+
+func (x *DownloadItem) GetSeeders() int64 {
+	if x != nil {
+		return x.Seeders
+	}
+	return 0
+}
+
+func (x *DownloadItem) GetConnectedSeeders() int64 {
+	if x != nil {
+		return x.ConnectedSeeders
+	}
+	return 0
+}
+
+func (x *DownloadItem) GetLeechers() int64 {
+	if x != nil {
+		return x.Leechers
+	}
+	return 0
+}
+
+func (x *DownloadItem) GetConnectedLeechers() int64 {
+	if x != nil {
+		return x.ConnectedLeechers
+	}
+	return 0
 }
 
 type ClientState struct {
@@ -2078,7 +2118,7 @@ const file_armadarr_v1_download_clients_proto_rawDesc = "" +
 	"\x0fseries_category\x18\x06 \x01(\tH\x02R\x0eseriesCategory\x88\x01\x01B\v\n" +
 	"\t_passwordB\x11\n" +
 	"\x0f_movie_categoryB\x12\n" +
-	"\x10_series_category\"\xde\x03\n" +
+	"\x10_series_category\"\x93\x05\n" +
 	"\fDownloadItem\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
@@ -2094,7 +2134,12 @@ const file_armadarr_v1_download_clients_proto_rawDesc = "" +
 	" \x01(\v2\x19.google.protobuf.DurationR\x03eta\x12!\n" +
 	"\fcontent_path\x18\v \x01(\tR\vcontentPath\x125\n" +
 	"\badded_at\x18\f \x01(\v2\x1a.google.protobuf.TimestampR\aaddedAt\x12-\n" +
-	"\x04link\x18\r \x01(\v2\x19.armadarr.v1.DownloadLinkR\x04link\"y\n" +
+	"\x04link\x18\r \x01(\v2\x19.armadarr.v1.DownloadLinkR\x04link\x12!\n" +
+	"\fupload_speed\x18\x0e \x01(\x03R\vuploadSpeed\x12\x18\n" +
+	"\aseeders\x18\x0f \x01(\x03R\aseeders\x12+\n" +
+	"\x11connected_seeders\x18\x10 \x01(\x03R\x10connectedSeeders\x12\x1a\n" +
+	"\bleechers\x18\x11 \x01(\x03R\bleechers\x12-\n" +
+	"\x12connected_leechers\x18\x12 \x01(\x03R\x11connectedLeechers\"y\n" +
 	"\vClientState\x125\n" +
 	"\x06status\x18\x01 \x01(\x0e2\x1d.armadarr.v1.ConnectionStatusR\x06status\x12\x14\n" +
 	"\x05error\x18\x02 \x01(\tR\x05error\x12\x1d\n" +

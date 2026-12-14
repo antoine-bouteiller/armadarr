@@ -16,7 +16,8 @@ const maindata = "/api/v2/sync/maindata"
 func torrentA() map[string]any {
 	return map[string]any{
 		"name": "Alpha", "category": "tv", "state": "downloading", "error": "boom",
-		"progress": 0.25, "size": 1000, "amount_left": 750, "dlspeed": 42, "eta": 18,
+		"progress": 0.25, "size": 1000, "amount_left": 750, "dlspeed": 42, "upspeed": 7, "eta": 18,
+		"num_complete": 30, "num_seeds": 4, "num_incomplete": 12, "num_leechs": 2,
 		"content_path": "/data/Alpha", "added_on": 1700000000,
 		"ignored_vendor_field": "x",
 	}
@@ -46,7 +47,8 @@ func TestSyncDecodesFullUpdate(t *testing.T) {
 	want := []qbittorrent.Torrent{
 		{
 			Hash: hashA, Name: "Alpha", Category: "tv", State: "downloading", Error: "boom",
-			Progress: 0.25, Size: 1000, AmountLeft: 750, DLSpeed: 42, ETA: 18,
+			Progress: 0.25, Size: 1000, AmountLeft: 750, DLSpeed: 42, UpSpeed: 7, ETA: 18,
+			NumComplete: 30, NumSeeds: 4, NumIncomplete: 12, NumLeechs: 2,
 			ContentPath: "/data/Alpha", AddedOn: 1700000000,
 		},
 		{Hash: hashB, Name: "Beta", State: "pausedDL", Size: 5, ETA: 8640000},
@@ -93,7 +95,8 @@ func TestSyncMergesDeltaOverStoredTorrents(t *testing.T) {
 
 	wantA := qbittorrent.Torrent{
 		Hash: hashA, Name: "Alpha", Category: "tv", State: "stalledDL", Error: "boom",
-		Progress: 0.25, Size: 1000, AmountLeft: 750, DLSpeed: 42, ETA: 18,
+		Progress: 0.25, Size: 1000, AmountLeft: 750, DLSpeed: 42, UpSpeed: 7, ETA: 18,
+		NumComplete: 30, NumSeeds: 4, NumIncomplete: 12, NumLeechs: 2,
 		ContentPath: "/data/Alpha", AddedOn: 1700000000,
 	}
 	want := []qbittorrent.Torrent{wantA, {Hash: hashC, Name: "Gamma"}}

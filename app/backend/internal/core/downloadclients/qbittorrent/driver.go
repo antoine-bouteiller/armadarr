@@ -158,19 +158,24 @@ func toItem(torrent vendor.Torrent) downloadclients.Item {
 	}
 
 	return downloadclients.Item{
-		ID:             torrent.Hash,
-		AlternateID:    torrent.AlternateHash(),
-		Name:           torrent.Name,
-		Category:       torrent.Category,
-		Status:         toStatus(torrent.State),
-		Message:        torrent.Error,
-		Progress:       torrent.Progress,
-		SizeBytes:      torrent.Size,
-		RemainingBytes: torrent.AmountLeft,
-		DownloadSpeed:  torrent.DLSpeed,
-		ETA:            eta,
-		ContentPath:    torrent.ContentPath,
-		AddedAt:        time.Unix(torrent.AddedOn, 0),
+		ID:                torrent.Hash,
+		AlternateID:       torrent.AlternateHash(),
+		Name:              torrent.Name,
+		Category:          torrent.Category,
+		Status:            toStatus(torrent.State),
+		Message:           torrent.Error,
+		Progress:          torrent.Progress,
+		SizeBytes:         torrent.Size,
+		RemainingBytes:    torrent.AmountLeft,
+		DownloadSpeed:     torrent.DLSpeed,
+		UploadSpeed:       torrent.UpSpeed,
+		ETA:               eta,
+		Seeders:           torrent.NumComplete,
+		ConnectedSeeders:  torrent.NumSeeds,
+		Leechers:          torrent.NumIncomplete,
+		ConnectedLeechers: torrent.NumLeechs,
+		ContentPath:       torrent.ContentPath,
+		AddedAt:           time.Unix(torrent.AddedOn, 0),
 	}
 }
 

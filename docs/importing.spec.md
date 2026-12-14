@@ -104,7 +104,7 @@ GET /api/v2/torrents/files?hash=<itemID> HTTP/1.1
 ]
 ```
 
-`SavePath` is the `save_path` of the `info` response, read before the file list. `Item` does not carry it. `Files` reads `info` again after the file list and fails unless both responses return the item with the same `save_path` in a state `docs/download_clients.spec.md` `[CT-4]` maps to `Completed`, so a `moving` torrent or a move between the reads is retried. [qBittorrent 5.0](https://github.com/qbittorrent/qBittorrent/blob/release-5.0.0/src/webui/api/torrentscontroller.cpp) returns `[]` for a torrent without metadata and `404` for an unknown hash. Resolve `name` under `save_path`, **not** `content_path`. On NixOS both processes see the same absolute path.
+`SavePath` is the `save_path` of the `info` response, read before the file list. `Item` does not carry it. `Files` reads `info` again after the file list and fails unless both responses return the item with the same `save_path` in a state `docs/download_clients.spec.md` `[CT-4.1]` maps to `Completed`, so a `moving` torrent or a move between the reads is retried. [qBittorrent 5.0](https://github.com/qbittorrent/qBittorrent/blob/release-5.0.0/src/webui/api/torrentscontroller.cpp) returns `[]` for a torrent without metadata and `404` for an unknown hash. Resolve `name` under `save_path`, **not** `content_path`. On NixOS both processes see the same absolute path.
 
 ```nix
 services.armadarr.downloadRoot = "/srv/downloads"; # → ARMADARR_DOWNLOAD_ROOT

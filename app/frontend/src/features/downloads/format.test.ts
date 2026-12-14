@@ -2,7 +2,7 @@ import { afterEach, expect, test } from 'vite-plus/test'
 
 import { setLocale } from '@/lib/paraglide/runtime'
 
-import { formatBytes, formatEta, formatSpeed } from './format'
+import { formatBytes, formatEta, formatPeers, formatSpeed } from './format'
 
 afterEach(() => {
   void setLocale('en', { reload: false })
@@ -20,6 +20,12 @@ test('formats nothing for a zero speed or an unknown estimate, so the cell stays
   expect(formatSpeed(18_400_000n)).toBe('18 MB/s')
   expect(formatEta(undefined)).toBe('')
   expect(formatEta({ $typeName: 'google.protobuf.Duration', nanos: 0, seconds: 0n })).toBe('')
+})
+
+test('formats peers as connected, then the swarm in parentheses, and nothing when both are zero', () => {
+  expect(formatPeers(4n, 30n)).toBe('4 (30)')
+  expect(formatPeers(0n, 1200n)).toBe('0 (1,200)')
+  expect(formatPeers(0n, 0n)).toBe('')
 })
 
 const eta = (seconds: bigint) => formatEta({ $typeName: 'google.protobuf.Duration', nanos: 0, seconds })
