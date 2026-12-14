@@ -129,7 +129,7 @@ func TestDisabledTestWritesARecordWithoutOpeningHealthIssue(t *testing.T) {
 			t.Fatalf("test %d outcome = %+v", i, outcome)
 		}
 	}
-	fixture.expectIssue(t, row.ID, "", "")
+	fixture.expectIssue(t, row, "", "")
 	if cfg := fixture.config(t, domain, row.ID); cfg.Enabled || !cfg.BackoffUntil.IsZero() {
 		t.Errorf("disabled indexer exposes active health state: %+v", cfg)
 	}

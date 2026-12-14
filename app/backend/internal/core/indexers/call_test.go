@@ -59,7 +59,7 @@ func TestBackoffSkipsAutomaticAndRecentUntilAnExplicitCallRecovers(t *testing.T)
 		if until := fixture.config(t, domain, row.ID).BackoffUntil; !until.Equal(start.Add(5 * time.Minute)) {
 			t.Fatalf("first backoff expires %v, want 5 minutes after %v", until, start)
 		}
-		fixture.expectIssue(t, row.ID, "", "")
+		fixture.expectIssue(t, row, "", "")
 		if outcome := search(indexers.Automatic); !outcome.Skipped || outcome.Failure != "" {
 			t.Fatalf("automatic outcome during backoff = %+v", outcome)
 		}
@@ -77,7 +77,7 @@ func TestBackoffSkipsAutomaticAndRecentUntilAnExplicitCallRecovers(t *testing.T)
 		if until := fixture.config(t, domain, row.ID).BackoffUntil; !until.Equal(start.Add(15 * time.Minute)) {
 			t.Fatalf("rate-limited backoff expires %v, want Retry-After 15 minutes after %v", until, start)
 		}
-		fixture.expectIssue(t, row.ID, "indexer_failing", "rate_limited")
+		fixture.expectIssue(t, row, "indexer_failing", "rate_limited")
 		time.Sleep(14 * time.Minute)
 		if outcome := search(indexers.Automatic); !outcome.Skipped {
 			t.Fatalf("automatic search did not respect Retry-After: %+v", outcome)
@@ -85,7 +85,7 @@ func TestBackoffSkipsAutomaticAndRecentUntilAnExplicitCallRecovers(t *testing.T)
 		if outcome := search(indexers.Interactive); outcome.Failure != "" || outcome.Skipped {
 			t.Fatalf("recovery outcome = %+v", outcome)
 		}
-		fixture.expectIssue(t, row.ID, "", "")
+		fixture.expectIssue(t, row, "", "")
 		if until := fixture.config(t, domain, row.ID).BackoffUntil; !until.IsZero() {
 			t.Fatalf("recovered indexer still in backoff until %v", until)
 		}
@@ -245,13 +245,13 @@ func TestFetchBypassesMagnetsAndRecordsSanitizedFailures(t *testing.T) {
 	if !slices.Equal(kinds, want) {
 		t.Errorf("grab records = %v; want %v", kinds, want)
 	}
-	fixture.expectIssue(t, row.ID, "indexer_failing", "unauthorized")
+	fixture.expectIssue(t, row, "indexer_failing", "unauthorized")
 	if strings.Contains(logs.String(), "k-secret") {
 		t.Error("fetch logged a plaintext credential")
 	}
 }
 
-func (fixture indexersFixture) expectIssue(t *testing.T, id int32, reason, failure string) {
+func (fixture indexersFixture) expectIssue(t *testing.T, row indexers.Config, reason, failure string) {
 	t.Helper()
 	issues, err := fixture.issueStore.ListIssues(t.Context(), true)
 	must(t, err)
@@ -261,8 +261,8 @@ func (fixture indexersFixture) expectIssue(t *testing.T, id int32, reason, failu
 		}
 		return
 	}
-	scope := strconv.Itoa(int(id))
-	if len(issues) != 1 || issues[0].Source != "indexers.calls" || issues[0].Scope != scope || issues[0].Subject != scope ||
+	scope := strconv.Itoa(int(row.ID))
+	if len(issues) != 1 || issues[0].Source != "indexers.calls" || issues[0].Scope != scope || issues[0].Subject != row.Name ||
 		string(issues[0].Reason) != reason || issues[0].Params["failure"] != failure {
 		t.Fatalf("issues = %+v; want one %s issue for %s naming %s (without credentials)", issues, reason, scope, failure)
 	}
@@ -290,7 +290,7 @@ func TestUnopenableSessionIsMisconfiguredWithoutARequest(t *testing.T) {
 			if want := map[indexers.Kind]int{indexers.Knaben: 1, indexers.YggReborn: 0}[kind]; opens != want {
 				t.Errorf("driver opened %d times; want %d", opens, want)
 			}
-			fixture.expectIssue(t, row.ID, "indexer_misconfigured", "invalid_response")
+			fixture.expectIssue(t, row, "indexer_misconfigured", "invalid_response")
 		})
 	}
 }
@@ -322,14 +322,14 @@ func TestDisablingOrDeletingWithAnInFlightFailureClearsHealth(t *testing.T) {
 					_, err := domain.Test(t.Context(), row.ID)
 					must(t, err)
 				}
-				fixture.expectIssue(t, row.ID, "indexer_failing", "blocked")
+				fixture.expectIssue(t, row, "indexer_failing", "blocked")
 				until := fixture.config(t, domain, row.ID).BackoffUntil
 				_, err := domain.Fetch(t.Context(), indexers.Release{IndexerID: row.ID, Magnet: "magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567"})
 				must(t, err)
 				if until.IsZero() || !fixture.config(t, domain, row.ID).BackoffUntil.Equal(until) {
 					t.Error("grab of a known magnet changed the site's backoff")
 				}
-				fixture.expectIssue(t, row.ID, "indexer_failing", "blocked")
+				fixture.expectIssue(t, row, "indexer_failing", "blocked")
 				callDone := make(chan error, 1)
 				go func() {
 					_, err := domain.Test(t.Context(), row.ID)
@@ -356,7 +356,7 @@ func TestDisablingOrDeletingWithAnInFlightFailureClearsHealth(t *testing.T) {
 				close(blocked)
 				must(t, <-callDone)
 				must(t, <-changed)
-				fixture.expectIssue(t, row.ID, "", "")
+				fixture.expectIssue(t, row, "", "")
 				if action == "delete" {
 					if _, err := domain.Test(t.Context(), row.ID); !errors.Is(err, indexers.ErrNotFound) || fixture.callCount(t) != 0 {
 						t.Errorf("deleted source can still be tested or retained its records: err=%v calls=%d", err, fixture.callCount(t))

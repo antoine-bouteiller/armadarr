@@ -164,7 +164,7 @@ func TestSearchReturnsStorageReadFailuresWithoutMarkingSourceUnhealthy(t *testin
 			if !errors.As(err, &pgErr) || pgErr.Code != "40001" || len(result.Outcomes) != 0 {
 				t.Errorf("search = %+v, %v; want the storage error and no site outcome", result, err)
 			}
-			fixture.expectIssue(t, row.ID, "", "")
+			fixture.expectIssue(t, row, "", "")
 			if calls, cfg := fixture.callCount(t), fixture.config(t, domain, row.ID); calls != 0 || !cfg.BackoffUntil.IsZero() {
 				t.Errorf("storage error left %d call rows and backoff until %v", calls, cfg.BackoffUntil)
 			}

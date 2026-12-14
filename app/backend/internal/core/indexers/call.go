@@ -151,7 +151,7 @@ func (x *Indexers) call(ctx context.Context, id int32, req request) (reply, erro
 				x.record(ctx, id, req, "", result.Failure, &result.Elapsed, nil)
 			}
 			if config.Enabled {
-				x.fail(ctx, id, state, failure, "indexer_misconfigured")
+				x.fail(ctx, config, state, failure, "indexer_misconfigured")
 			}
 			return result, failure
 		}
@@ -183,7 +183,7 @@ func (x *Indexers) call(ctx context.Context, id int32, req request) (reply, erro
 		if failure == nil {
 			x.clearHealth(ctx, id, state)
 		} else {
-			x.fail(ctx, id, state, failure, "")
+			x.fail(ctx, config, state, failure, "")
 		}
 	}
 	if err := ctx.Err(); err != nil {
@@ -347,7 +347,7 @@ func (x *Indexers) record(ctx context.Context, id int32, req request, credential
 	}
 }
 
-func (x *Indexers) fail(ctx context.Context, id int32, state *indexerState, failure *Error, reason tasks.IssueReason) {
+func (x *Indexers) fail(ctx context.Context, config Config, state *indexerState, failure *Error, reason tasks.IssueReason) {
 	state.failures = min(state.failures+1, 8)
 	backoff := min(5*time.Minute<<uint(state.failures-1), 6*time.Hour)
 	x.setBackoff(state, time.Now().Add(max(backoff, failure.RetryAfter)))
@@ -355,24 +355,24 @@ func (x *Indexers) fail(ctx context.Context, id int32, state *indexerState, fail
 		reason = "indexer_failing"
 	}
 	if reason != "" {
-		x.reconcile(ctx, id, reason, failure.Failure)
+		x.reconcile(ctx, config.ID, config.Name, reason, failure.Failure)
 	}
 }
 
 func (x *Indexers) clearHealth(ctx context.Context, id int32, state *indexerState) {
 	state.failures = 0
 	x.setBackoff(state, time.Time{})
-	x.reconcile(ctx, id, "", "")
+	x.reconcile(ctx, id, "", "", "")
 }
 
-func (x *Indexers) reconcile(ctx context.Context, id int32, reason tasks.IssueReason, failure Failure) {
+func (x *Indexers) reconcile(ctx context.Context, id int32, name string, reason tasks.IssueReason, failure Failure) {
 	if x.issues == nil {
 		return
 	}
 	scope := strconv.FormatInt(int64(id), 10)
 	var issues []tasks.Issue
 	if reason != "" {
-		issues = []tasks.Issue{{Subject: scope, Reason: reason, Params: map[string]string{"failure": string(failure)}}}
+		issues = []tasks.Issue{{Subject: name, Reason: reason, Params: map[string]string{"failure": string(failure)}}}
 	}
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
