@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -32,13 +33,18 @@ const (
 )
 
 type requestFixture struct {
-	t       *testing.T
-	sql     func(string, ...any)
-	row     func(string, ...any) interface{ Scan(...any) error }
-	service server.Service
+	t      *testing.T
+	sql    func(string, ...any)
+	row    func(string, ...any) interface{ Scan(...any) error }
+	domain *requests.Requests
 }
 
 func newRequestFixture(t *testing.T, tmdbHandler, tvdbHandler http.HandlerFunc, adder requests.Adder) *requestFixture {
+	t.Helper()
+	return newRequestFixtureWithApproval(t, tmdbHandler, tvdbHandler, adder, nil)
+}
+
+func newRequestFixtureWithApproval(t *testing.T, tmdbHandler, tvdbHandler http.HandlerFunc, adder requests.Adder, onApproved func(library.MediaKind, int32, []int32)) *requestFixture {
 	t.Helper()
 	db := dbtest.New(t)
 	pool, err := database.Open(t.Context(), db)
@@ -62,9 +68,8 @@ func newRequestFixture(t *testing.T, tmdbHandler, tvdbHandler http.HandlerFunc, 
 	if adder == nil {
 		adder = catalog
 	}
-	domain := requests.New(pool, catalog, adder, metadata, episodes)
 	return &requestFixture{
-		t: t, service: requestservice.New(domain).Register,
+		t: t, domain: requests.New(pool, catalog, adder, metadata, episodes, onApproved),
 		sql: func(query string, args ...any) {
 			t.Helper()
 			if _, err := pool.Exec(t.Context(), query, args...); err != nil {
@@ -75,6 +80,16 @@ func newRequestFixture(t *testing.T, tmdbHandler, tvdbHandler http.HandlerFunc, 
 			return pool.QueryRow(t.Context(), query, args...)
 		},
 	}
+}
+
+func (fixture *requestFixture) service(router *connect.Server) {
+	requestservice.New(fixture.domain).Register(router)
+}
+
+type requestAddFunc func(context.Context, library.AddRequest) (int32, error)
+
+func (add requestAddFunc) Add(ctx context.Context, req library.AddRequest) (int32, error) {
+	return add(ctx, req)
 }
 
 type requestVerifier string

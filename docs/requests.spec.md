@@ -1,6 +1,6 @@
 ---
 title: Discover and Requests
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-11
 module:
@@ -78,7 +78,7 @@ flows that both pick a title and its seasons would diverge, so there is one, on 
   details, recommendations and similar titles on both surfaces. — demonstrated by `[VC-4]`
 - `[SO-5]` A user's request waits for the admin unless the user has `auto_approve`. The admin
   approves it, choosing where the title goes, or declines it. An approved request adds the title
-  and its seasons. — demonstrated by `[VC-5]`
+  and its seasons. Approval also triggers an immediate background release search. — demonstrated by `[VC-5]`, `[VC-8]`
 - `[SO-6]` `/requests` shows the admin everyone's requests to approve or decline, and shows a user
   only their own, which they can withdraw while pending. — demonstrated by `[VC-6]`
 - `[SO-7]` The admin sets whether new users' requests are approved automatically, and changes it
@@ -220,6 +220,9 @@ stateDiagram-v2
   `Add` fails, a create stores nothing and a pending request stays pending. `Add` is idempotent
   for a catalogued title, so a retry after a failure between `Add` and the status write adds
   nothing twice.
+- Once the approval commits, both approval paths queue a release search for the approved movie or
+  requested seasons (`docs/grabbing.spec.md` `[CT-1]`). The response does not wait for indexers.
+  A search failure does not undo approval.
 - A declined or withdrawn request frees its title and seasons for a new request.
 - A request item carries its title's kind, TMDB id, name, year and poster path, its seasons,
   status, `requested_at`, `decided_at`, and whether the catalog holds the title, with no library
@@ -317,6 +320,10 @@ whichever feature meets the email first (`[KD-6]`, `docs/localization.spec.md` `
   again: that request stays pending. In a client story, Settings → Users shows the new-user
   checkbox and each user's Auto-approve, and toggling Carl sends `UpdateUser`. — demonstrates
   `[SO-7]`
+- `[VC-8]` With the daily search not due, manual approval, an admin submission and an auto-approved
+  user submission each trigger one search after the approved request and its seasons are committed.
+  A pending request or failed approval triggers none. A slow indexer does not delay the approval
+  response. — demonstrates `[SO-5]`
 
 ## Caveats
 

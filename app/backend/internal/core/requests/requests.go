@@ -24,20 +24,22 @@ type Adder interface {
 
 // Requests implements the request and discovery domain.
 type Requests struct {
-	pool     *pgxpool.Pool
-	queries  *sqlc.Queries
-	settings *settings.Store
-	users    *users.Store
-	catalog  *library.Library
-	adder    Adder
-	tmdb     *tmdb.Client
-	episodes library.EpisodeSource
-	locks    titleLocks
+	pool       *pgxpool.Pool
+	queries    *sqlc.Queries
+	settings   *settings.Store
+	users      *users.Store
+	catalog    *library.Library
+	adder      Adder
+	tmdb       *tmdb.Client
+	episodes   library.EpisodeSource
+	locks      titleLocks
+	onApproved func(kind library.MediaKind, libraryID int32, seasons []int32)
 }
 
 // New builds the requests domain on the shared pool.
-func New(pool *pgxpool.Pool, catalog *library.Library, adder Adder, client *tmdb.Client, episodes library.EpisodeSource) *Requests {
-	return &Requests{pool: pool, queries: sqlc.New(pool), settings: settings.NewStore(pool), users: users.New(pool), catalog: catalog, adder: adder, tmdb: client, episodes: episodes}
+// When set, onApproved runs after the decision is committed and must not block.
+func New(pool *pgxpool.Pool, catalog *library.Library, adder Adder, client *tmdb.Client, episodes library.EpisodeSource, onApproved func(kind library.MediaKind, libraryID int32, seasons []int32)) *Requests {
+	return &Requests{pool: pool, queries: sqlc.New(pool), settings: settings.NewStore(pool), users: users.New(pool), catalog: catalog, adder: adder, tmdb: client, episodes: episodes, onApproved: onApproved}
 }
 
 // Caller holds the verified login and whether the listener admitted them as an admin.

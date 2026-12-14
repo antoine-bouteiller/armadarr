@@ -165,7 +165,8 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	queue.SetActivity(tracker, grabber.IdentifyPoll)
 	grabber.Register(manager)
 	rss.New(indexerDomain, grabber, manager)
-	requestDomain := requests.New(pool, catalog, catalog, tmdbClient, episodes)
+	approvalSearches := &approvalSearchQueue{wake: make(chan struct{}, 1)}
+	requestDomain := requests.New(pool, catalog, catalog, tmdbClient, episodes, approvalSearches.enqueue)
 	sessionService := server.SessionService(users.New(pool), func(ctx context.Context) (bool, error) {
 		defaults, err := requestDomain.Defaults(ctx)
 		return defaults.AutoApprove, err
@@ -224,6 +225,7 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		chat = telegram.New(cfg.Telegram.BotToken, cfg.Telegram.ChatID, nil)
 	}
 	var workers sync.WaitGroup
+	workers.Go(func() { approvalSearches.run(workCtx, grabber) })
 	workers.Go(func() { importer.Run(workCtx) })
 	workers.Go(func() { notifications.Run(workCtx, pool, chat) })
 	defer func() { cancelWork(); workers.Wait() }()

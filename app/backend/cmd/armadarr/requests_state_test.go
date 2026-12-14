@@ -90,12 +90,6 @@ func checkRequestState(t *testing.T, admin armadarrv1connect.RequestAdminService
 	return nil
 }
 
-type requestAddFunc func(context.Context, library.AddRequest) (int32, error)
-
-func (add requestAddFunc) Add(ctx context.Context, req library.AddRequest) (int32, error) {
-	return add(ctx, req)
-}
-
 type requestHTTPDoer func(*http.Request) (*http.Response, error)
 
 func (do requestHTTPDoer) Do(req *http.Request) (*http.Response, error) { return do(req) }

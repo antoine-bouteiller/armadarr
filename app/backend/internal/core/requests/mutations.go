@@ -46,8 +46,10 @@ func (r *Requests) Create(ctx context.Context, caller Caller, key TitleKey, seas
 			return Item{}, err
 		}
 	}
-	if caller.Admin || autoApprove {
-		libraryID, err := r.add(ctx, key, seasons, placement)
+	approved := caller.Admin || autoApprove
+	var libraryID int32
+	if approved {
+		libraryID, err = r.add(ctx, key, seasons, placement)
 		if err != nil {
 			return Item{}, err
 		}
@@ -82,6 +84,9 @@ func (r *Requests) Create(ctx context.Context, caller Caller, key TitleKey, seas
 		item.Title = poster
 		return nil
 	})
+	if err == nil && approved && r.onApproved != nil {
+		r.onApproved(key.Kind, libraryID, slices.Clone(seasons))
+	}
 	return item, err
 }
 
@@ -160,10 +165,18 @@ func (r *Requests) add(ctx context.Context, key TitleKey, seasons []int32, place
 // Approve adds a pending request's title and seasons before recording the decision.
 func (r *Requests) Approve(ctx context.Context, id int32, login string, placement Placement) error {
 	return r.withPending(ctx, id, nil, func(row sqlc.GetRequestRow) error {
-		if _, err := r.add(ctx, requestKey(row.MediaRequest), row.Seasons, placement); err != nil {
+		key := requestKey(row.MediaRequest)
+		libraryID, err := r.add(ctx, key, row.Seasons, placement)
+		if err != nil {
 			return err
 		}
-		return r.decide(context.WithoutCancel(ctx), id, sqlc.RequestStatusApproved, login)
+		if err := r.decide(context.WithoutCancel(ctx), id, sqlc.RequestStatusApproved, login); err != nil {
+			return err
+		}
+		if r.onApproved != nil {
+			r.onApproved(key.Kind, libraryID, row.Seasons)
+		}
+		return nil
 	})
 }
 

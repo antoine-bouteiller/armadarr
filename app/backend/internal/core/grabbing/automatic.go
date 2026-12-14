@@ -35,7 +35,23 @@ func (d *Domain) Evaluate(ctx context.Context, batch []indexers.Release) error {
 	return d.submitWinners(ctx, winners, false)
 }
 
+// ApprovedTitle identifies a library title and the season numbers approved for this request.
+type ApprovedTitle struct {
+	Kind      library.MediaKind
+	LibraryID int32
+	Seasons   []int32
+}
+
+// SearchApproved searches for missing releases for the approved movie or seasons.
+func (d *Domain) SearchApproved(ctx context.Context, title ApprovedTitle) error {
+	return d.searchMissingIn(ctx, &title)
+}
+
 func (d *Domain) searchMissing(ctx context.Context) error {
+	return d.searchMissingIn(ctx, nil)
+}
+
+func (d *Domain) searchMissingIn(ctx context.Context, approved *ApprovedTitle) error {
 	catalog, err := LoadCatalog(ctx, d.pool, d.now())
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -43,10 +59,14 @@ func (d *Domain) searchMissing(ctx context.Context) error {
 	if err != nil {
 		return errAutomaticStorage
 	}
-	targets, uncovered := missingSearchTargets(catalog)
-	missing := uncovered.items(catalog)
-	// Every phase and tier contributes to one Missing diagnostic set.
-	timeouts := make(patternTimeouts)
+	targets, uncovered := missingSearchTargets(catalog, approved)
+	var missing []activity.Media
+	var timeouts patternTimeouts
+	if approved == nil {
+		missing = uncovered.items(catalog)
+		// Every daily phase and tier contributes to one Missing diagnostic set.
+		timeouts = make(patternTimeouts)
+	}
 	var failed error
 	for _, tier := range []indexers.Tier{indexers.Regular, indexers.LastResort} {
 		var offers []automaticRelease
@@ -104,6 +124,9 @@ func (d *Domain) searchMissing(ctx context.Context) error {
 				uncovered.episodes[id] = false
 			}
 		}
+	}
+	if approved != nil {
+		return failed // a scoped run cannot reconcile the daily diagnostic sets
 	}
 	return errors.Join(failed, timeouts.reconcile(ctx, d.issues, "missing/"), d.reconcileNothingGrabbed(ctx, catalog, missing))
 }
@@ -226,11 +249,11 @@ func (t missingSearchTarget) uncovered(m missingCoverage) bool {
 	return slices.ContainsFunc(t.episodes, func(episode library.Episode) bool { return m.episodes[episode.ID] })
 }
 
-func missingSearchTargets(catalog *Catalog) ([]missingSearchTarget, missingCoverage) {
+func missingSearchTargets(catalog *Catalog, approved *ApprovedTitle) ([]missingSearchTarget, missingCoverage) {
 	var targets []missingSearchTarget
 	missing := missingCoverage{movies: make(map[int32]bool), episodes: make(map[int32]bool)}
 	for _, movie := range catalog.Movies() {
-		if !movie.Missing {
+		if !movie.Missing || !approved.includesTitle(library.MediaMovie, movie.ID) {
 			continue
 		}
 		query := titleQuery(movie.Title, movie.AlternateTitles)
@@ -239,8 +262,11 @@ func missingSearchTargets(catalog *Catalog) ([]missingSearchTarget, missingCover
 		targets = append(targets, missingSearchTarget{target: Target{MovieID: movie.ID}, query: query})
 	}
 	for _, show := range catalog.Series() {
+		if !approved.includesTitle(library.MediaSeries, show.ID) {
+			continue
+		}
 		for _, season := range show.Seasons {
-			if !season.Selected {
+			if !season.Selected || !approved.includesSeason(season.Number) {
 				continue
 			}
 			var gaps []library.Episode
@@ -263,6 +289,14 @@ func missingSearchTargets(catalog *Catalog) ([]missingSearchTarget, missingCover
 		}
 	}
 	return targets, missing
+}
+
+func (s *ApprovedTitle) includesTitle(kind library.MediaKind, id int32) bool {
+	return s == nil || s.Kind == kind && s.LibraryID == id
+}
+
+func (s *ApprovedTitle) includesSeason(number int32) bool {
+	return s == nil || slices.Contains(s.Seasons, number)
 }
 
 func (d *Domain) collectMissing(ctx context.Context, catalog *Catalog, offers []automaticRelease, tier indexers.Tier, target missingSearchTarget, episode *library.Episode) ([]automaticRelease, error) {

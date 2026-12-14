@@ -92,6 +92,7 @@ Kind: boundary · Anchor: `app/backend/internal/core/grabbing/automatic.go#searc
 | Entry point                                                                 | Targets                                                             | Indexer call                                     | Auto-submit |
 | --------------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------ | ----------- |
 | `grabbing.search_missing`, daily `0 6 * * *` server local time, **Run now** | Missing movies and episodes, incl. gaps in Partial seasons          | `Search(Automatic, Regular)`, then `LastResort`  | Yes         |
+| Request approval (`docs/requests.spec.md` `[CT-4]`)                         | The approved Missing movie or gaps in the requested seasons only    | `Search(Automatic, Regular)`, then `LastResort`  | Yes         |
 | `rss.Evaluator.Evaluate(ctx, []indexers.Release)`                           | Missing items and upgrades of available movies and selected seasons | None. The whole batch is evaluated together      | Yes         |
 | **Interactive search** on a movie, season or episode                        | The search target, Missing or not                                   | `Search(Interactive, …)` once; covers both tiers | No          |
 
@@ -447,6 +448,7 @@ issue(item) = {reason: nothing_grabbed, params: {}, subject:}
   episode → "<series subject> S<season, 2 digits>E<episode, 2 digits>"
 ```
 
+- Only the library-wide missing search reconciles these issues. An approval search leaves them unchanged.
 - A run that stops on a local read error or cancellation (`[CT-1]`) reconciles nothing, so the
   last completed run's set stays.
 - A failed submission does not stop the run. Its items stay in the set, beside the run failure
