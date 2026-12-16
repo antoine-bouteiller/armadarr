@@ -32,7 +32,7 @@
     "@vitest/browser-playwright": "catalog:",
     "playwright": "1.64.1",
     "storybook": "11.0.5",
-    "svelte-check": "4.8.0",
+    "svelte-check": "4.8.1",
     "typescript": "6.0.3",
     "vite": "catalog:",
     "vite-plus": "catalog:",
