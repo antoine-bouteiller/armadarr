@@ -1,6 +1,6 @@
 ---
 title: Home
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-13
 module:
@@ -69,7 +69,7 @@ private surface's start page and links each one to the screen that owns it.
 | `[KD-9]` Speed history      | The download queue keeps the last 60 totals, one per 2 s, in memory. `WatchQueue` sends them in its snapshot and each new total as an event (`[CT-3]`). A total sums the download speed of connected clients only.                                                                    | The chart is full on open, and the Downloads page can draw the same chart. Like the state `docs/database_schema.spec.md` `[KD-12]` keeps out of the database, the totals are short-lived and refill after a restart.                              |
 | `[KD-10]` Load tones        | CPU, memory and each filesystem use the success tone below 85 % used, the warning tone from 85 %, and the failure tone from 95 %. A filesystem's free-space text takes its warning or failure tone.                                                                                   | A nearly full download disk is the problem that fails grabs ("No space left on device").                                                                                                                                                          |
 | `[KD-11]` Library overview  | `LibraryService.GetLibraryOverview` returns the counts and the Recently added shelf in one call (`[CT-4]`).                                                                                                                                                                           | Summaries carry no `added_at` and no episode counts, so the client cannot derive either from `ListMovies` and `ListSeries`.                                                                                                                       |
-| `[KD-12]` Missing subtitles | Once the subtitles job ships, its missing-subtitle issues collapse into one "Missing subtitles" row linking to `/subtitles`, and leave the issue rows.                                                                                                                                | One row per video would push every other issue off the page.                                                                                                                                                                                      |
+| `[KD-12]` Missing subtitles | Group `missing_subtitle` issues into one "Missing subtitles" row linking to `/subtitles`. Keep unverified subtitles as individual issues.                                                                                                                                             | One row per video would push every other issue off the page.                                                                                                                                                                                      |
 
 ## Outcome
 
@@ -298,8 +298,6 @@ system-status stream retries with capped backoff and resumes on the next status.
   `docs/styling.spec.md` `[VC-2.1]`, `[VC-4.1]`, `docs/authentication.spec.md` `[C-9]`,
   `docs/requests.spec.md` `[KD-11]` and `[C-4]`, the `nav_today` and `nav_go_to_today` messages,
   and the tests that assert "Today".
-- `[C-6]` The Missing subtitles row (`[KD-12]`) waits for the subtitles job. Until then no source
-  reports missing subtitles.
 - `[C-7]` `TestMemoryBudget` (`just memory`, `docs/project_foundation.spec.md` `[CT-10]`) owns the
   idle memory budget and must still pass with the always-on speed history. It opens a queue stream but no system-status stream, so
   it does not measure the cost of a system-status subscriber.

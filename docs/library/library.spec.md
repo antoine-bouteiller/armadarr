@@ -1,7 +1,7 @@
 ---
 title: Library Catalog
 kind: umbrella
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-02
 module: null
@@ -57,8 +57,8 @@ the release names on indexers use it, and the two databases number some series d
   delay (`docs/database_schema.spec.md` `[C-3]`).~~
 - `[NG-4.1]` Subtitles, language sync and Plex. The subtitles and language sync specs own them,
   and read the title languages rule from the library (`docs/library/catalog.spec.md` `[CT-10]`).
-  The subtitles feature reports wanted subtitles that are missing and files that fail subtitle
-  validation as distinct issues. A missing subtitle keeps its notification delay
+  A missing full subtitle raises an issue. An invalid sidecar does not meet a want or raise a
+  separate issue. An inconclusive sidecar needs review. A missing subtitle keeps its notification delay
   (`docs/database_schema.spec.md` `[C-3]`).
 - `[NG-5]` Library events and transcoding. Armadarr's import triggers transcoding. The step that
   fails reports one issue and keeps the source available for retry. A playable file already in
@@ -137,7 +137,7 @@ flake.nix                                    edit: credential files and ffprobe 
   depth limit. From Issues, the operator matches folders the scan could not resolve without
   moving or renaming them. An in-scope folder or file the scan cannot catalog stays an issue
   until a scan no longer reports it. — demonstrated by `[VC-2]`, `[VC-5]`;
-  `docs/library/scan.spec.md` `[VC-1]`, `[VC-4]`, `[VC-8]`, `[VC-9]`;
+  `docs/library/scan.spec.md` `[VC-1]`, `[VC-4.1]`, `[VC-8]`, `[VC-9]`;
   `docs/library/catalog.spec.md` `[VC-3.1]`; and `docs/library/metadata.spec.md` `[VC-2]`, `[VC-4]`
 - `[SO-2]` The catalog follows the disk. A changed file gets a new row without derived state, a
   removed file loses its row, and a renamed folder moves its title. A root folder that looks

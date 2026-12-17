@@ -156,8 +156,14 @@ importOne(file, target, linkGeneration):            # target: the link's movie o
   failed    → report once; keep source and previous release; clean up op; return
   unchanged → stageHardlinkOrCopy(file, library.media_management, op)  # hardlink failure → import_file_failed
   prepared  → use result.stagedMP4 and result.sidecars
-  each subtitle file ([CT-1]) → stageHardlinkOrCopy(file, library.media_management, op)
-    an extracted sidecar of the same language and flags wins; that subtitle file is not published
+  for each torrent sidecar ([CT-1]):
+    full SubRip → strip hearing-impaired annotations before Shape
+    Shape on presentation runtime (prepared MP4 or validated input)
+      runtime error → preparation failure
+      invalid → log and skip only the sidecar
+    resolve normalized names ([C-11])
+    changed bytes → write a new stage file, even in hardlink mode
+    unchanged bytes → stageHardlinkOrCopy(file, library.media_management, op)
 
   names := renderWithin(titleFolder, profiles.Naming(), target, parsedRelease, result.snapshot)
   activity.Store.WithClient(client) && locked.Ready(session) && Queue.Session(client) == session, then catalog lock:
@@ -169,7 +175,7 @@ importOne(file, target, linkGeneration):            # target: the link's movie o
     installPrepared(op, names)                       # [CT-4]: backups + fsync before install
     transaction(tx):
       fileID := library.replaceRelease(tx, names, finalStats, result.snapshot, result.sidecars)
-      library.attachEpisode(tx, fileID, target)          # a shared old file keeps its other episodes
+      library.attachEpisode(tx, fileID, target)          # preserve other links on legacy shared rows only
       activity.recordImport(tx, linkGeneration, target, file) # credit and clear only this file's retryable failure
       journal.markCommitted(tx, op)
 ```
@@ -248,7 +254,9 @@ Update only under the same live link generation. For an automatic link, a catalo
 
 Kind: schema · Anchor: `app/backend/internal/database/migrations/00015_publications.sql`, `app/backend/internal/core/library/publication_install.go#Finish`, `app/backend/internal/core/library/publication_recovery.go#RecoverPublications`
 
-Library journal, shared by import and same-release transcoding. A recovery record must outlive a failed install; deleting its library root must not cascade it away.
+Import, same-release transcoding and subtitle mutations share the library journal. A subtitle
+deletion has a backup and no install. Recovery restores that backup only before catalog commit.
+An empty plan is invalid. A recovery record must outlive a failed install; deleting its library root must not cascade it away.
 
 ```sql
 CREATE TYPE publication_phase AS ENUM ('staging', 'prepared', 'committed');
@@ -435,7 +443,8 @@ Identity includes the queue key, add time, torrent name and category. A priority
 - `[C-6]` Naming depends on `docs/profiles.spec.md` `[CT-6]`, which lands first.
 - `[C-7]` `docs/database_schema.spec.md` still lists a `library.naming` key and empty-folder cleanup under `library.media_management`. That spec changes in the same commit: naming comes from `profiles.trash_sync` (`docs/profiles.spec.md` `[CT-6]`) and `library.media_management` holds only `import_mode`.
 - `[C-8]` The `downloads.import` fix-link row (`[CT-6]`) joins `docs/tasks.spec.md` and `fixLink` in `app/frontend/src/features/issues` in the same commit.
-- `[C-9]` `subtitle_files` has no provider or `verdict` columns until the subtitles migration (`docs/database_schema.spec.md` `[CT-9]`). Import writes the shipped columns only. Under `docs/database_schema.spec.md` `[KD-22]`, a subtitle file the torrent brings is checked on arrival and an extracted one, from a trusted embedded track, is not: the subtitles migration's owner makes import write `verdict = 'pending'` for the first and leaves it `NULL` for the second.
+- ~~`[C-9]` The subtitles migration would queue torrent sidecars with `verdict = 'pending'`.~~
+- `[C-9.1]` Check torrent sidecars for shape inline, never queue a check. Store the installed identity and `NULL` verdict for accepted torrent sidecars and unchecked extractions (`docs/subtitles/subtitles.spec.md` `[CT-1]`, `[C-2]`, `[C-6]`).
 - `[C-10]` If a pending publication's root returns with a different device or inode, recovery retains the journal and reports the root unavailable. Scan and publication remain blocked for that root. Restore the original mount before restarting; deleting the journal is not a safe substitute for recovery.
-- `[C-11]` Publication does not silently shorten sidecar names or choose between two external subtitles that render to the same path. An overlong name or a collision fails the file; retry only after resolving the naming conflict.
+- `[C-11]` For a normalized path, an extracted sidecar wins over a torrent sidecar. Among accepted torrent sidecars a plain file wins over a stripped `.sdh` file. Other collisions and overlong names fail publication without shortening or overwriting files.
 - `[C-12]` qBittorrent deletes by hash. Its API cannot make the manifest and identity checks atomic with the delete request. An external edit after the final check can still race dispatch. Cleanup does not inspect other torrents for shared paths; cross-seeded torrents need distinct directory entries, not two references to the same name.

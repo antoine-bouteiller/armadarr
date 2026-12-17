@@ -12,6 +12,7 @@ related:
   - docs/library/metadata.spec.md
   - docs/tasks.spec.md
   - docs/release_parsing.spec.md
+  - docs/importing.spec.md
 ---
 
 ## Why
@@ -37,10 +38,11 @@ lock and follows the disk-safety intent of `docs/library/library.spec.md` `[PI-1
 
 ## Outcome
 
-- `[SO-1]` A scan catalogs folders with accepted IDs and reconciles their episode files. The
-  operator can match an unresolved folder without moving or renaming it. — demonstrated by
-  `[VC-1]`, `[VC-4]`, `[VC-8]`, `[VC-9]`
-- `[SO-2]` Reconciliation preserves state on incomplete reads, keeps unchanged file links,
+- ~~`[SO-1]` A scan catalogs folders with accepted IDs and reconciles their episode files. The operator can match an unresolved folder without moving or renaming it.~~
+- `[SO-1.1]` A scan catalogs folders with accepted IDs and attaches each series video to one
+  episode or none. The operator can match an unresolved folder without moving or renaming it.
+  — demonstrated by `[VC-1]`, `[VC-4.1]`, `[VC-8]`, `[VC-9]`
+- `[SO-2]` Reconciliation preserves state on incomplete reads, keeps unchanged eligible file links,
   and handles changed files and folder moves. It stays within the memory budget. — demonstrated
   by `[VC-2]`, `[VC-3]`, `[VC-5]`, `[VC-6]`, `[VC-7]`
 - `[SO-3]` The scan stores probe snapshots and sidecars and reports unexpected files within its
@@ -91,7 +93,7 @@ existing catalogued folder takes precedence over a new candidate.
 | no quality profile for the media kind                                                                                                                   | reported `no_quality_profile`, skipped                                                                                                                                          |
 | movie folder: video files directly inside                                                                                                               | none: no file. One: that file, with metadata from `ParseMovie` on its basename. Several: reported `ambiguous`, row unchanged                                                    |
 | series folder: video files inside it or one level down                                                                                                  | new and changed files, and files that did not match on the previous scan, are parsed with `ParseEpisodePath` and attached with `MatchEpisodes` (`docs/release_parsing.spec.md`) |
-| series file whose episodes are not all in the catalog, or do not parse                                                                                  | reported `unmatched_file`, no file row                                                                                                                                          |
+| series file that does not identify exactly one catalog episode (`[CT-1.1]`)                                                                             | reported `unmatched_file`, no file row                                                                                                                                          |
 | file whose parse lists a pattern in `TimedOut` (`docs/release_parsing.spec.md` `[KD-8]`)                                                                | reported `parse_timeout`, rows unchanged                                                                                                                                        |
 | series file naming an episode another file already holds                                                                                                | reported `ambiguous`, no file row                                                                                                                                               |
 | subtitle file named after a catalogued video in its folder                                                                                              | recorded in `subtitle_files` (`[CT-3]`)                                                                                                                                         |
@@ -99,16 +101,36 @@ existing catalogued folder takes precedence over a new candidate.
 | subfolder named as a Plex extra (`Extras`, `Featurettes`, `Behind The Scenes`, `Deleted Scenes`, `Interviews`, `Scenes`, `Shorts`, `Trailers`, `Other`) | ignored                                                                                                                                                                         |
 
 - Reconciling inserts a row for a new file, replaces the row of a file whose size or modification
-  time changed (`[KD-3]`), and deletes the row of a file confirmed absent. One file naming
-  several episodes is one row (`docs/database_schema.spec.md` `[KD-6]`).
-- For a series, preserve unchanged files and their episode links before matching other files in
-  lexicographic path order. A claim on several episodes succeeds only if every episode is free.
+  time changed (`[KD-3]`), and deletes the row of a file confirmed absent.
+- For a series, preserve unchanged single-episode files and their links before matching other
+  files in lexicographic path order (`[CT-1.1]`).
 - A series file without a row is parsed again on every scan and is not probed.
 - Retry metadata lookups for folders with a token that the scan has not catalogued, including
   tokens that previously did not resolve. A folder without a token causes no metadata call. For
   unchanged, already catalogued titles, the scan makes no metadata calls. If files, probe results and issues are unchanged, it changes no catalog or issue rows. The task
   manager still records the run.
 - Report and reconcile issues as in `[KD-7]`.
+
+### [CT-1.1] Series file eligibility
+
+Kind: invariant · Anchor: null
+
+~~`[CT-1]` One file naming several episodes was one row if every episode was free.~~
+
+Apply the single-target rule of `docs/importing.spec.md` `[CT-1]` to each video, not to the
+folder or release. `MatchEpisodes` still resolves ranges for other callers.
+
+```text
+incomplete inventory or parse timeout → preserve existing state under [CT-1]
+multiple episode numbers, multiple absolutes, or episodes across seasons → unmatched_file
+MatchEpisodes fails or returns other than one ID → unmatched_file
+that episode is already claimed → ambiguous
+otherwise → attach the video to that episode alone
+```
+
+Never reserve a subset of a rejected file's episodes, probe it or attach its sidecars. A shared
+row from an older scan is not an unchanged single-episode file. Re-evaluate it on a complete
+scan even if size and mtime match. Retire a rejected row and its links, never its disk files.
 
 ### [CT-2] Media probe snapshot
 
@@ -194,9 +216,10 @@ poster.jpg                            → unexpected_file
   order. The language is an ISO 639-1 code, an ISO 639-2 code, or either with a region such as
   `pt-BR`, mapped to `language`. `sdh`, `hi` and `cc` mean hearing impaired. With no other
   language token, `hi` means Hindi. `default` is accepted in names but is not stored.
-- The scan inserts a row of origin `external` for a new subtitle file, updates `size_bytes` and
-  `modified_at` of a row whose stat changed, and deletes the row of a file confirmed absent,
-  whatever its origin. Replacing a video's row (`[KD-3]`) drops its subtitle rows, and the same
+- The scan inserts new sidecars as `external`. Compare device, inode, size and microsecond mtime
+  (`docs/subtitles/subtitles.spec.md` `[CT-1]`). On a missing identity or any difference, store all
+  four fields, clear the verdict and provider identity, and change a provider origin to `external`.
+  Frozen rows stay unchanged. Delete a confirmed absent file's row whatever its origin. Replacing a video's row (`[KD-3]`) drops its subtitle rows, and the same
   scan records the subtitle files still present as `external`. An incomplete inventory (`[KD-4]`)
   leaves the title's subtitle rows unchanged.
 - The scan reports `unexpected_file`, with the path as subject, for files in the inventory
@@ -236,7 +259,7 @@ Scan criteria use a successful probe stub unless they exercise a probe failure.
   profile `A`. Add `Copy {tmdb-87827}` only after the first scan has catalogued Life of Pi. A
   repeat scan with the same folders and responses calls TMDB only for `Gone` and changes no
   catalog or issue rows. When the stub starts returning metadata for `Gone` and `Notes` is
-  removed, the scan adds the missing movie and clears both issues. — demonstrates `[SO-1]`
+  removed, the scan adds the missing movie and clears both issues. — demonstrates `[SO-1.1]`
 
   | Folder                                                                          | Result                                                                                  |
   | ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -256,15 +279,20 @@ Scan criteria use a successful probe stub unless they exercise a probe failure.
   issue and report `root_folder_unreadable` if the root cannot be read, or `root_folder_empty` if it is unexpectedly empty. While the old root is missing, a folder with
   the same TMDB id in a second root does not take over. Restoring the original folders clears
   the availability issue. — demonstrates `[SO-2]`
-- `[VC-4]` Given a TMDB stub whose series links TVDB id `500` and lists one episode in season 1,
+- ~~`[VC-4]` Episodes `102` and `103` shared a file row for `Show - S01E02E03.mkv`.~~
+- `[VC-4.1]` Given a TMDB stub whose series links TVDB id `500` and lists one episode in season 1,
   a TVDB stub listing for `500` special S00E01 with id `100` and episodes S01E01 to S01E03 with
   ids `101` to `103`, and a series folder holding `Season 00/Show - S00E01.mkv`,
-  `Season 01/Show - S01E02E03.mkv`, `Season 01/Show - S09E01.mkv` and
-  `Featurettes/Making Of.mkv`: episodes `102` and `103` share one file row, S09E01 is reported
-  `unmatched_file` and has no file row, the featurette is not reported, season 1 is selected,
-  and season 0 is not although its special has a file. A second series
+  `Season 01/Show - S01E02E03.mkv`, its `.de.srt` sidecar, `Season 01/Show - S09E01.mkv` and
+  `Featurettes/Making Of.mkv`: both regular videos are `unmatched_file` without rows or probes.
+  The sidecar is `unexpected_file`. The featurette is ignored. Only the special has a file and
+  neither season is selected. On fresh discovery with separate E02 and E03 videos alongside
+  them, each gets its own row and probe. Only season 1 is selected.
+  The combined video stays `unmatched_file`, not `ambiguous`. Repeat with an unchanged legacy
+  row linking both episodes to the combined video. A complete scan yields the same two distinct
+  links and leaves all disk files intact. A second series
   folder whose TMDB record links no TVDB id is reported `no_tvdb_id`. An episode whose `aired` is
-  `2026-01-05` has `aired_at` `2026-01-06T12:00:00Z`. — demonstrates `[SO-1]`
+  `2026-01-05` has `aired_at` `2026-01-06T12:00:00Z`. — demonstrates `[SO-1.1]`
 - `[VC-5]` `just memory` runs the child with a root folder of 2,000 movie folders with one file
   each and TMDB and probe stubs. It checks the memory budget after the first scan has catalogued
   all 2,000 files with probe data. — demonstrates `[SO-2]`
@@ -280,14 +308,14 @@ Scan criteria use a successful probe stub unless they exercise a probe failure.
   `501`, IMDb `tt700` to one series, and TVDB `800` to two series. The scan adds A with TVDB id
   `500`, B with the TVDB id from TMDB's external ids, and C. It reports D as `unmatched_folder`.
   In a movie root, the scan adds `E {imdb-tt900}`. It looks up `F {tvdb-901}` but reports
-  `unmatched_folder` because `/find` returns only a series. — demonstrates `[SO-1]`
+  `unmatched_folder` because `/find` returns only a series. — demonstrates `[SO-1.1]`
 - `[VC-9]` Given a movie root holding `Life of Pi (2012)` with one file, a scan reports
   `unmatched_folder` and calls no TMDB endpoint. `MatchFolder` with TMDB id `87827` adds the movie
   at that path without moving or renaming it and links its file. The next scan makes no TMDB call
   and clears the issue. After the folder is renamed `Life of Pi`, a scan reports
   `title_folder_missing` and `unmatched_folder`, and `MatchFolder` on the new folder keeps the
   movie's id with the new path.
-  — demonstrates `[SO-1]`
+  — demonstrates `[SO-1.1]`
 
 ## Caveats
 
@@ -306,3 +334,5 @@ Scan criteria use a successful probe stub unless they exercise a probe failure.
   the list.
 - `[C-7]` The scan compares saved modification times at PostgreSQL's microsecond resolution.
   It uses full filesystem precision when rechecking a probe's file or a season removal preview.
+- `[C-8]` `[CT-1.1]` is not implemented. `TestScanSeriesMatchesAiredEpisodesSelectsRegularSeasonsAndLimitsDepth`
+  still expects the shared row. Replace that expectation with `[VC-4.1]` when changing scan.

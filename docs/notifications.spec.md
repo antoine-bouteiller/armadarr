@@ -1,6 +1,6 @@
 ---
 title: Notifications
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-12
 module:
@@ -36,8 +36,9 @@ without repeating it on every run.
 - `[NG-1]` Channels other than Telegram, and per-user notifications
   (`docs/database_schema.spec.md` `[NG-4]`).
 - `[NG-2]` Telegram bot commands and dialogs.
-- `[NG-3]` The 3-day hold before alerting about a missing subtitle
-  (`docs/database_schema.spec.md` `[C-3]`). No subtitles source exists yet.
+- `[NG-3]` The 3-day hold before alerting about a missing subtitle belongs to the subtitles
+  domain, which enables a `subtitles.search` `missing_subtitle` issue's alert after the hold
+  (`docs/subtitles/subtitles.spec.md` `[KD-5]`). The notifier only reads that flag (`[CT-2]`).
 - `[NG-4]` A settings page or API for Telegram.
 
 ## Design
@@ -113,17 +114,25 @@ points(issue) = first_seen_at + {0, 3 d, 7 d, 14 d, 21 d, …}     # every 7 day
 latest(issue) = the last point ≤ now
 
 due(issue) := dismissed_at IS NULL
+            ∧ ¬(source = subtitles.search ∧ reason = missing_subtitle ∧ params.alert ≠ "true")
             ∧ (notified_at IS NULL ∨ notified_at < latest(issue))
 ```
+
+- A `missing_subtitle` issue is never due until its `alert` param is `"true"`. It then follows
+  the same schedule from its original `first_seen_at`, so a hold longer than 3 days sends the
+  first message at the next poll and later points as usual (`docs/subtitles/subtitles.spec.md`
+  `[CT-4]`).
 
 - Several points missed while Armadarr was down or the issue was dismissed send one message, at
   the next poll. Restoring a dismissed issue past a missed point sends one reminder.
 - A reason change restarts `first_seen_at` and clears `notified_at` (`docs/tasks.spec.md`
   `[KD-9]`), so the schedule restarts with a first message.
 - An issue deleted and reported again is a new issue (`docs/tasks.spec.md` `[C-2]`).
-- Before starting a queued issue's send, check that the same `first_seen_at` is still open and
-  undismissed. `MarkNotified` matches `first_seen_at`, so a reason change during a send leaves the new problem
-  due (`docs/tasks.spec.md` `[CT-3.1]`).
+- Before starting a queued issue's send, reread the row and check that the same `first_seen_at`
+  is still open and undismissed, then evaluate `due` and render the message from that fresh row,
+  so a params change such as `alert` or `language` during an earlier send applies. `MarkNotified`
+  matches `first_seen_at`, so a reason change during a send leaves the new problem due
+  (`docs/tasks.spec.md` `[CT-3.1]`).
 
 ### [CT-3] Schema
 

@@ -1,6 +1,6 @@
 ---
 title: Byparr
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-07
 module:
@@ -21,7 +21,7 @@ related:
 ## Why
 
 EZTV and LimeTorrents can answer direct requests with a Cloudflare challenge. Armadarr uses one
-Byparr endpoint for indexers and subtitle providers instead of configuring a proxy per source.
+Byparr endpoint for indexers instead of configuring a proxy per source. Subtitle providers use direct HTTPS.
 
 ## Design
 
@@ -31,13 +31,13 @@ Byparr endpoint for indexers and subtitle providers instead of configuring a pro
   requests may reach the solver and never calls it. Byparr receives a credential only when the
   operator opted that source in.
 
-| Decision                       | Choice                                                                                                                                                                                                                                                                                | Rationale                                                                                                                                                                                 |
-| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ~~`[KD-1]` Startup config~~    | ~~Armadarr reads one optional endpoint from its process configuration. Changes take effect on restart. There is no proxy table, RPC, Settings page or per-source selector.~~                                                                                                          | ~~The solver belongs to the deployment, not to an indexer or provider account.~~                                                                                                          |
-| `[KD-1.1]` Startup config      | Armadarr reads one optional endpoint from its process configuration. Changes take effect on restart. There is no proxy table or Settings page. Drivers without credentials use the solver. A Torznab feed uses it only when its `use_byparr` setting is on, and YggReborn never does. | The solver belongs to the deployment. It receives full request URLs, which carry the API keys and passkeys of authenticated sources.                                                      |
-| ~~`[KD-2]` Companion process~~ | ~~The NixOS module can run the upstream Byparr image as an opt-in companion. It sets Armadarr's endpoint automatically when enabled. A deployment can instead point Armadarr at an existing instance.~~                                                                               | ~~Armadarr does not launch the solver. Browser crashes, restarts and upgrades remain independent.~~                                                                                       |
-| `[KD-2.1]` Companion process   | The NixOS module can run the upstream Byparr image as an opt-in companion on a fixed loopback port and sets Armadarr's endpoint to it. The module offers no endpoint or port option.                                                                                                  | Armadarr does not launch the solver. Browser crashes, restarts and upgrades remain independent. A configurable URL or port would have to be kept in step with the companion it points at. |
-| `[KD-3]` Direct first          | The transport tries the site directly. It calls Byparr only for a challenged GET. A challenged non-GET, a missing endpoint or an unsuccessful solve fails as `blocked`.                                                                                                               | Unchallenged requests do not use the browser.                                                                                                                                             |
+| Decision                       | Choice                                                                                                                                                                                                                                                                                                                                                                                             | Rationale                                                                                                                                                                                 |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~~`[KD-1]` Startup config~~    | ~~Armadarr reads one optional endpoint from its process configuration. Changes take effect on restart. There is no proxy table, RPC, Settings page or per-source selector.~~                                                                                                                                                                                                                       | ~~The solver belongs to the deployment, not to an indexer or provider account.~~                                                                                                          |
+| `[KD-1.1]` Startup config      | Armadarr reads one optional endpoint from its process configuration. Changes take effect on restart. There is no proxy table or Settings page. Indexer drivers without credentials use the solver. Subtitle provider accounts have a separate boundary (`docs/subtitles/providers.spec.md` `[KD-7.1]`). A Torznab feed uses it only when its `use_byparr` setting is on, and YggReborn never does. | The solver belongs to the deployment. It receives full request URLs, which carry the API keys and passkeys of authenticated sources.                                                      |
+| ~~`[KD-2]` Companion process~~ | ~~The NixOS module can run the upstream Byparr image as an opt-in companion. It sets Armadarr's endpoint automatically when enabled. A deployment can instead point Armadarr at an existing instance.~~                                                                                                                                                                                            | ~~Armadarr does not launch the solver. Browser crashes, restarts and upgrades remain independent.~~                                                                                       |
+| `[KD-2.1]` Companion process   | The NixOS module can run the upstream Byparr image as an opt-in companion on a fixed loopback port and sets Armadarr's endpoint to it. The module offers no endpoint or port option.                                                                                                                                                                                                               | Armadarr does not launch the solver. Browser crashes, restarts and upgrades remain independent. A configurable URL or port would have to be kept in step with the companion it points at. |
+| `[KD-3]` Direct first          | The transport tries the site directly. It calls Byparr only for a challenged GET. A challenged non-GET, a missing endpoint or an unsuccessful solve fails as `blocked`.                                                                                                                                                                                                                            | Unchallenged requests do not use the browser.                                                                                                                                             |
 
 ## Outcome
 
@@ -174,8 +174,8 @@ says that Byparr then receives the feed URL with its API key. The dialog saves t
   — demonstrates `[SO-1]`~~
 - `[VC-1.1]` Without `BYPARR_API_URL`, an unchallenged request succeeds and a challenged GET
   returns `ErrBlocked`. With a stub Byparr URL and a 35 s budget in the startup environment,
-  challenged requests from the indexer clients reach the stub with `maxTimeout: 35000`. Subtitle
-  providers do not exist yet. They are to receive the same source client. — demonstrates `[SO-1]`
+  challenged requests from the indexer clients reach the stub with `maxTimeout: 35000`. For subtitle providers, both
+  clients stay direct in the server (`docs/subtitles/providers.spec.md` `[VC-6.1]`). — demonstrates `[SO-1]`
 - `[VC-2]` A stub Byparr returns page P, cookie C and user agent U for a challenged GET. The
   first GET returns P. The second goes directly with C and U. A challenged POST returns
   `ErrBlocked` without invoking the stub. A stub that returns HTTP 408, invalid JSON, or

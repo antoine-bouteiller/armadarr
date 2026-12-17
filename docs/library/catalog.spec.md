@@ -591,3 +591,6 @@ the rule (`docs/library/metadata.spec.md` `[CT-3.1]`).
 - `[C-5]` `Add` names a native title's folder from its native title (`[KD-3]`), as Radarr does
   with its `Original` movie info language. Existing folders keep their names, because the scan
   resolves folders by their id token.
+- `[C-6]` The shared-video warning in `[CT-6]` and the fixture in `[VC-5]` protect existing
+  links from older scans. They do not authorize new shared links (`docs/library/scan.spec.md`
+  `[CT-1.1]`).
