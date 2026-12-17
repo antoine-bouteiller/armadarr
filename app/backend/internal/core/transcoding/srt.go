@@ -2,6 +2,7 @@ package transcoding
 
 import (
 	"bufio"
+	"bytes"
 	"errors"
 	"fmt"
 	"io"
@@ -11,6 +12,31 @@ import (
 	"time"
 )
 
+// Cue is a complete SubRip block. Text retains cue lines separated by LF.
+type Cue struct {
+	Number     int
+	Start, End time.Duration
+	Text       string
+}
+
+// ParseSRT parses a complete SubRip document, including every cue's text.
+func ParseSRT(input []byte) ([]Cue, error) {
+	return readSRT(bytes.NewReader(input))
+}
+
+// FormatSRT writes the supplied numbers, times and text in canonical SubRip form.
+func FormatSRT(cues []Cue) []byte {
+	var buf bytes.Buffer
+	for _, cue := range cues {
+		fmt.Fprintf(&buf, "%d\n%s --> %s\n%s\n\n", cue.Number, formatTimestamp(cue.Start), formatTimestamp(cue.End), cue.Text)
+	}
+	return buf.Bytes()
+}
+
+func formatTimestamp(at time.Duration) string {
+	return fmt.Sprintf("%02d:%02d:%02d,%03d", at/time.Hour, at/time.Minute%60, at/time.Second%60, at/time.Millisecond%1000)
+}
+
 var timingLine = regexp.MustCompile(`^(\d{2,}:[0-5]\d:[0-5]\d,\d{3})\s+-->\s+(\d{2,}:[0-5]\d:[0-5]\d,\d{3})(?:\s+X1:\d+ X2:\d+ Y1:\d+ Y2:\d+)?$`)
 
 func timestamp(text string) (time.Duration, error) {
@@ -19,51 +45,70 @@ func timestamp(text string) (time.Duration, error) {
 	return time.ParseDuration(strings.Replace(text, ",", ".", 1) + "s")
 }
 
-// Parse each complete SubRip block, not just lines resembling timestamps.
 func parseSRT(input io.Reader) (int, time.Duration, error) {
-	r := bufio.NewReader(input)
-	line := 0
-	count := 0
+	cues, err := readSRT(input)
 	var screen time.Duration
+	for _, cue := range cues {
+		screen += cue.End - cue.Start
+	}
+	return len(cues), screen, err
+}
+
+func readSRT(input io.Reader) ([]Cue, error) {
+	reader := bufio.NewReader(input)
+	var cues []Cue
+	var cue Cue
+	var body strings.Builder
+	line := 0
 	for {
-		text, err := r.ReadString('\n')
-		if err != nil && !errors.Is(err, io.EOF) {
-			return 0, 0, err
+		raw, err := reader.ReadString('\n')
+		eof := errors.Is(err, io.EOF)
+		if err != nil && !eof {
+			return nil, err
 		}
-		text = strings.TrimSpace(text)
+		text := strings.TrimSpace(raw)
 		switch {
 		case text == "":
 			if line != 0 && line < 3 {
-				return 0, 0, errors.New("incomplete subtitle cue")
+				return nil, errors.New("incomplete subtitle cue")
 			}
-			line = 0
 		case line == 0:
-			n, e := strconv.Atoi(strings.TrimPrefix(text, "\uFEFF"))
-			if e != nil || n < 0 {
-				return 0, 0, fmt.Errorf("invalid cue number %q", text)
+			number, err := strconv.Atoi(strings.TrimPrefix(text, "\uFEFF"))
+			if err != nil || number < 0 {
+				return nil, fmt.Errorf("invalid cue number %q", text)
 			}
+			cue = Cue{Number: number}
 			line++
 		case line == 1:
 			match := timingLine.FindStringSubmatch(text)
 			if match == nil {
-				return 0, 0, fmt.Errorf("invalid cue timing %q", text)
+				return nil, fmt.Errorf("invalid cue timing %q", text)
 			}
-			start, se := timestamp(match[1])
-			end, ee := timestamp(match[2])
-			if se != nil || ee != nil || end < start {
-				return 0, 0, fmt.Errorf("invalid cue interval %q", text)
+			start, startErr := timestamp(match[1])
+			end, endErr := timestamp(match[2])
+			if startErr != nil || endErr != nil || end < start {
+				return nil, fmt.Errorf("invalid cue interval %q", text)
 			}
-			screen += end - start
+			cue.Start, cue.End = start, end
 			line++
-		case line == 2:
-			count++
-			line++
+		default:
+			if line == 3 {
+				body.WriteByte('\n')
+			}
+			body.WriteString(strings.TrimSuffix(strings.TrimSuffix(raw, "\n"), "\r"))
+			line = 3
 		}
-		if errors.Is(err, io.EOF) {
-			if count == 0 || line == 1 || line == 2 {
-				return 0, 0, errors.New("no complete subtitle cue")
+		if line == 3 && (text == "" || eof) {
+			cue.Text = body.String()
+			cues = append(cues, cue)
+			body.Reset()
+			line = 0
+		}
+		if eof {
+			if len(cues) == 0 || line != 0 {
+				return nil, errors.New("no complete subtitle cue")
 			}
-			return count, screen, nil
+			return cues, nil
 		}
 	}
 }

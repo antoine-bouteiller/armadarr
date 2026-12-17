@@ -90,10 +90,12 @@
       devShells = forAllSystems (system: let
         pkgs = pkgsFor system;
         gitHooks = gitHooksFor system;
+        inherit (self.packages.${system}) armadarr-silero-vad armadarr-silero-vad-model;
       in {
         default = pkgs.mkShell {
-          packages = [pkgs.go pkgs.golangci-lint pkgs.buf pkgs.nodejs pkgs.pnpm pkgs.just pkgs.alejandra pkgs.postgresql pkgs.sqlc pkgs.ffmpeg-headless] ++ gitHooks.enabledPackages;
+          packages = [pkgs.go pkgs.golangci-lint pkgs.buf pkgs.nodejs pkgs.pnpm pkgs.just pkgs.alejandra pkgs.postgresql pkgs.sqlc pkgs.ffmpeg-headless armadarr-silero-vad] ++ gitHooks.enabledPackages;
           inherit (gitHooks) shellHook;
+          ARMADARR_VAD_MODEL = toString armadarr-silero-vad-model;
           # Storybook tests drive this Chromium; app/frontend/package.json pins playwright to playwright-driver's version.
           PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers-chromium;
           PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
@@ -105,6 +107,44 @@
         inherit (pkgs) lib;
 
         pnpmLock = pkgs.callPackage ./nix/pnpm-lock.nix {} ./pnpm-lock.yaml;
+
+        armadarr-silero-vad = pkgs.stdenv.mkDerivation {
+          pname = "armadarr-silero-vad";
+          version = "unstable";
+          src = ./app/backend/internal/integrations/vad/native;
+          buildInputs = [pkgs.onnxruntime];
+          dontConfigure = true;
+
+          buildPhase = ''
+            runHook preBuild
+            $CXX -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror \
+              -isystem ${lib.getDev pkgs.onnxruntime}/include/onnxruntime \
+              main.cpp -lonnxruntime -o armadarr-silero-vad
+            runHook postBuild
+          '';
+
+          doCheck = true;
+          checkPhase = ''
+            runHook preCheck
+            $CXX -std=c++17 -O2 -Wall -Wextra -Wpedantic -Werror -I . \
+              ${./app/backend/internal/integrations/vad/testdata/qualification/native/segments_test.cpp} -o segments-test
+            ./segments-test
+            runHook postCheck
+          '';
+
+          installPhase = ''
+            runHook preInstall
+            install -Dm755 armadarr-silero-vad "$out/bin/armadarr-silero-vad"
+            runHook postInstall
+          '';
+
+          meta.mainProgram = "armadarr-silero-vad";
+        };
+
+        armadarr-silero-vad-model = pkgs.fetchurl {
+          url = "https://raw.githubusercontent.com/snakers4/silero-vad/84768cefdf5a3852400e9d8237f7315d14b64a08/src/silero_vad/data/silero_vad.onnx";
+          sha256 = "2623a2953f6ff3d2c1e61740c6cdb7168133479b267dfef114a4a3cc5bdd788f";
+        };
 
         web = pkgs.stdenvNoCC.mkDerivation {
           pname = "armadarr-web";
@@ -195,7 +235,7 @@
         };
       in {
         default = armadarr;
-        inherit armadarr web;
+        inherit armadarr armadarr-silero-vad armadarr-silero-vad-model web;
       });
     }
     // {
@@ -206,6 +246,7 @@
         ...
       }: let
         cfg = config.services.armadarr;
+        inherit (self.packages.${pkgs.stdenv.hostPlatform.system}) armadarr-silero-vad armadarr-silero-vad-model;
       in {
         options.services.armadarr = {
           enable = lib.mkEnableOption "armadarr media management service";
@@ -360,7 +401,7 @@
             after = ["network.target" "armadarr.socket" "postgresql.service" "postgresql-setup.service"];
             requires = ["armadarr.socket"];
             wantedBy = ["multi-user.target"];
-            path = [pkgs.ffmpeg-headless];
+            path = [pkgs.ffmpeg-headless armadarr-silero-vad];
 
             serviceConfig = {
               Type = "notify";
@@ -384,6 +425,7 @@
             environment =
               {
                 ARMADARR_ADMIN_HOST = cfg.admin.host;
+                ARMADARR_VAD_MODEL = toString armadarr-silero-vad-model;
                 POSTGRES_HOST = cfg.postgres.host;
                 POSTGRES_PORT = toString cfg.postgres.port;
                 POSTGRES_DATABASE = cfg.postgres.database;

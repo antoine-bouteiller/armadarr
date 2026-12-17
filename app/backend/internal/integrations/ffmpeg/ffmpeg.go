@@ -34,9 +34,6 @@ type Subtitle struct {
 // input whitelist applies only to fd:. Each file: output names an already-open
 // private file, rather than resolving the operation directory again by path.
 func (r *Runner) Write(ctx context.Context, src, mp4 *os.File, video []int, audio []AudioMap, subtitles []Subtitle) error {
-	if _, err := src.Seek(0, io.SeekStart); err != nil {
-		return fmt.Errorf("rewind ffmpeg input: %w", err)
-	}
 	args := []string{"-nostdin", "-v", "error", "-y", "-protocol_whitelist", "fd", "-i", "fd:"}
 	for _, index := range video {
 		args = append(args, "-map", fmt.Sprintf("0:%d", index))
@@ -52,8 +49,10 @@ func (r *Runner) Write(ctx context.Context, src, mp4 *os.File, video []int, audi
 		args = append(args, "-map", fmt.Sprintf("0:%d", sub.Input), "-c:s", "srt", "-f", "srt", fmt.Sprintf("file:/dev/fd/%d", 3+len(files)))
 		files = append(files, sub.Output)
 	}
-	cmd := exec.CommandContext(ctx, r.executable, args...) //nolint:gosec // Startup resolves the executable; input and outputs are bound descriptors.
-	cmd.Stdin = src
+	cmd, err := r.command(ctx, src, args...)
+	if err != nil {
+		return err
+	}
 	cmd.ExtraFiles = files
 	if _, err := cmd.Output(); err != nil {
 		var exit *exec.ExitError
@@ -63,4 +62,13 @@ func (r *Runner) Write(ctx context.Context, src, mp4 *os.File, video []int, audi
 		return err
 	}
 	return nil
+}
+
+func (r *Runner) command(ctx context.Context, src *os.File, args ...string) (*exec.Cmd, error) {
+	if _, err := src.Seek(0, io.SeekStart); err != nil {
+		return nil, fmt.Errorf("rewind ffmpeg input: %w", err)
+	}
+	cmd := exec.CommandContext(ctx, r.executable, args...) //nolint:gosec // Inputs are bound descriptors.
+	cmd.Stdin = src
+	return cmd, nil
 }
