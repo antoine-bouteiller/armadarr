@@ -387,7 +387,9 @@ func (fixture publishFixture) oldRelease(t *testing.T, name, quality string, sha
 	writeImportFixture(t, sub, "old subtitle")
 	subinfo, err := os.Stat(sub)
 	pubCheck(t, err)
-	fixture.exec(t, `INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at) VALUES(1,$1,'en',false,false,'external',$2,$3,now())`, sub, subinfo.Size(), subinfo.ModTime().Truncate(time.Microsecond))
+	identity := library.IdentifyFile(subinfo)
+	fixture.exec(t, `INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at,device,inode) VALUES(1,$1,'en',false,false,'external',$2,$3,now(),$4,$5)`,
+		sub, subinfo.Size(), subinfo.ModTime().Truncate(time.Microsecond), int64(identity.Device), int64(identity.Inode)) //nolint:gosec // Preserve unsigned file identity bits.
 	if link.SeriesID != 0 {
 		fixture.exec(t, `UPDATE episodes SET media_file_id=1 WHERE id=1 OR $1`, shared)
 	}

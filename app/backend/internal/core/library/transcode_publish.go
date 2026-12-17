@@ -24,9 +24,9 @@ func (p *Publication) FinishTranscode(ctx context.Context, candidate TranscodeFi
 		return err
 	}
 	type stagedFile struct {
-		path string
-		info fs.FileInfo
-		sub  subtitleName
+		path, target string
+		identity     FileIdentity
+		sub          subtitleName
 	}
 	var files []stagedFile
 	return p.Finish(ctx, func() (PublicationPlan, error) {
@@ -51,22 +51,18 @@ func (p *Publication) FinishTranscode(ctx context.Context, candidate TranscodeFi
 			if !directName(name) {
 				return plan, fmt.Errorf("invalid stage name %q", name)
 			}
-			info, err := p.stage.Lstat(name)
+			identity, err := inspectChild(p.stage, name, nil)
 			if err != nil {
 				return plan, err
 			}
-			if !info.Mode().IsRegular() {
-				return plan, fmt.Errorf("stage not regular: %q", name)
-			}
-			output := stagedFile{path: filepath.Join(filepath.Dir(candidate.Path), name), info: info}
-			target := filepath.Join(filepath.Dir(rel), name)
+			output := stagedFile{path: filepath.Join(filepath.Dir(candidate.Path), name), target: filepath.Join(filepath.Dir(rel), name), identity: identity}
 			if i > 0 {
 				var ok bool
 				output.sub, ok = parseSidecar(mp4, name)
 				if !ok || filepath.Ext(name) != ".srt" {
 					return plan, fmt.Errorf("invalid extracted sidecar %q", name)
 				}
-				backup, err := p.library.transcodeSidecarBackup(ctx, candidate, parent, output.path, target)
+				backup, err := p.library.transcodeSidecarBackup(ctx, candidate, parent, output.path, output.target)
 				if err != nil {
 					return plan, err
 				}
@@ -75,17 +71,42 @@ func (p *Publication) FinishTranscode(ctx context.Context, candidate TranscodeFi
 				}
 			}
 			files = append(files, output)
-			plan.Installs = append(plan.Installs, PublicationInstall{Stage: name, Path: target})
+			plan.Installs = append(plan.Installs, PublicationInstall{Stage: name, Path: output.target})
 		}
 		return plan, nil
 	}, func(transaction pgx.Tx) error {
+		root, err := openScanRoot(p.registered.Path)
+		if err != nil {
+			return err
+		}
+		defer root.Close()
+		stat := func(file stagedFile) (FileIdentity, error) {
+			identity, err := inspectPublicationFile(root, file.target, nil)
+			if err == nil && identity != file.identity {
+				err = fmt.Errorf("installed file changed: %q", file.path)
+			}
+			return identity, err
+		}
 		video := files[0]
-		if err := candidate.updateTranscode(ctx, transaction, video.path, video.info.Size(), video.info.ModTime(), string(raw)); err != nil {
+		identity, err := stat(video)
+		if err != nil {
+			return err
+		}
+		if err := candidate.updateTranscode(ctx, transaction, video.path, identity.SizeBytes, time.Unix(0, identity.MTimeNS), string(raw)); err != nil {
 			return err
 		}
 		for _, subtitle := range files[1:] {
-			tag, err := transaction.Exec(ctx, `INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at)
- VALUES($1,$2,$3,$4,$5,'extracted',$6,$7,now()) ON CONFLICT(path) DO UPDATE SET language=EXCLUDED.language,forced=EXCLUDED.forced,hearing_impaired=EXCLUDED.hearing_impaired,origin='extracted',size_bytes=EXCLUDED.size_bytes,modified_at=EXCLUDED.modified_at WHERE subtitle_files.media_file_id=EXCLUDED.media_file_id`, candidate.ID, subtitle.path, subtitle.sub.language, subtitle.sub.forced, subtitle.sub.hearingImpaired, subtitle.info.Size(), subtitle.info.ModTime().Truncate(time.Microsecond))
+			identity, err := stat(subtitle)
+			if err != nil {
+				return err
+			}
+			tag, err := transaction.Exec(ctx, `INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at,device,inode)
+VALUES($1,$2,$3,$4,$5,'extracted',$6,$7,now(),$8,$9)
+ON CONFLICT(path) DO UPDATE SET language=EXCLUDED.language,forced=EXCLUDED.forced,hearing_impaired=EXCLUDED.hearing_impaired,
+origin='extracted',size_bytes=EXCLUDED.size_bytes,modified_at=EXCLUDED.modified_at,device=EXCLUDED.device,inode=EXCLUDED.inode,
+provider=NULL,provider_subtitle_id=NULL,verdict=NULL WHERE subtitle_files.media_file_id=EXCLUDED.media_file_id`, candidate.ID,
+				subtitle.path, subtitle.sub.language, subtitle.sub.forced, subtitle.sub.hearingImpaired, identity.SizeBytes, subtitleCatalogModifiedAt(identity),
+				subtitleCatalogBits(identity.Device), subtitleCatalogBits(identity.Inode))
 			if err != nil {
 				return err
 			}
@@ -101,9 +122,10 @@ func (p *Publication) FinishTranscode(ctx context.Context, candidate TranscodeFi
 // target is never moved; the journal's exclusive install will reject it.
 func (l *Library) transcodeSidecarBackup(ctx context.Context, candidate TranscodeFile, parent *os.Root, path, rel string) (*PublicationBackup, error) {
 	var owner int32
-	var size int64
-	var modified time.Time
-	err := l.store.pool.QueryRow(ctx, `SELECT media_file_id,size_bytes,modified_at FROM subtitle_files WHERE path=$1`, path).Scan(&owner, &size, &modified)
+	var subtitle SubtitleFile
+	var device, inode *int64
+	err := l.store.pool.QueryRow(ctx, `SELECT media_file_id,size_bytes,modified_at,device,inode FROM subtitle_files WHERE path=$1`, path).
+		Scan(&owner, &subtitle.SizeBytes, &subtitle.ModifiedAt, &device, &inode)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
@@ -120,10 +142,12 @@ func (l *Library) transcodeSidecarBackup(ctx context.Context, candidate Transcod
 	if err != nil {
 		return nil, err
 	}
-	if !info.Mode().IsRegular() || info.Size() != size || !info.ModTime().Truncate(time.Microsecond).Equal(modified) {
-		return nil, fmt.Errorf("%w: sidecar %q changed since scan", ErrFailedPrecondition, path)
+	identity := IdentifyFile(info)
+	subtitle.Device, subtitle.Inode = subtitleIdentityBits(device), subtitleIdentityBits(inode)
+	if !info.Mode().IsRegular() || !subtitle.MatchesIdentity(identity) {
+		return nil, fmt.Errorf("%w: sidecar %q has changed or has no catalog identity", ErrFailedPrecondition, path)
 	}
-	return &PublicationBackup{Path: rel, Identity: IdentifyFile(info)}, nil
+	return &PublicationBackup{Path: rel, Identity: identity}, nil
 }
 
 func (l *Library) checkTranscodeIdentity(ctx context.Context, candidate TranscodeFile) error {

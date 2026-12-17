@@ -57,7 +57,7 @@ func (registered RootFolder) inspectRelease(root *os.Root, title string, old *Me
 		return nil, fmt.Errorf("not a library video: %q", old.Path)
 	}
 	var backups []PublicationBackup
-	add := func(path string, size int64, modified time.Time) error {
+	add := func(path string, matches func(FileIdentity) bool) error {
 		rel, err := registered.importPath(title, path)
 		if err != nil {
 			return err
@@ -66,20 +66,22 @@ func (registered RootFolder) inspectRelease(root *os.Root, title string, old *Me
 		if err != nil {
 			return err
 		}
-		if id.SizeBytes != size || !time.Unix(0, id.MTimeNS).Truncate(time.Microsecond).Equal(modified) {
-			return fmt.Errorf("catalog stat changed: %q", path)
+		if !matches(id) {
+			return fmt.Errorf("catalog identity changed or unknown: %q", path)
 		}
 		backups = append(backups, PublicationBackup{Path: rel, Identity: id})
 		return nil
 	}
-	if err := add(old.Path, old.SizeBytes, old.ModifiedAt); err != nil {
+	if err := add(old.Path, func(id FileIdentity) bool {
+		return id.SizeBytes == old.SizeBytes && time.Unix(0, id.MTimeNS).Truncate(time.Microsecond).Equal(old.ModifiedAt)
+	}); err != nil {
 		return nil, err
 	}
 	for _, sub := range old.Subtitles {
 		if _, ok := parseSidecar(old.Path, sub.Path); !ok {
 			return nil, fmt.Errorf("subtitle is outside its video's sidecar names: %q", sub.Path)
 		}
-		if err := add(sub.Path, sub.SizeBytes, sub.ModifiedAt); err != nil {
+		if err := add(sub.Path, sub.MatchesIdentity); err != nil {
 			return nil, err
 		}
 	}
@@ -215,7 +217,8 @@ func (p *Publication) WriteImport(ctx context.Context, txn pgx.Tx, release *Impo
 		if err != nil {
 			return err
 		}
-		_, err = txn.Exec(ctx, `INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,now())`, fileID, sub.Path, sub.Language, sub.Forced, sub.HearingImpaired, sub.Origin, id.SizeBytes, modified)
+		_, err = txn.Exec(ctx, `INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at,device,inode)
+VALUES($1,$2,$3,$4,$5,$6,$7,$8,now(),$9,$10)`, fileID, sub.Path, sub.Language, sub.Forced, sub.HearingImpaired, sub.Origin, id.SizeBytes, modified, subtitleCatalogBits(id.Device), subtitleCatalogBits(id.Inode))
 		if err != nil {
 			return err
 		}

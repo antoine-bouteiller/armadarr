@@ -93,6 +93,7 @@ type importCandidate struct {
 	file        inspectedVideo
 	langs       library.Languages
 	before      fileMatch
+	staged      stagedImport
 	publication *library.Publication
 	backups     []library.PublicationBackup
 }
@@ -182,20 +183,20 @@ func (candidate *importCandidate) prepare(ctx context.Context, src *os.File) (_ 
 	if err != nil {
 		return transcoding.Prepared{}, publishProblem{activity.ImportTranscodeFailed, err}
 	}
+	mode, err := candidate.service.catalog.MediaManagement(ctx)
+	if err != nil {
+		return transcoding.Prepared{}, err
+	}
+	candidate.staged, err = stageImport(ctx, candidate.publication.Stage(), src, video, prepared, mode.ImportMode)
+	if err != nil {
+		return transcoding.Prepared{}, err
+	}
 	return prepared, nil
 }
 
 func (candidate *importCandidate) install(ctx context.Context, _ *os.File, prepared transcoding.Prepared) (err error) {
 	publication := candidate.publication
 	defer func() { err = errors.Join(err, publication.Discard(context.WithoutCancel(ctx))) }()
-	mode, err := candidate.service.catalog.MediaManagement(ctx)
-	if err != nil {
-		return err
-	}
-	staged, err := stageImport(ctx, publication.Stage(), candidate.file, prepared, mode.ImportMode)
-	if err != nil {
-		return err
-	}
 	work := candidate.work
 	return candidate.service.withLive(ctx, work, func(locked *activity.Locked) error {
 		var release library.ImportRelease
@@ -204,7 +205,7 @@ func (candidate *importCandidate) install(ctx context.Context, _ *os.File, prepa
 				return library.PublicationPlan{}, err
 			}
 			var err error
-			release, err = candidate.recheck(ctx, staged, prepared)
+			release, err = candidate.recheck(ctx, candidate.staged, prepared)
 			if err != nil {
 				return library.PublicationPlan{}, err
 			}
@@ -309,8 +310,9 @@ func sameOldFile(a, b *library.MediaFile) bool {
 	if a == nil || b == nil {
 		return a == b
 	}
+	sameBits := func(a, b *uint64) bool { return a == b || a != nil && b != nil && *a == *b }
 	return a.ID == b.ID && a.Path == b.Path && a.SizeBytes == b.SizeBytes && a.ModifiedAt.Equal(b.ModifiedAt) && slices.EqualFunc(a.Subtitles, b.Subtitles, func(a, b library.SubtitleFile) bool {
-		return a.ID == b.ID && a.Path == b.Path && a.SizeBytes == b.SizeBytes && a.ModifiedAt.Equal(b.ModifiedAt)
+		return a.ID == b.ID && a.Path == b.Path && a.SizeBytes == b.SizeBytes && a.ModifiedAt.Equal(b.ModifiedAt) && sameBits(a.Device, b.Device) && sameBits(a.Inode, b.Inode)
 	})
 }
 
@@ -324,7 +326,18 @@ type stagedImport struct {
 	subs  []stagedSubtitle
 }
 
-func stageImport(ctx context.Context, stage *os.Root, file inspectedVideo, prepared transcoding.Prepared, mode string) (stagedImport, error) {
+func (sub stagedSubtitle) suffix() string {
+	name := "." + sub.Language
+	if sub.Forced {
+		name += ".forced"
+	}
+	if sub.HearingImpaired {
+		name += ".sdh"
+	}
+	return name + sub.extension
+}
+
+func stageImport(ctx context.Context, stage *os.Root, src *os.File, file inspectedVideo, prepared transcoding.Prepared, mode string) (stagedImport, error) {
 	staged := stagedImport{video: prepared.StagedMP4}
 	if staged.video == "" {
 		staged.video = "video.mp4"
@@ -335,17 +348,30 @@ func stageImport(ctx context.Context, stage *os.Root, file inspectedVideo, prepa
 	for _, sub := range prepared.Sidecars {
 		staged.subs = append(staged.subs, stagedSubtitle{stage: sub.Path, extension: ".srt", SubtitleFile: library.SubtitleFile{Language: sub.Language, Forced: sub.Forced, HearingImpaired: sub.HearingImpaired, Origin: "extracted"}})
 	}
-	for i, sub := range file.Sidecars {
-		if slices.ContainsFunc(prepared.Sidecars, func(s transcoding.Sidecar) bool {
-			return s.Language == sub.Language && s.Forced == sub.Forced && s.HearingImpaired == sub.HearingImpaired
-		}) {
+	torrent, err := checkTorrentSidecars(ctx, stage, src, prepared.StagedMP4, file.Sidecars)
+	if err != nil {
+		return staged, err
+	}
+	preferred := make(map[string]bool)
+	for _, sub := range staged.subs {
+		preferred[sub.suffix()] = true
+	}
+	plain := make(map[string]bool)
+	for _, sub := range torrent {
+		if !sub.HearingImpaired && !sub.normalizedSDH {
+			plain[sub.suffix()] = true
+		}
+	}
+	for i, sub := range torrent {
+		suffix := sub.suffix()
+		if preferred[suffix] || sub.normalizedSDH && plain[suffix] {
 			continue
 		}
-		stageName := fmt.Sprintf("external-%d", i)
-		if err := stageHardlinkOrCopy(ctx, sub.Source, mode, stage, stageName); err != nil {
+		sub.stage = fmt.Sprintf("external-%d", i)
+		if err := sub.writeStage(ctx, stage, mode); err != nil {
 			return staged, err
 		}
-		staged.subs = append(staged.subs, stagedSubtitle{stage: stageName, extension: sub.Extension, source: &sub.Source, SubtitleFile: library.SubtitleFile{Language: sub.Language, Forced: sub.Forced, HearingImpaired: sub.HearingImpaired, Origin: "external"}})
+		staged.subs = append(staged.subs, sub.stagedSubtitle)
 	}
 	return staged, nil
 }
@@ -373,14 +399,7 @@ func (staged stagedImport) release(live fileMatch, name, scene string, prepared 
 	stem := strings.TrimSuffix(release.File.Path, filepath.Ext(name))
 	for _, sub := range staged.subs {
 		sidecar := sub.SubtitleFile
-		sidecar.Path = stem + "." + sidecar.Language
-		if sidecar.Forced {
-			sidecar.Path += ".forced"
-		}
-		if sidecar.HearingImpaired {
-			sidecar.Path += ".sdh"
-		}
-		sidecar.Path += sub.extension
+		sidecar.Path = stem + sub.suffix()
 		release.File.Subtitles = append(release.File.Subtitles, sidecar)
 		release.Stages = append(release.Stages, sub.stage)
 	}

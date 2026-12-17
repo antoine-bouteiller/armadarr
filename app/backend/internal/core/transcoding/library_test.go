@@ -270,7 +270,9 @@ func TestDailyNormalizationPreservesCatalogAcrossScan(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return fixture.id(t, `INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at) VALUES($1,$2,'de',false,false,'external',$3,$4,now()) RETURNING id`, id, path, info.Size(), info.ModTime().Truncate(time.Microsecond))
+		identity := library.IdentifyFile(info)
+		return fixture.id(t, `INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at,device,inode) VALUES($1,$2,'de',false,false,'external',$3,$4,now(),$5,$6) RETURNING id`,
+			id, path, info.Size(), info.ModTime().Truncate(time.Microsecond), int64(identity.Device), int64(identity.Inode)) //nolint:gosec // Preserve unsigned file identity bits.
 	}
 	sid, externalID := addSide(side), addSide(external)
 	probeLog, encoderLog := filepath.Join(t.TempDir(), "probes"), filepath.Join(t.TempDir(), "encodes")
