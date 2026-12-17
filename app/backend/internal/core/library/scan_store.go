@@ -149,8 +149,11 @@ func (s *Store) reconcileScanFiles(ctx context.Context, title scanTitle, path st
 				return err
 			}
 		}
-		if err := reconcileScanSidecars(ctx, queries, title, inventory, current, plan.freezeSidecars, now, issues); err != nil {
-			return err
+		// Only a first, video-only inventory rules out both stored and new sidecars.
+		if len(rows) != 0 || len(inventory) != len(current) {
+			if err := reconcileScanSidecars(ctx, queries, title, inventory, current, plan.freezeSidecars, now, issues); err != nil {
+				return err
+			}
 		}
 		for _, file := range inventory {
 			if row, ok := current[file.path]; ok && !row.probed && row.matches(file) {
@@ -209,9 +212,17 @@ func reconcileScanSidecars(ctx context.Context, queries *sqlc.Queries, title sca
 			}
 			continue
 		}
-		modified := file.modifiedAt()
-		if row.SizeBytes != file.info.Size() || !row.ModifiedAt.Time.Equal(modified) {
-			if err := queries.UpdateScanSidecarStat(ctx, sqlc.UpdateScanSidecarStatParams{ID: row.ID, SizeBytes: file.info.Size(), ModifiedAt: dbTimestamp(&modified)}); err != nil {
+		stored := SubtitleFile{
+			SizeBytes: row.SizeBytes, ModifiedAt: row.ModifiedAt.Time,
+			Device: subtitleIdentityBits(row.Device), Inode: subtitleIdentityBits(row.Inode),
+		}
+		observed := IdentifyFile(file.info)
+		if !stored.MatchesIdentity(observed) {
+			modified := subtitleCatalogModifiedAt(observed)
+			if err := queries.UpdateScanSidecarStat(ctx, sqlc.UpdateScanSidecarStatParams{
+				ID: row.ID, SizeBytes: observed.SizeBytes, ModifiedAt: dbTimestamp(&modified),
+				Device: subtitleCatalogBits(observed.Device), Inode: subtitleCatalogBits(observed.Inode),
+			}); err != nil {
 				return err
 			}
 		}
@@ -234,10 +245,12 @@ func reconcileScanSidecars(ctx context.Context, queries *sqlc.Queries, title sca
 		if frozen[video.id] {
 			continue
 		}
-		modified := file.modifiedAt()
+		observed := IdentifyFile(file.info)
+		modified := subtitleCatalogModifiedAt(observed)
 		if err := queries.InsertScanSidecar(ctx, sqlc.InsertScanSidecarParams{
 			MediaFileID: video.id, Path: file.path, Language: sqlc.Language(sidecar.language), Forced: sidecar.forced,
-			HearingImpaired: sidecar.hearingImpaired, SizeBytes: file.info.Size(), ModifiedAt: dbTimestamp(&modified), AddedAt: dbTimestamp(&now),
+			HearingImpaired: sidecar.hearingImpaired, SizeBytes: observed.SizeBytes, ModifiedAt: dbTimestamp(&modified), AddedAt: dbTimestamp(&now),
+			Device: subtitleCatalogBits(observed.Device), Inode: subtitleCatalogBits(observed.Inode),
 		}); err != nil {
 			return err
 		}

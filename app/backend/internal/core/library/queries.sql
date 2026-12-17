@@ -193,7 +193,7 @@ UPDATE seasons s SET selected = true WHERE s.series_id = $1 AND season_number > 
 AND EXISTS (SELECT 1 FROM episodes e WHERE e.series_id = s.series_id AND e.season_number = s.season_number AND e.media_file_id IS NOT NULL);
 
 -- name: ListScanSidecars :many
-SELECT s.id, s.media_file_id, s.path, s.size_bytes, s.modified_at FROM subtitle_files s
+SELECT s.id, s.media_file_id, s.path, s.size_bytes, s.modified_at, s.device, s.inode FROM subtitle_files s
 JOIN media_files f ON f.id = s.media_file_id WHERE f.movie_id = sqlc.narg(movie_id) OR f.series_id = sqlc.narg(series_id)
 ORDER BY s.path;
 
@@ -201,11 +201,14 @@ ORDER BY s.path;
 DELETE FROM subtitle_files WHERE id = $1;
 
 -- name: UpdateScanSidecarStat :exec
-UPDATE subtitle_files SET size_bytes = $2, modified_at = $3 WHERE id = $1;
+UPDATE subtitle_files SET size_bytes = $2, modified_at = $3, device = $4, inode = $5,
+  origin = CASE WHEN origin = 'provider' THEN 'external'::subtitle_origin ELSE origin END,
+  provider = NULL, provider_subtitle_id = NULL, verdict = NULL
+WHERE id = $1;
 
 -- name: InsertScanSidecar :exec
-INSERT INTO subtitle_files (media_file_id, path, language, forced, hearing_impaired, origin, size_bytes, modified_at, added_at)
-VALUES ($1,$2,$3,$4,$5,'external',$6,$7,$8);
+INSERT INTO subtitle_files (media_file_id, path, language, forced, hearing_impaired, origin, size_bytes, modified_at, added_at, device, inode)
+VALUES ($1,$2,$3,$4,$5,'external',$6,$7,$8,$9,$10);
 
 -- name: ScanProbePending :one
 SELECT EXISTS (SELECT 1 FROM media_files WHERE id = $1 AND path = $2 AND size_bytes = $3 AND modified_at = $4 AND media_info IS NULL);
@@ -275,11 +278,14 @@ GROUP BY s.season_number, s.selected ORDER BY s.season_number;
 SELECT * FROM episodes WHERE series_id = $1 ORDER BY season_number, episode_number;
 
 -- name: ListCatalogFiles :many
-SELECT * FROM media_files WHERE movie_id = sqlc.narg(movie_id) OR series_id = sqlc.narg(series_id) ORDER BY path;
+SELECT * FROM media_files
+WHERE movie_id = sqlc.narg(movie_id) OR series_id = sqlc.narg(series_id) OR id = sqlc.narg(file_id)
+ORDER BY path;
 
 -- name: ListCatalogSubtitles :many
 SELECT s.* FROM subtitle_files s JOIN media_files f ON f.id = s.media_file_id
-WHERE f.movie_id = sqlc.narg(movie_id) OR f.series_id = sqlc.narg(series_id) ORDER BY s.path;
+WHERE f.movie_id = sqlc.narg(movie_id) OR f.series_id = sqlc.narg(series_id) OR f.id = sqlc.narg(file_id)
+ORDER BY s.path;
 
 -- name: ListTitleIssues :many
 SELECT * FROM issues

@@ -75,15 +75,17 @@ func TestScanReplacesMovieFilesAndRetriesFailedSnapshots(t *testing.T) {
 		t.Fatalf("unchanged file id = %d, %d probe calls; want %d, 1", current, calls, first)
 	}
 
-	exec(t, pool, `UPDATE subtitle_files SET origin='provider' WHERE media_file_id=$1`, first)
+	exec(t, pool, `UPDATE subtitle_files SET origin='provider', provider='opensubtitlescom',
+		provider_subtitle_id='42', verdict='invalid' WHERE media_file_id=$1`, first)
 	const changedSubtitle = "longer subtitle bytes"
 	if err := os.WriteFile(english, []byte(changedSubtitle), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	requestScan(t, manager, catalog.scanJob)
 	var updated bool
-	if err := pool.QueryRow(t.Context(), `SELECT origin='provider' AND size_bytes=$2 FROM subtitle_files WHERE path=$1`, english, int64(len(changedSubtitle))).Scan(&updated); err != nil || !updated || calls != 1 {
-		t.Fatalf("sidecar update lost its origin or triggered a new probe: updated %t, probes %d, err %v", updated, calls, err)
+	if err := pool.QueryRow(t.Context(), `SELECT origin='external' AND provider IS NULL AND provider_subtitle_id IS NULL
+		AND verdict IS NULL AND size_bytes=$2 FROM subtitle_files WHERE path=$1`, english, int64(len(changedSubtitle))).Scan(&updated); err != nil || !updated || calls != 1 {
+		t.Fatalf("scan did not reset changed sidecar or triggered a new probe: updated %t, probes %d, err %v", updated, calls, err)
 	}
 	if err := os.WriteFile(video, []byte("replacement video bytes"), 0o600); err != nil {
 		t.Fatal(err)

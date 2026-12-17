@@ -35,7 +35,7 @@ func (l *Library) GetMovie(ctx context.Context, id int32) (Movie, error) {
 		}
 		movie = movies[0]
 		if movie.HasFile {
-			files, err := readMediaFiles(ctx, queries, &id, nil)
+			files, err := readMediaFiles(ctx, queries, sqlc.ListCatalogFilesParams{MovieID: &id})
 			if err != nil {
 				return err
 			}
@@ -181,7 +181,7 @@ func readCatalogSeasons(ctx context.Context, queries *sqlc.Queries, id int32, no
 	if err != nil {
 		return nil, fmt.Errorf("read episodes of series %d: %w", id, err)
 	}
-	files, err := readMediaFiles(ctx, queries, nil, &id)
+	files, err := readMediaFiles(ctx, queries, sqlc.ListCatalogFilesParams{SeriesID: &id})
 	if err != nil {
 		return nil, err
 	}
@@ -229,15 +229,16 @@ func episodeCoverage(aired, withFile int64) Availability {
 	}
 }
 
-func readMediaFiles(ctx context.Context, queries *sqlc.Queries, movieID, seriesID *int32) (map[int32]*MediaFile, error) {
-	rows, err := queries.ListCatalogFiles(ctx, sqlc.ListCatalogFilesParams{MovieID: movieID, SeriesID: seriesID})
+func readMediaFiles(ctx context.Context, queries *sqlc.Queries, filter sqlc.ListCatalogFilesParams) (map[int32]*MediaFile, error) {
+	rows, err := queries.ListCatalogFiles(ctx, filter)
 	if err != nil {
 		return nil, fmt.Errorf("read media files: %w", err)
 	}
 	files := make(map[int32]*MediaFile, len(rows))
 	for _, row := range rows {
 		file := &MediaFile{
-			ID: row.ID, Path: row.Path, SizeBytes: row.SizeBytes, ModifiedAt: row.ModifiedAt.Time, Quality: string(row.Quality),
+			ID: row.ID, Path: row.Path, SizeBytes: row.SizeBytes, ModifiedAt: row.ModifiedAt.Time, AddedAt: row.AddedAt.Time,
+			Quality:         string(row.Quality),
 			QualityRevision: row.QualityRevision, ReleaseGroup: row.ReleaseGroup, Edition: row.Edition, SceneName: row.SceneName,
 		}
 		if row.MediaInfo != nil {
@@ -250,16 +251,28 @@ func readMediaFiles(ctx context.Context, queries *sqlc.Queries, movieID, seriesI
 	if len(files) == 0 {
 		return files, nil
 	}
-	sidecars, err := queries.ListCatalogSubtitles(ctx, sqlc.ListCatalogSubtitlesParams{MovieID: movieID, SeriesID: seriesID})
+	sidecars, err := queries.ListCatalogSubtitles(ctx, sqlc.ListCatalogSubtitlesParams(filter))
 	if err != nil {
 		return nil, fmt.Errorf("read subtitle files: %w", err)
 	}
 	for _, row := range sidecars {
 		file := files[row.MediaFileID]
-		file.Subtitles = append(file.Subtitles, SubtitleFile{
+		subtitle := SubtitleFile{
 			ID: row.ID, Path: row.Path, Language: string(row.Language), Format: subtitleFormat(row.Path),
 			Forced: row.Forced, HearingImpaired: row.HearingImpaired, Origin: string(row.Origin), SizeBytes: row.SizeBytes, ModifiedAt: row.ModifiedAt.Time,
-		})
+			Device: subtitleIdentityBits(row.Device), Inode: subtitleIdentityBits(row.Inode),
+		}
+		if row.Verdict != nil {
+			subtitle.Verdict = string(*row.Verdict)
+		}
+		if row.Provider != nil {
+			subtitle.Provider = string(*row.Provider)
+		}
+		if row.ProviderSubtitleID != nil {
+			subtitle.ProviderSubtitleID = *row.ProviderSubtitleID
+		}
+		subtitle.Generation = subtitle.currentGeneration()
+		file.Subtitles = append(file.Subtitles, subtitle)
 	}
 	return files, nil
 }

@@ -96,6 +96,7 @@ type MediaFile struct {
 	Path            string
 	SizeBytes       int64
 	ModifiedAt      time.Time
+	AddedAt         time.Time
 	Quality         string
 	QualityRevision int32
 	ReleaseGroup    *string
@@ -107,13 +108,18 @@ type MediaFile struct {
 
 // SubtitleFile describes a catalogued sidecar. Embedded tracks are in Snapshot.
 type SubtitleFile struct {
-	ID              int32
-	Path            string
-	Language        string
-	Format          string
-	Forced          bool
-	HearingImpaired bool
-	Origin          string
-	SizeBytes       int64
-	ModifiedAt      time.Time
+	ID                 int32
+	Path               string
+	Language           string
+	Format             string
+	Forced             bool
+	HearingImpaired    bool
+	Origin             string
+	SizeBytes          int64
+	ModifiedAt         time.Time
+	Verdict            string // Empty for a row without a verdict.
+	Provider           string // Empty unless attributed to a provider.
+	ProviderSubtitleID string
+	Device, Inode      *uint64       // Nil until the catalog has observed the identity.
+	Generation         *FileIdentity // Fresh identity at full precision, or nil if the row no longer matches disk.
 }

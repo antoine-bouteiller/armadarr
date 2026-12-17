@@ -22,7 +22,7 @@ func TestPublicationSurvivesProcessDeath(t *testing.T) {
 		crashPublisher(t, point)
 		return
 	}
-	for _, point := range []string{"staging", "prepared", "first-install", "committed", "rollback"} {
+	for _, point := range []string{"staging", "prepared", "first-install", "committed", "rollback", "delete-backup", "delete-commit"} {
 		t.Run(point, func(t *testing.T) {
 			fixture := newEpisodePublicationFixture(t)
 			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
@@ -40,14 +40,25 @@ func TestPublicationSurvivesProcessDeath(t *testing.T) {
 				t.Fatal(err)
 			}
 			wantPhase := "prepared"
-			if point == "committed" || point == "staging" {
-				wantPhase = point
+			switch point {
+			case "staging":
+				wantPhase = "staging"
+			case "committed", "delete-commit":
+				wantPhase = "committed"
 			}
 			if phase != wantPhase {
 				t.Fatalf("crash at %s left %q", point, phase)
 			}
 			if err := fixture.lib.RecoverPublications(ctx); err != nil {
 				t.Fatal(err)
+			}
+			if point == "delete-backup" || point == "delete-commit" {
+				fixture.assertDeletion(t, point == "delete-commit")
+				if err := fixture.lib.RecoverPublications(ctx); err != nil {
+					t.Fatal(err)
+				}
+				fixture.assertDeletion(t, point == "delete-commit")
+				return
 			}
 			fixture.assertRelease(t, point == "committed")
 			if _, err = os.Stat(filepath.Join(fixture.root.Path, publicationDir(id))); !errors.Is(err, os.ErrNotExist) {
@@ -76,19 +87,77 @@ func crashPublisher(t *testing.T, point string) {
 		if err != nil {
 			return err
 		}
+		if point == "delete-backup" && src == episodeSub {
+			killPublisher(t)
+		}
 		if point == "first-install" && dst == episodeVideo && filepath.Base(filepath.Clean(from.Name())) == "stage" || point == "rollback" && dst == episodeSub && filepath.Base(filepath.Clean(destination.Name())) == "stage" {
 			killPublisher(t)
 		}
 		return nil
 	}
-	err = fixture.publish(t, point, disk, func(transaction pgx.Tx, ctx context.Context) error {
+	commit := func(transaction pgx.Tx, ctx context.Context) error {
 		err := transaction.Commit(ctx)
-		if err == nil && point == "committed" {
+		if err == nil && (point == "committed" || point == "delete-commit") {
 			killPublisher(t)
 		}
 		return err
-	})
+	}
+	if point == "delete-backup" || point == "delete-commit" {
+		err = fixture.deleteSubtitle(t, disk, commit)
+	} else {
+		err = fixture.publish(t, point, disk, commit)
+	}
 	t.Fatalf("did not interrupt %s: %v", point, err)
+}
+
+func (fixture *episodePublicationFixture) deleteSubtitle(t *testing.T, disk publicationDisk, commit func(pgx.Tx, context.Context) error) error {
+	t.Helper()
+	ctx := t.Context()
+	operation, err := fixture.lib.BeginPublication(ctx, fixture.root.ID, "Show")
+	if err != nil {
+		return err
+	}
+	return operation.finish(ctx, func() (PublicationPlan, error) {
+		path := filepath.Join("Show", episodeSub)
+		info, err := fs.Stat(os.DirFS(fixture.root.Path), path)
+		if err != nil {
+			return PublicationPlan{}, err
+		}
+		return PublicationPlan{Backups: []PublicationBackup{{Path: path, Identity: IdentifyFile(info)}}}, nil
+	}, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, `WITH removed AS (DELETE FROM subtitle_files WHERE media_file_id=$1 RETURNING id)
+			INSERT INTO history(occurred_at,event,series_id,episode_id,source_title,data)
+			SELECT now(),'subtitle_deleted',$2,$3,$4,'{}' FROM removed`, fixture.oldFile, fixture.target.SeriesID, fixture.target.EpisodeID, episodeSub)
+		return err
+	}, disk, commit)
+}
+
+func (fixture *episodePublicationFixture) assertDeletion(t *testing.T, deleted bool) {
+	t.Helper()
+	data, err := fs.ReadFile(os.DirFS(fixture.root.Path), "Show/"+episodeSub)
+	if deleted && !errors.Is(err, fs.ErrNotExist) || !deleted && (err != nil || string(data) != "old "+episodeSub) {
+		t.Fatalf("deleted=%t: sidecar = %q, %v", deleted, data, err)
+	}
+	var rows, events int
+	err = fixture.lib.store.pool.QueryRow(t.Context(), `SELECT (SELECT count(*) FROM subtitle_files),
+		(SELECT count(*) FROM history WHERE event='subtitle_deleted')`).Scan(&rows, &events)
+	if err != nil || rows+events != 1 || (events == 1) != deleted {
+		t.Fatalf("deleted=%t: rows=%d events=%d, %v", deleted, rows, events, err)
+	}
+	assertJournalCount(t, fixture.lib, 0)
+}
+
+func TestSubtitleDeletionRestoresBackupOnRejectedCommit(t *testing.T) {
+	fixture := newEpisodePublicationFixture(t)
+	exec(t, fixture.lib.store.pool, `CREATE TABLE deferred_catalog_write (movie_id integer REFERENCES movies DEFERRABLE INITIALLY DEFERRED)`)
+	err := fixture.deleteSubtitle(t, nativeDisk(), func(tx pgx.Tx, ctx context.Context) error {
+		if _, err := tx.Exec(ctx, `INSERT INTO deferred_catalog_write VALUES(-1)`); err != nil {
+			t.Fatalf("fixture did not defer validation: %v", err)
+		}
+		return tx.Commit(ctx)
+	})
+	checkState(t, err, "23503")
+	fixture.assertDeletion(t, false)
 }
 
 func killPublisher(t *testing.T) {

@@ -113,7 +113,13 @@ func (p *Publication) prepareFiles(root *os.Root, plan PublicationPlan, manifest
 		return err
 	}
 	if len(manifest.Installs) == 0 {
-		return errors.New("publication has no installs")
+		if len(manifest.Backups) == 0 {
+			return errors.New("empty publication")
+		}
+		// A deletion has no staged install to sync the new work directory's ancestors.
+		if err := disk.syncParents(root, manifest.Backups[0].To); err != nil {
+			return err
+		}
 	}
 	for _, backup := range manifest.Backups {
 		got, err := inspectPublicationFile(root, backup.From, nil)

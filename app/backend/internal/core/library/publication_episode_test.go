@@ -66,7 +66,8 @@ func newEpisodePublicationFixture(t *testing.T) *episodePublicationFixture {
 	}
 	addRefreshEpisode(t, pool, series, 1, 2, 102, &fileID)
 	sub, info := save(episodeSub)
-	exec(t, pool, `INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at) VALUES($1,$2,'en',false,false,'external',$3,$4,now())`, fileID, sub, info.Size(), info.ModTime().Truncate(time.Microsecond))
+	identity := IdentifyFile(info)
+	exec(t, pool, `INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at,device,inode) VALUES($1,$2,'en',false,false,'external',$3,$4,now(),$5,$6)`, fileID, sub, info.Size(), info.ModTime().Truncate(time.Microsecond), subtitleCatalogBits(identity.Device), subtitleCatalogBits(identity.Inode))
 	return loadEpisodePublicationFixture(t, pool)
 }
 

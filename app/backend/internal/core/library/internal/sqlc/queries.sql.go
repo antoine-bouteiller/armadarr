@@ -315,8 +315,8 @@ func (q *Queries) InsertScanFile(ctx context.Context, arg InsertScanFileParams) 
 }
 
 const insertScanSidecar = `-- name: InsertScanSidecar :exec
-INSERT INTO subtitle_files (media_file_id, path, language, forced, hearing_impaired, origin, size_bytes, modified_at, added_at)
-VALUES ($1,$2,$3,$4,$5,'external',$6,$7,$8)
+INSERT INTO subtitle_files (media_file_id, path, language, forced, hearing_impaired, origin, size_bytes, modified_at, added_at, device, inode)
+VALUES ($1,$2,$3,$4,$5,'external',$6,$7,$8,$9,$10)
 `
 
 type InsertScanSidecarParams struct {
@@ -328,6 +328,8 @@ type InsertScanSidecarParams struct {
 	SizeBytes       int64
 	ModifiedAt      pgtype.Timestamptz
 	AddedAt         pgtype.Timestamptz
+	Device          *int64
+	Inode           *int64
 }
 
 func (q *Queries) InsertScanSidecar(ctx context.Context, arg InsertScanSidecarParams) error {
@@ -340,6 +342,8 @@ func (q *Queries) InsertScanSidecar(ctx context.Context, arg InsertScanSidecarPa
 		arg.SizeBytes,
 		arg.ModifiedAt,
 		arg.AddedAt,
+		arg.Device,
+		arg.Inode,
 	)
 	return err
 }
@@ -468,16 +472,19 @@ func (q *Queries) ListCatalogEpisodes(ctx context.Context, seriesID int32) ([]Ep
 }
 
 const listCatalogFiles = `-- name: ListCatalogFiles :many
-SELECT id, movie_id, series_id, path, size_bytes, modified_at, quality, quality_revision, release_group, edition, scene_name, media_info, added_at FROM media_files WHERE movie_id = $1 OR series_id = $2 ORDER BY path
+SELECT id, movie_id, series_id, path, size_bytes, modified_at, quality, quality_revision, release_group, edition, scene_name, media_info, added_at FROM media_files
+WHERE movie_id = $1 OR series_id = $2 OR id = $3
+ORDER BY path
 `
 
 type ListCatalogFilesParams struct {
 	MovieID  *int32
 	SeriesID *int32
+	FileID   *int32
 }
 
 func (q *Queries) ListCatalogFiles(ctx context.Context, arg ListCatalogFilesParams) ([]MediaFile, error) {
-	rows, err := q.db.Query(ctx, listCatalogFiles, arg.MovieID, arg.SeriesID)
+	rows, err := q.db.Query(ctx, listCatalogFiles, arg.MovieID, arg.SeriesID, arg.FileID)
 	if err != nil {
 		return nil, err
 	}
@@ -706,17 +713,19 @@ func (q *Queries) ListCatalogSeries(ctx context.Context, arg ListCatalogSeriesPa
 }
 
 const listCatalogSubtitles = `-- name: ListCatalogSubtitles :many
-SELECT s.id, s.media_file_id, s.path, s.language, s.forced, s.hearing_impaired, s.origin, s.size_bytes, s.modified_at, s.added_at FROM subtitle_files s JOIN media_files f ON f.id = s.media_file_id
-WHERE f.movie_id = $1 OR f.series_id = $2 ORDER BY s.path
+SELECT s.id, s.media_file_id, s.path, s.language, s.forced, s.hearing_impaired, s.origin, s.size_bytes, s.modified_at, s.added_at, s.provider, s.provider_subtitle_id, s.verdict, s.device, s.inode FROM subtitle_files s JOIN media_files f ON f.id = s.media_file_id
+WHERE f.movie_id = $1 OR f.series_id = $2 OR f.id = $3
+ORDER BY s.path
 `
 
 type ListCatalogSubtitlesParams struct {
 	MovieID  *int32
 	SeriesID *int32
+	FileID   *int32
 }
 
 func (q *Queries) ListCatalogSubtitles(ctx context.Context, arg ListCatalogSubtitlesParams) ([]SubtitleFile, error) {
-	rows, err := q.db.Query(ctx, listCatalogSubtitles, arg.MovieID, arg.SeriesID)
+	rows, err := q.db.Query(ctx, listCatalogSubtitles, arg.MovieID, arg.SeriesID, arg.FileID)
 	if err != nil {
 		return nil, err
 	}
@@ -735,6 +744,11 @@ func (q *Queries) ListCatalogSubtitles(ctx context.Context, arg ListCatalogSubti
 			&i.SizeBytes,
 			&i.ModifiedAt,
 			&i.AddedAt,
+			&i.Provider,
+			&i.ProviderSubtitleID,
+			&i.Verdict,
+			&i.Device,
+			&i.Inode,
 		); err != nil {
 			return nil, err
 		}
@@ -1018,7 +1032,7 @@ func (q *Queries) ListScanFiles(ctx context.Context, arg ListScanFilesParams) ([
 }
 
 const listScanSidecars = `-- name: ListScanSidecars :many
-SELECT s.id, s.media_file_id, s.path, s.size_bytes, s.modified_at FROM subtitle_files s
+SELECT s.id, s.media_file_id, s.path, s.size_bytes, s.modified_at, s.device, s.inode FROM subtitle_files s
 JOIN media_files f ON f.id = s.media_file_id WHERE f.movie_id = $1 OR f.series_id = $2
 ORDER BY s.path
 `
@@ -1034,6 +1048,8 @@ type ListScanSidecarsRow struct {
 	Path        string
 	SizeBytes   int64
 	ModifiedAt  pgtype.Timestamptz
+	Device      *int64
+	Inode       *int64
 }
 
 func (q *Queries) ListScanSidecars(ctx context.Context, arg ListScanSidecarsParams) ([]ListScanSidecarsRow, error) {
@@ -1051,6 +1067,8 @@ func (q *Queries) ListScanSidecars(ctx context.Context, arg ListScanSidecarsPara
 			&i.Path,
 			&i.SizeBytes,
 			&i.ModifiedAt,
+			&i.Device,
+			&i.Inode,
 		); err != nil {
 			return nil, err
 		}
@@ -1679,17 +1697,28 @@ func (q *Queries) UpdateMovieMetadata(ctx context.Context, arg UpdateMovieMetada
 }
 
 const updateScanSidecarStat = `-- name: UpdateScanSidecarStat :exec
-UPDATE subtitle_files SET size_bytes = $2, modified_at = $3 WHERE id = $1
+UPDATE subtitle_files SET size_bytes = $2, modified_at = $3, device = $4, inode = $5,
+  origin = CASE WHEN origin = 'provider' THEN 'external'::subtitle_origin ELSE origin END,
+  provider = NULL, provider_subtitle_id = NULL, verdict = NULL
+WHERE id = $1
 `
 
 type UpdateScanSidecarStatParams struct {
 	ID         int32
 	SizeBytes  int64
 	ModifiedAt pgtype.Timestamptz
+	Device     *int64
+	Inode      *int64
 }
 
 func (q *Queries) UpdateScanSidecarStat(ctx context.Context, arg UpdateScanSidecarStatParams) error {
-	_, err := q.db.Exec(ctx, updateScanSidecarStat, arg.ID, arg.SizeBytes, arg.ModifiedAt)
+	_, err := q.db.Exec(ctx, updateScanSidecarStat,
+		arg.ID,
+		arg.SizeBytes,
+		arg.ModifiedAt,
+		arg.Device,
+		arg.Inode,
+	)
 	return err
 }
 
