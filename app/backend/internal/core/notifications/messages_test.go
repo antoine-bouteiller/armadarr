@@ -41,6 +41,26 @@ func TestIssueMessage(t *testing.T) {
 			want:       "⏰ Still open after 8 days · Indexers · Indexer failed: request blocked.\nYggReborn",
 		},
 		{
+			name:  "missing subtitle names the language",
+			issue: tasks.StoredIssue{Source: "subtitles.search", Issue: tasks.Issue{Subject: "/movies/Movie/Movie.mkv", Reason: "missing_subtitle", Params: map[string]string{"language": "fr", "alert": "true"}}},
+			want:  "⚠️ Subtitle search · No fr subtitle found for this video.\n/movies/Movie/Movie.mkv",
+		},
+		{
+			name:  "unverified subtitle needs review",
+			issue: tasks.StoredIssue{Source: "subtitles.check", Issue: tasks.Issue{Subject: "/movies/Movie/Movie.fr.srt", Reason: "unverified_subtitle", Params: map[string]string{"language": "fr", "reason": ""}}},
+			want:  "⚠️ Subtitle checks · The fr subtitle could not be verified and needs review.\n/movies/Movie/Movie.fr.srt",
+		},
+		{
+			name:  "provider failure selects its wording",
+			issue: tasks.StoredIssue{Source: "subtitles.providers", Issue: tasks.Issue{Subject: "3", Reason: "subtitle_provider_failing", Params: map[string]string{"name": "OpenSubtitles", "failure": "quota_exceeded"}}},
+			want:  "⚠️ Subtitle providers · OpenSubtitles failed: download quota exceeded.\n3",
+		},
+		{
+			name:  "provider misconfiguration names the account",
+			issue: tasks.StoredIssue{Source: "subtitles.providers", Issue: tasks.Issue{Subject: "3", Reason: "subtitle_provider_misconfigured", Params: map[string]string{"name": "OpenSubtitles", "failure": "unauthorized"}}},
+			want:  "⚠️ Subtitle providers · OpenSubtitles configuration failed: access denied.\n3",
+		},
+		{
 			name:  "unknown source and reason keep the source name and an unknown text",
 			issue: tasks.StoredIssue{Source: "nowhere.job", Issue: tasks.Issue{Subject: "thing", Reason: "gone"}},
 			want:  "⚠️ nowhere.job · Details for this issue are unavailable.\nthing",

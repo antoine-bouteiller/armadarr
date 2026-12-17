@@ -3,17 +3,48 @@ package notifications
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/notifications/internal/sqlc"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
 
 type store struct{ *sqlc.Queries }
 
 func newStore(pool *pgxpool.Pool) *store {
 	return &store{sqlc.New(pool)}
+}
+
+// currentIssue rereads issue if it is still open at its first_seen_at. It reports false for an
+// issue dismissed, deleted or restarted since it was listed.
+func (s *store) currentIssue(ctx context.Context, issue tasks.StoredIssue) (tasks.StoredIssue, bool, error) {
+	row, err := s.OpenIssue(ctx, sqlc.OpenIssueParams{ID: issue.ID, FirstSeenAt: issue.FirstSeenAt})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return tasks.StoredIssue{}, false, nil
+	}
+	if err != nil {
+		return tasks.StoredIssue{}, false, err
+	}
+	params := map[string]string{}
+	if err := json.Unmarshal(row.Params, &params); err != nil {
+		return tasks.StoredIssue{}, false, fmt.Errorf("decode issue params: %w", err)
+	}
+	current := tasks.StoredIssue{
+		ID: row.ID, Source: tasks.IssueSource(row.Source), Scope: row.Scope,
+		Issue:       tasks.Issue{Subject: row.Subject, Reason: tasks.IssueReason(row.Reason), Params: params},
+		FirstSeenAt: row.FirstSeenAt,
+	}
+	if row.DismissedAt.Valid {
+		current.DismissedAt = &row.DismissedAt.Time
+	}
+	if row.NotifiedAt.Valid {
+		current.NotifiedAt = &row.NotifiedAt.Time
+	}
+	return current, true, nil
 }
 
 type historyData struct {

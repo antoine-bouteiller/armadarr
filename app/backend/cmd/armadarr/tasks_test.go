@@ -23,6 +23,21 @@ func TestStartsPrivateServices(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	t.Run("subtitles", func(t *testing.T) {
+		ctx := t.Context()
+		if _, err := armadarrv1connect.NewSubtitlesServiceClient(client).ListMissingSubtitles(ctx, &pb.ListMissingSubtitlesRequest{}); err != nil {
+			t.Error(err)
+		}
+		if _, err := armadarrv1connect.NewSubtitleProvidersServiceClient(client).ListSubtitleProviders(ctx, &pb.ListSubtitleProvidersRequest{}); err != nil {
+			t.Error(err)
+		}
+		if _, err := armadarrv1connect.NewSubtitleTranslationServiceClient(client).GetTranslationSettings(ctx, &pb.GetTranslationSettingsRequest{}); err != nil {
+			t.Error(err)
+		}
+		if _, err := armadarrv1connect.NewTaskServiceClient(client).RunTask(ctx, &pb.RunTaskRequest{Name: "subtitles.search"}); err != nil {
+			t.Error(err)
+		}
+	})
 	t.Run("grabbing", func(t *testing.T) {
 		api := armadarrv1connect.NewGrabbingServiceClient(client)
 		stream, err := api.Search(t.Context(), &pb.SearchRequest{})

@@ -1,0 +1,54 @@
+syntax = "proto3";
+
+package armadarr.v1;
+
+import "armadarr/v1/library.proto";
+
+service SubtitlesService {
+  rpc ListMissingSubtitles(ListMissingSubtitlesRequest) returns (ListMissingSubtitlesResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SearchSubtitles(SearchSubtitlesRequest) returns (SearchSubtitlesResponse);
+  rpc CheckSubtitle(CheckSubtitleRequest) returns (CheckSubtitleResponse);
+  rpc ReviewSubtitle(ReviewSubtitleRequest) returns (ReviewSubtitleResponse);
+  rpc DeleteSubtitle(DeleteSubtitleRequest) returns (DeleteSubtitleResponse);
+}
+
+message MissingSubtitle {
+  LibraryMediaKind kind = 1;
+  int32 tmdb_id = 2;
+  int32 media_file_id = 3;
+  string title = 4;
+  string language = 5;
+  int32 season_number = 6;
+  int32 episode_number = 7;
+}
+
+message ListMissingSubtitlesRequest {}
+message ListMissingSubtitlesResponse {
+  repeated MissingSubtitle files = 1;
+}
+message SearchSubtitlesRequest {
+  int32 media_file_id = 1;
+}
+message SearchSubtitlesResponse {
+  repeated LibrarySubtitleFile subtitle_files = 1;
+}
+message CheckSubtitleRequest {
+  int32 subtitle_file_id = 1;
+}
+message CheckSubtitleResponse {
+  string verdict = 1;
+  string reason = 2;
+}
+message ReviewSubtitleRequest {
+  int32 subtitle_file_id = 1;
+  SubtitleGeneration generation = 2;
+  optional bool accept = 3;
+}
+message ReviewSubtitleResponse {}
+message DeleteSubtitleRequest {
+  int32 subtitle_file_id = 1;
+  SubtitleGeneration generation = 2;
+}
+message DeleteSubtitleResponse {}

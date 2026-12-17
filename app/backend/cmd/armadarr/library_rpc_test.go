@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -191,6 +192,36 @@ func TestLibraryRPCReadsScanSnapshotsAndSharesTheMissingFolderIssue(t *testing.T
 	if err != nil || string(calls) != "probe\n" {
 		t.Fatalf("probe calls = %q, %v; GetMovie and an unchanged rescan should not probe again", calls, err)
 	}
+	t.Run("missing subtitle is tracked without a provider", func(t *testing.T) {
+		ctx := t.Context()
+		subtitles := armadarrv1connect.NewSubtitlesServiceClient(client)
+		detail, err := library.GetMovie(ctx, lookup)
+		if err != nil {
+			t.Fatal(err)
+		}
+		file := detail.GetMovie().GetFile()
+		english := file.GetSubtitleFiles()[0]
+		if _, err := subtitles.DeleteSubtitle(ctx, &pb.DeleteSubtitleRequest{SubtitleFileId: english.GetId(), Generation: english.GetGeneration()}); err != nil {
+			t.Fatal(err)
+		}
+		last := waitForLibraryTask(t, app.done, tasks, "subtitles.search", time.Time{})
+		last = runLibraryTask(t, app.done, tasks, "subtitles.search", last)
+		missing, err := subtitles.ListMissingSubtitles(ctx, &pb.ListMissingSubtitlesRequest{})
+		if err != nil || len(missing.GetFiles()) != 1 || missing.GetFiles()[0].GetMediaFileId() != file.GetId() || missing.GetFiles()[0].GetLanguage() != "en" {
+			t.Fatalf("missing subtitles: %v, %v", missing, err)
+		}
+		result, err := subtitles.SearchSubtitles(ctx, &pb.SearchSubtitlesRequest{MediaFileId: file.GetId()})
+		if err != nil || len(result.GetSubtitleFiles()) != 0 {
+			t.Fatalf("search without accounts: %v, %v", result, err)
+		}
+		writeLibraryFixture(t, filepath.Join(titlePath, name+".en.srt"))
+		previous = runLibraryTask(t, app.done, tasks, "library.scan", previous)
+		runLibraryTask(t, app.done, tasks, "subtitles.search", last)
+		missing, err = subtitles.ListMissingSubtitles(ctx, &pb.ListMissingSubtitlesRequest{})
+		if err != nil || len(missing.GetFiles()) != 0 {
+			t.Fatalf("after scan: %v, %v", missing, err)
+		}
+	})
 	if _, err := library.DeleteTitle(t.Context(), &pb.DeleteTitleRequest{
 		MediaKind: libraryMovieKind, Id: lookup.GetId(), ConfirmedPath: filepath.Join(root, "Before a rename"),
 	}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
@@ -225,6 +256,127 @@ func TestLibraryRPCReadsScanSnapshotsAndSharesTheMissingFolderIssue(t *testing.T
 		MediaKind: libraryMovieKind, Id: lookup.GetId(), ConfirmedPath: missing.GetMovie().GetPath(),
 	}); connect.CodeOf(err) != connect.CodeInternal || !strings.Contains(err.Error(), "library root is unavailable") {
 		t.Fatalf("DeleteTitle on an empty root = %v, want Internal naming the unavailable root", err)
+	}
+}
+
+type subtitleHTTP struct{ searches atomic.Int32 }
+
+func (s *subtitleHTTP) RoundTrip(req *http.Request) (*http.Response, error) {
+	var body string
+	switch req.URL.Hostname() {
+	case "127.0.0.1":
+		return http.DefaultTransport.RoundTrip(req)
+	case "api.opensubtitles.com":
+		if req.URL.Path != "/api/v1/subtitles" || req.URL.Query().Get("tmdb_id") != "600" {
+			return nil, fmt.Errorf("unexpected provider request")
+		}
+		s.searches.Add(1)
+		body = `{"data":[]}`
+	case "translate.google.com":
+		if req.URL.Query().Get("q") != "Bonjour" {
+			return nil, fmt.Errorf("unexpected translation input")
+		}
+		body = `<div class="result-container">Hello</div>`
+	default:
+		return nil, fmt.Errorf("unexpected host %q", req.URL.Hostname())
+	}
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body)), Header: make(http.Header)}, nil
+}
+
+func TestServerSearchesTranslatesAndChecksWithConfiguredIntegrations(t *testing.T) {
+	ctx := t.Context()
+	upstream := new(subtitleHTTP)
+	original := http.DefaultClient
+	http.DefaultClient = &http.Client{Transport: upstream}
+	t.Cleanup(func() { http.DefaultClient = original })
+	bin := t.TempDir()
+	model := filepath.Join(bin, "fixture.onnx")
+	writeLibraryFixture(t, model)
+	const helper = `#!/bin/sh
+set -eu
+[ "$2" = "$EXPECTED_MODEL" ] && [ -f "$2" ] || exit 1
+touch "$2.called"
+shift 3
+printf '[[]'
+shift
+for file do printf ',[]'; done
+printf ']\n'
+`
+	if err := os.WriteFile(filepath.Join(bin, "armadarr-silero-vad"), []byte(helper), 0o700); err != nil { //nolint:gosec // Test-only executable in a temporary directory.
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	t.Setenv("EXPECTED_MODEL", model)
+	db := dbtest.New(t)
+	app := startWithEnv(t, db, unavailableGuide, map[string]string{"ARMADARR_VAD_MODEL": model})
+	waitHealthy(t, app.health, app.done)
+	client := profileClient(app)
+	tasks := armadarrv1connect.NewTaskServiceClient(client)
+	last := waitForLibraryTask(t, app.done, tasks, "subtitles.search", time.Time{})
+	waitForLibraryTask(t, app.done, tasks, "library.scan", time.Time{})
+	pool, err := database.Open(ctx, db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	exec := func(query string, args ...any) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, query, args...); err != nil {
+			t.Fatal(err)
+		}
+	}
+	root, err := filepath.EvalSymlinks(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := filepath.Join(root, "Film")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	video := filepath.Join(dir, "Film.mp4")
+	importFFmpeg(t, video, "-c:v", "libx264", "-c:a", "aac", "-metadata:s:a:0", "language=fra")
+	info, err := os.Stat(video)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const cue = "1\n00:00:00,000 --> 00:00:01,000\n"
+	source := filepath.Join(dir, "Film.fr.srt")
+	writeImportFile(t, source, cue+"Bonjour\n")
+	exec(`INSERT INTO root_folders(media_kind,path) VALUES ('movie',$1)`, root)
+	exec(`WITH profile AS (INSERT INTO quality_profiles(media_kind,name,upgrade_allowed,items,cutoff,min_format_score,cutoff_format_score,min_upgrade_format_score,trash_id)
+ VALUES('movie','Movies',false,'[]','',0,0,0,'movies') RETURNING id)
+ INSERT INTO movies(tmdb_id,title,clean_title,year,overview,original_language,metadata_language,path,minimum_availability,quality_profile_id,added_at)
+ SELECT 600,'Film','film',2020,'','fr','en',$1,'released',id,now() FROM profile`, dir)
+	exec(`INSERT INTO media_files(movie_id,path,size_bytes,modified_at,quality,quality_revision,media_info,added_at)
+ VALUES (1,$1,$2,$3,'Unknown',1,'{"tracks":[{"index":1,"kind":"audio","language":"fra"}]}',now())`, video, info.Size(), info.ModTime())
+	exec(`INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at)
+ VALUES(1,$1,'fr',false,false,'external',$2,now(),now())`, source, len(cue+"Bonjour\n"))
+	accounts := armadarrv1connect.NewSubtitleProvidersServiceClient(client)
+	if _, err := accounts.CreateSubtitleProvider(ctx, &pb.CreateSubtitleProviderRequest{
+		Name: "Test", Kind: "opensubtitlescom", Priority: 1, Enabled: true,
+		Credentials: &pb.SubtitleProviderCredentials{ApiKey: "fixture-key", Username: "fixture", Password: "fixture"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	api := armadarrv1connect.NewSubtitlesServiceClient(client)
+	if _, err := api.SearchSubtitles(ctx, &pb.SearchSubtitlesRequest{MediaFileId: 1}); err != nil || upstream.searches.Load() != 1 {
+		t.Fatalf("file-card search: %d requests, %v", upstream.searches.Load(), err)
+	}
+	settings := armadarrv1connect.NewSubtitleTranslationServiceClient(client)
+	if _, err := settings.UpdateTranslationSettings(ctx, &pb.UpdateTranslationSettingsRequest{GoogleWebPriority: 1}); err != nil {
+		t.Fatal(err)
+	}
+	exec(`UPDATE issues SET first_seen_at=now()-interval '73 hours' WHERE reason='missing_subtitle'`)
+	runLibraryTask(t, app.done, tasks, "subtitles.search", last)
+	if got := readImportFile(t, filepath.Join(dir, "Film.en.srt")); got != cue+"Hello\n\n" || upstream.searches.Load() != 2 {
+		t.Fatalf("scheduled search: %d requests, translated bytes %q", upstream.searches.Load(), got)
+	}
+	result, err := api.CheckSubtitle(ctx, &pb.CheckSubtitleRequest{SubtitleFileId: 1})
+	if err != nil || result.GetReason() != "weak_fit" {
+		t.Fatalf("check with local detector: %v, %v", result, err)
+	}
+	if _, err := os.Stat(model + ".called"); err != nil {
+		t.Fatal("the server did not invoke the configured detector")
 	}
 }
 

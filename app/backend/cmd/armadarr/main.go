@@ -36,6 +36,10 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/profiles"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/requests"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/rss"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/settings"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/check"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/providers"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/system"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/transcoding"
@@ -48,6 +52,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/tmdb"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/trash"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/tvdb"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/vad"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/secrets"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/server"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/downloads"
@@ -57,6 +62,9 @@ import (
 	libraryservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/library"
 	profileservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/profiles"
 	requestservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/requests"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/subtitleproviders"
+	subtitleservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/subtitles"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/subtitletranslation"
 	systemservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/system"
 	taskservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/frontend"
@@ -79,6 +87,19 @@ func main() {
 		slog.Error("armadarr stopped", "error", err)
 		os.Exit(1)
 	}
+}
+
+func speechDetector(model string) check.VAD {
+	if model == "" {
+		slog.Warn("subtitle timing unavailable: ARMADARR_VAD_MODEL is not configured")
+		return nil
+	}
+	path, err := exec.LookPath("armadarr-silero-vad")
+	if err != nil {
+		slog.Warn("subtitle timing unavailable", "error", err)
+		return nil
+	}
+	return vad.New(path, model)
 }
 
 func run(ctx context.Context, getenv func(string) string) error {
@@ -152,6 +173,11 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		return fmt.Errorf("recover library publications: %w", err)
 	}
 	catalog.RegisterJobs(manager)
+	accounts := providers.New(providers.NewStore(pool, cipher), []providers.Driver{providers.OpenSubtitlesDriver{}, providers.GestdownDriver{}},
+		providers.Clients{Direct: http.DefaultClient})
+	translation := settings.NewTranslationStore(pool, cipher)
+	subtitleDomain := subtitles.New(pool, catalog, accounts, translation, http.DefaultClient, speechDetector(cfg.VADModel))
+	subtitleDomain.RegisterJobs(manager)
 	workCtx, cancelWork := context.WithCancel(ctx)
 	defer cancelWork()
 	worker := transcoding.NewWorker(workCtx)
@@ -176,6 +202,7 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		grabbingservice.New(grabber).Register,
 		indexerservice.New(indexerDomain, indexerStore, sources).Register,
 		taskservice.New(manager).Register, issueservice.New(taskStore).Register,
+		subtitleservice.New(subtitleDomain).Register, subtitleproviders.New(accounts).Register, subtitletranslation.New(translation).Register,
 		profileservice.New(profileStore, profileSync).Register, libraryservice.New(catalog, grabber).Register,
 		requestservice.New(requestDomain).Register, systemservice.New(system.NewHost()).Register,
 	}

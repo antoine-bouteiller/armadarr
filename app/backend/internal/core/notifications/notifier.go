@@ -11,7 +11,6 @@ import (
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/notifications/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/telegram"
 )
@@ -43,6 +42,10 @@ const day = 24 * time.Hour
 
 func due(issue tasks.StoredIssue, now time.Time) bool {
 	if issue.Source == "notifications.telegram" || issue.DismissedAt != nil {
+		return false
+	}
+	// A missing subtitle is silent until the subtitles domain enables its alert.
+	if issue.Source == "subtitles.search" && issue.Reason == "missing_subtitle" && issue.Params["alert"] != "true" {
 		return false
 	}
 	if issue.NotifiedAt == nil {
@@ -96,12 +99,13 @@ func (n notifier) poll(ctx context.Context) error {
 		if !due(issue, now) {
 			continue
 		}
-		// A previous send may have waited for Telegram while this issue was dismissed or replaced.
-		open, err := n.store.IssueStillOpen(ctx, sqlc.IssueStillOpenParams{ID: issue.ID, FirstSeenAt: issue.FirstSeenAt})
+		// A previous send may have waited for Telegram while this issue was dismissed, replaced or
+		// changed, so decide and render from the current row.
+		issue, open, err := n.store.currentIssue(ctx, issue)
 		if err != nil {
 			return err
 		}
-		if !open {
+		if !open || !due(issue, now) {
 			continue
 		}
 		if ok, err := send(issueMessage(issue, now)); !ok {

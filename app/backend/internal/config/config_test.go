@@ -108,6 +108,13 @@ func TestLoadRejectsRelativeDownloadRoot(t *testing.T) {
 	}
 }
 
+func TestLoadRejectsRelativeSpeechModel(t *testing.T) {
+	_, err := config.Load(env(with(validEnv(), "ARMADARR_VAD_MODEL", "silero.onnx")))
+	if err == nil || !strings.Contains(err.Error(), "ARMADARR_VAD_MODEL") {
+		t.Fatalf("Load error = %v, want an absolute speech model path requirement", err)
+	}
+}
+
 func TestLoadReadsNonDefaultPort(t *testing.T) {
 	cfg, err := config.Load(env(with(validEnv(), "POSTGRES_PORT", "5433")))
 	if err != nil {

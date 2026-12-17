@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf16"
 
@@ -16,7 +17,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/frontend"
 )
 
-var english = mustCatalogue(frontend.EnglishMessages())
+var englishCatalogue = sync.OnceValue(func() catalogue { return mustCatalogue(frontend.EnglishMessages()) })
 
 func issueMessage(issue tasks.StoredIssue, now time.Time) string {
 	var message strings.Builder
@@ -28,6 +29,7 @@ func issueMessage(issue tasks.StoredIssue, now time.Time) string {
 	}
 	// Keep in sync with the client's sourceLabel and issueMessage.
 	source := strings.ReplaceAll(string(issue.Source), ".", "_")
+	english := englishCatalogue()
 	label, ok := english.text("issues_source_"+source, nil)
 	if !ok {
 		label = string(issue.Source)

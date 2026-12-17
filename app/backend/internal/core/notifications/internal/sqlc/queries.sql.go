@@ -8,23 +8,9 @@ package sqlc
 import (
 	"context"
 	"time"
+
+	"github.com/jackc/pgx/v5/pgtype"
 )
-
-const issueStillOpen = `-- name: IssueStillOpen :one
-SELECT EXISTS (SELECT FROM issues WHERE id = $1 AND first_seen_at = $2 AND dismissed_at IS NULL)
-`
-
-type IssueStillOpenParams struct {
-	ID          int32
-	FirstSeenAt time.Time
-}
-
-func (q *Queries) IssueStillOpen(ctx context.Context, arg IssueStillOpenParams) (bool, error) {
-	row := q.db.QueryRow(ctx, issueStillOpen, arg.ID, arg.FirstSeenAt)
-	var exists bool
-	err := row.Scan(&exists)
-	return exists, err
-}
 
 const markHistoryNotified = `-- name: MarkHistoryNotified :exec
 UPDATE history SET notified_at = now()
@@ -34,6 +20,45 @@ WHERE id = ANY($1::integer[]) AND notified_at IS NULL
 func (q *Queries) MarkHistoryNotified(ctx context.Context, ids []int32) error {
 	_, err := q.db.Exec(ctx, markHistoryNotified, ids)
 	return err
+}
+
+const openIssue = `-- name: OpenIssue :one
+SELECT id, source, scope, subject, reason, params, first_seen_at, dismissed_at, notified_at
+FROM issues WHERE id = $1 AND first_seen_at = $2 AND dismissed_at IS NULL
+`
+
+type OpenIssueParams struct {
+	ID          int32
+	FirstSeenAt time.Time
+}
+
+type OpenIssueRow struct {
+	ID          int32
+	Source      IssueSource
+	Scope       string
+	Subject     string
+	Reason      IssueReason
+	Params      []byte
+	FirstSeenAt time.Time
+	DismissedAt pgtype.Timestamptz
+	NotifiedAt  pgtype.Timestamptz
+}
+
+func (q *Queries) OpenIssue(ctx context.Context, arg OpenIssueParams) (OpenIssueRow, error) {
+	row := q.db.QueryRow(ctx, openIssue, arg.ID, arg.FirstSeenAt)
+	var i OpenIssueRow
+	err := row.Scan(
+		&i.ID,
+		&i.Source,
+		&i.Scope,
+		&i.Subject,
+		&i.Reason,
+		&i.Params,
+		&i.FirstSeenAt,
+		&i.DismissedAt,
+		&i.NotifiedAt,
+	)
+	return i, err
 }
 
 const pendingHistory = `-- name: PendingHistory :many

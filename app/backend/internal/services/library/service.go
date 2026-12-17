@@ -7,6 +7,7 @@ import (
 	"os"
 	"strconv"
 	"syscall"
+	"time"
 
 	"connectrpc.com/connect/v2"
 
@@ -25,11 +26,12 @@ type fileScorer interface {
 type Service struct {
 	catalog *core.Library
 	scorer  fileScorer
+	now     func() time.Time
 }
 
 // New builds the handlers for catalog. scorer scores media files against their title's profile.
 func New(catalog *core.Library, scorer fileScorer) *Service {
-	return &Service{catalog: catalog, scorer: scorer}
+	return &Service{catalog: catalog, scorer: scorer, now: time.Now}
 }
 
 // Register mounts both library services.
@@ -81,7 +83,12 @@ func (s *Service) GetMovie(ctx context.Context, req *pb.GetMovieRequest) (*pb.Ge
 	if err != nil {
 		return nil, rpcError(err, "could not score movie file")
 	}
-	return &pb.GetMovieResponse{Movie: encodeMovie(movie, scores)}, nil
+	languages, err := s.catalog.Languages(ctx)
+	if err != nil {
+		return nil, rpcError(err, "could not read languages")
+	}
+	missing := missingSubtitles(movie.File, languages, movie.OriginalLanguage, s.now())
+	return &pb.GetMovieResponse{Movie: encodeMovie(movie, scores, missing)}, nil
 }
 
 // ListSeries reports file coverage across each series' selected seasons.
@@ -104,12 +111,14 @@ func (s *Service) GetSeries(ctx context.Context, req *pb.GetSeriesRequest) (*pb.
 		return nil, rpcError(err, "could not read series")
 	}
 	var files []*core.MediaFile
-	seen := make(map[int32]bool)
+	links := make(map[int32]int)
 	for _, season := range series.Seasons {
 		for _, episode := range season.Episodes {
-			if episode.File != nil && !seen[episode.File.ID] {
-				seen[episode.File.ID] = true
-				files = append(files, episode.File)
+			if episode.File != nil {
+				if links[episode.File.ID] == 0 {
+					files = append(files, episode.File)
+				}
+				links[episode.File.ID]++
 			}
 		}
 	}
@@ -117,7 +126,18 @@ func (s *Service) GetSeries(ctx context.Context, req *pb.GetSeriesRequest) (*pb.
 	if err != nil {
 		return nil, rpcError(err, "could not score series files")
 	}
-	return &pb.GetSeriesResponse{Series: encodeSeries(series, scores)}, nil
+	languages, err := s.catalog.Languages(ctx)
+	if err != nil {
+		return nil, rpcError(err, "could not read languages")
+	}
+	now := s.now()
+	missing := make(map[int32][]*pb.SubtitleWant)
+	for _, file := range files {
+		if links[file.ID] == 1 {
+			missing[file.ID] = missingSubtitles(file, languages, series.OriginalLanguage, now)
+		}
+	}
+	return &pb.GetSeriesResponse{Series: encodeSeries(series, scores, missing)}, nil
 }
 
 // SearchTitles annotates ranked TMDB results with matching catalog IDs.

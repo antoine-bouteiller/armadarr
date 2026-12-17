@@ -60,3 +60,154 @@ func (ns NullHistoryEvent) Value() (driver.Value, error) {
 	}
 	return string(ns.HistoryEvent), nil
 }
+
+type IssueReason string
+
+const (
+	IssueReasonUnexpectedError               IssueReason = "unexpected_error"
+	IssueReasonClientUnreachable             IssueReason = "client_unreachable"
+	IssueReasonClientMisconfigured           IssueReason = "client_misconfigured"
+	IssueReasonGuideUnavailable              IssueReason = "guide_unavailable"
+	IssueReasonUnknownTrashID                IssueReason = "unknown_trash_id"
+	IssueReasonInvalidGuideProfile           IssueReason = "invalid_guide_profile"
+	IssueReasonProfileInUse                  IssueReason = "profile_in_use"
+	IssueReasonWriteFailed                   IssueReason = "write_failed"
+	IssueReasonInvalidPattern                IssueReason = "invalid_pattern"
+	IssueReasonDuplicateCustomFormatName     IssueReason = "duplicate_custom_format_name"
+	IssueReasonRequiredFormatExcluded        IssueReason = "required_format_excluded"
+	IssueReasonGroupNotApplicable            IssueReason = "group_not_applicable"
+	IssueReasonQualitySizeOutOfOrder         IssueReason = "quality_size_out_of_order"
+	IssueReasonUnmatchedFolder               IssueReason = "unmatched_folder"
+	IssueReasonDuplicate                     IssueReason = "duplicate"
+	IssueReasonTitleFolderMissing            IssueReason = "title_folder_missing"
+	IssueReasonFolderUnreadable              IssueReason = "folder_unreadable"
+	IssueReasonProbeFailed                   IssueReason = "probe_failed"
+	IssueReasonTvdbNotFound                  IssueReason = "tvdb_not_found"
+	IssueReasonUnsupportedLanguage           IssueReason = "unsupported_language"
+	IssueReasonMetadataUnavailable           IssueReason = "metadata_unavailable"
+	IssueReasonNoTvdbID                      IssueReason = "no_tvdb_id"
+	IssueReasonNoQualityProfile              IssueReason = "no_quality_profile"
+	IssueReasonAmbiguous                     IssueReason = "ambiguous"
+	IssueReasonUnmatchedFile                 IssueReason = "unmatched_file"
+	IssueReasonParseTimeout                  IssueReason = "parse_timeout"
+	IssueReasonUnexpectedFile                IssueReason = "unexpected_file"
+	IssueReasonEpisodeNumberConflict         IssueReason = "episode_number_conflict"
+	IssueReasonTmdbNotFound                  IssueReason = "tmdb_not_found"
+	IssueReasonSeasonDeleteFailed            IssueReason = "season_delete_failed"
+	IssueReasonIndexerFailing                IssueReason = "indexer_failing"
+	IssueReasonIndexerMisconfigured          IssueReason = "indexer_misconfigured"
+	IssueReasonAmbiguousDownload             IssueReason = "ambiguous_download"
+	IssueReasonPendingRemoval                IssueReason = "pending_removal"
+	IssueReasonReleasePatternTimeout         IssueReason = "release_pattern_timeout"
+	IssueReasonNamingKeyMissing              IssueReason = "naming_key_missing"
+	IssueReasonTranscodeFailed               IssueReason = "transcode_failed"
+	IssueReasonImportFailed                  IssueReason = "import_failed"
+	IssueReasonNotAnUpgrade                  IssueReason = "not_an_upgrade"
+	IssueReasonMultiEpisodeFile              IssueReason = "multi_episode_file"
+	IssueReasonRootFolderUnreadable          IssueReason = "root_folder_unreadable"
+	IssueReasonRootFolderEmpty               IssueReason = "root_folder_empty"
+	IssueReasonTvdbIDDuplicate               IssueReason = "tvdb_id_duplicate"
+	IssueReasonPublicationRecoveryBlocked    IssueReason = "publication_recovery_blocked"
+	IssueReasonPendingRemovalWithEpisodes    IssueReason = "pending_removal_with_episodes"
+	IssueReasonImportFileFailed              IssueReason = "import_file_failed"
+	IssueReasonTrashReferenceMismatch        IssueReason = "trash_reference_mismatch"
+	IssueReasonMissingPattern                IssueReason = "missing_pattern"
+	IssueReasonInvalidFormatSpecifications   IssueReason = "invalid_format_specifications"
+	IssueReasonNothingGrabbed                IssueReason = "nothing_grabbed"
+	IssueReasonTelegramRefused               IssueReason = "telegram_refused"
+	IssueReasonMissingSubtitle               IssueReason = "missing_subtitle"
+	IssueReasonUnverifiedSubtitle            IssueReason = "unverified_subtitle"
+	IssueReasonSubtitleProviderFailing       IssueReason = "subtitle_provider_failing"
+	IssueReasonSubtitleProviderMisconfigured IssueReason = "subtitle_provider_misconfigured"
+)
+
+func (e *IssueReason) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = IssueReason(s)
+	case string:
+		*e = IssueReason(s)
+	default:
+		return fmt.Errorf("unsupported scan type for IssueReason: %T", src)
+	}
+	return nil
+}
+
+type NullIssueReason struct {
+	IssueReason IssueReason
+	Valid       bool // Valid is true if IssueReason is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullIssueReason) Scan(value interface{}) error {
+	if value == nil {
+		ns.IssueReason, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.IssueReason.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullIssueReason) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.IssueReason), nil
+}
+
+type IssueSource string
+
+const (
+	IssueSourceDownloadspoller       IssueSource = "downloads.poller"
+	IssueSourceProfilessync          IssueSource = "profiles.sync"
+	IssueSourceLibraryscan           IssueSource = "library.scan"
+	IssueSourceLibraryrefresh        IssueSource = "library.refresh"
+	IssueSourceLibraryremoveSeason   IssueSource = "library.remove_season"
+	IssueSourceIndexersprune         IssueSource = "indexers.prune"
+	IssueSourceIndexerscalls         IssueSource = "indexers.calls"
+	IssueSourceRsssync               IssueSource = "rss.sync"
+	IssueSourceDownloadsactivity     IssueSource = "downloads.activity"
+	IssueSourceGrabbingsearchMissing IssueSource = "grabbing.search_missing"
+	IssueSourceTranscodinglibrary    IssueSource = "transcoding.library"
+	IssueSourceDownloadsimport       IssueSource = "downloads.import"
+	IssueSourceNotificationstelegram IssueSource = "notifications.telegram"
+	IssueSourceSubtitlessearch       IssueSource = "subtitles.search"
+	IssueSourceSubtitlesproviders    IssueSource = "subtitles.providers"
+	IssueSourceSubtitlescheck        IssueSource = "subtitles.check"
+)
+
+func (e *IssueSource) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = IssueSource(s)
+	case string:
+		*e = IssueSource(s)
+	default:
+		return fmt.Errorf("unsupported scan type for IssueSource: %T", src)
+	}
+	return nil
+}
+
+type NullIssueSource struct {
+	IssueSource IssueSource
+	Valid       bool // Valid is true if IssueSource is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullIssueSource) Scan(value interface{}) error {
+	if value == nil {
+		ns.IssueSource, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.IssueSource.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullIssueSource) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.IssueSource), nil
+}

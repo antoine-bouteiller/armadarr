@@ -1209,9 +1209,10 @@ type LibraryMediaFile struct {
 	// Custom format score against the title's current profile. Unset when it cannot be fully evaluated.
 	FormatScore *int64 `protobuf:"varint,10,opt,name=format_score,json=formatScore,proto3,oneof" json:"format_score,omitempty"`
 	// The formats that make up format_score. Empty when format_score is unset.
-	MatchedFormats []*LibraryMatchedFormat `protobuf:"bytes,11,rep,name=matched_formats,json=matchedFormats,proto3" json:"matched_formats,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	MatchedFormats   []*LibraryMatchedFormat `protobuf:"bytes,11,rep,name=matched_formats,json=matchedFormats,proto3" json:"matched_formats,omitempty"`
+	MissingSubtitles []*SubtitleWant         `protobuf:"bytes,12,rep,name=missing_subtitles,json=missingSubtitles,proto3" json:"missing_subtitles,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *LibraryMediaFile) Reset() {
@@ -1317,6 +1318,13 @@ func (x *LibraryMediaFile) GetFormatScore() int64 {
 func (x *LibraryMediaFile) GetMatchedFormats() []*LibraryMatchedFormat {
 	if x != nil {
 		return x.MatchedFormats
+	}
+	return nil
+}
+
+func (x *LibraryMediaFile) GetMissingSubtitles() []*SubtitleWant {
+	if x != nil {
+		return x.MissingSubtitles
 	}
 	return nil
 }
@@ -1620,6 +1628,9 @@ type LibrarySubtitleFile struct {
 	Forced          bool                   `protobuf:"varint,3,opt,name=forced,proto3" json:"forced,omitempty"`
 	HearingImpaired bool                   `protobuf:"varint,4,opt,name=hearing_impaired,json=hearingImpaired,proto3" json:"hearing_impaired,omitempty"`
 	Origin          string                 `protobuf:"bytes,5,opt,name=origin,proto3" json:"origin,omitempty"`
+	Id              int32                  `protobuf:"varint,6,opt,name=id,proto3" json:"id,omitempty"`
+	Verdict         string                 `protobuf:"bytes,7,opt,name=verdict,proto3" json:"verdict,omitempty"`
+	Generation      *SubtitleGeneration    `protobuf:"bytes,8,opt,name=generation,proto3" json:"generation,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -1689,6 +1700,147 @@ func (x *LibrarySubtitleFile) GetOrigin() string {
 	return ""
 }
 
+func (x *LibrarySubtitleFile) GetId() int32 {
+	if x != nil {
+		return x.Id
+	}
+	return 0
+}
+
+func (x *LibrarySubtitleFile) GetVerdict() string {
+	if x != nil {
+		return x.Verdict
+	}
+	return ""
+}
+
+func (x *LibrarySubtitleFile) GetGeneration() *SubtitleGeneration {
+	if x != nil {
+		return x.Generation
+	}
+	return nil
+}
+
+type SubtitleWant struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Language      string                 `protobuf:"bytes,1,opt,name=language,proto3" json:"language,omitempty"`
+	Forced        bool                   `protobuf:"varint,2,opt,name=forced,proto3" json:"forced,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubtitleWant) Reset() {
+	*x = SubtitleWant{}
+	mi := &file_armadarr_v1_library_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubtitleWant) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubtitleWant) ProtoMessage() {}
+
+func (x *SubtitleWant) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_library_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubtitleWant.ProtoReflect.Descriptor instead.
+func (*SubtitleWant) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *SubtitleWant) GetLanguage() string {
+	if x != nil {
+		return x.Language
+	}
+	return ""
+}
+
+func (x *SubtitleWant) GetForced() bool {
+	if x != nil {
+		return x.Forced
+	}
+	return false
+}
+
+type SubtitleGeneration struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Device        uint64                 `protobuf:"varint,1,opt,name=device,proto3" json:"device,omitempty"`
+	Inode         uint64                 `protobuf:"varint,2,opt,name=inode,proto3" json:"inode,omitempty"`
+	SizeBytes     int64                  `protobuf:"varint,3,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	MtimeNs       int64                  `protobuf:"varint,4,opt,name=mtime_ns,json=mtimeNs,proto3" json:"mtime_ns,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubtitleGeneration) Reset() {
+	*x = SubtitleGeneration{}
+	mi := &file_armadarr_v1_library_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubtitleGeneration) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubtitleGeneration) ProtoMessage() {}
+
+func (x *SubtitleGeneration) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_library_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubtitleGeneration.ProtoReflect.Descriptor instead.
+func (*SubtitleGeneration) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *SubtitleGeneration) GetDevice() uint64 {
+	if x != nil {
+		return x.Device
+	}
+	return 0
+}
+
+func (x *SubtitleGeneration) GetInode() uint64 {
+	if x != nil {
+		return x.Inode
+	}
+	return 0
+}
+
+func (x *SubtitleGeneration) GetSizeBytes() int64 {
+	if x != nil {
+		return x.SizeBytes
+	}
+	return 0
+}
+
+func (x *SubtitleGeneration) GetMtimeNs() int64 {
+	if x != nil {
+		return x.MtimeNs
+	}
+	return 0
+}
+
 type ListMoviesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1697,7 +1849,7 @@ type ListMoviesRequest struct {
 
 func (x *ListMoviesRequest) Reset() {
 	*x = ListMoviesRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[15]
+	mi := &file_armadarr_v1_library_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1709,7 +1861,7 @@ func (x *ListMoviesRequest) String() string {
 func (*ListMoviesRequest) ProtoMessage() {}
 
 func (x *ListMoviesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[15]
+	mi := &file_armadarr_v1_library_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1722,7 +1874,7 @@ func (x *ListMoviesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMoviesRequest.ProtoReflect.Descriptor instead.
 func (*ListMoviesRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{15}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{17}
 }
 
 type ListMoviesResponse struct {
@@ -1734,7 +1886,7 @@ type ListMoviesResponse struct {
 
 func (x *ListMoviesResponse) Reset() {
 	*x = ListMoviesResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[16]
+	mi := &file_armadarr_v1_library_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1746,7 +1898,7 @@ func (x *ListMoviesResponse) String() string {
 func (*ListMoviesResponse) ProtoMessage() {}
 
 func (x *ListMoviesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[16]
+	mi := &file_armadarr_v1_library_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1759,7 +1911,7 @@ func (x *ListMoviesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListMoviesResponse.ProtoReflect.Descriptor instead.
 func (*ListMoviesResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{16}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ListMoviesResponse) GetMovies() []*MovieSummary {
@@ -1778,7 +1930,7 @@ type GetMovieRequest struct {
 
 func (x *GetMovieRequest) Reset() {
 	*x = GetMovieRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[17]
+	mi := &file_armadarr_v1_library_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1790,7 +1942,7 @@ func (x *GetMovieRequest) String() string {
 func (*GetMovieRequest) ProtoMessage() {}
 
 func (x *GetMovieRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[17]
+	mi := &file_armadarr_v1_library_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1803,7 +1955,7 @@ func (x *GetMovieRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMovieRequest.ProtoReflect.Descriptor instead.
 func (*GetMovieRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{17}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *GetMovieRequest) GetId() int32 {
@@ -1822,7 +1974,7 @@ type GetMovieResponse struct {
 
 func (x *GetMovieResponse) Reset() {
 	*x = GetMovieResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[18]
+	mi := &file_armadarr_v1_library_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1834,7 +1986,7 @@ func (x *GetMovieResponse) String() string {
 func (*GetMovieResponse) ProtoMessage() {}
 
 func (x *GetMovieResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[18]
+	mi := &file_armadarr_v1_library_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1847,7 +1999,7 @@ func (x *GetMovieResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMovieResponse.ProtoReflect.Descriptor instead.
 func (*GetMovieResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{18}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *GetMovieResponse) GetMovie() *Movie {
@@ -1865,7 +2017,7 @@ type ListSeriesRequest struct {
 
 func (x *ListSeriesRequest) Reset() {
 	*x = ListSeriesRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[19]
+	mi := &file_armadarr_v1_library_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1877,7 +2029,7 @@ func (x *ListSeriesRequest) String() string {
 func (*ListSeriesRequest) ProtoMessage() {}
 
 func (x *ListSeriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[19]
+	mi := &file_armadarr_v1_library_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1890,7 +2042,7 @@ func (x *ListSeriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSeriesRequest.ProtoReflect.Descriptor instead.
 func (*ListSeriesRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{19}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{21}
 }
 
 type ListSeriesResponse struct {
@@ -1902,7 +2054,7 @@ type ListSeriesResponse struct {
 
 func (x *ListSeriesResponse) Reset() {
 	*x = ListSeriesResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[20]
+	mi := &file_armadarr_v1_library_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1914,7 +2066,7 @@ func (x *ListSeriesResponse) String() string {
 func (*ListSeriesResponse) ProtoMessage() {}
 
 func (x *ListSeriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[20]
+	mi := &file_armadarr_v1_library_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1927,7 +2079,7 @@ func (x *ListSeriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSeriesResponse.ProtoReflect.Descriptor instead.
 func (*ListSeriesResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{20}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListSeriesResponse) GetSeries() []*SeriesSummary {
@@ -1946,7 +2098,7 @@ type GetSeriesRequest struct {
 
 func (x *GetSeriesRequest) Reset() {
 	*x = GetSeriesRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[21]
+	mi := &file_armadarr_v1_library_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1958,7 +2110,7 @@ func (x *GetSeriesRequest) String() string {
 func (*GetSeriesRequest) ProtoMessage() {}
 
 func (x *GetSeriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[21]
+	mi := &file_armadarr_v1_library_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1971,7 +2123,7 @@ func (x *GetSeriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSeriesRequest.ProtoReflect.Descriptor instead.
 func (*GetSeriesRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{21}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *GetSeriesRequest) GetId() int32 {
@@ -1990,7 +2142,7 @@ type GetSeriesResponse struct {
 
 func (x *GetSeriesResponse) Reset() {
 	*x = GetSeriesResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[22]
+	mi := &file_armadarr_v1_library_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2002,7 +2154,7 @@ func (x *GetSeriesResponse) String() string {
 func (*GetSeriesResponse) ProtoMessage() {}
 
 func (x *GetSeriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[22]
+	mi := &file_armadarr_v1_library_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2015,7 +2167,7 @@ func (x *GetSeriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetSeriesResponse.ProtoReflect.Descriptor instead.
 func (*GetSeriesResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{22}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetSeriesResponse) GetSeries() *Series {
@@ -2036,7 +2188,7 @@ type SearchTitlesRequest struct {
 
 func (x *SearchTitlesRequest) Reset() {
 	*x = SearchTitlesRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[23]
+	mi := &file_armadarr_v1_library_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2048,7 +2200,7 @@ func (x *SearchTitlesRequest) String() string {
 func (*SearchTitlesRequest) ProtoMessage() {}
 
 func (x *SearchTitlesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[23]
+	mi := &file_armadarr_v1_library_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2061,7 +2213,7 @@ func (x *SearchTitlesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchTitlesRequest.ProtoReflect.Descriptor instead.
 func (*SearchTitlesRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{23}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *SearchTitlesRequest) GetMediaKind() LibraryMediaKind {
@@ -2099,7 +2251,7 @@ type TitleSearchResult struct {
 
 func (x *TitleSearchResult) Reset() {
 	*x = TitleSearchResult{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[24]
+	mi := &file_armadarr_v1_library_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2111,7 +2263,7 @@ func (x *TitleSearchResult) String() string {
 func (*TitleSearchResult) ProtoMessage() {}
 
 func (x *TitleSearchResult) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[24]
+	mi := &file_armadarr_v1_library_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2124,7 +2276,7 @@ func (x *TitleSearchResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TitleSearchResult.ProtoReflect.Descriptor instead.
 func (*TitleSearchResult) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{24}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *TitleSearchResult) GetTmdbId() int32 {
@@ -2178,7 +2330,7 @@ type SearchTitlesResponse struct {
 
 func (x *SearchTitlesResponse) Reset() {
 	*x = SearchTitlesResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[25]
+	mi := &file_armadarr_v1_library_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2190,7 +2342,7 @@ func (x *SearchTitlesResponse) String() string {
 func (*SearchTitlesResponse) ProtoMessage() {}
 
 func (x *SearchTitlesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[25]
+	mi := &file_armadarr_v1_library_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2203,7 +2355,7 @@ func (x *SearchTitlesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchTitlesResponse.ProtoReflect.Descriptor instead.
 func (*SearchTitlesResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{25}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SearchTitlesResponse) GetTitles() []*TitleSearchResult {
@@ -2225,7 +2377,7 @@ type MatchFolderRequest struct {
 
 func (x *MatchFolderRequest) Reset() {
 	*x = MatchFolderRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[26]
+	mi := &file_armadarr_v1_library_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2237,7 +2389,7 @@ func (x *MatchFolderRequest) String() string {
 func (*MatchFolderRequest) ProtoMessage() {}
 
 func (x *MatchFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[26]
+	mi := &file_armadarr_v1_library_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2250,7 +2402,7 @@ func (x *MatchFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MatchFolderRequest.ProtoReflect.Descriptor instead.
 func (*MatchFolderRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{26}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *MatchFolderRequest) GetRootFolderId() int32 {
@@ -2290,7 +2442,7 @@ type MatchFolderResponse struct {
 
 func (x *MatchFolderResponse) Reset() {
 	*x = MatchFolderResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[27]
+	mi := &file_armadarr_v1_library_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2302,7 +2454,7 @@ func (x *MatchFolderResponse) String() string {
 func (*MatchFolderResponse) ProtoMessage() {}
 
 func (x *MatchFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[27]
+	mi := &file_armadarr_v1_library_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2315,7 +2467,7 @@ func (x *MatchFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MatchFolderResponse.ProtoReflect.Descriptor instead.
 func (*MatchFolderResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{27}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *MatchFolderResponse) GetId() int32 {
@@ -2338,7 +2490,7 @@ type UpdateMovieRequest struct {
 
 func (x *UpdateMovieRequest) Reset() {
 	*x = UpdateMovieRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[28]
+	mi := &file_armadarr_v1_library_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2350,7 +2502,7 @@ func (x *UpdateMovieRequest) String() string {
 func (*UpdateMovieRequest) ProtoMessage() {}
 
 func (x *UpdateMovieRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[28]
+	mi := &file_armadarr_v1_library_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2363,7 +2515,7 @@ func (x *UpdateMovieRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMovieRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMovieRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{28}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *UpdateMovieRequest) GetId() int32 {
@@ -2402,7 +2554,7 @@ type UpdateMovieResponse struct {
 
 func (x *UpdateMovieResponse) Reset() {
 	*x = UpdateMovieResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[29]
+	mi := &file_armadarr_v1_library_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2414,7 +2566,7 @@ func (x *UpdateMovieResponse) String() string {
 func (*UpdateMovieResponse) ProtoMessage() {}
 
 func (x *UpdateMovieResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[29]
+	mi := &file_armadarr_v1_library_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2427,7 +2579,7 @@ func (x *UpdateMovieResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMovieResponse.ProtoReflect.Descriptor instead.
 func (*UpdateMovieResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{29}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{31}
 }
 
 type UpdateSeriesRequest struct {
@@ -2443,7 +2595,7 @@ type UpdateSeriesRequest struct {
 
 func (x *UpdateSeriesRequest) Reset() {
 	*x = UpdateSeriesRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[30]
+	mi := &file_armadarr_v1_library_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2455,7 +2607,7 @@ func (x *UpdateSeriesRequest) String() string {
 func (*UpdateSeriesRequest) ProtoMessage() {}
 
 func (x *UpdateSeriesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[30]
+	mi := &file_armadarr_v1_library_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2468,7 +2620,7 @@ func (x *UpdateSeriesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSeriesRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSeriesRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{30}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *UpdateSeriesRequest) GetId() int32 {
@@ -2507,7 +2659,7 @@ type UpdateSeriesResponse struct {
 
 func (x *UpdateSeriesResponse) Reset() {
 	*x = UpdateSeriesResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[31]
+	mi := &file_armadarr_v1_library_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2519,7 +2671,7 @@ func (x *UpdateSeriesResponse) String() string {
 func (*UpdateSeriesResponse) ProtoMessage() {}
 
 func (x *UpdateSeriesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[31]
+	mi := &file_armadarr_v1_library_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2532,7 +2684,7 @@ func (x *UpdateSeriesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSeriesResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSeriesResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{31}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{33}
 }
 
 type PreviewRemoveSeasonRequest struct {
@@ -2545,7 +2697,7 @@ type PreviewRemoveSeasonRequest struct {
 
 func (x *PreviewRemoveSeasonRequest) Reset() {
 	*x = PreviewRemoveSeasonRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[32]
+	mi := &file_armadarr_v1_library_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2557,7 +2709,7 @@ func (x *PreviewRemoveSeasonRequest) String() string {
 func (*PreviewRemoveSeasonRequest) ProtoMessage() {}
 
 func (x *PreviewRemoveSeasonRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[32]
+	mi := &file_armadarr_v1_library_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2570,7 +2722,7 @@ func (x *PreviewRemoveSeasonRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewRemoveSeasonRequest.ProtoReflect.Descriptor instead.
 func (*PreviewRemoveSeasonRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{32}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *PreviewRemoveSeasonRequest) GetSeriesId() int32 {
@@ -2598,7 +2750,7 @@ type PreviewRemoveSeasonResponse struct {
 
 func (x *PreviewRemoveSeasonResponse) Reset() {
 	*x = PreviewRemoveSeasonResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[33]
+	mi := &file_armadarr_v1_library_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2610,7 +2762,7 @@ func (x *PreviewRemoveSeasonResponse) String() string {
 func (*PreviewRemoveSeasonResponse) ProtoMessage() {}
 
 func (x *PreviewRemoveSeasonResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[33]
+	mi := &file_armadarr_v1_library_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2623,7 +2775,7 @@ func (x *PreviewRemoveSeasonResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PreviewRemoveSeasonResponse.ProtoReflect.Descriptor instead.
 func (*PreviewRemoveSeasonResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{33}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *PreviewRemoveSeasonResponse) GetPaths() []string {
@@ -2658,7 +2810,7 @@ type RemoveSeasonRequest struct {
 
 func (x *RemoveSeasonRequest) Reset() {
 	*x = RemoveSeasonRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[34]
+	mi := &file_armadarr_v1_library_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2670,7 +2822,7 @@ func (x *RemoveSeasonRequest) String() string {
 func (*RemoveSeasonRequest) ProtoMessage() {}
 
 func (x *RemoveSeasonRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[34]
+	mi := &file_armadarr_v1_library_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2683,7 +2835,7 @@ func (x *RemoveSeasonRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveSeasonRequest.ProtoReflect.Descriptor instead.
 func (*RemoveSeasonRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{34}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *RemoveSeasonRequest) GetSeriesId() int32 {
@@ -2715,7 +2867,7 @@ type RemoveSeasonResponse struct {
 
 func (x *RemoveSeasonResponse) Reset() {
 	*x = RemoveSeasonResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[35]
+	mi := &file_armadarr_v1_library_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2727,7 +2879,7 @@ func (x *RemoveSeasonResponse) String() string {
 func (*RemoveSeasonResponse) ProtoMessage() {}
 
 func (x *RemoveSeasonResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[35]
+	mi := &file_armadarr_v1_library_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2740,7 +2892,7 @@ func (x *RemoveSeasonResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveSeasonResponse.ProtoReflect.Descriptor instead.
 func (*RemoveSeasonResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{35}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{37}
 }
 
 type DeleteTitleRequest struct {
@@ -2754,7 +2906,7 @@ type DeleteTitleRequest struct {
 
 func (x *DeleteTitleRequest) Reset() {
 	*x = DeleteTitleRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[36]
+	mi := &file_armadarr_v1_library_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2766,7 +2918,7 @@ func (x *DeleteTitleRequest) String() string {
 func (*DeleteTitleRequest) ProtoMessage() {}
 
 func (x *DeleteTitleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[36]
+	mi := &file_armadarr_v1_library_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2779,7 +2931,7 @@ func (x *DeleteTitleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTitleRequest.ProtoReflect.Descriptor instead.
 func (*DeleteTitleRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{36}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{38}
 }
 
 func (x *DeleteTitleRequest) GetMediaKind() LibraryMediaKind {
@@ -2811,7 +2963,7 @@ type DeleteTitleResponse struct {
 
 func (x *DeleteTitleResponse) Reset() {
 	*x = DeleteTitleResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[37]
+	mi := &file_armadarr_v1_library_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2823,7 +2975,7 @@ func (x *DeleteTitleResponse) String() string {
 func (*DeleteTitleResponse) ProtoMessage() {}
 
 func (x *DeleteTitleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[37]
+	mi := &file_armadarr_v1_library_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2836,7 +2988,7 @@ func (x *DeleteTitleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteTitleResponse.ProtoReflect.Descriptor instead.
 func (*DeleteTitleResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{37}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{39}
 }
 
 type RefreshTitleRequest struct {
@@ -2849,7 +3001,7 @@ type RefreshTitleRequest struct {
 
 func (x *RefreshTitleRequest) Reset() {
 	*x = RefreshTitleRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[38]
+	mi := &file_armadarr_v1_library_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2861,7 +3013,7 @@ func (x *RefreshTitleRequest) String() string {
 func (*RefreshTitleRequest) ProtoMessage() {}
 
 func (x *RefreshTitleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[38]
+	mi := &file_armadarr_v1_library_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2874,7 +3026,7 @@ func (x *RefreshTitleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshTitleRequest.ProtoReflect.Descriptor instead.
 func (*RefreshTitleRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{38}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{40}
 }
 
 func (x *RefreshTitleRequest) GetMediaKind() LibraryMediaKind {
@@ -2899,7 +3051,7 @@ type RefreshTitleResponse struct {
 
 func (x *RefreshTitleResponse) Reset() {
 	*x = RefreshTitleResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[39]
+	mi := &file_armadarr_v1_library_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2911,7 +3063,7 @@ func (x *RefreshTitleResponse) String() string {
 func (*RefreshTitleResponse) ProtoMessage() {}
 
 func (x *RefreshTitleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[39]
+	mi := &file_armadarr_v1_library_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2924,7 +3076,7 @@ func (x *RefreshTitleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RefreshTitleResponse.ProtoReflect.Descriptor instead.
 func (*RefreshTitleResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{39}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{41}
 }
 
 type DeleteIssueFileRequest struct {
@@ -2936,7 +3088,7 @@ type DeleteIssueFileRequest struct {
 
 func (x *DeleteIssueFileRequest) Reset() {
 	*x = DeleteIssueFileRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[40]
+	mi := &file_armadarr_v1_library_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2948,7 +3100,7 @@ func (x *DeleteIssueFileRequest) String() string {
 func (*DeleteIssueFileRequest) ProtoMessage() {}
 
 func (x *DeleteIssueFileRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[40]
+	mi := &file_armadarr_v1_library_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2961,7 +3113,7 @@ func (x *DeleteIssueFileRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteIssueFileRequest.ProtoReflect.Descriptor instead.
 func (*DeleteIssueFileRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{40}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{42}
 }
 
 func (x *DeleteIssueFileRequest) GetIssueId() int32 {
@@ -2979,7 +3131,7 @@ type DeleteIssueFileResponse struct {
 
 func (x *DeleteIssueFileResponse) Reset() {
 	*x = DeleteIssueFileResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[41]
+	mi := &file_armadarr_v1_library_proto_msgTypes[43]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2991,7 +3143,7 @@ func (x *DeleteIssueFileResponse) String() string {
 func (*DeleteIssueFileResponse) ProtoMessage() {}
 
 func (x *DeleteIssueFileResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[41]
+	mi := &file_armadarr_v1_library_proto_msgTypes[43]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3004,7 +3156,7 @@ func (x *DeleteIssueFileResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteIssueFileResponse.ProtoReflect.Descriptor instead.
 func (*DeleteIssueFileResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{41}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{43}
 }
 
 type RootFolder struct {
@@ -3019,7 +3171,7 @@ type RootFolder struct {
 
 func (x *RootFolder) Reset() {
 	*x = RootFolder{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[42]
+	mi := &file_armadarr_v1_library_proto_msgTypes[44]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3031,7 +3183,7 @@ func (x *RootFolder) String() string {
 func (*RootFolder) ProtoMessage() {}
 
 func (x *RootFolder) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[42]
+	mi := &file_armadarr_v1_library_proto_msgTypes[44]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3044,7 +3196,7 @@ func (x *RootFolder) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RootFolder.ProtoReflect.Descriptor instead.
 func (*RootFolder) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{42}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{44}
 }
 
 func (x *RootFolder) GetId() int32 {
@@ -3083,7 +3235,7 @@ type ListRootFoldersRequest struct {
 
 func (x *ListRootFoldersRequest) Reset() {
 	*x = ListRootFoldersRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[43]
+	mi := &file_armadarr_v1_library_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3095,7 +3247,7 @@ func (x *ListRootFoldersRequest) String() string {
 func (*ListRootFoldersRequest) ProtoMessage() {}
 
 func (x *ListRootFoldersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[43]
+	mi := &file_armadarr_v1_library_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3108,7 +3260,7 @@ func (x *ListRootFoldersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRootFoldersRequest.ProtoReflect.Descriptor instead.
 func (*ListRootFoldersRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{43}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{45}
 }
 
 type ListRootFoldersResponse struct {
@@ -3120,7 +3272,7 @@ type ListRootFoldersResponse struct {
 
 func (x *ListRootFoldersResponse) Reset() {
 	*x = ListRootFoldersResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[44]
+	mi := &file_armadarr_v1_library_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3132,7 +3284,7 @@ func (x *ListRootFoldersResponse) String() string {
 func (*ListRootFoldersResponse) ProtoMessage() {}
 
 func (x *ListRootFoldersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[44]
+	mi := &file_armadarr_v1_library_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3145,7 +3297,7 @@ func (x *ListRootFoldersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListRootFoldersResponse.ProtoReflect.Descriptor instead.
 func (*ListRootFoldersResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{44}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{46}
 }
 
 func (x *ListRootFoldersResponse) GetRootFolders() []*RootFolder {
@@ -3165,7 +3317,7 @@ type AddRootFolderRequest struct {
 
 func (x *AddRootFolderRequest) Reset() {
 	*x = AddRootFolderRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[45]
+	mi := &file_armadarr_v1_library_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3177,7 +3329,7 @@ func (x *AddRootFolderRequest) String() string {
 func (*AddRootFolderRequest) ProtoMessage() {}
 
 func (x *AddRootFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[45]
+	mi := &file_armadarr_v1_library_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3190,7 +3342,7 @@ func (x *AddRootFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddRootFolderRequest.ProtoReflect.Descriptor instead.
 func (*AddRootFolderRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{45}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *AddRootFolderRequest) GetMediaKind() LibraryMediaKind {
@@ -3216,7 +3368,7 @@ type AddRootFolderResponse struct {
 
 func (x *AddRootFolderResponse) Reset() {
 	*x = AddRootFolderResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[46]
+	mi := &file_armadarr_v1_library_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3228,7 +3380,7 @@ func (x *AddRootFolderResponse) String() string {
 func (*AddRootFolderResponse) ProtoMessage() {}
 
 func (x *AddRootFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[46]
+	mi := &file_armadarr_v1_library_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3241,7 +3393,7 @@ func (x *AddRootFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddRootFolderResponse.ProtoReflect.Descriptor instead.
 func (*AddRootFolderResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{46}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *AddRootFolderResponse) GetRootFolder() *RootFolder {
@@ -3260,7 +3412,7 @@ type DeleteRootFolderRequest struct {
 
 func (x *DeleteRootFolderRequest) Reset() {
 	*x = DeleteRootFolderRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[47]
+	mi := &file_armadarr_v1_library_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3272,7 +3424,7 @@ func (x *DeleteRootFolderRequest) String() string {
 func (*DeleteRootFolderRequest) ProtoMessage() {}
 
 func (x *DeleteRootFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[47]
+	mi := &file_armadarr_v1_library_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3285,7 +3437,7 @@ func (x *DeleteRootFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRootFolderRequest.ProtoReflect.Descriptor instead.
 func (*DeleteRootFolderRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{47}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *DeleteRootFolderRequest) GetId() int32 {
@@ -3303,7 +3455,7 @@ type DeleteRootFolderResponse struct {
 
 func (x *DeleteRootFolderResponse) Reset() {
 	*x = DeleteRootFolderResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[48]
+	mi := &file_armadarr_v1_library_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3315,7 +3467,7 @@ func (x *DeleteRootFolderResponse) String() string {
 func (*DeleteRootFolderResponse) ProtoMessage() {}
 
 func (x *DeleteRootFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[48]
+	mi := &file_armadarr_v1_library_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3328,7 +3480,7 @@ func (x *DeleteRootFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteRootFolderResponse.ProtoReflect.Descriptor instead.
 func (*DeleteRootFolderResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{48}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{50}
 }
 
 type MovieAddDefaults struct {
@@ -3342,7 +3494,7 @@ type MovieAddDefaults struct {
 
 func (x *MovieAddDefaults) Reset() {
 	*x = MovieAddDefaults{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[49]
+	mi := &file_armadarr_v1_library_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3354,7 +3506,7 @@ func (x *MovieAddDefaults) String() string {
 func (*MovieAddDefaults) ProtoMessage() {}
 
 func (x *MovieAddDefaults) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[49]
+	mi := &file_armadarr_v1_library_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3367,7 +3519,7 @@ func (x *MovieAddDefaults) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MovieAddDefaults.ProtoReflect.Descriptor instead.
 func (*MovieAddDefaults) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{49}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *MovieAddDefaults) GetRootFolderId() int32 {
@@ -3402,7 +3554,7 @@ type SeriesAddDefaults struct {
 
 func (x *SeriesAddDefaults) Reset() {
 	*x = SeriesAddDefaults{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[50]
+	mi := &file_armadarr_v1_library_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3414,7 +3566,7 @@ func (x *SeriesAddDefaults) String() string {
 func (*SeriesAddDefaults) ProtoMessage() {}
 
 func (x *SeriesAddDefaults) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[50]
+	mi := &file_armadarr_v1_library_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3427,7 +3579,7 @@ func (x *SeriesAddDefaults) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SeriesAddDefaults.ProtoReflect.Descriptor instead.
 func (*SeriesAddDefaults) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{50}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *SeriesAddDefaults) GetRootFolderId() int32 {
@@ -3461,7 +3613,7 @@ type LibraryAddDefaults struct {
 
 func (x *LibraryAddDefaults) Reset() {
 	*x = LibraryAddDefaults{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[51]
+	mi := &file_armadarr_v1_library_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3473,7 +3625,7 @@ func (x *LibraryAddDefaults) String() string {
 func (*LibraryAddDefaults) ProtoMessage() {}
 
 func (x *LibraryAddDefaults) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[51]
+	mi := &file_armadarr_v1_library_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3486,7 +3638,7 @@ func (x *LibraryAddDefaults) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LibraryAddDefaults.ProtoReflect.Descriptor instead.
 func (*LibraryAddDefaults) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{51}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *LibraryAddDefaults) GetMovie() *MovieAddDefaults {
@@ -3511,7 +3663,7 @@ type GetAddDefaultsRequest struct {
 
 func (x *GetAddDefaultsRequest) Reset() {
 	*x = GetAddDefaultsRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[52]
+	mi := &file_armadarr_v1_library_proto_msgTypes[54]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3523,7 +3675,7 @@ func (x *GetAddDefaultsRequest) String() string {
 func (*GetAddDefaultsRequest) ProtoMessage() {}
 
 func (x *GetAddDefaultsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[52]
+	mi := &file_armadarr_v1_library_proto_msgTypes[54]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3536,7 +3688,7 @@ func (x *GetAddDefaultsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAddDefaultsRequest.ProtoReflect.Descriptor instead.
 func (*GetAddDefaultsRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{52}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{54}
 }
 
 type GetAddDefaultsResponse struct {
@@ -3549,7 +3701,7 @@ type GetAddDefaultsResponse struct {
 
 func (x *GetAddDefaultsResponse) Reset() {
 	*x = GetAddDefaultsResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[53]
+	mi := &file_armadarr_v1_library_proto_msgTypes[55]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3561,7 +3713,7 @@ func (x *GetAddDefaultsResponse) String() string {
 func (*GetAddDefaultsResponse) ProtoMessage() {}
 
 func (x *GetAddDefaultsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[53]
+	mi := &file_armadarr_v1_library_proto_msgTypes[55]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3574,7 +3726,7 @@ func (x *GetAddDefaultsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAddDefaultsResponse.ProtoReflect.Descriptor instead.
 func (*GetAddDefaultsResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{53}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{55}
 }
 
 func (x *GetAddDefaultsResponse) GetDefaults() *LibraryAddDefaults {
@@ -3600,7 +3752,7 @@ type UpdateAddDefaultsRequest struct {
 
 func (x *UpdateAddDefaultsRequest) Reset() {
 	*x = UpdateAddDefaultsRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[54]
+	mi := &file_armadarr_v1_library_proto_msgTypes[56]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3612,7 +3764,7 @@ func (x *UpdateAddDefaultsRequest) String() string {
 func (*UpdateAddDefaultsRequest) ProtoMessage() {}
 
 func (x *UpdateAddDefaultsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[54]
+	mi := &file_armadarr_v1_library_proto_msgTypes[56]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3625,7 +3777,7 @@ func (x *UpdateAddDefaultsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAddDefaultsRequest.ProtoReflect.Descriptor instead.
 func (*UpdateAddDefaultsRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{54}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{56}
 }
 
 func (x *UpdateAddDefaultsRequest) GetDefaults() *LibraryAddDefaults {
@@ -3643,7 +3795,7 @@ type UpdateAddDefaultsResponse struct {
 
 func (x *UpdateAddDefaultsResponse) Reset() {
 	*x = UpdateAddDefaultsResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[55]
+	mi := &file_armadarr_v1_library_proto_msgTypes[57]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3655,7 +3807,7 @@ func (x *UpdateAddDefaultsResponse) String() string {
 func (*UpdateAddDefaultsResponse) ProtoMessage() {}
 
 func (x *UpdateAddDefaultsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[55]
+	mi := &file_armadarr_v1_library_proto_msgTypes[57]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3668,7 +3820,7 @@ func (x *UpdateAddDefaultsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateAddDefaultsResponse.ProtoReflect.Descriptor instead.
 func (*UpdateAddDefaultsResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{55}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{57}
 }
 
 // A title whose original language is native is described in it and wants only forced subtitles
@@ -3684,7 +3836,7 @@ type TitleLanguages struct {
 
 func (x *TitleLanguages) Reset() {
 	*x = TitleLanguages{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[56]
+	mi := &file_armadarr_v1_library_proto_msgTypes[58]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3696,7 +3848,7 @@ func (x *TitleLanguages) String() string {
 func (*TitleLanguages) ProtoMessage() {}
 
 func (x *TitleLanguages) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[56]
+	mi := &file_armadarr_v1_library_proto_msgTypes[58]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3709,7 +3861,7 @@ func (x *TitleLanguages) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TitleLanguages.ProtoReflect.Descriptor instead.
 func (*TitleLanguages) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{56}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{58}
 }
 
 func (x *TitleLanguages) GetNative() string {
@@ -3734,7 +3886,7 @@ type GetLanguagesRequest struct {
 
 func (x *GetLanguagesRequest) Reset() {
 	*x = GetLanguagesRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[57]
+	mi := &file_armadarr_v1_library_proto_msgTypes[59]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3746,7 +3898,7 @@ func (x *GetLanguagesRequest) String() string {
 func (*GetLanguagesRequest) ProtoMessage() {}
 
 func (x *GetLanguagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[57]
+	mi := &file_armadarr_v1_library_proto_msgTypes[59]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3759,7 +3911,7 @@ func (x *GetLanguagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLanguagesRequest.ProtoReflect.Descriptor instead.
 func (*GetLanguagesRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{57}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{59}
 }
 
 type GetLanguagesResponse struct {
@@ -3772,7 +3924,7 @@ type GetLanguagesResponse struct {
 
 func (x *GetLanguagesResponse) Reset() {
 	*x = GetLanguagesResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[58]
+	mi := &file_armadarr_v1_library_proto_msgTypes[60]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3784,7 +3936,7 @@ func (x *GetLanguagesResponse) String() string {
 func (*GetLanguagesResponse) ProtoMessage() {}
 
 func (x *GetLanguagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[58]
+	mi := &file_armadarr_v1_library_proto_msgTypes[60]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3797,7 +3949,7 @@ func (x *GetLanguagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetLanguagesResponse.ProtoReflect.Descriptor instead.
 func (*GetLanguagesResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{58}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{60}
 }
 
 func (x *GetLanguagesResponse) GetLanguages() *TitleLanguages {
@@ -3823,7 +3975,7 @@ type UpdateLanguagesRequest struct {
 
 func (x *UpdateLanguagesRequest) Reset() {
 	*x = UpdateLanguagesRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[59]
+	mi := &file_armadarr_v1_library_proto_msgTypes[61]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3835,7 +3987,7 @@ func (x *UpdateLanguagesRequest) String() string {
 func (*UpdateLanguagesRequest) ProtoMessage() {}
 
 func (x *UpdateLanguagesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[59]
+	mi := &file_armadarr_v1_library_proto_msgTypes[61]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3848,7 +4000,7 @@ func (x *UpdateLanguagesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateLanguagesRequest.ProtoReflect.Descriptor instead.
 func (*UpdateLanguagesRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{59}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{61}
 }
 
 func (x *UpdateLanguagesRequest) GetLanguages() *TitleLanguages {
@@ -3866,7 +4018,7 @@ type UpdateLanguagesResponse struct {
 
 func (x *UpdateLanguagesResponse) Reset() {
 	*x = UpdateLanguagesResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[60]
+	mi := &file_armadarr_v1_library_proto_msgTypes[62]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3878,7 +4030,7 @@ func (x *UpdateLanguagesResponse) String() string {
 func (*UpdateLanguagesResponse) ProtoMessage() {}
 
 func (x *UpdateLanguagesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[60]
+	mi := &file_armadarr_v1_library_proto_msgTypes[62]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3891,7 +4043,7 @@ func (x *UpdateLanguagesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateLanguagesResponse.ProtoReflect.Descriptor instead.
 func (*UpdateLanguagesResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{60}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{62}
 }
 
 // How the importer publishes a finished download. import_mode is "hardlink" (default) or "copy".
@@ -3904,7 +4056,7 @@ type MediaManagement struct {
 
 func (x *MediaManagement) Reset() {
 	*x = MediaManagement{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[61]
+	mi := &file_armadarr_v1_library_proto_msgTypes[63]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3916,7 +4068,7 @@ func (x *MediaManagement) String() string {
 func (*MediaManagement) ProtoMessage() {}
 
 func (x *MediaManagement) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[61]
+	mi := &file_armadarr_v1_library_proto_msgTypes[63]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3929,7 +4081,7 @@ func (x *MediaManagement) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MediaManagement.ProtoReflect.Descriptor instead.
 func (*MediaManagement) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{61}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{63}
 }
 
 func (x *MediaManagement) GetImportMode() string {
@@ -3947,7 +4099,7 @@ type GetMediaManagementRequest struct {
 
 func (x *GetMediaManagementRequest) Reset() {
 	*x = GetMediaManagementRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[62]
+	mi := &file_armadarr_v1_library_proto_msgTypes[64]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3959,7 +4111,7 @@ func (x *GetMediaManagementRequest) String() string {
 func (*GetMediaManagementRequest) ProtoMessage() {}
 
 func (x *GetMediaManagementRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[62]
+	mi := &file_armadarr_v1_library_proto_msgTypes[64]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -3972,7 +4124,7 @@ func (x *GetMediaManagementRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMediaManagementRequest.ProtoReflect.Descriptor instead.
 func (*GetMediaManagementRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{62}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{64}
 }
 
 type GetMediaManagementResponse struct {
@@ -3984,7 +4136,7 @@ type GetMediaManagementResponse struct {
 
 func (x *GetMediaManagementResponse) Reset() {
 	*x = GetMediaManagementResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[63]
+	mi := &file_armadarr_v1_library_proto_msgTypes[65]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -3996,7 +4148,7 @@ func (x *GetMediaManagementResponse) String() string {
 func (*GetMediaManagementResponse) ProtoMessage() {}
 
 func (x *GetMediaManagementResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[63]
+	mi := &file_armadarr_v1_library_proto_msgTypes[65]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4009,7 +4161,7 @@ func (x *GetMediaManagementResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMediaManagementResponse.ProtoReflect.Descriptor instead.
 func (*GetMediaManagementResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{63}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{65}
 }
 
 func (x *GetMediaManagementResponse) GetMediaManagement() *MediaManagement {
@@ -4028,7 +4180,7 @@ type UpdateMediaManagementRequest struct {
 
 func (x *UpdateMediaManagementRequest) Reset() {
 	*x = UpdateMediaManagementRequest{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[64]
+	mi := &file_armadarr_v1_library_proto_msgTypes[66]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4040,7 +4192,7 @@ func (x *UpdateMediaManagementRequest) String() string {
 func (*UpdateMediaManagementRequest) ProtoMessage() {}
 
 func (x *UpdateMediaManagementRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[64]
+	mi := &file_armadarr_v1_library_proto_msgTypes[66]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4053,7 +4205,7 @@ func (x *UpdateMediaManagementRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMediaManagementRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMediaManagementRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{64}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{66}
 }
 
 func (x *UpdateMediaManagementRequest) GetMediaManagement() *MediaManagement {
@@ -4071,7 +4223,7 @@ type UpdateMediaManagementResponse struct {
 
 func (x *UpdateMediaManagementResponse) Reset() {
 	*x = UpdateMediaManagementResponse{}
-	mi := &file_armadarr_v1_library_proto_msgTypes[65]
+	mi := &file_armadarr_v1_library_proto_msgTypes[67]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -4083,7 +4235,7 @@ func (x *UpdateMediaManagementResponse) String() string {
 func (*UpdateMediaManagementResponse) ProtoMessage() {}
 
 func (x *UpdateMediaManagementResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_library_proto_msgTypes[65]
+	mi := &file_armadarr_v1_library_proto_msgTypes[67]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -4096,7 +4248,7 @@ func (x *UpdateMediaManagementResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMediaManagementResponse.ProtoReflect.Descriptor instead.
 func (*UpdateMediaManagementResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{65}
+	return file_armadarr_v1_library_proto_rawDescGZIP(), []int{67}
 }
 
 var File_armadarr_v1_library_proto protoreflect.FileDescriptor
@@ -4196,7 +4348,7 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\baired_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aairedAt\x12\x18\n" +
 	"\amissing\x18\x05 \x01(\bR\amissing\x12\x17\n" +
 	"\afile_id\x18\x06 \x01(\x05R\x06fileId\x12\x0e\n" +
-	"\x02id\x18\a \x01(\x05R\x02id\"\xe2\x03\n" +
+	"\x02id\x18\a \x01(\x05R\x02id\"\xaa\x04\n" +
 	"\x10LibraryMediaFile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n" +
@@ -4211,7 +4363,8 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\x0esubtitle_files\x18\t \x03(\v2 .armadarr.v1.LibrarySubtitleFileR\rsubtitleFiles\x12&\n" +
 	"\fformat_score\x18\n" +
 	" \x01(\x03H\x00R\vformatScore\x88\x01\x01\x12J\n" +
-	"\x0fmatched_formats\x18\v \x03(\v2!.armadarr.v1.LibraryMatchedFormatR\x0ematchedFormatsB\x0f\n" +
+	"\x0fmatched_formats\x18\v \x03(\v2!.armadarr.v1.LibraryMatchedFormatR\x0ematchedFormats\x12F\n" +
+	"\x11missing_subtitles\x18\f \x03(\v2\x19.armadarr.v1.SubtitleWantR\x10missingSubtitlesB\x0f\n" +
 	"\r_format_score\"@\n" +
 	"\x14LibraryMatchedFormat\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +
@@ -4241,13 +4394,27 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\x0echannel_layout\x18\x10 \x01(\tR\rchannelLayout\x12\x18\n" +
 	"\adefault\x18\x11 \x01(\bR\adefault\x12\x16\n" +
 	"\x06forced\x18\x12 \x01(\bR\x06forced\x12)\n" +
-	"\x10hearing_impaired\x18\x13 \x01(\bR\x0fhearingImpaired\"\xa0\x01\n" +
+	"\x10hearing_impaired\x18\x13 \x01(\bR\x0fhearingImpaired\"\x8b\x02\n" +
 	"\x13LibrarySubtitleFile\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x1a\n" +
 	"\blanguage\x18\x02 \x01(\tR\blanguage\x12\x16\n" +
 	"\x06forced\x18\x03 \x01(\bR\x06forced\x12)\n" +
 	"\x10hearing_impaired\x18\x04 \x01(\bR\x0fhearingImpaired\x12\x16\n" +
-	"\x06origin\x18\x05 \x01(\tR\x06origin\"\x13\n" +
+	"\x06origin\x18\x05 \x01(\tR\x06origin\x12\x0e\n" +
+	"\x02id\x18\x06 \x01(\x05R\x02id\x12\x18\n" +
+	"\averdict\x18\a \x01(\tR\averdict\x12?\n" +
+	"\n" +
+	"generation\x18\b \x01(\v2\x1f.armadarr.v1.SubtitleGenerationR\n" +
+	"generation\"B\n" +
+	"\fSubtitleWant\x12\x1a\n" +
+	"\blanguage\x18\x01 \x01(\tR\blanguage\x12\x16\n" +
+	"\x06forced\x18\x02 \x01(\bR\x06forced\"|\n" +
+	"\x12SubtitleGeneration\x12\x16\n" +
+	"\x06device\x18\x01 \x01(\x04R\x06device\x12\x14\n" +
+	"\x05inode\x18\x02 \x01(\x04R\x05inode\x12\x1d\n" +
+	"\n" +
+	"size_bytes\x18\x03 \x01(\x03R\tsizeBytes\x12\x19\n" +
+	"\bmtime_ns\x18\x04 \x01(\x03R\amtimeNs\"\x13\n" +
 	"\x11ListMoviesRequest\"G\n" +
 	"\x12ListMoviesResponse\x121\n" +
 	"\x06movies\x18\x01 \x03(\v2\x19.armadarr.v1.MovieSummaryR\x06movies\"!\n" +
@@ -4454,7 +4621,7 @@ func file_armadarr_v1_library_proto_rawDescGZIP() []byte {
 }
 
 var file_armadarr_v1_library_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
-var file_armadarr_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 68)
+var file_armadarr_v1_library_proto_msgTypes = make([]protoimpl.MessageInfo, 70)
 var file_armadarr_v1_library_proto_goTypes = []any{
 	(LibraryMediaKind)(0),                 // 0: armadarr.v1.LibraryMediaKind
 	(MinimumAvailability)(0),              // 1: armadarr.v1.MinimumAvailability
@@ -4476,163 +4643,167 @@ var file_armadarr_v1_library_proto_goTypes = []any{
 	(*MediaSnapshot)(nil),                 // 17: armadarr.v1.MediaSnapshot
 	(*MediaTrack)(nil),                    // 18: armadarr.v1.MediaTrack
 	(*LibrarySubtitleFile)(nil),           // 19: armadarr.v1.LibrarySubtitleFile
-	(*ListMoviesRequest)(nil),             // 20: armadarr.v1.ListMoviesRequest
-	(*ListMoviesResponse)(nil),            // 21: armadarr.v1.ListMoviesResponse
-	(*GetMovieRequest)(nil),               // 22: armadarr.v1.GetMovieRequest
-	(*GetMovieResponse)(nil),              // 23: armadarr.v1.GetMovieResponse
-	(*ListSeriesRequest)(nil),             // 24: armadarr.v1.ListSeriesRequest
-	(*ListSeriesResponse)(nil),            // 25: armadarr.v1.ListSeriesResponse
-	(*GetSeriesRequest)(nil),              // 26: armadarr.v1.GetSeriesRequest
-	(*GetSeriesResponse)(nil),             // 27: armadarr.v1.GetSeriesResponse
-	(*SearchTitlesRequest)(nil),           // 28: armadarr.v1.SearchTitlesRequest
-	(*TitleSearchResult)(nil),             // 29: armadarr.v1.TitleSearchResult
-	(*SearchTitlesResponse)(nil),          // 30: armadarr.v1.SearchTitlesResponse
-	(*MatchFolderRequest)(nil),            // 31: armadarr.v1.MatchFolderRequest
-	(*MatchFolderResponse)(nil),           // 32: armadarr.v1.MatchFolderResponse
-	(*UpdateMovieRequest)(nil),            // 33: armadarr.v1.UpdateMovieRequest
-	(*UpdateMovieResponse)(nil),           // 34: armadarr.v1.UpdateMovieResponse
-	(*UpdateSeriesRequest)(nil),           // 35: armadarr.v1.UpdateSeriesRequest
-	(*UpdateSeriesResponse)(nil),          // 36: armadarr.v1.UpdateSeriesResponse
-	(*PreviewRemoveSeasonRequest)(nil),    // 37: armadarr.v1.PreviewRemoveSeasonRequest
-	(*PreviewRemoveSeasonResponse)(nil),   // 38: armadarr.v1.PreviewRemoveSeasonResponse
-	(*RemoveSeasonRequest)(nil),           // 39: armadarr.v1.RemoveSeasonRequest
-	(*RemoveSeasonResponse)(nil),          // 40: armadarr.v1.RemoveSeasonResponse
-	(*DeleteTitleRequest)(nil),            // 41: armadarr.v1.DeleteTitleRequest
-	(*DeleteTitleResponse)(nil),           // 42: armadarr.v1.DeleteTitleResponse
-	(*RefreshTitleRequest)(nil),           // 43: armadarr.v1.RefreshTitleRequest
-	(*RefreshTitleResponse)(nil),          // 44: armadarr.v1.RefreshTitleResponse
-	(*DeleteIssueFileRequest)(nil),        // 45: armadarr.v1.DeleteIssueFileRequest
-	(*DeleteIssueFileResponse)(nil),       // 46: armadarr.v1.DeleteIssueFileResponse
-	(*RootFolder)(nil),                    // 47: armadarr.v1.RootFolder
-	(*ListRootFoldersRequest)(nil),        // 48: armadarr.v1.ListRootFoldersRequest
-	(*ListRootFoldersResponse)(nil),       // 49: armadarr.v1.ListRootFoldersResponse
-	(*AddRootFolderRequest)(nil),          // 50: armadarr.v1.AddRootFolderRequest
-	(*AddRootFolderResponse)(nil),         // 51: armadarr.v1.AddRootFolderResponse
-	(*DeleteRootFolderRequest)(nil),       // 52: armadarr.v1.DeleteRootFolderRequest
-	(*DeleteRootFolderResponse)(nil),      // 53: armadarr.v1.DeleteRootFolderResponse
-	(*MovieAddDefaults)(nil),              // 54: armadarr.v1.MovieAddDefaults
-	(*SeriesAddDefaults)(nil),             // 55: armadarr.v1.SeriesAddDefaults
-	(*LibraryAddDefaults)(nil),            // 56: armadarr.v1.LibraryAddDefaults
-	(*GetAddDefaultsRequest)(nil),         // 57: armadarr.v1.GetAddDefaultsRequest
-	(*GetAddDefaultsResponse)(nil),        // 58: armadarr.v1.GetAddDefaultsResponse
-	(*UpdateAddDefaultsRequest)(nil),      // 59: armadarr.v1.UpdateAddDefaultsRequest
-	(*UpdateAddDefaultsResponse)(nil),     // 60: armadarr.v1.UpdateAddDefaultsResponse
-	(*TitleLanguages)(nil),                // 61: armadarr.v1.TitleLanguages
-	(*GetLanguagesRequest)(nil),           // 62: armadarr.v1.GetLanguagesRequest
-	(*GetLanguagesResponse)(nil),          // 63: armadarr.v1.GetLanguagesResponse
-	(*UpdateLanguagesRequest)(nil),        // 64: armadarr.v1.UpdateLanguagesRequest
-	(*UpdateLanguagesResponse)(nil),       // 65: armadarr.v1.UpdateLanguagesResponse
-	(*MediaManagement)(nil),               // 66: armadarr.v1.MediaManagement
-	(*GetMediaManagementRequest)(nil),     // 67: armadarr.v1.GetMediaManagementRequest
-	(*GetMediaManagementResponse)(nil),    // 68: armadarr.v1.GetMediaManagementResponse
-	(*UpdateMediaManagementRequest)(nil),  // 69: armadarr.v1.UpdateMediaManagementRequest
-	(*UpdateMediaManagementResponse)(nil), // 70: armadarr.v1.UpdateMediaManagementResponse
-	nil,                                   // 71: armadarr.v1.Movie.OverviewsEntry
-	nil,                                   // 72: armadarr.v1.Series.OverviewsEntry
-	(*timestamppb.Timestamp)(nil),         // 73: google.protobuf.Timestamp
-	(*Issue)(nil),                         // 74: armadarr.v1.Issue
+	(*SubtitleWant)(nil),                  // 20: armadarr.v1.SubtitleWant
+	(*SubtitleGeneration)(nil),            // 21: armadarr.v1.SubtitleGeneration
+	(*ListMoviesRequest)(nil),             // 22: armadarr.v1.ListMoviesRequest
+	(*ListMoviesResponse)(nil),            // 23: armadarr.v1.ListMoviesResponse
+	(*GetMovieRequest)(nil),               // 24: armadarr.v1.GetMovieRequest
+	(*GetMovieResponse)(nil),              // 25: armadarr.v1.GetMovieResponse
+	(*ListSeriesRequest)(nil),             // 26: armadarr.v1.ListSeriesRequest
+	(*ListSeriesResponse)(nil),            // 27: armadarr.v1.ListSeriesResponse
+	(*GetSeriesRequest)(nil),              // 28: armadarr.v1.GetSeriesRequest
+	(*GetSeriesResponse)(nil),             // 29: armadarr.v1.GetSeriesResponse
+	(*SearchTitlesRequest)(nil),           // 30: armadarr.v1.SearchTitlesRequest
+	(*TitleSearchResult)(nil),             // 31: armadarr.v1.TitleSearchResult
+	(*SearchTitlesResponse)(nil),          // 32: armadarr.v1.SearchTitlesResponse
+	(*MatchFolderRequest)(nil),            // 33: armadarr.v1.MatchFolderRequest
+	(*MatchFolderResponse)(nil),           // 34: armadarr.v1.MatchFolderResponse
+	(*UpdateMovieRequest)(nil),            // 35: armadarr.v1.UpdateMovieRequest
+	(*UpdateMovieResponse)(nil),           // 36: armadarr.v1.UpdateMovieResponse
+	(*UpdateSeriesRequest)(nil),           // 37: armadarr.v1.UpdateSeriesRequest
+	(*UpdateSeriesResponse)(nil),          // 38: armadarr.v1.UpdateSeriesResponse
+	(*PreviewRemoveSeasonRequest)(nil),    // 39: armadarr.v1.PreviewRemoveSeasonRequest
+	(*PreviewRemoveSeasonResponse)(nil),   // 40: armadarr.v1.PreviewRemoveSeasonResponse
+	(*RemoveSeasonRequest)(nil),           // 41: armadarr.v1.RemoveSeasonRequest
+	(*RemoveSeasonResponse)(nil),          // 42: armadarr.v1.RemoveSeasonResponse
+	(*DeleteTitleRequest)(nil),            // 43: armadarr.v1.DeleteTitleRequest
+	(*DeleteTitleResponse)(nil),           // 44: armadarr.v1.DeleteTitleResponse
+	(*RefreshTitleRequest)(nil),           // 45: armadarr.v1.RefreshTitleRequest
+	(*RefreshTitleResponse)(nil),          // 46: armadarr.v1.RefreshTitleResponse
+	(*DeleteIssueFileRequest)(nil),        // 47: armadarr.v1.DeleteIssueFileRequest
+	(*DeleteIssueFileResponse)(nil),       // 48: armadarr.v1.DeleteIssueFileResponse
+	(*RootFolder)(nil),                    // 49: armadarr.v1.RootFolder
+	(*ListRootFoldersRequest)(nil),        // 50: armadarr.v1.ListRootFoldersRequest
+	(*ListRootFoldersResponse)(nil),       // 51: armadarr.v1.ListRootFoldersResponse
+	(*AddRootFolderRequest)(nil),          // 52: armadarr.v1.AddRootFolderRequest
+	(*AddRootFolderResponse)(nil),         // 53: armadarr.v1.AddRootFolderResponse
+	(*DeleteRootFolderRequest)(nil),       // 54: armadarr.v1.DeleteRootFolderRequest
+	(*DeleteRootFolderResponse)(nil),      // 55: armadarr.v1.DeleteRootFolderResponse
+	(*MovieAddDefaults)(nil),              // 56: armadarr.v1.MovieAddDefaults
+	(*SeriesAddDefaults)(nil),             // 57: armadarr.v1.SeriesAddDefaults
+	(*LibraryAddDefaults)(nil),            // 58: armadarr.v1.LibraryAddDefaults
+	(*GetAddDefaultsRequest)(nil),         // 59: armadarr.v1.GetAddDefaultsRequest
+	(*GetAddDefaultsResponse)(nil),        // 60: armadarr.v1.GetAddDefaultsResponse
+	(*UpdateAddDefaultsRequest)(nil),      // 61: armadarr.v1.UpdateAddDefaultsRequest
+	(*UpdateAddDefaultsResponse)(nil),     // 62: armadarr.v1.UpdateAddDefaultsResponse
+	(*TitleLanguages)(nil),                // 63: armadarr.v1.TitleLanguages
+	(*GetLanguagesRequest)(nil),           // 64: armadarr.v1.GetLanguagesRequest
+	(*GetLanguagesResponse)(nil),          // 65: armadarr.v1.GetLanguagesResponse
+	(*UpdateLanguagesRequest)(nil),        // 66: armadarr.v1.UpdateLanguagesRequest
+	(*UpdateLanguagesResponse)(nil),       // 67: armadarr.v1.UpdateLanguagesResponse
+	(*MediaManagement)(nil),               // 68: armadarr.v1.MediaManagement
+	(*GetMediaManagementRequest)(nil),     // 69: armadarr.v1.GetMediaManagementRequest
+	(*GetMediaManagementResponse)(nil),    // 70: armadarr.v1.GetMediaManagementResponse
+	(*UpdateMediaManagementRequest)(nil),  // 71: armadarr.v1.UpdateMediaManagementRequest
+	(*UpdateMediaManagementResponse)(nil), // 72: armadarr.v1.UpdateMediaManagementResponse
+	nil,                                   // 73: armadarr.v1.Movie.OverviewsEntry
+	nil,                                   // 74: armadarr.v1.Series.OverviewsEntry
+	(*timestamppb.Timestamp)(nil),         // 75: google.protobuf.Timestamp
+	(*Issue)(nil),                         // 76: armadarr.v1.Issue
 }
 var file_armadarr_v1_library_proto_depIdxs = []int32{
 	7,  // 0: armadarr.v1.GetLibraryOverviewResponse.recently_added:type_name -> armadarr.v1.RecentTitle
 	0,  // 1: armadarr.v1.RecentTitle.kind:type_name -> armadarr.v1.LibraryMediaKind
-	73, // 2: armadarr.v1.RecentTitle.added_at:type_name -> google.protobuf.Timestamp
+	75, // 2: armadarr.v1.RecentTitle.added_at:type_name -> google.protobuf.Timestamp
 	3,  // 3: armadarr.v1.SeriesSummary.status:type_name -> armadarr.v1.SeriesStatus
 	4,  // 4: armadarr.v1.SeriesSummary.availability:type_name -> armadarr.v1.LibraryAvailability
 	8,  // 5: armadarr.v1.Movie.summary:type_name -> armadarr.v1.MovieSummary
 	1,  // 6: armadarr.v1.Movie.minimum_availability:type_name -> armadarr.v1.MinimumAvailability
 	15, // 7: armadarr.v1.Movie.file:type_name -> armadarr.v1.LibraryMediaFile
-	74, // 8: armadarr.v1.Movie.issues:type_name -> armadarr.v1.Issue
+	76, // 8: armadarr.v1.Movie.issues:type_name -> armadarr.v1.Issue
 	12, // 9: armadarr.v1.Movie.tmdb_rating:type_name -> armadarr.v1.TitleRating
-	71, // 10: armadarr.v1.Movie.overviews:type_name -> armadarr.v1.Movie.OverviewsEntry
+	73, // 10: armadarr.v1.Movie.overviews:type_name -> armadarr.v1.Movie.OverviewsEntry
 	9,  // 11: armadarr.v1.Series.summary:type_name -> armadarr.v1.SeriesSummary
 	2,  // 12: armadarr.v1.Series.series_type:type_name -> armadarr.v1.SeriesType
 	13, // 13: armadarr.v1.Series.seasons:type_name -> armadarr.v1.SeriesSeason
 	15, // 14: armadarr.v1.Series.files:type_name -> armadarr.v1.LibraryMediaFile
-	74, // 15: armadarr.v1.Series.issues:type_name -> armadarr.v1.Issue
+	76, // 15: armadarr.v1.Series.issues:type_name -> armadarr.v1.Issue
 	12, // 16: armadarr.v1.Series.tmdb_rating:type_name -> armadarr.v1.TitleRating
-	72, // 17: armadarr.v1.Series.overviews:type_name -> armadarr.v1.Series.OverviewsEntry
+	74, // 17: armadarr.v1.Series.overviews:type_name -> armadarr.v1.Series.OverviewsEntry
 	4,  // 18: armadarr.v1.SeriesSeason.availability:type_name -> armadarr.v1.LibraryAvailability
 	14, // 19: armadarr.v1.SeriesSeason.episodes:type_name -> armadarr.v1.SeriesEpisode
-	73, // 20: armadarr.v1.SeriesEpisode.aired_at:type_name -> google.protobuf.Timestamp
+	75, // 20: armadarr.v1.SeriesEpisode.aired_at:type_name -> google.protobuf.Timestamp
 	17, // 21: armadarr.v1.LibraryMediaFile.media_info:type_name -> armadarr.v1.MediaSnapshot
 	19, // 22: armadarr.v1.LibraryMediaFile.subtitle_files:type_name -> armadarr.v1.LibrarySubtitleFile
 	16, // 23: armadarr.v1.LibraryMediaFile.matched_formats:type_name -> armadarr.v1.LibraryMatchedFormat
-	18, // 24: armadarr.v1.MediaSnapshot.tracks:type_name -> armadarr.v1.MediaTrack
-	8,  // 25: armadarr.v1.ListMoviesResponse.movies:type_name -> armadarr.v1.MovieSummary
-	10, // 26: armadarr.v1.GetMovieResponse.movie:type_name -> armadarr.v1.Movie
-	9,  // 27: armadarr.v1.ListSeriesResponse.series:type_name -> armadarr.v1.SeriesSummary
-	11, // 28: armadarr.v1.GetSeriesResponse.series:type_name -> armadarr.v1.Series
-	0,  // 29: armadarr.v1.SearchTitlesRequest.media_kind:type_name -> armadarr.v1.LibraryMediaKind
-	29, // 30: armadarr.v1.SearchTitlesResponse.titles:type_name -> armadarr.v1.TitleSearchResult
-	1,  // 31: armadarr.v1.UpdateMovieRequest.minimum_availability:type_name -> armadarr.v1.MinimumAvailability
-	2,  // 32: armadarr.v1.UpdateSeriesRequest.series_type:type_name -> armadarr.v1.SeriesType
-	0,  // 33: armadarr.v1.DeleteTitleRequest.media_kind:type_name -> armadarr.v1.LibraryMediaKind
-	0,  // 34: armadarr.v1.RefreshTitleRequest.media_kind:type_name -> armadarr.v1.LibraryMediaKind
-	0,  // 35: armadarr.v1.RootFolder.media_kind:type_name -> armadarr.v1.LibraryMediaKind
-	47, // 36: armadarr.v1.ListRootFoldersResponse.root_folders:type_name -> armadarr.v1.RootFolder
-	0,  // 37: armadarr.v1.AddRootFolderRequest.media_kind:type_name -> armadarr.v1.LibraryMediaKind
-	47, // 38: armadarr.v1.AddRootFolderResponse.root_folder:type_name -> armadarr.v1.RootFolder
-	1,  // 39: armadarr.v1.MovieAddDefaults.minimum_availability:type_name -> armadarr.v1.MinimumAvailability
-	54, // 40: armadarr.v1.LibraryAddDefaults.movie:type_name -> armadarr.v1.MovieAddDefaults
-	55, // 41: armadarr.v1.LibraryAddDefaults.series:type_name -> armadarr.v1.SeriesAddDefaults
-	56, // 42: armadarr.v1.GetAddDefaultsResponse.defaults:type_name -> armadarr.v1.LibraryAddDefaults
-	56, // 43: armadarr.v1.GetAddDefaultsResponse.configured:type_name -> armadarr.v1.LibraryAddDefaults
-	56, // 44: armadarr.v1.UpdateAddDefaultsRequest.defaults:type_name -> armadarr.v1.LibraryAddDefaults
-	61, // 45: armadarr.v1.GetLanguagesResponse.languages:type_name -> armadarr.v1.TitleLanguages
-	61, // 46: armadarr.v1.UpdateLanguagesRequest.languages:type_name -> armadarr.v1.TitleLanguages
-	66, // 47: armadarr.v1.GetMediaManagementResponse.media_management:type_name -> armadarr.v1.MediaManagement
-	66, // 48: armadarr.v1.UpdateMediaManagementRequest.media_management:type_name -> armadarr.v1.MediaManagement
-	20, // 49: armadarr.v1.LibraryService.ListMovies:input_type -> armadarr.v1.ListMoviesRequest
-	22, // 50: armadarr.v1.LibraryService.GetMovie:input_type -> armadarr.v1.GetMovieRequest
-	24, // 51: armadarr.v1.LibraryService.ListSeries:input_type -> armadarr.v1.ListSeriesRequest
-	26, // 52: armadarr.v1.LibraryService.GetSeries:input_type -> armadarr.v1.GetSeriesRequest
-	28, // 53: armadarr.v1.LibraryService.SearchTitles:input_type -> armadarr.v1.SearchTitlesRequest
-	31, // 54: armadarr.v1.LibraryService.MatchFolder:input_type -> armadarr.v1.MatchFolderRequest
-	33, // 55: armadarr.v1.LibraryService.UpdateMovie:input_type -> armadarr.v1.UpdateMovieRequest
-	35, // 56: armadarr.v1.LibraryService.UpdateSeries:input_type -> armadarr.v1.UpdateSeriesRequest
-	37, // 57: armadarr.v1.LibraryService.PreviewRemoveSeason:input_type -> armadarr.v1.PreviewRemoveSeasonRequest
-	39, // 58: armadarr.v1.LibraryService.RemoveSeason:input_type -> armadarr.v1.RemoveSeasonRequest
-	41, // 59: armadarr.v1.LibraryService.DeleteTitle:input_type -> armadarr.v1.DeleteTitleRequest
-	43, // 60: armadarr.v1.LibraryService.RefreshTitle:input_type -> armadarr.v1.RefreshTitleRequest
-	45, // 61: armadarr.v1.LibraryService.DeleteIssueFile:input_type -> armadarr.v1.DeleteIssueFileRequest
-	5,  // 62: armadarr.v1.LibraryService.GetLibraryOverview:input_type -> armadarr.v1.GetLibraryOverviewRequest
-	48, // 63: armadarr.v1.LibrarySettingsService.ListRootFolders:input_type -> armadarr.v1.ListRootFoldersRequest
-	50, // 64: armadarr.v1.LibrarySettingsService.AddRootFolder:input_type -> armadarr.v1.AddRootFolderRequest
-	52, // 65: armadarr.v1.LibrarySettingsService.DeleteRootFolder:input_type -> armadarr.v1.DeleteRootFolderRequest
-	57, // 66: armadarr.v1.LibrarySettingsService.GetAddDefaults:input_type -> armadarr.v1.GetAddDefaultsRequest
-	59, // 67: armadarr.v1.LibrarySettingsService.UpdateAddDefaults:input_type -> armadarr.v1.UpdateAddDefaultsRequest
-	62, // 68: armadarr.v1.LibrarySettingsService.GetLanguages:input_type -> armadarr.v1.GetLanguagesRequest
-	64, // 69: armadarr.v1.LibrarySettingsService.UpdateLanguages:input_type -> armadarr.v1.UpdateLanguagesRequest
-	67, // 70: armadarr.v1.LibrarySettingsService.GetMediaManagement:input_type -> armadarr.v1.GetMediaManagementRequest
-	69, // 71: armadarr.v1.LibrarySettingsService.UpdateMediaManagement:input_type -> armadarr.v1.UpdateMediaManagementRequest
-	21, // 72: armadarr.v1.LibraryService.ListMovies:output_type -> armadarr.v1.ListMoviesResponse
-	23, // 73: armadarr.v1.LibraryService.GetMovie:output_type -> armadarr.v1.GetMovieResponse
-	25, // 74: armadarr.v1.LibraryService.ListSeries:output_type -> armadarr.v1.ListSeriesResponse
-	27, // 75: armadarr.v1.LibraryService.GetSeries:output_type -> armadarr.v1.GetSeriesResponse
-	30, // 76: armadarr.v1.LibraryService.SearchTitles:output_type -> armadarr.v1.SearchTitlesResponse
-	32, // 77: armadarr.v1.LibraryService.MatchFolder:output_type -> armadarr.v1.MatchFolderResponse
-	34, // 78: armadarr.v1.LibraryService.UpdateMovie:output_type -> armadarr.v1.UpdateMovieResponse
-	36, // 79: armadarr.v1.LibraryService.UpdateSeries:output_type -> armadarr.v1.UpdateSeriesResponse
-	38, // 80: armadarr.v1.LibraryService.PreviewRemoveSeason:output_type -> armadarr.v1.PreviewRemoveSeasonResponse
-	40, // 81: armadarr.v1.LibraryService.RemoveSeason:output_type -> armadarr.v1.RemoveSeasonResponse
-	42, // 82: armadarr.v1.LibraryService.DeleteTitle:output_type -> armadarr.v1.DeleteTitleResponse
-	44, // 83: armadarr.v1.LibraryService.RefreshTitle:output_type -> armadarr.v1.RefreshTitleResponse
-	46, // 84: armadarr.v1.LibraryService.DeleteIssueFile:output_type -> armadarr.v1.DeleteIssueFileResponse
-	6,  // 85: armadarr.v1.LibraryService.GetLibraryOverview:output_type -> armadarr.v1.GetLibraryOverviewResponse
-	49, // 86: armadarr.v1.LibrarySettingsService.ListRootFolders:output_type -> armadarr.v1.ListRootFoldersResponse
-	51, // 87: armadarr.v1.LibrarySettingsService.AddRootFolder:output_type -> armadarr.v1.AddRootFolderResponse
-	53, // 88: armadarr.v1.LibrarySettingsService.DeleteRootFolder:output_type -> armadarr.v1.DeleteRootFolderResponse
-	58, // 89: armadarr.v1.LibrarySettingsService.GetAddDefaults:output_type -> armadarr.v1.GetAddDefaultsResponse
-	60, // 90: armadarr.v1.LibrarySettingsService.UpdateAddDefaults:output_type -> armadarr.v1.UpdateAddDefaultsResponse
-	63, // 91: armadarr.v1.LibrarySettingsService.GetLanguages:output_type -> armadarr.v1.GetLanguagesResponse
-	65, // 92: armadarr.v1.LibrarySettingsService.UpdateLanguages:output_type -> armadarr.v1.UpdateLanguagesResponse
-	68, // 93: armadarr.v1.LibrarySettingsService.GetMediaManagement:output_type -> armadarr.v1.GetMediaManagementResponse
-	70, // 94: armadarr.v1.LibrarySettingsService.UpdateMediaManagement:output_type -> armadarr.v1.UpdateMediaManagementResponse
-	72, // [72:95] is the sub-list for method output_type
-	49, // [49:72] is the sub-list for method input_type
-	49, // [49:49] is the sub-list for extension type_name
-	49, // [49:49] is the sub-list for extension extendee
-	0,  // [0:49] is the sub-list for field type_name
+	20, // 24: armadarr.v1.LibraryMediaFile.missing_subtitles:type_name -> armadarr.v1.SubtitleWant
+	18, // 25: armadarr.v1.MediaSnapshot.tracks:type_name -> armadarr.v1.MediaTrack
+	21, // 26: armadarr.v1.LibrarySubtitleFile.generation:type_name -> armadarr.v1.SubtitleGeneration
+	8,  // 27: armadarr.v1.ListMoviesResponse.movies:type_name -> armadarr.v1.MovieSummary
+	10, // 28: armadarr.v1.GetMovieResponse.movie:type_name -> armadarr.v1.Movie
+	9,  // 29: armadarr.v1.ListSeriesResponse.series:type_name -> armadarr.v1.SeriesSummary
+	11, // 30: armadarr.v1.GetSeriesResponse.series:type_name -> armadarr.v1.Series
+	0,  // 31: armadarr.v1.SearchTitlesRequest.media_kind:type_name -> armadarr.v1.LibraryMediaKind
+	31, // 32: armadarr.v1.SearchTitlesResponse.titles:type_name -> armadarr.v1.TitleSearchResult
+	1,  // 33: armadarr.v1.UpdateMovieRequest.minimum_availability:type_name -> armadarr.v1.MinimumAvailability
+	2,  // 34: armadarr.v1.UpdateSeriesRequest.series_type:type_name -> armadarr.v1.SeriesType
+	0,  // 35: armadarr.v1.DeleteTitleRequest.media_kind:type_name -> armadarr.v1.LibraryMediaKind
+	0,  // 36: armadarr.v1.RefreshTitleRequest.media_kind:type_name -> armadarr.v1.LibraryMediaKind
+	0,  // 37: armadarr.v1.RootFolder.media_kind:type_name -> armadarr.v1.LibraryMediaKind
+	49, // 38: armadarr.v1.ListRootFoldersResponse.root_folders:type_name -> armadarr.v1.RootFolder
+	0,  // 39: armadarr.v1.AddRootFolderRequest.media_kind:type_name -> armadarr.v1.LibraryMediaKind
+	49, // 40: armadarr.v1.AddRootFolderResponse.root_folder:type_name -> armadarr.v1.RootFolder
+	1,  // 41: armadarr.v1.MovieAddDefaults.minimum_availability:type_name -> armadarr.v1.MinimumAvailability
+	56, // 42: armadarr.v1.LibraryAddDefaults.movie:type_name -> armadarr.v1.MovieAddDefaults
+	57, // 43: armadarr.v1.LibraryAddDefaults.series:type_name -> armadarr.v1.SeriesAddDefaults
+	58, // 44: armadarr.v1.GetAddDefaultsResponse.defaults:type_name -> armadarr.v1.LibraryAddDefaults
+	58, // 45: armadarr.v1.GetAddDefaultsResponse.configured:type_name -> armadarr.v1.LibraryAddDefaults
+	58, // 46: armadarr.v1.UpdateAddDefaultsRequest.defaults:type_name -> armadarr.v1.LibraryAddDefaults
+	63, // 47: armadarr.v1.GetLanguagesResponse.languages:type_name -> armadarr.v1.TitleLanguages
+	63, // 48: armadarr.v1.UpdateLanguagesRequest.languages:type_name -> armadarr.v1.TitleLanguages
+	68, // 49: armadarr.v1.GetMediaManagementResponse.media_management:type_name -> armadarr.v1.MediaManagement
+	68, // 50: armadarr.v1.UpdateMediaManagementRequest.media_management:type_name -> armadarr.v1.MediaManagement
+	22, // 51: armadarr.v1.LibraryService.ListMovies:input_type -> armadarr.v1.ListMoviesRequest
+	24, // 52: armadarr.v1.LibraryService.GetMovie:input_type -> armadarr.v1.GetMovieRequest
+	26, // 53: armadarr.v1.LibraryService.ListSeries:input_type -> armadarr.v1.ListSeriesRequest
+	28, // 54: armadarr.v1.LibraryService.GetSeries:input_type -> armadarr.v1.GetSeriesRequest
+	30, // 55: armadarr.v1.LibraryService.SearchTitles:input_type -> armadarr.v1.SearchTitlesRequest
+	33, // 56: armadarr.v1.LibraryService.MatchFolder:input_type -> armadarr.v1.MatchFolderRequest
+	35, // 57: armadarr.v1.LibraryService.UpdateMovie:input_type -> armadarr.v1.UpdateMovieRequest
+	37, // 58: armadarr.v1.LibraryService.UpdateSeries:input_type -> armadarr.v1.UpdateSeriesRequest
+	39, // 59: armadarr.v1.LibraryService.PreviewRemoveSeason:input_type -> armadarr.v1.PreviewRemoveSeasonRequest
+	41, // 60: armadarr.v1.LibraryService.RemoveSeason:input_type -> armadarr.v1.RemoveSeasonRequest
+	43, // 61: armadarr.v1.LibraryService.DeleteTitle:input_type -> armadarr.v1.DeleteTitleRequest
+	45, // 62: armadarr.v1.LibraryService.RefreshTitle:input_type -> armadarr.v1.RefreshTitleRequest
+	47, // 63: armadarr.v1.LibraryService.DeleteIssueFile:input_type -> armadarr.v1.DeleteIssueFileRequest
+	5,  // 64: armadarr.v1.LibraryService.GetLibraryOverview:input_type -> armadarr.v1.GetLibraryOverviewRequest
+	50, // 65: armadarr.v1.LibrarySettingsService.ListRootFolders:input_type -> armadarr.v1.ListRootFoldersRequest
+	52, // 66: armadarr.v1.LibrarySettingsService.AddRootFolder:input_type -> armadarr.v1.AddRootFolderRequest
+	54, // 67: armadarr.v1.LibrarySettingsService.DeleteRootFolder:input_type -> armadarr.v1.DeleteRootFolderRequest
+	59, // 68: armadarr.v1.LibrarySettingsService.GetAddDefaults:input_type -> armadarr.v1.GetAddDefaultsRequest
+	61, // 69: armadarr.v1.LibrarySettingsService.UpdateAddDefaults:input_type -> armadarr.v1.UpdateAddDefaultsRequest
+	64, // 70: armadarr.v1.LibrarySettingsService.GetLanguages:input_type -> armadarr.v1.GetLanguagesRequest
+	66, // 71: armadarr.v1.LibrarySettingsService.UpdateLanguages:input_type -> armadarr.v1.UpdateLanguagesRequest
+	69, // 72: armadarr.v1.LibrarySettingsService.GetMediaManagement:input_type -> armadarr.v1.GetMediaManagementRequest
+	71, // 73: armadarr.v1.LibrarySettingsService.UpdateMediaManagement:input_type -> armadarr.v1.UpdateMediaManagementRequest
+	23, // 74: armadarr.v1.LibraryService.ListMovies:output_type -> armadarr.v1.ListMoviesResponse
+	25, // 75: armadarr.v1.LibraryService.GetMovie:output_type -> armadarr.v1.GetMovieResponse
+	27, // 76: armadarr.v1.LibraryService.ListSeries:output_type -> armadarr.v1.ListSeriesResponse
+	29, // 77: armadarr.v1.LibraryService.GetSeries:output_type -> armadarr.v1.GetSeriesResponse
+	32, // 78: armadarr.v1.LibraryService.SearchTitles:output_type -> armadarr.v1.SearchTitlesResponse
+	34, // 79: armadarr.v1.LibraryService.MatchFolder:output_type -> armadarr.v1.MatchFolderResponse
+	36, // 80: armadarr.v1.LibraryService.UpdateMovie:output_type -> armadarr.v1.UpdateMovieResponse
+	38, // 81: armadarr.v1.LibraryService.UpdateSeries:output_type -> armadarr.v1.UpdateSeriesResponse
+	40, // 82: armadarr.v1.LibraryService.PreviewRemoveSeason:output_type -> armadarr.v1.PreviewRemoveSeasonResponse
+	42, // 83: armadarr.v1.LibraryService.RemoveSeason:output_type -> armadarr.v1.RemoveSeasonResponse
+	44, // 84: armadarr.v1.LibraryService.DeleteTitle:output_type -> armadarr.v1.DeleteTitleResponse
+	46, // 85: armadarr.v1.LibraryService.RefreshTitle:output_type -> armadarr.v1.RefreshTitleResponse
+	48, // 86: armadarr.v1.LibraryService.DeleteIssueFile:output_type -> armadarr.v1.DeleteIssueFileResponse
+	6,  // 87: armadarr.v1.LibraryService.GetLibraryOverview:output_type -> armadarr.v1.GetLibraryOverviewResponse
+	51, // 88: armadarr.v1.LibrarySettingsService.ListRootFolders:output_type -> armadarr.v1.ListRootFoldersResponse
+	53, // 89: armadarr.v1.LibrarySettingsService.AddRootFolder:output_type -> armadarr.v1.AddRootFolderResponse
+	55, // 90: armadarr.v1.LibrarySettingsService.DeleteRootFolder:output_type -> armadarr.v1.DeleteRootFolderResponse
+	60, // 91: armadarr.v1.LibrarySettingsService.GetAddDefaults:output_type -> armadarr.v1.GetAddDefaultsResponse
+	62, // 92: armadarr.v1.LibrarySettingsService.UpdateAddDefaults:output_type -> armadarr.v1.UpdateAddDefaultsResponse
+	65, // 93: armadarr.v1.LibrarySettingsService.GetLanguages:output_type -> armadarr.v1.GetLanguagesResponse
+	67, // 94: armadarr.v1.LibrarySettingsService.UpdateLanguages:output_type -> armadarr.v1.UpdateLanguagesResponse
+	70, // 95: armadarr.v1.LibrarySettingsService.GetMediaManagement:output_type -> armadarr.v1.GetMediaManagementResponse
+	72, // 96: armadarr.v1.LibrarySettingsService.UpdateMediaManagement:output_type -> armadarr.v1.UpdateMediaManagementResponse
+	74, // [74:97] is the sub-list for method output_type
+	51, // [51:74] is the sub-list for method input_type
+	51, // [51:51] is the sub-list for extension type_name
+	51, // [51:51] is the sub-list for extension extendee
+	0,  // [0:51] is the sub-list for field type_name
 }
 
 func init() { file_armadarr_v1_library_proto_init() }
@@ -4642,14 +4813,14 @@ func file_armadarr_v1_library_proto_init() {
 	}
 	file_armadarr_v1_issues_proto_init()
 	file_armadarr_v1_library_proto_msgTypes[10].OneofWrappers = []any{}
-	file_armadarr_v1_library_proto_msgTypes[50].OneofWrappers = []any{}
+	file_armadarr_v1_library_proto_msgTypes[52].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_armadarr_v1_library_proto_rawDesc), len(file_armadarr_v1_library_proto_rawDesc)),
 			NumEnums:      5,
-			NumMessages:   68,
+			NumMessages:   70,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

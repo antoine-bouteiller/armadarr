@@ -8,6 +8,35 @@ import (
 	"testing"
 )
 
+func TestRemovalClearsBothSubtitleScopes(t *testing.T) {
+	ctx := t.Context()
+	pool := newPool(t)
+	catalog := New(NewStore(pool), Dependencies{})
+	root := scanRootForTest(t, catalog, MediaMovie)
+	profile := insertProfile(t, pool, "movie", "Movies")
+	for i, name := range []string{"First", "Second"} {
+		path := filepath.Join(root.Path, name)
+		writeScanFile(t, path, "Film.mkv")
+		id := insertMovie(t, pool, profile, int32(i+1), path)
+		scope := refreshTitleID{kind: MediaMovie, id: id}.scope()
+		exec(t, pool, `INSERT INTO issues(source,scope,subject,reason,params,first_seen_at) VALUES
+			('subtitles.search',$1,'video','missing_subtitle','{}',now()),
+			('subtitles.check',$1,'sidecar','unverified_subtitle','{}',now())`, scope)
+		var err error
+		if i == 0 {
+			err = catalog.DeleteTitle(ctx, MediaMovie, id, path)
+		} else {
+			err = catalog.DeleteRootFolder(ctx, root.ID)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		if issues, err := catalog.taskStore.ListIssues(ctx, true); err != nil || len(issues) != 0 {
+			t.Fatalf("after removing %s: %+v, %v", name, issues, err)
+		}
+	}
+}
+
 func TestDeleteTitleConfirmsPathAndNeverFollowsLinks(t *testing.T) {
 	ctx := t.Context()
 	pool := newPool(t)

@@ -1,0 +1,145 @@
+package subtitles
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/settings"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/providers"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/secrets"
+)
+
+func TestMain(m *testing.M) { dbtest.Main(m) }
+
+type fixture struct {
+	*Service
+	root    library.RootFolder
+	profile int32
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	pool, err := database.Open(t.Context(), dbtest.New(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(pool.Close)
+	cipher, err := secrets.New(make([]byte, 32))
+	if err != nil {
+		t.Fatal(err)
+	}
+	catalog := library.New(library.NewStore(pool), library.Dependencies{})
+	root, err := catalog.AddRootFolder(t.Context(), library.MediaMovie, t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	accounts := providers.New(providers.NewStore(pool, cipher), nil, providers.Clients{})
+	service := New(pool, catalog, accounts, settings.NewTranslationStore(pool, cipher), nil, nil)
+	suite := &fixture{Service: service, root: root}
+	suite.profile = suite.insert(t, `INSERT INTO quality_profiles(media_kind,name,upgrade_allowed,items,cutoff,min_format_score,cutoff_format_score,min_upgrade_format_score,trash_id) VALUES ('movie','Movies',false,'[]','',0,0,0,'movies')`)
+	return suite
+}
+
+func (suite *fixture) insert(t *testing.T, query string, args ...any) int32 {
+	t.Helper()
+	var id int32
+	if err := suite.pool.QueryRow(t.Context(), query+` RETURNING id`, args...).Scan(&id); err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
+func (suite *fixture) exec(t *testing.T, query string, args ...any) {
+	t.Helper()
+	if _, err := suite.pool.Exec(t.Context(), query, args...); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (suite *fixture) movie(t *testing.T, tmdb int32) library.MediaFile {
+	t.Helper()
+	dir := filepath.Join(suite.root.Path, fmt.Sprintf("Movie %d", tmdb))
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	movieID := suite.insert(t, `INSERT INTO movies(tmdb_id,title,clean_title,overview,original_language,metadata_language,path,minimum_availability,quality_profile_id,added_at,year) VALUES ($1,'Film','film','','ja','en',$2,'released',$3,now(),2004)`, tmdb, dir, suite.profile)
+	path := filepath.Join(dir, "Film.mkv")
+	info := writeFile(t, path, "video")
+	id := suite.insert(t, `INSERT INTO media_files(movie_id,path,size_bytes,modified_at,quality,quality_revision,media_info,added_at) VALUES ($1,$2,$3,$4,'Unknown',1,'{}',now())`, movieID, path, info.Size(), info.ModTime())
+	return library.MediaFile{ID: id, Path: path}
+}
+
+func writeFile(t *testing.T, path, body string) os.FileInfo {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil { //nolint:gosec // Paths belong to the fixture's temporary library.
+		t.Fatal(err)
+	}
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return info
+}
+
+func (suite *fixture) runJob(t *testing.T) {
+	t.Helper()
+	if err := suite.run(t.Context(), nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func (suite *fixture) stored(t *testing.T) []tasks.StoredIssue {
+	t.Helper()
+	issues, err := suite.issues.ListIssues(t.Context(), true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return issues
+}
+
+func TestReconciliationDoesNotReuseAReasonFromAnotherVideo(t *testing.T) {
+	suite := newFixture(t)
+	file := suite.movie(t, 600)
+	sub := suite.sidecar(t, file, "en", "inconclusive", text)
+	suite.exec(t, `INSERT INTO issues(source,scope,subject,reason,params,first_seen_at)
+ SELECT 'subtitles.check','movie/'||movie_id,$1,'unverified_subtitle',
+ '{"language":"en","media_file_id":"99","tmdb_id":"600","reason":"drift"}',now() FROM media_files`, sub.Path)
+	suite.runJob(t)
+	issues := suite.stored(t)
+	if len(issues) != 1 || issues[0].Params["media_file_id"] != decimal(file.ID) {
+		t.Fatalf("current issue: %+v", issues)
+	}
+	if reason, ok := issues[0].Params["reason"]; !ok || reason != "" {
+		t.Fatalf("wanted explicit unknown reason: %+v", issues[0].Params)
+	}
+}
+
+func TestScheduledMissingPreservesUndecidedAndRetiresOrphans(t *testing.T) {
+	suite := newFixture(t)
+	video := suite.movie(t, 600)
+	suite.runJob(t)
+	issues := suite.stored(t)
+	if len(issues) != 1 || issues[0].Subject != video.Path || issues[0].Params["tmdb_id"] != "600" || issues[0].Params["language"] != "en" || issues[0].Params["alert"] != "false" {
+		t.Fatalf("missing: %+v", issues)
+	}
+	first := issues[0]
+	suite.exec(t, `UPDATE media_files SET media_info=NULL`)
+	suite.now = func() time.Time { return first.FirstSeenAt.Add(72 * time.Hour) }
+	suite.runJob(t)
+	if issues = suite.stored(t); len(issues) != 1 || issues[0].ID != first.ID || !issues[0].FirstSeenAt.Equal(first.FirstSeenAt) || issues[0].Params["alert"] != "false" {
+		t.Fatalf("undecided: %+v", issues)
+	}
+	suite.exec(t, `DELETE FROM movies`)
+	suite.exec(t, `INSERT INTO issues(source,scope,subject,reason,params,first_seen_at) VALUES ('subtitles.check',$1,'sidecar','unverified_subtitle','{}',now()), ('subtitles.search','run','job','missing_subtitle','{}',now())`, first.Scope)
+	suite.runJob(t)
+	if issues = suite.stored(t); len(issues) != 1 || issues[0].Scope != "run" {
+		t.Fatalf("after interrupted removal: %+v", issues)
+	}
+}

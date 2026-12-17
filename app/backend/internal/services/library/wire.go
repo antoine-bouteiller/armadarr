@@ -2,15 +2,18 @@ package library
 
 import (
 	"math"
+	"time"
 
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/grabbing/evaluation"
 	core "github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/ffprobe"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/internal/issuewire"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/internal/subtitlewire"
 )
 
 func encodeKind(kind core.MediaKind) pb.LibraryMediaKind {
@@ -56,13 +59,13 @@ func encodeRecentTitle(title core.RecentTitle) *pb.RecentTitle {
 	}
 }
 
-func encodeMovie(movie core.Movie, scores map[int32]evaluation.Score) *pb.Movie {
+func encodeMovie(movie core.Movie, scores map[int32]evaluation.Score, missing []*pb.SubtitleWant) *pb.Movie {
 	return &pb.Movie{
 		Summary: encodeMovieSummary(movie), TmdbId: movie.TMDBID, Overview: movie.Overview, Overviews: encodeOverviews(movie.Overviews),
 		RuntimeMinutes: valueOrZero(movie.RuntimeMinutes), OriginalLanguage: movie.OriginalLanguage, Path: movie.Path,
 		TmdbOriginalLanguage: movie.TMDBOriginalLanguage, OriginalLanguageOverride: movie.OriginalLanguageOverride,
 		QualityProfileId: movie.QualityProfileID, MinimumAvailability: encodeMinimumAvailability(movie.MinimumAvailability),
-		File: encodeFile(movie.File, scores), Issues: encodeIssues(movie.Issues), TmdbRating: encodeRating(movie.TMDBRating, movie.TMDBVotes),
+		File: encodeFile(movie.File, scores, missing), Issues: encodeIssues(movie.Issues), TmdbRating: encodeRating(movie.TMDBRating, movie.TMDBVotes),
 	}
 }
 
@@ -83,7 +86,7 @@ func encodeRating(score *float32, votes *int32) *pb.TitleRating {
 	return &pb.TitleRating{Score: *score, Votes: *votes}
 }
 
-func encodeSeries(series core.Series, scores map[int32]evaluation.Score) *pb.Series {
+func encodeSeries(series core.Series, scores map[int32]evaluation.Score, missing map[int32][]*pb.SubtitleWant) *pb.Series {
 	result := &pb.Series{
 		Summary: encodeSeriesSummary(series), TmdbId: series.TMDBID, TvdbId: series.TVDBID, Overview: series.Overview, Overviews: encodeOverviews(series.Overviews),
 		RuntimeMinutes: valueOrZero(series.RuntimeMinutes), OriginalLanguage: series.OriginalLanguage, Path: series.Path,
@@ -102,7 +105,7 @@ func encodeSeries(series core.Series, scores map[int32]evaluation.Score) *pb.Ser
 			if entry.File != nil {
 				episode.FileId = entry.File.ID
 				if !files[entry.File.ID] {
-					result.Files = append(result.Files, encodeFile(entry.File, scores))
+					result.Files = append(result.Files, encodeFile(entry.File, scores, missing[entry.File.ID]))
 					files[entry.File.ID] = true
 				}
 			}
@@ -113,13 +116,26 @@ func encodeSeries(series core.Series, scores map[int32]evaluation.Score) *pb.Ser
 	return result
 }
 
-func encodeFile(file *core.MediaFile, scores map[int32]evaluation.Score) *pb.LibraryMediaFile {
+func missingSubtitles(file *core.MediaFile, languages core.Languages, originalLanguage string, now time.Time) []*pb.SubtitleWant {
+	if file == nil {
+		return nil
+	}
+	wants := subtitles.Wanted(languages, originalLanguage, file.AddedAt, now)
+	var missing []*pb.SubtitleWant
+	for _, want := range subtitles.Missing(wants, file.Snapshot, file.Subtitles) {
+		missing = append(missing, &pb.SubtitleWant{Language: want.Language, Forced: want.Forced})
+	}
+	return missing
+}
+
+func encodeFile(file *core.MediaFile, scores map[int32]evaluation.Score, missing []*pb.SubtitleWant) *pb.LibraryMediaFile {
 	if file == nil {
 		return nil
 	}
 	result := &pb.LibraryMediaFile{
 		Id: file.ID, Path: file.Path, SizeBytes: file.SizeBytes, Quality: file.Quality, QualityRevision: file.QualityRevision,
 		ReleaseGroup: valueOrZero(file.ReleaseGroup), Edition: valueOrZero(file.Edition), MediaInfo: encodeSnapshot(file.Snapshot),
+		MissingSubtitles: missing,
 	}
 	if score, ok := scores[file.ID]; ok {
 		result.FormatScore = &score.Value
@@ -128,9 +144,7 @@ func encodeFile(file *core.MediaFile, scores map[int32]evaluation.Score) *pb.Lib
 		}
 	}
 	for _, sub := range file.Subtitles {
-		result.SubtitleFiles = append(result.SubtitleFiles, &pb.LibrarySubtitleFile{
-			Path: sub.Path, Language: sub.Language, Forced: sub.Forced, HearingImpaired: sub.HearingImpaired, Origin: sub.Origin,
-		})
+		result.SubtitleFiles = append(result.SubtitleFiles, subtitlewire.Encode(sub))
 	}
 	return result
 }

@@ -211,6 +211,7 @@ message LibraryMediaFile {
   optional int64 format_score = 10;
   // The formats that make up format_score. Empty when format_score is unset.
   repeated LibraryMatchedFormat matched_formats = 11;
+  repeated SubtitleWant missing_subtitles = 12;
 }
 
 message LibraryMatchedFormat {
@@ -251,6 +252,21 @@ message LibrarySubtitleFile {
   bool forced = 3;
   bool hearing_impaired = 4;
   string origin = 5;
+  int32 id = 6;
+  string verdict = 7;
+  SubtitleGeneration generation = 8;
+}
+
+message SubtitleWant {
+  string language = 1;
+  bool forced = 2;
+}
+
+message SubtitleGeneration {
+  uint64 device = 1;
+  uint64 inode = 2;
+  int64 size_bytes = 3;
+  int64 mtime_ns = 4;
 }
 
 message ListMoviesRequest {}

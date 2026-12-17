@@ -29,6 +29,7 @@ type Config struct {
 	// EncryptionKey seals the credentials the Postgres stores hold.
 	EncryptionKey []byte
 	DownloadRoot  string
+	VADModel      string
 	TMDB          TMDB
 	TVDB          TVDB
 	Byparr        Byparr
@@ -112,6 +113,10 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.DownloadRoot = getenv("ARMADARR_DOWNLOAD_ROOT")
 	if cfg.DownloadRoot != "" && !filepath.IsAbs(cfg.DownloadRoot) {
 		return Config{}, errors.New("ARMADARR_DOWNLOAD_ROOT must be an absolute directory")
+	}
+	cfg.VADModel = getenv("ARMADARR_VAD_MODEL")
+	if cfg.VADModel != "" && !filepath.IsAbs(cfg.VADModel) {
+		return Config{}, errors.New("ARMADARR_VAD_MODEL must be an absolute path")
 	}
 	cfg.NotifySocket = getenv("NOTIFY_SOCKET")
 	if cfg.Postgres, err = loadPostgres(getenv); err != nil {

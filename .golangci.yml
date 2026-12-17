@@ -106,6 +106,33 @@ linters:
           deny:
             - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/services
               desc: services must not import sibling services
+        subtitles-service:
+          list-mode: lax
+          files: ['**/internal/services/subtitles/**']
+          allow:
+            - github.com/antoine-bouteiller/armadarr/app/backend/internal/services/internal
+            - github.com/antoine-bouteiller/armadarr/app/backend/internal/services/subtitles
+          deny:
+            - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/services
+              desc: services must not import sibling services
+        subtitleproviders-service:
+          list-mode: lax
+          files: ['**/internal/services/subtitleproviders/**']
+          allow:
+            - github.com/antoine-bouteiller/armadarr/app/backend/internal/services/internal
+            - github.com/antoine-bouteiller/armadarr/app/backend/internal/services/subtitleproviders
+          deny:
+            - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/services
+              desc: services must not import sibling services
+        subtitletranslation-service:
+          list-mode: lax
+          files: ['**/internal/services/subtitletranslation/**']
+          allow:
+            - github.com/antoine-bouteiller/armadarr/app/backend/internal/services/internal
+            - github.com/antoine-bouteiller/armadarr/app/backend/internal/services/subtitletranslation
+          deny:
+            - pkg: github.com/antoine-bouteiller/armadarr/app/backend/internal/services
+              desc: services must not import sibling services
         database-driver:
           files: ['$all', '!**/internal/database/**', '!**/internal/core/**']
           deny:

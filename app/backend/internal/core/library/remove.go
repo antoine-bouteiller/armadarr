@@ -125,7 +125,9 @@ func (l *Library) clearJobScope(ctx context.Context, job *tasks.Handle, name tas
 
 func (l *Library) clearTitleIssues(ctx context.Context, title refreshTitleID) error {
 	scope := title.scope()
-	err := l.clearJobScope(ctx, l.refreshJob, refreshTaskName, scope)
+	err := errors.Join(l.clearJobScope(ctx, l.refreshJob, refreshTaskName, scope),
+		l.taskStore.Reporter("subtitles.search").Reconcile(ctx, scope, nil),
+		l.taskStore.Reporter("subtitles.check").Reconcile(ctx, scope, nil))
 	if title.kind == MediaSeries {
 		err = errors.Join(err, l.removeSeasonReporter.Reconcile(ctx, scope, nil))
 	}

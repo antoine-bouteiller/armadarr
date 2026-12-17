@@ -1,5 +1,6 @@
--- name: IssueStillOpen :one
-SELECT EXISTS (SELECT FROM issues WHERE id = $1 AND first_seen_at = $2 AND dismissed_at IS NULL);
+-- name: OpenIssue :one
+SELECT id, source, scope, subject, reason, params, first_seen_at, dismissed_at, notified_at
+FROM issues WHERE id = $1 AND first_seen_at = $2 AND dismissed_at IS NULL;
 
 -- name: PendingHistory :many
 SELECT h.id, h.event, h.download_id, h.source_title, h.data,
