@@ -33,6 +33,15 @@ test('a guide sync issue opens the profiles screen whatever its scope', () => {
   })
 })
 
+test('subtitle issues open the exact video on the TMDB title, never the library ID', () => {
+  const params = { media_file_id: '82', tmdb_id: '600' }
+  const missing = { params, reason: 'missing_subtitle', scope: 'series/7', source: 'subtitles.search' }
+  expect(fixLink(missing)).toEqual({ href: '/tv/600?media=82', label: 'Open file' })
+  expect(fixLink({ params, reason: 'unverified_subtitle', scope: 'movie/7', source: 'subtitles.check' })?.href).toBe('/movie/600?media=82')
+  expect(fixLink({ ...missing, params: { ...params, media_file_id: '82&media=1' } })).toBeUndefined()
+  expect(fixLink({ ...missing, scope: 'run' })).toBeUndefined()
+})
+
 test('a source or reason named like an object property has no fix link', () => {
   for (const source of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
     expect(fixLink({ reason: 'constructor', scope: '7', source })).toBeUndefined()

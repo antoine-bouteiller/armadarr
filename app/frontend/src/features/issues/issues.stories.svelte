@@ -473,6 +473,19 @@
     source: 'notifications.telegram',
     subject: 'Telegram',
   })
+  const missingSubtitles = stubIssues({
+    issues: [81, 82].map((id) =>
+      issueFixture({
+        id,
+        minutes: 2,
+        params: { alert: 'false', language: 'en', media_file_id: String(id), tmdb_id: '600' },
+        reason: 'missing_subtitle',
+        scope: 'series/7',
+        source: 'subtitles.search',
+        subject: id === 81 ? '/tv/episode.mkv' : '/tv/other.mkv',
+      })
+    ),
+  })
   const refusedEnglish = stubIssues({ issues: [telegramRefused] })
   const refusedFrench = stubIssues({ issues: [telegramRefused] })
   const pending = stubRemovals()
@@ -481,6 +494,22 @@
 
 <Story name="Overview" asChild beforeEach={() => overview.reset()}>
   <Issues client={overview.client} />
+</Story>
+
+<Story
+  name="Missing subtitles name the language and open the corresponding video"
+  asChild
+  beforeEach={() => missingSubtitles.reset()}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await canvas.findByText('/tv/other.mkv')
+    const second = rowOf(canvas, '/tv/other.mkv')
+    await expect(second.getByText('No English subtitle found for this video.')).toBeVisible()
+    await expect(second.getByText(/^Subtitle search ·/)).toBeVisible()
+    await expect(second.getByRole('link', { name: 'Open file' })).toHaveAttribute('href', '/tv/600?media=82')
+  }}
+>
+  <Issues client={missingSubtitles.client} />
 </Story>
 
 <Story

@@ -1,11 +1,13 @@
 <script lang="ts">
   import { timestampDate } from '@bufbuild/protobuf/wkt'
+  import type { Client } from '@connectrpc/connect'
 
   import Button from '@/components/ui/actions/button/button.svelte'
   import ChevronRight from '@/components/ui/data-display/icons/chevron-right.svelte'
   import Search from '@/components/ui/data-display/icons/search.svelte'
   import Status from '@/components/ui/data-display/status/status.svelte'
   import type { LibraryMediaFile, SeriesEpisode, SeriesSeason } from '@/gen/armadarr/v1/library_pb'
+  import type { SubtitlesService } from '@/gen/armadarr/v1/subtitles_pb'
   import { m } from '@/lib/paraglide/messages'
 
   import { availability } from './availability'
@@ -13,11 +15,13 @@
   import { formatDate, seasonName } from './format'
 
   interface Props {
+    canManageSubtitles: (fileId: number) => boolean
     files: ReadonlyMap<number, LibraryMediaFile>
     /** The episodes whose file card is expanded, as `<season>/<episode>`. */
     openEpisodes: ReadonlySet<string>
     onToggleEpisode: (key: string) => void
     onToggleSeason: () => void
+    onreload: () => Promise<void>
     onRemove: () => void
     onSearch: () => void
     onSearchEpisode: (episode: SeriesEpisode) => void
@@ -27,10 +31,13 @@
     /** A request waits for this season, which the catalog has not selected yet. */
     requested?: boolean
     season: SeriesSeason
+    subtitles: Client<typeof SubtitlesService>
   }
 
   const {
+    canManageSubtitles,
     files,
+    onreload,
     onRemove,
     onSearch,
     onSearchEpisode,
@@ -41,6 +48,7 @@
     previewing,
     requested = false,
     season,
+    subtitles,
   }: Props = $props()
 
   const name = $derived(seasonName(season.number))
@@ -97,12 +105,15 @@
       {#each season.episodes as episode (episode.number)}
         {@const key = `${season.number}/${episode.number}`}
         <EpisodeRow
+          allowSubtitleActions={canManageSubtitles(episode.fileId)}
           {episode}
           file={files.get(episode.fileId)}
+          {onreload}
           onSearch={() => onSearchEpisode(episode)}
           onToggle={() => onToggleEpisode(key)}
           open={openEpisodes.has(key)}
           season={season.number}
+          {subtitles}
         />
       {/each}
     </ul>

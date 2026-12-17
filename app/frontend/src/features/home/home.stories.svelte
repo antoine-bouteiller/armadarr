@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { timestampNow } from '@bufbuild/protobuf/wkt'
+  import { createClient, createRouterTransport } from '@connectrpc/connect'
   import { homeStub, recoveringSystem, unreadable } from '@storybook-helpers/home-stub'
   import { phone } from '@storybook-helpers/viewports'
   import { defineMeta } from '@storybook/sveltekit'
@@ -7,6 +8,7 @@
 
   import AppShell from '@/components/app-shell/app-shell.svelte'
   import { ConnectionStatus, DownloadStatus } from '@/gen/armadarr/v1/download_clients_pb'
+  import { IssueService } from '@/gen/armadarr/v1/issues_pb'
   import { Surface } from '@/gen/armadarr/v1/session_pb'
 
   import Home from './home.svelte'
@@ -19,6 +21,23 @@
   const empty = homeStub({ empty: true })
   const recovering = recoveringSystem()
   const waiting = homeStub({ holdStatus: true })
+  const subtitleIssues = createClient(
+    IssueService,
+    createRouterTransport(({ service }) => {
+      service(IssueService, {
+        listIssues: () => ({
+          issues: [81, 82, 83].map((id) => ({
+            id,
+            params: { language: 'en', media_file_id: String(id), tmdb_id: '600' },
+            reason: id === 83 ? 'unverified_subtitle' : 'missing_subtitle',
+            scope: 'series/7',
+            source: id === 83 ? 'subtitles.check' : 'subtitles.search',
+            subject: `/series/${id}`,
+          })),
+        }),
+      })
+    })
+  )
 
   const tokenColor = (token: string) => {
     const probe = document.createElement('span')
@@ -105,6 +124,25 @@
   }}
 >
   {@render home()}
+</Story>
+
+<Story
+  name="Missing subtitles count as one item, reviews stay separate"
+  asChild
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const needs = within(canvas.getByRole('region', { name: 'Needs you' }))
+    await expect(await needs.findByText('Missing subtitles')).toBeVisible()
+    await expect(needs.getByText('2 videos with missing subtitle files or tracks.')).toBeVisible()
+    await expect(needs.getByRole('link', { name: 'Review' })).toHaveAttribute('href', '/subtitles')
+    await expect(needs.getAllByRole('listitem')).toHaveLength(2)
+    await expect(needs.getByText(/subtitle could not be verified and needs review/)).toBeVisible()
+    await expect(needs.getByText('Subtitle checks')).toBeVisible()
+    await expect(needs.getByRole('link', { name: 'Open file' })).toHaveAttribute('href', '/tv/600?media=83')
+    await expect(await canvas.findByText(/ · 2 things to look at$/)).toBeVisible()
+  }}
+>
+  {@render home({ ...empty, issues: subtitleIssues })}
 </Story>
 
 <Story

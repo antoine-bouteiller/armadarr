@@ -1,26 +1,31 @@
 <script lang="ts">
   import { timestampDate } from '@bufbuild/protobuf/wkt'
+  import type { Client } from '@connectrpc/connect'
 
   import Button from '@/components/ui/actions/button/button.svelte'
   import ChevronRight from '@/components/ui/data-display/icons/chevron-right.svelte'
   import Search from '@/components/ui/data-display/icons/search.svelte'
   import type { LibraryMediaFile, SeriesEpisode } from '@/gen/armadarr/v1/library_pb'
+  import type { SubtitlesService } from '@/gen/armadarr/v1/subtitles_pb'
   import { m } from '@/lib/paraglide/messages'
 
   import { episodeCode, formatDate } from './format'
   import MediaFileCard from './media-file-card.svelte'
 
   interface Props {
+    allowSubtitleActions: boolean
     episode: SeriesEpisode
     /** The file the episode is linked to, if it has one. */
     file?: LibraryMediaFile
+    onreload: () => Promise<void>
     onSearch: () => void
     onToggle: () => void
     open: boolean
     season: number
+    subtitles: Client<typeof SubtitlesService>
   }
 
-  const { episode, file, onSearch, onToggle, open, season }: Props = $props()
+  const { allowSubtitleActions, episode, file, onreload, onSearch, onToggle, open, season, subtitles }: Props = $props()
 
   const code = $derived(episodeCode(season, episode.number))
   const aired = $derived(episode.airedAt === undefined ? undefined : timestampDate(episode.airedAt))
@@ -73,7 +78,7 @@
     {/if}
   </div>
   {#if file !== undefined && open}
-    <div class="detail"><MediaFileCard {file} variant="inset" /></div>
+    <div class="detail"><MediaFileCard {allowSubtitleActions} client={subtitles} {file} {onreload} variant="inset" /></div>
   {/if}
 </li>
 

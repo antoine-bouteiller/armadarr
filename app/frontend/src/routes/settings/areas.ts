@@ -26,6 +26,12 @@ export const settingsAreas: readonly [SettingsArea, ...SettingsArea[]] = [
     },
   },
   {
+    href: '/settings/subtitles',
+    get label() {
+      return m.nav_subtitles()
+    },
+  },
+  {
     href: '/settings/tasks',
     get label() {
       return m.nav_settings_tasks()

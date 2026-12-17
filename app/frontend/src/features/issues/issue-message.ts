@@ -1,4 +1,5 @@
 import type { Issue } from '@/gen/armadarr/v1/issues_pb'
+import { languageName } from '@/lib/i18n/format'
 import { m } from '@/lib/paraglide/messages'
 import type { Locale } from '@/lib/paraglide/runtime'
 
@@ -68,6 +69,10 @@ const translations = {
   issue_profiles_sync_unknown_trash_id: m.issue_profiles_sync_unknown_trash_id,
   issue_profiles_sync_write_failed: m.issue_profiles_sync_write_failed,
   issue_rss_sync_unexpected_error: m.issue_rss_sync_unexpected_error,
+  issue_subtitles_check_unverified_subtitle: m.issue_subtitles_check_unverified_subtitle,
+  issue_subtitles_providers_subtitle_provider_failing: m.issue_subtitles_providers_subtitle_provider_failing,
+  issue_subtitles_providers_subtitle_provider_misconfigured: m.issue_subtitles_providers_subtitle_provider_misconfigured,
+  issue_subtitles_search_missing_subtitle: m.issue_subtitles_search_missing_subtitle,
   issue_transcoding_library_transcode_failed: m.issue_transcoding_library_transcode_failed,
   issue_transcoding_library_unexpected_error: m.issue_transcoding_library_unexpected_error,
 }
@@ -79,5 +84,10 @@ export const issueMessage = ({ params, reason, source, subject }: IssueText, loc
   }
   // eslint-disable-next-line typescript/no-unsafe-type-assertion -- the key is own; the server sends each reason's params
   const translate = translations[key as keyof typeof translations] as Translation
+  const { language } = params
+  if (language && (reason === 'missing_subtitle' || reason === 'unverified_subtitle')) {
+    const name = locale === undefined ? languageName(language) : (new Intl.DisplayNames([locale], { type: 'language' }).of(language) ?? language)
+    return translate({ ...params, language: name, subject }, { locale })
+  }
   return translate({ ...params, subject }, { locale })
 }

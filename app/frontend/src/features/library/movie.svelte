@@ -18,6 +18,8 @@
   import type { LibraryService, Movie } from '@/gen/armadarr/v1/library_pb'
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import type { ProfileService, QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
+  import type { SubtitlesService } from '@/gen/armadarr/v1/subtitles_pb'
+  import { subtitlesClient } from '@/lib/client/api'
   import { grabbingClient } from '@/lib/client/grabbing-api'
   import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
@@ -44,9 +46,10 @@
     ondeleted: () => void
     onmissing?: () => void
     profiles: Client<typeof ProfileService>
+    subtitles?: Client<typeof SubtitlesService>
   }
 
-  const { children, client, grabbing = grabbingClient, id, onchange, ondeleted, onmissing, profiles }: Props = $props()
+  const { children, client, grabbing = grabbingClient, id, onchange, ondeleted, onmissing, profiles, subtitles = subtitlesClient }: Props = $props()
 
   let movie = $state.raw<Movie>()
   let gone = $state(false)
@@ -196,7 +199,7 @@
     unreadable={m.library_title_unreadable()}
   >
     {#if movie?.file !== undefined}
-      <MediaFileCard file={movie.file} />
+      <MediaFileCard client={subtitles} file={movie.file} onreload={reload} />
     {:else}
       <Panel aria-label={m.library_media()}>
         <EmptyState title={m.library_no_file()}>

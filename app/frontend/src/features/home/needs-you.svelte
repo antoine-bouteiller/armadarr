@@ -4,6 +4,7 @@
 
   import Button from '@/components/ui/actions/button/button.svelte'
   import Alert from '@/components/ui/data-display/icons/alert.svelte'
+  import Captions from '@/components/ui/data-display/icons/captions.svelte'
   import Clock from '@/components/ui/data-display/icons/clock.svelte'
   import type { IconProps } from '@/components/ui/data-display/icons/icon-types'
   import Inbox from '@/components/ui/data-display/icons/inbox.svelte'
@@ -24,10 +25,11 @@
     count?: number
     failures: string[]
     issues?: Issue[]
+    missingSubtitles: number
     pending?: MediaRequest[]
     problems: QueueRow[]
   }
-  const { count, failures, issues = [], pending = [], problems }: Props = $props()
+  const { count, failures, issues = [], missingSubtitles, pending = [], problems }: Props = $props()
 
   const oldestAge = (minutes: number) => {
     if (minutes < 1) {
@@ -93,6 +95,9 @@
           m.home_open()
         )}
       {/each}
+      {#if missingSubtitles}
+        {@render row(Captions, 'wait', m.subtitles_missing(), m.home_missing_count({ count: missingSubtitles }), '/subtitles', m.home_review())}
+      {/if}
       {#if pending.length}
         {@render row(Inbox, 'check', m.home_requests({ count: pending.length }), requestDetail, '/requests', m.home_review())}
       {/if}

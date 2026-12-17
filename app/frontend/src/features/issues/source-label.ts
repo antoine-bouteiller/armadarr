@@ -14,6 +14,9 @@ const labels = new Map([
   ['notifications.telegram', () => m.issues_source_notifications_telegram()],
   ['profiles.sync', () => m.issues_source_profiles_sync()],
   ['rss.sync', () => m.issues_source_rss_sync()],
+  ['subtitles.check', () => m.issues_source_subtitles_check()],
+  ['subtitles.providers', () => m.issues_source_subtitles_providers()],
+  ['subtitles.search', () => m.issues_source_subtitles_search()],
   ['transcoding.library', () => m.issues_source_transcoding_library()],
 ])
 

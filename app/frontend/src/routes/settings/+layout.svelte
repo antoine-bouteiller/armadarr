@@ -3,6 +3,7 @@
   import type { Component, Snippet } from 'svelte'
 
   import { isCurrentPath } from '@/components/navigation/current-path'
+  import Captions from '@/components/ui/data-display/icons/captions.svelte'
   import Clock from '@/components/ui/data-display/icons/clock.svelte'
   import Film from '@/components/ui/data-display/icons/film.svelte'
   import type { IconProps } from '@/components/ui/data-display/icons/icon-types'
@@ -19,6 +20,7 @@
     ['/settings/download-clients', Monitor],
     ['/settings/profiles', Sliders],
     ['/settings/library', Film],
+    ['/settings/subtitles', Captions],
     ['/settings/tasks', Clock],
     ['/settings/users', User],
   ])

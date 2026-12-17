@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { page } from '$app/state'
   import { Code, ConnectError } from '@connectrpc/connect'
   import type { Client } from '@connectrpc/connect'
   import type { ComponentProps, Snippet } from 'svelte'
@@ -16,6 +17,8 @@
   import type { LibraryMediaFile, LibraryService, PreviewRemoveSeasonResponse, Series } from '@/gen/armadarr/v1/library_pb'
   import { ProfileMediaKind } from '@/gen/armadarr/v1/profiles_pb'
   import type { ProfileService, QualityProfileSummary } from '@/gen/armadarr/v1/profiles_pb'
+  import type { SubtitlesService } from '@/gen/armadarr/v1/subtitles_pb'
+  import { subtitlesClient } from '@/lib/client/api'
   import { grabbingClient } from '@/lib/client/grabbing-api'
   import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
@@ -27,6 +30,7 @@
   import ReleaseSearch from './release-search.svelte'
   import RemoveSeasonDialog from './remove-season-dialog.svelte'
   import SeasonRow from './season-row.svelte'
+  import { mediaTarget } from './title-id'
   import TitleIssues from './title-issues.svelte'
   import type { LibraryParts } from './title-parts'
   import TitleSettings from './title-settings.svelte'
@@ -46,6 +50,7 @@
     profiles: Client<typeof ProfileService>
     /** The seasons a request waits for. */
     requested?: readonly number[]
+    subtitles?: Client<typeof SubtitlesService>
   }
 
   interface Removal {
@@ -55,7 +60,18 @@
     season: number
   }
 
-  const { children, client, grabbing = grabbingClient, id, onchange, ondeleted, onmissing, profiles, requested = [] }: Props = $props()
+  const {
+    children,
+    client,
+    grabbing = grabbingClient,
+    id,
+    onchange,
+    ondeleted,
+    onmissing,
+    profiles,
+    requested = [],
+    subtitles = subtitlesClient,
+  }: Props = $props()
 
   let series = $state.raw<Series>()
   let gone = $state(false)
@@ -140,6 +156,40 @@
   // Specials sort after the numbered seasons.
   const seasons = $derived(series?.seasons.toSorted((first, second) => (first.number || Infinity) - (second.number || Infinity)) ?? [])
   const files = $derived(new Map<number, LibraryMediaFile>(series?.files.map((file) => [file.id, file])))
+  const fileEpisodes = $derived(
+    Map.groupBy(
+      seasons.flatMap(({ episodes, number: season }) =>
+        episodes.filter(({ fileId }) => fileId !== 0).map(({ fileId, number: episode }) => ({ episode, fileId, season }))
+      ),
+      ({ fileId }) => fileId
+    )
+  )
+  const episodeForFile = (fileId: number) => {
+    const links = fileEpisodes.get(fileId)
+    return links?.length === 1 ? links[0] : undefined
+  }
+
+  let expandedUrl: typeof page.url | undefined = undefined
+  $effect(() => {
+    const { url } = page
+    if (expandedUrl === url) {
+      return
+    }
+    expandedUrl = undefined
+    const target = mediaTarget(url)
+    if (target === undefined || !files.has(target)) {
+      return
+    }
+    const match = episodeForFile(target)
+    // A shared legacy video does not identify one episode.
+    if (match !== undefined) {
+      // A title reload must not reopen a card the user has since collapsed.
+      expandedUrl = url
+      const { episode, season } = match
+      openSeasons.add(season)
+      openEpisodes.add(`${season}/${episode}`)
+    }
+  })
 
   const toggle = <Key>(set: SvelteSet<Key>, key: Key) => {
     if (!set.delete(key)) {
@@ -271,7 +321,9 @@
       <p class="hint">{m.library_wanted_season_hint()}</p>
       {#each seasons as season (season.number)}
         <SeasonRow
+          canManageSubtitles={(fileId) => episodeForFile(fileId) !== undefined}
           {files}
+          onreload={reload}
           onRemove={() => startRemoval(season.number)}
           onSearch={() =>
             (search = {
@@ -290,6 +342,7 @@
           previewing={previewing === season.number}
           requested={requested.includes(season.number)}
           {season}
+          {subtitles}
         />
       {/each}
     </Panel>

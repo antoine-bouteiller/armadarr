@@ -385,6 +385,7 @@
       'Download clients',
       'Profiles',
       'Library',
+      'Subtitles',
       'Tasks',
       'Users',
     ])

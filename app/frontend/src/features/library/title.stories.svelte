@@ -1,21 +1,33 @@
 <script module lang="ts">
   import { goto } from '$app/navigation'
+  import { page } from '$app/state'
   import { create } from '@bufbuild/protobuf'
-  import { Code, ConnectError } from '@connectrpc/connect'
+  import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
   import { dayFromNow, stubLibrary } from '@storybook-helpers/library-stub'
   import type { MovieInit, SeriesInit } from '@storybook-helpers/library-stub'
   import { stubRequests } from '@storybook-helpers/requests-stub'
   import { desktop, phone } from '@storybook-helpers/viewports'
   import { defineMeta } from '@storybook/sveltekit'
-  import { expect, mocked, userEvent, waitFor, within } from 'storybook/test'
+  import { expect, fn, mocked, userEvent, waitFor, within } from 'storybook/test'
 
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
   import TitlePage from '@/features/requests/title-page.svelte'
   import { ErrorDetailSchema } from '@/gen/armadarr/v1/errors_pb'
   import { IssueSchema } from '@/gen/armadarr/v1/issues_pb'
-  import { LibraryAvailability, LibraryMediaKind, MinimumAvailability, SeriesStatus, SeriesType } from '@/gen/armadarr/v1/library_pb'
+  import {
+    LibraryAvailability,
+    LibraryMediaKind,
+    LibrarySubtitleFileSchema,
+    MinimumAvailability,
+    SeriesStatus,
+    SeriesType,
+  } from '@/gen/armadarr/v1/library_pb'
   import { Surface } from '@/gen/armadarr/v1/session_pb'
+  import { SubtitlesService } from '@/gen/armadarr/v1/subtitles_pb'
+  import type { SearchSubtitlesRequest } from '@/gen/armadarr/v1/subtitles_pb'
   import { setLocale } from '@/lib/paraglide/runtime'
+
+  import Series from './series.svelte'
 
   const { Story } = defineMeta({ component: TitlePage, parameters: { layout: 'fullscreen' }, title: 'Features/Library/Title' })
 
@@ -217,6 +229,35 @@
   const seasons = stubLibrary({ series: [severance] })
   const localizedStub = stubLibrary({ series: [localized] })
   const episodes = stubLibrary({ series: [severance] })
+  const targeted = stubLibrary({
+    series: [
+      {
+        ...severance,
+        files: [
+          { ...severanceFile(81, 1, 1), missingSubtitles: [{ language: 'en' }] },
+          { ...severanceFile(82, 1, 2), missingSubtitles: [{ language: 'en' }], path: '/series/video.mkv' },
+        ],
+        seasons: [{ episodes: [episode(1, 'First', -2, 81), episode(2, 'Second', -1, 82)], number: 2 }],
+        summary: { ...severance.summary, id: 7 },
+        tmdbId: 600,
+      },
+    ],
+  })
+  const searchEpisodeSubtitles = fn(({ mediaFileId }: SearchSubtitlesRequest) => {
+    const file = targeted.series[0]?.files.find((candidate) => candidate.id === mediaFileId)
+    if (!file) {
+      throw new ConnectError('No episode file', Code.NotFound)
+    }
+    file.subtitleFiles = [create(LibrarySubtitleFileSchema, { id: 45, language: 'en', origin: 'provider', verdict: 'passed' })]
+    file.missingSubtitles = []
+    return { subtitleFiles: file.subtitleFiles }
+  })
+  const episodeSubtitles = createClient(
+    SubtitlesService,
+    createRouterTransport(({ service }) => {
+      service(SubtitlesService, { searchSubtitles: searchEpisodeSubtitles })
+    })
+  )
   const seriesEditing = stubLibrary({ series: [severance] })
   const seriesDeleting = stubLibrary({ series: [severance] })
   const refreshFailing = stubLibrary({
@@ -451,7 +492,7 @@
 
     // Embedded tracks and sidecar files share one list, told apart by their tags.
     const subtitles = canvas.getAllByRole('listitem').filter((item) => item.closest('.subtitles') !== null)
-    await expect(subtitles.map((item) => item.textContent?.replaceAll(/\s+/g, ' ').trim())).toEqual([
+    await expect(subtitles.map((item) => item.innerText.replaceAll(/\s+/g, ' ').trim())).toEqual([
       'English SubRip Forced Embedded',
       'English SubRip SDH External Downloaded',
       'French SubRip Forced External',
@@ -684,6 +725,82 @@
   }}
 >
   {@render seriesView(seasons)}
+</Story>
+
+<Story
+  name="A file link expands only its current episode and focuses subtitles"
+  asChild
+  beforeEach={() => {
+    targeted.reset()
+    page.url = new URL('/tv/600?media=82', location.origin)
+  }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const media = within(await canvas.findByRole('region', { name: 'Media' }))
+    await expect(media.getByText('video.mkv')).toBeVisible()
+    await expect(canvas.getByRole('button', { name: /^S02E01/ })).toHaveAttribute('aria-expanded', 'false')
+    await expect(canvas.getByRole('button', { name: /^S02E02/ })).toHaveAttribute('aria-expanded', 'true')
+    await expect(document.activeElement).not.toBe(document.body)
+    await expect(document.activeElement).toContainElement(media.getByRole('heading', { name: 'Subtitles' }))
+  }}
+>
+  {@render seriesView(targeted)}
+</Story>
+
+<Story
+  name="An episode subtitle search keeps the linked episode collapsed"
+  asChild
+  tags={['!dev']}
+  beforeEach={() => {
+    searchEpisodeSubtitles.mockClear()
+    targeted.reset()
+    page.url = new URL('/tv/600?media=82', location.origin)
+  }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const linked = await canvas.findByRole('button', { name: /^S02E02/ })
+    await expect(linked).toHaveAttribute('aria-expanded', 'true')
+    await userEvent.click(linked)
+    await expect(linked).toHaveAttribute('aria-expanded', 'false')
+
+    await userEvent.click(canvas.getByRole('button', { name: /^S02E01/ }))
+    const media = within(canvas.getByRole('region', { name: 'Media' }))
+    await userEvent.click(media.getByRole('button', { name: 'Search for English subtitles' }))
+    await expect(await media.findByText('Passed')).toBeVisible()
+    await expect(requests(searchEpisodeSubtitles)).toMatchObject([{ mediaFileId: 81 }])
+    await expect(linked).toHaveAttribute('aria-expanded', 'false')
+
+    // A fresh navigation to the same link can open it again.
+    page.url = new URL(page.url.href)
+    await waitFor(() => expect(linked).toHaveAttribute('aria-expanded', 'true'))
+  }}
+>
+  <Series client={targeted.client} id={7} ondeleted={() => {}} profiles={targeted.profiles} subtitles={episodeSubtitles}>
+    {#snippet children(parts)}{@render parts.main()}{/snippet}
+  </Series>
+</Story>
+
+<Story
+  name="A shared legacy video cannot select one episode"
+  asChild
+  tags={['!dev']}
+  beforeEach={() => {
+    targeted.reset()
+    const season = targeted.series[0]?.seasons[0]
+    const second = season?.episodes[1]
+    if (!season || !second) {
+      throw new Error('Missing second episode')
+    }
+    season.episodes.push({ ...second, number: 3, title: 'Third' })
+    page.url = new URL('/tv/600?media=82', location.origin)
+  }}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    await expect(await canvas.findByRole('button', { name: /^Season 2/ })).toHaveAttribute('aria-expanded', 'false')
+    await expect(canvas.queryByRole('region', { name: 'Media' })).toBeNull()
+  }}
+>
+  {@render seriesView(targeted)}
 </Story>
 
 <Story

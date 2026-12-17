@@ -610,6 +610,11 @@ input[type='radio'] { width: 16px; height: 16px; margin: 0; accent-color: var(--
 .subtitle-list li > div:first-child { flex: 1 1 220px; min-width: 0; }
 .subtitle-tracks li { grid-template-columns: 80px minmax(0, 1fr) auto; align-items: center; min-height: 46px; }
 .subtitle-tracks li > :nth-child(2) { color: var(--text-muted); }
+.subtitle-actions, .account-actions { display: flex; align-items: center; gap: var(--s-2); }
+.account-list li > .call-stats { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-5); }
+.call-stats div { display: flex; align-items: baseline; gap: var(--s-2); }
+.call-stats dt { font: var(--t-footnote); color: var(--text-muted); }
+.call-stats dd { font: var(--t-subhead); font-weight: 600; }
 .menu { inset: auto; margin: var(--s-1) 0; position-area: block-end span-inline-start; position-try-fallbacks: flip-block; min-width: 160px; padding: var(--s-1); border: 1px solid var(--line-strong); border-radius: var(--r-btn); background: var(--surface-1); color: var(--text); box-shadow: var(--shadow-modal); }
 .menu:popover-open { display: grid; }
 .menu button { display: flex; align-items: center; gap: var(--s-2); height: 32px; padding: 0 var(--s-3); border-radius: 6px; font: var(--t-subhead); text-align: left; }
@@ -758,6 +763,7 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
   .client-list li { grid-template-columns: 32px minmax(0, 1fr) auto; align-items: start; }
   .client-list li > .status { grid-column: 2; grid-row: 2; }
   .client-list li > .btn { grid-column: 3; grid-row: 1; }
+  .account-list li > .account-actions { grid-column: 2 / -1; }
   .profile-list li { grid-template-columns: 32px minmax(0, 1fr) auto auto; align-items: start; }
   .profile-list li > .used { grid-column: 2; grid-row: 2; }
   .cf-body { padding-left: var(--s-5); }
@@ -1071,6 +1077,7 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
           <a href="#settings/download-clients"><svg class="icon sm"><use href="#i-server"/></svg>Download clients</a>
           <a href="#settings/profiles"><svg class="icon sm"><use href="#i-ranking"/></svg>Profiles</a>
           <a href="#settings/library"><svg class="icon sm"><use href="#i-film"/></svg>Library</a>
+          <a href="#settings/subtitles"><svg class="icon sm"><use href="#i-captions"/></svg>Subtitles</a>
           <a href="#settings/tasks"><svg class="icon sm"><use href="#i-clock"/></svg>Tasks</a>
           <a href="#settings/users"><svg class="icon sm"><use href="#i-user"/></svg>Users</a>
         </nav>
@@ -1200,6 +1207,31 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
           </section>
         </div>
 
+        <!-- Subtitle provider accounts and translation engines -->
+        <div class="stack" data-area="subtitles">
+          <section class="panel" aria-labelledby="sp-title">
+            <div class="panel-head"><div><h2 id="sp-title">Subtitle providers</h2><p class="hint">Enabled accounts can download missing subtitles during scheduled searches or when you choose Search on a video’s file card. Provider searches currently support only English; other languages are skipped. Use Validate on a full subtitle to check its timing against speech locally.</p></div><span class="spacer"></span><button class="btn sm" id="btn-add-account"><svg class="icon sm" aria-hidden="true"><use href="#i-add"/></svg>Add account</button></div>
+            <ul class="client-list account-list" id="account-list" role="list"></ul>
+            <div class="empty" id="accounts-empty"><svg class="icon" aria-hidden="true"><use href="#i-captions"/></svg><b>No provider account</b><p>Add an OpenSubtitles.com or Subvault account to get started.</p><button class="btn primary" data-add-account><svg class="icon sm" aria-hidden="true"><use href="#i-add"/></svg>Add account</button></div>
+          </section>
+
+          <section class="panel" aria-labelledby="st-title">
+            <div class="panel-head"><div><h2 id="st-title">Translation</h2><p class="hint">During scheduled searches, once a full subtitle has been missing for at least 72 hours, Armadarr can translate a suitable subtitle file for the same video from another language if providers find no usable subtitle. Save to apply priorities on the next run: 0 disables an engine, and lower positive priorities run first. Translation sends subtitle text to your configured engines and may incur charges.</p></div><span class="spacer"></span><button class="btn sm primary" id="tr-save">Save</button></div>
+            <div class="edit-fields" id="translation">
+              <h3>Google Translate web</h3>
+              <label class="field"><span>Priority</span><input class="input" type="number" min="0" id="tr-google" value="0" /></label>
+              <h3>Gemini</h3>
+              <div class="three">
+                <label class="field"><span>Priority</span><input class="input" type="number" min="0" id="tr-gemini" value="0" /></label>
+                <label class="field"><span>Model</span><input class="input mono" id="tr-model" autocomplete="off" spellcheck="false" /></label>
+                <label class="field"><span>API key</span><input class="input" type="password" id="tr-key" autocomplete="new-password" /></label>
+              </div>
+              <small class="hint" id="tr-key-hint">Write-only. Leave it empty to keep the saved key.</small>
+              <small class="hint error" id="tr-error" role="alert" hidden></small>
+            </div>
+          </section>
+        </div>
+
         <section class="panel tasks" aria-labelledby="tasks-title" data-area="tasks">
           <div class="panel-head"><div><h2 id="tasks-title">Tasks</h2><p class="hint">One task runs at a time. Manual runs take priority over scheduled runs that haven’t started.</p></div></div>
           <ul class="task-list" id="task-list" role="list"></ul>
@@ -1294,6 +1326,31 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
       <small class="hint error" id="c-error" role="alert" hidden></small>
     </div>
     <div class="dlg-foot"><button type="button" class="btn ghost start" id="c-delete"><svg class="icon sm"><use href="#i-trash"/></svg>Delete</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button type="button" class="btn primary" id="c-save">Add client</button></div>
+  </form>
+</dialog>
+
+<dialog class="config-dialog" id="account-dialog" aria-labelledby="account-title">
+  <form method="dialog" id="account-form">
+    <div class="dlg-head"><h2 id="account-title">Add provider account</h2><button class="btn ghost icon-only" value="cancel" formnovalidate aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <label class="field"><span>Provider</span><select class="select" id="a-kind"><option value="opensubtitlescom">OpenSubtitles.com</option><option value="gestdown">Subvault</option></select></label>
+      <div class="two">
+        <label class="field"><span>Name</span><input class="input" id="a-name" autocomplete="off" /></label>
+        <label class="field"><span>Priority</span><input class="input" type="number" min="1" max="50" id="a-priority" value="1" /><small class="hint">1 to 50.</small></label>
+      </div>
+      <div class="edit-fields" id="a-credentials" style="padding:0">
+        <label class="field"><span>API key</span><input class="input" type="password" id="a-api-key" autocomplete="new-password" /></label>
+        <div class="two">
+          <label class="field"><span>Username</span><input class="input" id="a-user" autocomplete="off" /></label>
+          <label class="field"><span>Password</span><input class="input" type="password" id="a-pass" autocomplete="new-password" /></label>
+        </div>
+        <small class="hint" id="a-secret-hint">Credentials are write-only. Leave them empty to keep the saved ones.</small>
+        <label class="check-row"><input type="checkbox" id="a-hash" checked /><span><b>Match by file hash</b><span>Sends the video’s hash to find an exact release.</span></span></label>
+      </div>
+      <label class="check-row"><input type="checkbox" id="a-enabled" /><span><b>Enabled</b><span>Include this account in searches after saving. Test checks the saved account even while it’s disabled, without searching or downloading.</span></span></label>
+      <small class="hint error" id="a-error" role="alert" hidden></small>
+    </div>
+    <div class="dlg-foot"><button type="button" class="btn ghost start" id="a-delete"><svg class="icon sm"><use href="#i-trash"/></svg>Delete</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button type="button" class="btn primary" id="a-save">Add account</button></div>
   </form>
 </dialog>
 
@@ -2147,6 +2204,116 @@ $('#delete-client-dialog').addEventListener('close', () => {
   toast(`Deleted ${editing.name}`)
   refresh()
 })
+
+/* ---------- Settings: subtitles ---------- */
+// Accounts are never seeded. Secrets are write-only: only whether they are stored comes back.
+const SUBTITLE_KINDS = { opensubtitlescom: 'OpenSubtitles.com', gestdown: 'Subvault' }
+const subtitleAccounts = []
+const translation = { google: 0, gemini: 0, model: '', keySet: false }
+let editingAccount = null
+const accountId = (a) => subtitleAccounts.indexOf(a)
+function renderAccounts() {
+  $('#account-list').innerHTML = [...subtitleAccounts].sort((a, b) => a.priority - b.priority).map((a) => {
+    const id = accountId(a)
+    const meta = [`Priority ${a.priority}`, a.kind === 'opensubtitlescom' ? (a.username ? `${a.username} · credentials stored` : 'no credentials') : 'no credentials needed'].join(' · ')
+    return `<li class="${a.enabled ? 'st-completed' : 'st-paused'}"><span class="dot"><svg class="icon sm" aria-hidden="true"><use href="#i-captions"/></svg></span><div><b>${a.name}</b><span class="tag">${SUBTITLE_KINDS[a.kind]}</span><p class="ellipsis">${meta}</p></div><span class="status">${a.enabled ? 'Enabled' : 'Disabled'}</span>
+      <div class="account-actions"><button class="btn sm" data-test-account="${id}" aria-label="Test ${a.name}">Test</button><button class="btn sm" data-toggle-account="${id}">${a.enabled ? 'Disable' : 'Enable'}</button><button class="btn sm" data-edit-account="${id}" aria-label="Edit ${a.name}">Edit</button></div>
+      <dl class="call-stats" aria-label="Calls by ${a.name}">${[1, 7, 30, 90].map((d, i) => `<div><dt>${d} ${d === 1 ? 'day' : 'days'}</dt><dd>${a.calls[i]}</dd></div>`).join('')}</dl></li>`
+  }).join('')
+  $('#account-list').hidden = subtitleAccounts.length === 0
+  $('#accounts-empty').hidden = subtitleAccounts.length > 0
+}
+function accountForm() {
+  const os = $('#a-kind').value === 'opensubtitlescom'
+  $('#a-credentials').hidden = !os
+  const name = $('#a-name').value.trim(); const priority = Number($('#a-priority').value)
+  const error = !Number.isInteger(priority) || priority < 1 || priority > 50 ? 'Priority is a whole number from 1 to 50.'
+    : subtitleAccounts.some((a) => a !== editingAccount && a.name === name) ? `An account named “${name}” already exists.` : ''
+  $('#a-error').hidden = !error
+  $('#a-error').textContent = error
+  $('#a-save').disabled = !name || !!error
+}
+function openAccount(a) {
+  editingAccount = a
+  $('#account-form').reset()
+  $('#account-title').textContent = a ? `Edit ${a.name}` : 'Add provider account'
+  $('#a-kind').value = a?.kind ?? 'opensubtitlescom'
+  $('#a-kind').disabled = !!a
+  $('#a-name').value = a?.name ?? ''
+  $('#a-priority').value = a?.priority ?? Math.max(0, ...subtitleAccounts.map((x) => x.priority)) + 1
+  $('#a-user').value = a?.username ?? ''
+  $('#a-api-key').placeholder = a?.secretsSet ? 'Stored · leave empty to keep it' : ''
+  $('#a-pass').placeholder = a?.secretsSet ? 'Stored · leave empty to keep it' : ''
+  $('#a-hash').checked = a?.hash ?? true
+  $('#a-enabled').checked = a?.enabled ?? false
+  $('#a-delete').hidden = !a
+  $('#a-save').textContent = a ? 'Save' : 'Add account'
+  accountForm()
+  $('#account-dialog').showModal()
+}
+$('#account-form').addEventListener('input', accountForm)
+$('#a-kind').addEventListener('change', accountForm)
+$('#btn-add-account').addEventListener('click', () => openAccount(null))
+$('#accounts-empty').addEventListener('click', (e) => { if (e.target.closest('[data-add-account]')) openAccount(null) })
+$('#a-save').addEventListener('click', () => {
+  const kind = $('#a-kind').value
+  const a = editingAccount ?? { kind, calls: [0, 0, 0, 0], secretsSet: false }
+  Object.assign(a, { name: $('#a-name').value.trim(), priority: Number($('#a-priority').value), enabled: $('#a-enabled').checked })
+  if (kind === 'opensubtitlescom') {
+    Object.assign(a, { username: $('#a-user').value.trim() || a.username || '', hash: $('#a-hash').checked })
+    if ($('#a-api-key').value || $('#a-pass').value) a.secretsSet = true
+  }
+  if (!editingAccount) subtitleAccounts.push(a)
+  $('#account-dialog').close()
+  toast(`${editingAccount ? 'Saved' : 'Added'} ${a.name}`)
+  renderAccounts()
+})
+$('#a-delete').addEventListener('click', () => {
+  const a = editingAccount
+  $('#account-dialog').close()
+  confirmDialog({ title: `Delete ${a.name}?`, text: 'Armadarr forgets its settings and credentials. Subtitle files it downloaded stay in the library.', action: 'Delete account' }, () => {
+    subtitleAccounts.splice(accountId(a), 1)
+    toast(`Deleted ${a.name}`)
+    renderAccounts()
+  })
+})
+$('#account-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return
+  const a = subtitleAccounts[+(b.dataset.testAccount ?? b.dataset.toggleAccount ?? b.dataset.editAccount)]
+  if (b.dataset.editAccount !== undefined) return openAccount(a)
+  if (b.dataset.toggleAccount !== undefined) {
+    a.enabled = !a.enabled
+    toast(`${a.name} ${a.enabled ? 'enabled' : 'disabled'}`)
+  } else {
+    // A test is one logical call, with or without credentials.
+    a.calls = a.calls.map((n) => n + 1)
+    toast(a.kind === 'opensubtitlescom' && !a.secretsSet ? `Test of ${a.name} failed: no credentials saved` : `Test of ${a.name} succeeded`, a.kind === 'opensubtitlescom' && !a.secretsSet ? 'error' : '')
+  }
+  renderAccounts()
+})
+function renderTranslation() {
+  $('#tr-google').value = translation.google
+  $('#tr-gemini').value = translation.gemini
+  $('#tr-model').value = translation.model
+  $('#tr-key').value = ''
+  $('#tr-key').placeholder = translation.keySet ? 'Stored · leave empty to keep it' : ''
+  $('#tr-error').hidden = true
+}
+$('#tr-save').addEventListener('click', () => {
+  const google = Number($('#tr-google').value); const gemini = Number($('#tr-gemini').value)
+  const model = $('#tr-model').value.trim(); const keySet = translation.keySet || !!$('#tr-key').value.trim()
+  const error = [google, gemini].some((n) => !Number.isInteger(n) || n < 0) ? 'Priorities are whole numbers, 0 or more.'
+    : google > 0 && google === gemini ? 'Enabled engines need different priorities.'
+    : gemini > 0 && (!model || !keySet) ? 'Gemini needs a model and an API key.' : ''
+  $('#tr-error').hidden = !error
+  $('#tr-error').textContent = error
+  if (error) return
+  Object.assign(translation, { google, gemini, model, keySet })
+  renderTranslation()
+  toast('Saved translation settings')
+})
+renderAccounts()
+renderTranslation()
 
 /* ---------- Settings: profiles ---------- */
 // Mock guide index and selection; the real screen reads ProfileSyncService (profiles.spec.md [CT-3]).
@@ -3023,7 +3190,7 @@ const releaseTags = (q) => `[${q}][${q.startsWith('Bluray') ? (q.includes('2160'
 // Sidecar subtitles in the library folder (docs/library/scan.spec.md [CT-3]).
 const subsFor = (lang, seed) => (lang === 'en'
   ? seed % 2 ? [{ language: 'fr', origin: 'external' }, { language: 'en', forced: true, origin: 'external' }] : []
-  : [{ language: 'en', origin: 'external' }, { language: 'fr', hi: seed % 3 === 0, origin: seed % 2 ? 'provider' : 'external' }])
+  : [{ language: 'en', origin: 'external' }, { language: 'fr', hi: seed % 3 === 0, origin: seed % 2 ? 'provider' : 'external', verdict: seed % 2 && seed % 5 === 0 ? 'inconclusive' : undefined }])
 function movieFile(t, quality, group) {
   return {
     quality, group, tracks: tracksFor(quality, t.lang), added: NOW - (t.tmdb % 400) * DAY, subs: subsFor(t.lang, t.tmdb),
@@ -3213,6 +3380,7 @@ function filePanel(t) {
   }
   return fileDetailCard(t, t.file)
 }
+const VERDICT = { inconclusive: 'Unverified', invalid: 'Invalid' }
 const ORIGIN = { provider: 'Downloaded', translated: 'Translated', extracted: 'Extracted' }
 const relativeFile = (f, name = f.name) => f.dir ? `${f.dir}/${name}` : name
 const subtitleSuffix = (sub) => [sub.language, sub.forced && 'forced', sub.hi && 'sdh', 'srt'].filter(Boolean).join('.')
@@ -3236,8 +3404,11 @@ function fileDetailCard(t, f) {
   }))
   const external = f.subs.map((sub, i) => ({
     language: LANG[sub.language][1], format: ['SubRip', ORIGIN[sub.origin]].filter(Boolean).join(' · '),
-    flags: [sub.forced && 'Forced', sub.hi && 'SDH', 'External'],
-    action: subtitleMenu(i, `${LANG[sub.language][1]} subtitle file`),
+    flags: [sub.forced && 'Forced', sub.hi && 'SDH', VERDICT[sub.verdict], 'External'],
+    action: sub.verdict === 'inconclusive' ? `<div class="subtitle-actions">
+      <button class="btn sm" data-accept-subtitle="${i}" aria-label="Accept ${LANG[sub.language][1]} subtitle file">Accept</button>
+      <button class="btn sm danger" data-reject-subtitle="${i}" aria-label="Reject ${LANG[sub.language][1]} subtitle file">Reject</button>
+      ${subtitleMenu(i, `${LANG[sub.language][1]} subtitle file`)}</div>` : subtitleMenu(i, `${LANG[sub.language][1]} subtitle file`),
   }))
   const rows = [...embedded, ...external].sort((a, b) => a.language.localeCompare(b.language) || b.embedded - a.embedded).map(subtitleRow)
   const missing = missingSubtitles(f).map((language) => subtitleRow({ language: LANG[language][1], format: '<span class="status st-stalled">Missing</span>', flags: [],
@@ -3254,7 +3425,7 @@ function fileDetailCard(t, f) {
 
 function missingSubtitles(file) {
   return (file?.wantedSubtitles ?? []).filter((language) =>
-    !file.subs.some((sub) => sub.language === language && !sub.forced) &&
+    !file.subs.some((sub) => sub.language === language && !sub.forced && sub.verdict !== 'invalid') &&
     !file.tracks?.tracks.some((track) => track.kind === 'subtitle' && track.language === LANG[language][0] && !track.forced))
 }
 function subtitleGaps() {
@@ -3768,15 +3939,25 @@ $('#title-page').addEventListener('click', (e) => {
     openReleaseDialog(t, s, s?.eps.find((e) => e.n === episode))
   }
   if (b.dataset.searchSubtitle) toast(`Search requested for ${LANG[b.dataset.searchSubtitle][1]} subtitles`)
-  if (b.dataset.validateSubtitle !== undefined || b.dataset.deleteSubtitle !== undefined) {
+  if (['validateSubtitle', 'deleteSubtitle', 'acceptSubtitle', 'rejectSubtitle'].some((k) => b.dataset[k] !== undefined)) {
     const scope = b.closest('.ep-detail')
     const [season, episode] = scope ? scope.dataset.fileEpisode.split('/').map(Number) : []
     const file = scope ? t.seasons.find((s) => s.n === season).eps.find((e) => e.n === episode).file : t.file
-    b.closest('[popover]').hidePopover()
-    const sub = file.subs[+(b.dataset.validateSubtitle ?? b.dataset.deleteSubtitle)]
+    b.closest('[popover]')?.hidePopover()
+    const sub = file.subs[+(b.dataset.validateSubtitle ?? b.dataset.deleteSubtitle ?? b.dataset.acceptSubtitle ?? b.dataset.rejectSubtitle)]
     const name = subtitleName(file, sub)
     if (b.dataset.validateSubtitle !== undefined) toast(`Validation requested for ${LANG[sub.language][1]} subtitles`)
-    else confirmDialog({ title: 'Delete subtitle file?', text: 'Only this subtitle file is deleted. The video and its embedded tracks are unchanged.',
+    else if (b.dataset.acceptSubtitle !== undefined) {
+      sub.verdict = 'passed'
+      renderTitle()
+      renderTodo()
+      toast(`Accepted ${LANG[sub.language][1]} subtitles`)
+    } else if (b.dataset.rejectSubtitle !== undefined) {
+      sub.verdict = 'invalid'
+      renderTitle()
+      renderTodo()
+      toast(`Rejected ${LANG[sub.language][1]} subtitles. A new search will replace them.`)
+    } else confirmDialog({ title: 'Delete subtitle file?', text: 'Only this subtitle file is deleted. The video and its embedded tracks are unchanged.',
       path: `${pathOf(t)}/${relativeFile(file, name)}`, action: 'Delete subtitle' }, () => {
       file.subs.splice(file.subs.indexOf(sub), 1)
       renderTitle()

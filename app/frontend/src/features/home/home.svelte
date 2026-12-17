@@ -45,6 +45,7 @@
   const overview = $derived(library.getLibraryOverview({}, { signal: getAbortSignal() }))
   const queue = $derived(new WatchQueue(downloadQueue))
   let open = $state.raw<Issue[]>()
+  let missingSubtitles = $state(0)
   let pending = $state.raw<MediaRequest[]>()
   let failures = $state<string[]>([])
   const time = (stamp?: Timestamp) => (stamp ? timestampMs(stamp) : 0)
@@ -58,7 +59,10 @@
       }
     }
     void issues.listIssues({}, { signal }).then(({ issues: listed }) => {
-      open = listed.filter((issue) => !issue.dismissedAt).toSorted((first, second) => time(second.firstSeenAt) - time(first.firstSeenAt))
+      const active = listed.filter((issue) => !issue.dismissedAt)
+      const individual = active.filter((issue) => issue.reason !== 'missing_subtitle')
+      missingSubtitles = active.length - individual.length
+      open = individual.toSorted((first, second) => time(second.firstSeenAt) - time(first.firstSeenAt))
     }, failed(m.issues_list_failed()))
     void requests.listRequests({}, { signal }).then(({ requests: listed }) => {
       pending = inTab(adminRows(listed), 'pending')
@@ -90,7 +94,9 @@
     ...rows.filter(({ item }) => item.status === DownloadStatus.FAILED),
     ...rows.filter(({ item }) => item.status === DownloadStatus.STALLED),
   ])
-  const count = $derived(open && pending && queue.loaded ? open.length + problems.length + (pending.length ? 1 : 0) : undefined)
+  const count = $derived(
+    open && pending && queue.loaded ? open.length + (missingSubtitles ? 1 : 0) + problems.length + (pending.length ? 1 : 0) : undefined
+  )
   const today = dateTimeFormat({ day: 'numeric', month: 'long', weekday: 'long' }).format(new Date())
 </script>
 
@@ -98,7 +104,7 @@
 
 <PageHeader lede={`${today}${count === undefined ? '' : ` · ${count ? m.home_things({ count }) : m.home_all_clear()}`}`} title={m.nav_home()} />
 <div class="dashboard" bind:this={dashboard}>
-  <NeedsYou {count} {failures} issues={open} {pending} {problems} />
+  <NeedsYou {count} {failures} issues={open} {missingSubtitles} {pending} {problems} />
   <div class="side">
     <DownloadsPanel history={queue.speedHistory} rows={live} loaded={queue.loaded} />
     <ServerPanel client={system} />

@@ -90,8 +90,26 @@ const origins = new Map([
   ['translated', () => m.library_origin_translated()],
 ])
 
+export const subtitleVerdict = (verdict: string) => {
+  switch (verdict) {
+    case 'inconclusive': {
+      return m.subtitles_unverified()
+    }
+    case 'invalid': {
+      return m.subtitles_invalid()
+    }
+    case 'passed': {
+      return m.subtitles_passed()
+    }
+    default: {
+      return ''
+    }
+  }
+}
+
 export interface SubtitleRow {
   embedded: boolean
+  file?: LibrarySubtitleFile
   flags: string[]
   format: string
   language: string
@@ -107,12 +125,13 @@ export const embeddedSubtitle = (track: MediaTrack): SubtitleRow => ({
   origin: '',
 })
 
-/** The format comes from the file's extension; its name is never shown. */
+/** Only the delete confirmation names the sidecar. */
 export const externalSubtitle = (file: LibrarySubtitleFile): SubtitleRow => {
   const extension = file.path.slice(file.path.lastIndexOf('.') + 1).toLowerCase()
   return {
     embedded: false,
-    flags: flagsOf(file).filter((flag) => flag !== ''),
+    file,
+    flags: [...flagsOf(file), subtitleVerdict(file.verdict)].filter((flag) => flag !== ''),
     format: subtitleExtensions.get(extension) ?? extension.toUpperCase(),
     language: languageName(file.language),
     // `external` is a file found on disk, which the External tag already says.
