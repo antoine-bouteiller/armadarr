@@ -26,7 +26,7 @@
   let open = $state(true)
   let useHash = $state(settings?.case === 'openSubtitlesCom' ? settings.value.useHash : true)
   let apiKey = $state('')
-  let username = $state('')
+  let username = $state(initial.username)
   let password = $state('')
   let clearCredentials = $state(false)
   let saving = $state(false)
@@ -43,7 +43,7 @@
     let credentialChange: MessageInitShape<typeof UpdateSubtitleProviderRequestSchema>['credentialChange'] = undefined
     if (clearCredentials) {
       credentialChange = { case: 'clearCredentials', value: {} }
-    } else if (apiKey !== '' || username !== '' || password !== '') {
+    } else if (apiKey !== '' || password !== '' || username.trim() !== initial.username) {
       if (![apiKey, username, password].every((field) => field.trim() !== '')) {
         failure = m.subtitle_providers_credentials_complete()
         return

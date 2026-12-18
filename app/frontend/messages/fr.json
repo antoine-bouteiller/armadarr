@@ -1099,7 +1099,7 @@
   "subtitle_providers_stats_failed": "Impossible de charger les statistiques des fournisseurs de sous-titres.",
   "subtitle_settings_priority": "Priorité",
   "subtitle_settings_api_key": "Clé d’API",
-  "subtitle_providers_credentials_hint": "Les identifiants ne sont jamais affichés. Laissez les trois champs vides pour conserver les identifiants enregistrés.",
+  "subtitle_providers_credentials_hint": "La clé d’API et le mot de passe ne sont jamais affichés. Laissez-les vides pour conserver les identifiants enregistrés.",
   "subtitle_providers_credentials_complete": "Pour remplacer les identifiants, saisissez ensemble la clé d’API, le nom d’utilisateur et le mot de passe.",
   "subtitle_providers_credentials_required": "Identifiants requis",
   "subtitle_providers_clear_credentials": "Supprimer les identifiants enregistrés",

@@ -25,8 +25,7 @@ GROUP BY a.id ORDER BY a.id;
 DELETE FROM subtitle_provider_calls WHERE occurred_at < sqlc.arg(cutoff)::timestamptz;
 
 -- name: ListAccounts :many
-SELECT id, kind::text AS kind, name, enabled, settings, (secrets IS NOT NULL)::boolean AS has_credentials
-FROM subtitle_providers;
+SELECT id, kind::text AS kind, name, enabled, settings, secrets FROM subtitle_providers;
 
 -- name: GetAccount :one
 SELECT id, name, kind, enabled, settings, secrets FROM subtitle_providers WHERE id=$1;

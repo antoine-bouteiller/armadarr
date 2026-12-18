@@ -79,10 +79,20 @@ func TestAccountCredentialsAreSealedAndRetainedOnEdit(t *testing.T) {
 	must(t, err)
 	public, err := json.Marshal(list)
 	must(t, err)
-	for _, value := range []string{sealed, credentials.APIKey, credentials.Username, credentials.Password} {
+	for _, value := range []string{sealed, credentials.APIKey, credentials.Password} {
 		if bytes.Contains(public, []byte(value)) {
 			t.Fatal("account list contains a credential")
 		}
+	}
+	if list[0].Username != credentials.Username {
+		t.Fatalf("listed username = %q, want %q", list[0].Username, credentials.Username)
+	}
+	_, err = pool.Exec(ctx, `UPDATE subtitle_providers SET secrets = 'v1:AAAA' WHERE id = $1`, account.ID)
+	must(t, err)
+	list, err = domain.List(ctx)
+	must(t, err)
+	if !list[0].HasCredentials || list[0].Username != "" {
+		t.Fatalf("undecryptable account = %+v, want credentials without a username", list[0])
 	}
 	if _, err := domain.Update(ctx, list[1].ID, Change{Credentials: &credentials}); !errors.Is(err, ErrInvalid) {
 		t.Fatalf("credentials accepted by wrong kind: %v", err)

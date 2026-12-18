@@ -254,6 +254,7 @@ type SubtitleProvider struct {
 	Settings       *SubtitleProviderSettings `protobuf:"bytes,9,opt,name=settings,proto3" json:"settings,omitempty"`
 	BackoffUntil   *timestamppb.Timestamp    `protobuf:"bytes,10,opt,name=backoff_until,json=backoffUntil,proto3" json:"backoff_until,omitempty"`
 	QuotaUntil     *timestamppb.Timestamp    `protobuf:"bytes,11,opt,name=quota_until,json=quotaUntil,proto3" json:"quota_until,omitempty"`
+	Username       string                    `protobuf:"bytes,12,opt,name=username,proto3" json:"username,omitempty"` // empty without credentials or when they no longer open
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -342,6 +343,13 @@ func (x *SubtitleProvider) GetQuotaUntil() *timestamppb.Timestamp {
 		return x.QuotaUntil
 	}
 	return nil
+}
+
+func (x *SubtitleProvider) GetUsername() string {
+	if x != nil {
+		return x.Username
+	}
+	return ""
 }
 
 type SubtitleProviderCredentials struct {
@@ -905,7 +913,7 @@ const file_armadarr_v1_subtitle_providers_proto_rawDesc = "" +
 	"\buse_hash\x18\x01 \x01(\bR\auseHash\"y\n" +
 	"\x18SubtitleProviderSettings\x12U\n" +
 	"\x12open_subtitles_com\x18\x01 \x01(\v2%.armadarr.v1.OpenSubtitlesComSettingsH\x00R\x10openSubtitlesComB\x06\n" +
-	"\x04kind\"\x9e\x03\n" +
+	"\x04kind\"\xba\x03\n" +
 	"\x10SubtitleProvider\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x125\n" +
 	"\x04kind\x18\x02 \x01(\x0e2!.armadarr.v1.SubtitleProviderKindR\x04kind\x12\x12\n" +
@@ -916,7 +924,8 @@ const file_armadarr_v1_subtitle_providers_proto_rawDesc = "" +
 	"\rbackoff_until\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampR\fbackoffUntil\x12;\n" +
 	"\vquota_until\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"quotaUntilJ\x04\b\x04\x10\x05J\x04\b\x06\x10\aJ\x04\b\b\x10\tR\bpriorityR\buse_hashR\x05stats\"n\n" +
+	"quotaUntil\x12\x1a\n" +
+	"\busername\x18\f \x01(\tR\busernameJ\x04\b\x04\x10\x05J\x04\b\x06\x10\aJ\x04\b\b\x10\tR\bpriorityR\buse_hashR\x05stats\"n\n" +
 	"\x1bSubtitleProviderCredentials\x12\x17\n" +
 	"\aapi_key\x18\x01 \x01(\tR\x06apiKey\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x1a\n" +

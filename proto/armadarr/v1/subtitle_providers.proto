@@ -45,6 +45,7 @@ message SubtitleProvider {
   SubtitleProviderSettings settings = 9;
   google.protobuf.Timestamp backoff_until = 10;
   google.protobuf.Timestamp quota_until = 11;
+  string username = 12; // empty without credentials or when they no longer open
 }
 
 message SubtitleProviderCredentials {

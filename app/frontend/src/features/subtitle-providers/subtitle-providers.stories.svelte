@@ -45,11 +45,13 @@
     const update = fn(({ id, credentialChange, enabled, settings }: UpdateSubtitleProviderRequest) => {
       const previous = find(id)
       const change = credentialChange.case
+      const username = credentialChange.case === 'credentials' ? credentialChange.value.username : previous.username
       const provider = create(SubtitleProviderSchema, {
         ...previous,
         enabled: change === 'clearCredentials' ? false : (enabled ?? previous.enabled),
         hasCredentials: change === 'credentials' || (previous.hasCredentials && change !== 'clearCredentials'),
         settings: settings ?? previous.settings,
+        username: change === 'clearCredentials' ? '' : username,
       })
       providers = providers.map((row) => (row.id === id ? provider : row))
       return { provider }
@@ -211,7 +213,8 @@
     await expect(await provider.findByRole('status')).toHaveTextContent('Test succeeded · 410 ms')
 
     const second = await advanced(canvas)
-    for (const label of ['API key', 'Username', 'Password']) await expect(second.getByLabelText(label)).toHaveValue('')
+    for (const label of ['API key', 'Password']) await expect(second.getByLabelText(label)).toHaveValue('')
+    await expect(second.getByLabelText('Username')).toHaveValue('fixture-user')
     await userEvent.click(second.getByRole('checkbox', { name: /Match by file hash/ }))
     await userEvent.click(second.getByRole('button', { name: 'Save' }))
     await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())

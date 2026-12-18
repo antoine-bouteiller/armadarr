@@ -116,17 +116,16 @@ func (q *Queries) GetProviderStats(ctx context.Context, arg GetProviderStatsPara
 }
 
 const listAccounts = `-- name: ListAccounts :many
-SELECT id, kind::text AS kind, name, enabled, settings, (secrets IS NOT NULL)::boolean AS has_credentials
-FROM subtitle_providers
+SELECT id, kind::text AS kind, name, enabled, settings, secrets FROM subtitle_providers
 `
 
 type ListAccountsRow struct {
-	ID             int32
-	Kind           string
-	Name           string
-	Enabled        bool
-	Settings       string
-	HasCredentials bool
+	ID       int32
+	Kind     string
+	Name     string
+	Enabled  bool
+	Settings string
+	Secrets  *string
 }
 
 func (q *Queries) ListAccounts(ctx context.Context) ([]ListAccountsRow, error) {
@@ -144,7 +143,7 @@ func (q *Queries) ListAccounts(ctx context.Context) ([]ListAccountsRow, error) {
 			&i.Name,
 			&i.Enabled,
 			&i.Settings,
-			&i.HasCredentials,
+			&i.Secrets,
 		); err != nil {
 			return nil, err
 		}

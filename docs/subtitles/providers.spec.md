@@ -62,7 +62,7 @@ rows, candidate ranking and health. It returns a ranked list to
   account that found the selected file. — demonstrated by `[VC-1]`, `[VC-2]` and `[VC-3.1]`
 - `[SO-2]` The operator configures, tests and inspects the two built-in providers with the same
   controls as indexers, without their secrets coming back to the browser. Quota and individual
-  bad uploads do not raise account health issues. — demonstrated by `[VC-4]`, `[VC-5.1]`,
+  bad uploads do not raise account health issues. — demonstrated by `[VC-4]`, `[VC-5.2]`,
   `[VC-6.1]` and `[VC-7]`
 
 ## Contracts
@@ -161,9 +161,11 @@ only a whole group or a suffix preceded by a space, dot, underscore or hyphen. C
 entire group, including internal hyphens. Do not parse `version` as an episode title or award
 source and resolution points for it or `qualities`.
 
-### [CT-2.1] Settings, secrets and API
+### [CT-2.2] Settings, secrets and API
 
 ~~`[CT-2]` Operators created and deleted accounts with a name and a priority from 1 to 50.~~
+
+~~`[CT-2.1]` No response returned any credential, including the OpenSubtitles.com username.~~
 
 Kind: api · Anchor: `app/backend/internal/core/subtitles/providers/store.go#Change`, `proto/armadarr/v1/subtitle_providers.proto#SubtitleProvidersService`, `app/backend/internal/database/migrations/00026_subtitle_provider_builtins.sql`
 
@@ -190,6 +192,7 @@ message SubtitleProvider {
   SubtitleProviderSettings settings = 9; // oneof { OpenSubtitlesComSettings{use_hash} }
   google.protobuf.Timestamp backoff_until = 10;
   google.protobuf.Timestamp quota_until = 11;
+  string username = 12; // empty without credentials or when they no longer open
 }
 
 message UpdateSubtitleProviderRequest {
@@ -218,8 +221,9 @@ message SubtitleProviderStats {
 
 The service is private (`docs/authentication.spec.md` `[CT-1]`) and mirrors
 `docs/indexers/indexers.spec.md` `[CT-6.1]`. `ListSubtitleProviders` returns both built-ins in
-driver priority order, with the in-memory backoff and quota deadlines. Credentials are
-write-only. No response returns them.
+driver priority order, with the in-memory backoff and quota deadlines. The API key and password
+are write-only. Responses return only the username, unsealed from the stored credentials, so
+the dialog shows which account is saved.
 
 An update changes only the supplied fields. A supplied settings case must match the kind.
 Credentials apply only to OpenSubtitles.com and need all three values nonblank. Saving them does
@@ -384,19 +388,23 @@ A disabled account's test records the network attempt without backoff or issues.
   A failed Test while disabled records a test row but does not reopen the issue. An enabled
   account that cannot open reports misconfiguration without network I/O. — demonstrates `[SO-2]`
 - ~~`[VC-5]` On `/settings/subtitles`, the operator adds accounts and reads fixed 1-, 7-, 30- and 90-day call counts.~~
-- `[VC-5.1]` A fresh installation lists OpenSubtitles.com then Subvault, both disabled, and
+- ~~`[VC-5.1]` Saving credentials reported only `has_credentials`, and no reply contained the username.~~
+- `[VC-5.2]` A fresh installation lists OpenSubtitles.com then Subvault, both disabled, and
   offers no Add or Delete. Enabling or testing OpenSubtitles.com without credentials returns
-  `FailedPrecondition`. Saving credentials keeps it disabled, and the list reports only
-  `has_credentials`. Enable it and Test: expect a fresh login with the saved credentials, then
-  `infos/user` with the returned token, never a download. A refused login stops before
-  `infos/user`. Changing `use_hash` keeps the credentials. Clearing them disables the account.
-  Seed a successful search 12 hours old, a successful download 2 days old, a failed auth 8 days
-  old and a successful search 31 days old. Stats for 1, 7, 30 and 90 days report searches 1, 1,
-  1, 2, downloads 0, 1, 1, 1 and failures 0, 0, 1, 1. Days 14 returns `InvalidArgument`. Add a
-  row older than 90 days and prune: only that row disappears. The `/settings/subtitles` story
-  switches the shown figures with the period, shows the Test result with its elapsed time, and
-  shows backoff, quota and issue status. `?focus=<id>` focuses that provider. No list, stats or
-  test reply contains credentials or tokens. — demonstrates `[SO-2]`
+  `FailedPrecondition`. Saving credentials keeps it disabled, and the list reports
+  `has_credentials` and the username. Enable it and Test: expect a fresh login with the saved
+  credentials, then `infos/user` with the returned token, never a download. A refused login stops
+  before `infos/user`. Changing `use_hash` keeps the credentials. Clearing them disables the
+  account and empties the username. Credentials that no longer open list `has_credentials` with
+  an empty username. Seed a successful search 12 hours old, a successful download 2 days old, a
+  failed auth 8 days old and a successful search 31 days old. Stats for 1, 7, 30 and 90 days
+  report searches 1, 1, 1, 2, downloads 0, 1, 1, 1 and failures 0, 0, 1, 1. Days 14 returns
+  `InvalidArgument`. Add a row older than 90 days and prune: only that row disappears. The
+  `/settings/subtitles` story switches the shown figures with the period, shows the Test result
+  with its elapsed time, and shows backoff, quota and issue status. The advanced dialog prefills
+  the saved username and leaves the API key and password empty. `?focus=<id>` focuses that
+  provider. No list, stats or test reply contains the API key, password or tokens. — demonstrates
+  `[SO-2]`
 - ~~`[VC-6]` A challenged Subvault lookup reaches the configured Byparr instance.~~
 - `[VC-6.1]` Supply separate transports in the harness. Only Subvault uses the second one.
   An explicit refusal from the transport records `blocked` and preserves `Retry-After`.

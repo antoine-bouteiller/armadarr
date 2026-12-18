@@ -105,16 +105,16 @@ func TestProviderAccountUpdatesPreserveOptionalFieldsOverConnect(t *testing.T) {
 		}
 		assertNoProviderSecrets(t, changed)
 	}
-	want.HasCredentials = true
+	want.HasCredentials, want.Username = true, fixtureUsername
 	assertUpdate(&pb.UpdateSubtitleProviderRequest{CredentialChange: fixtureCredentials()})
-	if !listProviders(t, api)[0].GetHasCredentials() {
-		t.Fatal("list did not report saved credentials")
+	if listed := listProviders(t, api); !proto.Equal(listed[0], want) {
+		t.Fatalf("list after saving = %v; want %v", listed[0], want)
 	}
 	want.Enabled = true
 	assertUpdate(&pb.UpdateSubtitleProviderRequest{Enabled: new(true)})
 	want.Settings = openSubtitlesSettings(false)
 	assertUpdate(&pb.UpdateSubtitleProviderRequest{Settings: want.Settings})
-	want.Enabled, want.HasCredentials = false, false
+	want.Enabled, want.HasCredentials, want.Username = false, false, ""
 	assertUpdate(&pb.UpdateSubtitleProviderRequest{CredentialChange: &pb.UpdateSubtitleProviderRequest_ClearCredentials{ClearCredentials: &emptypb.Empty{}}})
 	if listed := listProviders(t, api); !proto.Equal(listed[0], want) {
 		t.Fatalf("list after clearing = %v; want %v", listed[0], want)
@@ -143,7 +143,7 @@ func assertNoProviderSecrets(t *testing.T, response proto.Message) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, marker := range []string{fixtureAPIKey, fixtureUsername, fixturePassword, fixtureToken} {
+	for _, marker := range []string{fixtureAPIKey, fixturePassword, fixtureToken} {
 		if bytes.Contains(wire, []byte(marker)) {
 			t.Fatal("provider response exposed a secret")
 		}

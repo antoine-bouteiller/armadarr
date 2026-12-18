@@ -100,7 +100,7 @@ func (s *Service) GetSubtitleProviderStats(ctx context.Context, req *pb.GetSubti
 }
 
 func encodeProvider(config providers.Config) *pb.SubtitleProvider {
-	view := &pb.SubtitleProvider{Id: config.ID, Name: config.Name, Enabled: config.Enabled, HasCredentials: config.HasCredentials}
+	view := &pb.SubtitleProvider{Id: config.ID, Name: config.Name, Enabled: config.Enabled, HasCredentials: config.HasCredentials, Username: config.Username}
 	switch config.Kind {
 	case providers.OpenSubtitlesCom:
 		view.Kind = pb.SubtitleProviderKind_SUBTITLE_PROVIDER_KIND_OPEN_SUBTITLES_COM

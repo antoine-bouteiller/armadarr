@@ -1099,7 +1099,7 @@
   "subtitle_providers_stats_failed": "Subtitle provider statistics could not be loaded.",
   "subtitle_settings_priority": "Priority",
   "subtitle_settings_api_key": "API key",
-  "subtitle_providers_credentials_hint": "Credentials are write-only. Leave all three fields empty to keep the saved credentials.",
+  "subtitle_providers_credentials_hint": "The API key and password are write-only. Leave them empty to keep the saved credentials.",
   "subtitle_providers_credentials_complete": "To replace credentials, enter the API key, username and password together.",
   "subtitle_providers_credentials_required": "Credentials required",
   "subtitle_providers_clear_credentials": "Remove saved credentials",

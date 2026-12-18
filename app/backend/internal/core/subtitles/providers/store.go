@@ -24,6 +24,7 @@ type Config struct {
 	Enabled        bool
 	Settings       Settings
 	HasCredentials bool
+	Username       string
 	BackoffUntil   time.Time
 	QuotaUntil     time.Time
 }
@@ -33,7 +34,7 @@ type Settings struct {
 	UseHash bool `json:"use_hash,omitempty"`
 }
 
-// Credentials are write-only OpenSubtitles.com credentials.
+// Credentials are OpenSubtitles.com credentials. Only the username is ever read back.
 type Credentials struct {
 	APIKey   string `json:"api_key"`
 	Username string `json:"username"`
@@ -116,7 +117,7 @@ func (s *Store) list(ctx context.Context) ([]Config, error) {
 		settings, _ := decodeSettings(kind, row.Settings)
 		accounts = append(accounts, Config{
 			ID: row.ID, Kind: kind, Name: row.Name, Enabled: row.Enabled,
-			Settings: settings, HasCredentials: row.HasCredentials,
+			Settings: settings, HasCredentials: row.Secrets != nil, Username: s.username(row.ID, row.Secrets),
 		})
 	}
 	return accounts, nil
@@ -144,6 +145,7 @@ func (s *Store) update(ctx context.Context, id int32, change Change) (Config, er
 		} else if change.Credentials != nil {
 			saved.sealed = new(s.seal(id, change.Credentials))
 		}
+		saved.Username = s.username(id, saved.sealed)
 		return queries.UpdateAccount(ctx, sqlc.UpdateAccountParams{
 			ID: id, Enabled: saved.Enabled, Settings: saved.rawSettings, Secrets: saved.sealed,
 		})
@@ -189,6 +191,22 @@ func secretsAAD(id int32) string { return "subtitle_providers.secrets:" + strcon
 func (s *Store) seal(id int32, credentials *Credentials) string {
 	plaintext, _ := json.Marshal(credentials) //nolint:gosec // sealed immediately
 	return s.cipher.Seal(plaintext, secretsAAD(id))
+}
+
+// username reads back the saved login, or "" when there is none or it no longer opens.
+func (s *Store) username(id int32, sealed *string) string {
+	if sealed == nil || s.cipher == nil {
+		return ""
+	}
+	opened, err := s.cipher.Open(*sealed, secretsAAD(id))
+	if err != nil {
+		return ""
+	}
+	var credentials Credentials
+	if json.Unmarshal(opened, &credentials) != nil {
+		return ""
+	}
+	return credentials.Username
 }
 
 func storageError(ctx context.Context, operation string, err error) error {
