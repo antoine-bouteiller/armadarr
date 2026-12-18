@@ -17,9 +17,8 @@ func (id titleID) scope() string { return fmt.Sprintf("%s/%d", id.Kind, id.ID) }
 
 type titleState struct {
 	titleID
-	title     library.Title
-	languages library.Languages
-	videos    []video
+	title  library.Title
+	videos []video
 }
 
 type video struct {
@@ -40,7 +39,6 @@ func (s *Service) readTitle(ctx context.Context, id titleID, mediaID int32) (tit
 	if err != nil {
 		return state, err
 	}
-	state.languages = languages
 	switch {
 	case id.Kind == library.MediaMovie:
 		movie, err := s.catalog.GetMovie(ctx, id.ID)

@@ -57,11 +57,19 @@ func (o observation) selectSource(target string) (track, []byte) {
 			return cmp.Compare(second.Verdict, first.Verdict)
 		}
 		if first.Language != second.Language {
-			if first.Language == o.languages.Native {
+			if first.Language == o.title.OriginalLanguage {
 				return -1
 			}
-			if second.Language == o.languages.Native {
+			if second.Language == o.title.OriginalLanguage {
 				return 1
+			}
+		}
+		if first.Origin != second.Origin {
+			if first.Origin == "translated" {
+				return 1
+			}
+			if second.Origin == "translated" {
+				return -1
 			}
 		}
 		return cmp.Or(cmp.Compare(len(first.Path), len(second.Path)), cmp.Compare(first.Path, second.Path))

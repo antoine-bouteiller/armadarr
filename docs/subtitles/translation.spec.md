@@ -28,18 +28,30 @@ and target language.
 
 ## Design
 
-| Decision         | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[KD-1]` Source  | Select a non-forced SubRip sidecar of the same video in another language. Exclude `invalid`, `inconclusive`, unreadable and unparseable files, and files with no cues after stripping. Among the eligible files, sort by `passed` ahead of `NULL`, native language first within each verdict, shorter path first, then lexical path. Do not use embedded tracks.                                                                                                                  |
-| `[KD-2]` Output  | The caller strips each source once under `docs/subtitles/subtitles.spec.md` `[KD-9]` and passes the selected stripped bytes to `File`. Translate only the surviving cue text. Publish under the umbrella file contract with origin `translated`, verdict `NULL` and no provider identity. Do not run the timing checker on the result.                                                                                                                                            |
-| `[KD-3]` Once    | A committed `subtitle_translated` event keys success by `(media_file_id, target language)`, with JSON data such as `{"media_file_id":42,"language":"en","source_path":"/media/X.fr.srt"}`. Publish the file, row and event together (`docs/subtitles/subtitles.spec.md` `[CT-3]`). Under the catalog lock, recheck that no success exists and that the source is still the same file, with the bytes read and an eligible row. A failed or stale attempt does not record success. |
-| `[KD-4]` Engines | Google Translate web (unofficial and keyless) and the Gemini Developer API. The operator sets both priorities and the Gemini model and key on `/settings/subtitles` (`[CT-4]`). Advance to the other engine only for quota, rate limit or an explicit Google web traffic challenge.                                                                                                                                                                                               |
+| Decision            | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~~`[KD-1]` Source~~ | ~~Select a non-forced SubRip sidecar of the same video in another language. Exclude `invalid`, `inconclusive`, unreadable and unparseable files, and files with no cues after stripping. Among the eligible files, sort by `passed` ahead of `NULL`, native language first within each verdict, shorter path first, then lexical path. Do not use embedded tracks.~~                                                                                                              |
+| `[KD-1.1]` Source   | Select an eligible non-forced SubRip sidecar of the same video in a language other than the target, using the ranking below. Exclude embedded tracks, `invalid` or `inconclusive` rows, unreadable or unparseable files, and files with no cues after stripping. The configured native language adds no preference.                                                                                                                                                               |
+| `[KD-2]` Output     | The caller strips each source once under `docs/subtitles/subtitles.spec.md` `[KD-9]` and passes the selected stripped bytes to `File`. Translate only the surviving cue text. Publish under the umbrella file contract with origin `translated`, verdict `NULL` and no provider identity. Do not run the timing checker on the result.                                                                                                                                            |
+| `[KD-3]` Once       | A committed `subtitle_translated` event keys success by `(media_file_id, target language)`, with JSON data such as `{"media_file_id":42,"language":"en","source_path":"/media/X.fr.srt"}`. Publish the file, row and event together (`docs/subtitles/subtitles.spec.md` `[CT-3]`). Under the catalog lock, recheck that no success exists and that the source is still the same file, with the bytes read and an eligible row. A failed or stale attempt does not record success. |
+| `[KD-4]` Engines    | Google Translate web (unofficial and keyless) and the Gemini Developer API. The operator sets both priorities and the Gemini model and key on `/settings/subtitles` (`[CT-4]`). Advance to the other engine only for quota, rate limit or an explicit Google web traffic challenge.                                                                                                                                                                                               |
+
+Source ranking in `[KD-1.1]` (apply each row only when earlier rows tie):
+
+| Priority | Prefer                                                                                                                     |
+| -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 1        | `passed` over trusted or unchecked (`NULL`)                                                                                |
+| 2        | The title's effective original language, including a configured title override (`docs/library/catalog.spec.md` `[KD-9.1]`) |
+| 3        | Any origin other than `translated` over `translated`; do not infer machine translation from other signals                  |
+| 4        | Shorter path, then lexical path                                                                                            |
 
 ## Outcome
 
-- `[SO-1]` Fallback uses an eligible sidecar of the same video. Its result preserves the timing
-  and line structure of the stripped source. A stale source cannot publish.
-  — demonstrated by `[VC-1]`, `[VC-2]`
+- ~~`[SO-1]` Fallback uses an eligible sidecar of the same video. Its result preserves the timing
+  and line structure of the stripped source. A stale source cannot publish.~~
+- `[SO-1.1]` Fallback uses the highest-ranked eligible sidecar of the same video without a native
+  language preference. Its result preserves the stripped source's timing and line structure. A
+  stale source cannot publish. — demonstrated by `[VC-1]`, `[VC-2.1]`
 - `[SO-2]` The job attempts translation for at most three wants per run. It leaves failed
   and deferred wants eligible for retry without setting their alert flag. — demonstrated by `[VC-3]`
 - `[SO-3]` Translation starts with the first enabled engine not limited this run. Only a limit
@@ -195,8 +207,8 @@ model and a write-only key field.
   line structure against the stripped source. For input line counts `[1, 2, 1]`, reject
   `[2, 1, 1]` despite the equal total. Two outputs for three inputs, a CR or a whitespace-only
   line return no artifact. A malformed final cue or all-annotation input makes no engine
-  request. — demonstrates `[SO-1]`
-- `[VC-2]` For an `en` want, prefer a `passed` German source to a trusted native French source.
+  request. — demonstrates `[SO-1.1]`
+- ~~`[VC-2]` For an `en` want, prefer a `passed` German source to a trusted native French source.
   With no passed candidate, prefer a trusted native source over a shorter trusted Italian source.
   Tie verdict and language. A shorter path beats a lexically earlier longer one, then lexical
   order breaks equal lengths. When the apparent alternatives are an invalid row, an inconclusive
@@ -206,7 +218,27 @@ model and a write-only key field.
   and with the same size and mtime. Separately, change only an annotation in place and restore
   mtime, mark the unchanged source `invalid`, or resolve and reopen the missing issue. None
   publishes or writes success history. Add a valid source between a no-source decision and
-  its alert recheck. The issue stays unalerted. — demonstrates `[SO-1]`
+  its alert recheck. The issue stays unalerted.~~
+- `[VC-2.1]` Run due fallback with native `fr`, target `en`, and metadata original `ja`. In each
+  pair, give the sources distinct cue text and assert the mocked engine receives the winning cue
+  and its language, with `en` still the target:
+  - A longer `passed` German source of origin `translated` beats an unchecked Japanese source.
+  - At equal verdict, a longer Japanese source of origin `translated` beats a shorter native
+    French source that is not known to be translated.
+  - With an Italian override, a longer Italian source beats the Japanese source at equal verdict
+    and provenance.
+  - At equal verdict in the same language, an external source beats a shorter `translated` one.
+  - With neither source in the original language and verdict and provenance tied, a shorter
+    Italian path beats a lexically earlier native French path. At equal lengths, a lexically
+    earlier native French path of origin `extracted` beats a later Italian path of origin
+    `external`; neither gets a language or provenance preference.
+
+  The eligibility and stale-source gates are unchanged: `TestDueTranslationAlertsWithOnlyIneligibleSources`,
+  `TestTranslationCannotPublishAfterItsSourceOrIssueChanges`, and
+  `TestTranslationAlertRecheckSeesNewEligibleSource` in `app/backend/internal/core/subtitles`
+  cover no-source alerts, source and issue changes during translation, and the alert recheck.
+  — demonstrates `[SO-1.1]`
+
 - `[VC-3]` Give a run five due wants across five titles. On the first want let one engine hit
   a limit and the next fail once. The run attempts three distinct wants and writes two success
   events. The failed and deferred wants keep `alert: "false"`. The next run attempts all three

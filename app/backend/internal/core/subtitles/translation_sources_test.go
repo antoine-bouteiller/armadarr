@@ -56,47 +56,92 @@ func TestScheduledTranslationPublishesOnlyStrippedCuesWithOriginalTiming(t *test
 	suite.count(t, "issues", 0)
 }
 
-func (suite *fixture) namedSource(t *testing.T, video library.MediaFile, language, suffix, body string) int32 {
+func (suite *fixture) namedSource(t *testing.T, video library.MediaFile, language, suffix, verdict, body string) int32 {
 	t.Helper()
-	source := suite.sidecar(t, video, language, "", body)
-	path := strings.TrimSuffix(source.Path, ".srt") + suffix
-	if err := os.Rename(source.Path, path); err != nil {
-		t.Fatal(err)
+	source := suite.sidecar(t, video, language, verdict, body)
+	if suffix != "" {
+		path := strings.TrimSuffix(source.Path, ".srt") + suffix
+		if err := os.Rename(source.Path, path); err != nil {
+			t.Fatal(err)
+		}
+		suite.exec(t, `UPDATE subtitle_files SET path=$1 WHERE id=$2`, path, source.ID)
 	}
-	suite.exec(t, `UPDATE subtitle_files SET path=$1 WHERE id=$2`, path, source.ID)
 	return source.ID
 }
 
-func TestTranslationPrefersNativeThenShorterThenLexicalSources(t *testing.T) {
-	suite := newFixture(t)
-	if err := suite.catalog.UpdateLanguages(t.Context(), library.Languages{Native: "fr", Foreign: "en"}); err != nil {
-		t.Fatal(err)
+func TestTranslationRanksEligibleSources(t *testing.T) {
+	type source struct {
+		language, suffix, verdict, origin string
 	}
-	native := suite.movie(t, 1)
-	suite.sidecar(t, native, "it", "", text)
-	suite.namedSource(t, native, "fr", ".default.srt", strings.ReplaceAll(text, "Hello", "Native"))
+	for _, tc := range []struct {
+		name, override         string
+		preferred, alternative source
+	}{
+		{
+			name:        "passed beats original language and provenance",
+			preferred:   source{language: "de", suffix: ".default.srt", verdict: "passed", origin: "translated"},
+			alternative: source{language: "ja"},
+		},
+		{
+			name:        "original language beats provenance and native language",
+			preferred:   source{language: "ja", suffix: ".default.srt", origin: "translated"},
+			alternative: source{language: "fr"},
+		},
+		{
+			name:        "override beats metadata original language",
+			override:    "it",
+			preferred:   source{language: "it", suffix: ".default.srt"},
+			alternative: source{language: "ja"},
+		},
+		{
+			name:        "not known to be translated beats shorter path",
+			preferred:   source{language: "it", suffix: ".default.srt"},
+			alternative: source{language: "it", suffix: ".cc.srt", origin: "translated"},
+		},
+		{
+			name:        "shorter path beats native language and lexical order",
+			preferred:   source{language: "it"},
+			alternative: source{language: "fr", suffix: ".default.srt"},
+		},
+		{
+			name:        "lexical path can still select native language",
+			preferred:   source{language: "fr", suffix: ".cc.srt", origin: "extracted"},
+			alternative: source{language: "it", suffix: ".hi.srt"},
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			suite := newFixture(t)
+			if err := suite.catalog.UpdateLanguages(t.Context(), library.Languages{Native: "fr", Foreign: "en"}); err != nil {
+				t.Fatal(err)
+			}
+			video := suite.movie(t, 1) // Metadata original language is ja.
+			if tc.override != "" {
+				suite.exec(t, `UPDATE movies SET original_language_override=$1 WHERE tmdb_id=1`, tc.override)
+			}
+			for _, candidate := range []struct {
+				source
+				cue string
+			}{{tc.alternative, "Alternative"}, {tc.preferred, "Preferred"}} {
+				id := suite.namedSource(t, video, candidate.language, candidate.suffix, candidate.verdict, strings.ReplaceAll(text, "Hello", candidate.cue))
+				if candidate.origin != "" {
+					suite.exec(t, `UPDATE subtitle_files SET origin=$1 WHERE id=$2`, candidate.origin, id)
+				}
+			}
 
-	shorter := suite.movie(t, 2)
-	suite.namedSource(t, shorter, "it", ".default.srt", text)
-	suite.sidecar(t, shorter, "it", "", strings.ReplaceAll(text, "Hello", "Shorter"))
-
-	lexical := suite.movie(t, 3)
-	suite.namedSource(t, lexical, "it", ".hi.srt", text)
-	suite.namedSource(t, lexical, "it", ".cc.srt", strings.ReplaceAll(text, "Hello", "Lexical"))
-
-	suite.ageMissingWants(t)
-	var requests []string
-	suite.google(t, func(req *http.Request) int {
-		query := req.URL.Query()
-		requests = append(requests, query.Get("sl")+":"+query.Get("q"))
-		return http.StatusOK
-	})
-	suite.runJob(t)
-	slices.Sort(requests)
-	if want := []string{"fr:Native", "it:Lexical", "it:Shorter"}; !slices.Equal(requests, want) {
-		t.Fatalf("selected sources = %q; want %q", requests, want)
+			suite.ageMissingWants(t)
+			var requests []string
+			suite.google(t, func(req *http.Request) int {
+				query := req.URL.Query()
+				requests = append(requests, query.Get("sl")+":"+query.Get("tl")+":"+query.Get("q"))
+				return http.StatusOK
+			})
+			suite.runJob(t)
+			if want := []string{tc.preferred.language + ":en:Preferred"}; !slices.Equal(requests, want) {
+				t.Fatalf("translation requests = %q; want %q", requests, want)
+			}
+			suite.count(t, "history WHERE event='subtitle_translated'", 1)
+		})
 	}
-	suite.count(t, "history WHERE event='subtitle_translated'", 3)
 }
 
 func TestDueTranslationAlertsWithOnlyIneligibleSources(t *testing.T) {
@@ -104,7 +149,7 @@ func TestDueTranslationAlertsWithOnlyIneligibleSources(t *testing.T) {
 	video := suite.movie(t, 1)
 	suite.sidecar(t, video, "fr", "invalid", text)
 	suite.sidecar(t, video, "it", "inconclusive", text)
-	forcedID := suite.namedSource(t, video, "de", ".forced.srt", text)
+	forcedID := suite.namedSource(t, video, "de", ".forced.srt", "", text)
 	suite.exec(t, `UPDATE subtitle_files SET forced=true WHERE id=$1`, forcedID)
 	suite.sidecar(t, video, "es", "passed", strings.ReplaceAll(text, "Hello", "[music]"))
 	suite.sidecar(t, video, "pt", "passed", text+"2\n00:00:02,000 --> 00:00:03,000\n")
@@ -113,7 +158,7 @@ func TestDueTranslationAlertsWithOnlyIneligibleSources(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Valid SubRip bytes alone do not make a different sidecar format eligible.
-	suite.namedSource(t, video, "pl", ".ass", text)
+	suite.namedSource(t, video, "pl", ".ass", "", text)
 	suite.exec(t, `UPDATE media_files SET media_info='{"tracks":[{"kind":"subtitle","language":"sv","codec":"subrip"}]}' WHERE id=$1`, video.ID)
 	other := suite.movie(t, 2)
 	suite.sidecar(t, other, "fr", "passed", text)
