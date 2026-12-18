@@ -69,6 +69,41 @@ func TestAudioWindowUsesDecodedPresentationCoverage(t *testing.T) {
 	}
 }
 
+func TestAudioWindowToleratesMillisecondTimestampRounding(t *testing.T) {
+	executable, err := exec.LookPath("ffmpeg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, quantum := range []struct {
+		name    string
+		samples int
+		want    int
+	}{
+		// Remuxes from Matroska round 1024-sample AAC frames to whole milliseconds.
+		{"1 ms", 48, 64000},
+		{"10 ms", 480, 0},
+	} {
+		t.Run(quantum.name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "rounded.mp4")
+			cmd := exec.CommandContext(t.Context(), executable, "-v", "error", //nolint:gosec // The test generates local media with FFmpeg from PATH.
+				"-f", "lavfi", "-i", "aevalsrc=0.5*sin(2*PI*440*t):s=48000:d=6", "-c:a", "aac",
+				"-bsf:a", fmt.Sprintf("setts=ts=round(TS/%d)*%d", quantum.samples, quantum.samples), path)
+			if output, err := cmd.CombinedOutput(); err != nil {
+				t.Fatalf("generate audio: %v: %s", err, output)
+			}
+			file, err := os.Open(path) //nolint:gosec // The test created this file.
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+			got, err := ffmpeg.AudioWindow(t.Context(), file, 0, 2*time.Second, 4*time.Second)
+			if err != nil || len(got) != quantum.want {
+				t.Fatalf("got %d bytes, %v; want %d bytes", len(got), err, quantum.want)
+			}
+		})
+	}
+}
+
 func gapFixture(t *testing.T, executable string, offset int) *os.File {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "gaps.mkv")

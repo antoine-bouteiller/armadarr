@@ -20,6 +20,9 @@ const SpeechSampleRate = 16000
 const (
 	preroll      = 2 * time.Second
 	samplePeriod = time.Second / SpeechSampleRate
+	// Millisecond-rounded timestamps, as in MP4 remuxed from Matroska, overlap
+	// decoded frames by up to 1 ms, plus one sample of resampling.
+	roundingOverlap = SpeechSampleRate/1000 + 1
 )
 
 // AudioWindow decodes an absolute stream index from the open descriptor. The
@@ -107,6 +110,9 @@ func cropPCM(timeline io.Reader, pcm []byte, first, last int64, sought bool) ([]
 		}
 		frame := pcm[:samples*2]
 		pcm = pcm[samples*2:]
+		if overlap := previousEnd - pts; !firstFrame && overlap > 0 && overlap <= roundingOverlap && overlap < samples {
+			frame, pts, samples = frame[overlap*2:], previousEnd, samples-overlap
+		}
 		if (firstFrame && sought && pts > first) || (!firstFrame && pts < previousEnd) {
 			return nil, nil
 		}

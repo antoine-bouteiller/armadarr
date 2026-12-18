@@ -189,8 +189,9 @@ that span (`[C-6]`). Treat an unknown runtime as an operational error.
 Window starts are 6%, 18%, …, 90% of runtime. End each at the earliest of its start plus
 `WindowLength`, the next start and the end of the video. Sample zero of the 16 kHz mono WAV
 maps to the window start. Preserve samples from packets straddling the start. Fill only verified
-leading and internal gaps, never seek loss or an EOF tail. Exclude a window whose timeline cannot
-be established. No source frames means no coverage, not silence. `Window.Length` is the output
+leading and internal gaps, never seek loss or an EOF tail. Trim a decoded frame that overlaps its
+predecessor by at most 1 ms plus one 16 kHz sample, the error of millisecond-rounded source
+timestamps. Exclude a window whose timeline cannot be established, including any larger overlap. No source frames means no coverage, not silence. `Window.Length` is the output
 sample count including verified gap fill divided by 16,000.
 
 Pass only usable WAVs to `Detect`, once in window order. It returns one interval list per input,
@@ -415,6 +416,9 @@ armadarr-silero-vad --model "$ARMADARR_VAD_MODEL" -- speech.wav silence.wav
   | `[7, 7.5)` or `[10, 11)`                                 | No source frames, no detector input                                  |
   | `[9.5, 11)`                                              | 8,000 samples, no padded tail                                        |
   | `[4.52, 4.72)` with 1,024-sample packets starting at 4 s | All 3,200 samples match a continuous decode, including the first 896 |
+
+  An AAC MP4 whose 48 kHz timestamps are rounded to 1 ms yields every sample of a 2 s crop.
+  Rounding them to 10 ms excludes the window.
 
   Two original-language tracks cause no decode and produce `inconclusive/audio_stream`.
   No coverage from a uniquely matched track produces `inconclusive/weak_fit` without a detector
