@@ -68,7 +68,8 @@ func TestRankUsesPerAccountHashSceneEvidenceAndStableTies(t *testing.T) {
 		scene   string
 		order   []string
 	}{
-		{true, scene, []string{"hash", "z", "a", "file", "pack"}},
+		// The BluRay pack contradicts the WEB-DL scene, so its hash claim is dropped.
+		{true, scene, []string{"z", "a", "file", "hash", "pack"}},
 		{false, scene, []string{"z", "a", "file", "hash", "pack"}},
 		{false, "unknown", []string{"hash", "z", "a", "pack", "file"}},
 	} {
@@ -118,6 +119,51 @@ func TestRankDoesNotUseEnumerationOrIDForDriverTies(t *testing.T) {
 	must(t, err)
 	if !slices.Equal(got, []Candidate{openSubtitles, subvault}) {
 		t.Fatalf("ranked order with inverted priority and IDs = %v", got)
+	}
+}
+
+func TestRankWeighsGroupThenServiceThenSourceThenResolution(t *testing.T) {
+	store, _, _ := openStore(t)
+	domain := New(store, nil, Clients{})
+	const scene = "Show.S01E01.1080p.AMZN.WEB-DL.DDP5.1.H.264-GRP"
+	for _, tc := range []struct {
+		name       string
+		kind       Kind
+		candidates []Candidate
+		want       []string
+	}{
+		{"opensubtitles", OpenSubtitlesCom, []Candidate{
+			{ID: "resolution", ReleaseName: "Show.S01E01.1080p.HDTV.x264-OTHER"},
+			{ID: "source", ReleaseName: "Show.S01E01.720p.NF.WEB-DL.DDP5.1.H.264-OTHER"},
+			{ID: "source+resolution", ReleaseName: "Show.S01E01.1080p.NF.WEB-DL.DDP5.1.H.264-OTHER"},
+			{ID: "service", ReleaseName: "Show.S01E01.720p.AMZN.WEBRip.x264-OTHER"},
+			{ID: "group", ReleaseName: "Show.S01E01.720p.HDTV.x264-GRP"},
+			{ID: "contradicted hash", HashMatch: true, ReleaseName: "Show.S01E01.1080p.BluRay.x264-OTHER"},
+			{ID: "uncontradicted hash", HashMatch: true},
+		}, []string{"uncontradicted hash", "group", "service", "source+resolution", "source", "resolution", "contradicted hash"}},
+		// Each Subvault version entry is a separate release, so entries never add up.
+		{"subvault", Gestdown, []Candidate{
+			{ID: "none", ReleaseName: "BluRay OTHER"},
+			{ID: "source", ReleaseName: "WEB-DL"},
+			{ID: "service", ReleaseName: "AMZN-NTb"},
+			{ID: "split", ReleaseName: "WEB-DL, AMZN-NTb"},
+			{ID: "group", ReleaseName: "GRP"},
+		}, []string{"group", "service", "split", "source", "none"}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for idx := range tc.candidates {
+				tc.candidates[idx].Kind, tc.candidates[idx].Language = tc.kind, "en"
+			}
+			got, err := domain.rank(t.Context(), Query{MediaKind: Episode, Language: "en", SceneName: scene}, []callResult{{candidates: tc.candidates}})
+			must(t, err)
+			var order []string
+			for _, candidate := range got {
+				order = append(order, candidate.ID)
+			}
+			if !slices.Equal(order, tc.want) {
+				t.Fatalf("ranked order = %v, want %v", order, tc.want)
+			}
+		})
 	}
 }
 

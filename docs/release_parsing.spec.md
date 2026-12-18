@@ -62,7 +62,7 @@ that turns parsed episode numbers into catalog episodes.
 
 ~~`[CT-1]` exposed only the first season of an episode name, as `Season int`.~~
 
-Kind: api · Anchor: `app/backend/internal/core/parser/parser.go#ParseMovie`, `app/backend/internal/core/parser/parser.go#ParseEpisode`, `app/backend/internal/core/parser/parser.go#ParseEpisodePath`, `app/backend/internal/core/parser/parser.go#CleanTitle`, `app/backend/internal/core/parser/parser.go#Qualities`
+Kind: api · Anchor: `app/backend/internal/core/parser/parser.go#ParseMovie`, `app/backend/internal/core/parser/parser.go#ParseEpisode`, `app/backend/internal/core/parser/parser.go#ParseEpisodePath`, `app/backend/internal/core/parser/parser.go#ParseEpisodeQuality`, `app/backend/internal/core/parser/parser.go#CleanTitle`, `app/backend/internal/core/parser/parser.go#Qualities`
 
 ```go
 // app/backend/internal/core/parser/parser.go
@@ -104,6 +104,9 @@ type Episode struct {
 func ParseMovie(name string) (Movie, bool)
 func ParseEpisode(name string) (Episode, bool)
 func ParseEpisodePath(path string) (Episode, bool)
+// ParseEpisodeQuality reads only the quality of a series name. Resolution is 0 unless the name
+// states it, never inferred from the source.
+func ParseEpisodeQuality(name string) Quality
 // CleanTitle normalizes a title as the media kind's app does, for `clean_title` columns.
 func CleanTitle(kind MediaKind, title string) string
 // Qualities lists the media kind's quality names in its app's order.

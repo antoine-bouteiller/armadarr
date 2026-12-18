@@ -7,6 +7,12 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/parser/internal/rx"
 )
 
+// ParseQuality parses only the quality of a name as Sonarr's QualityParser.ParseQuality.
+func ParseQuality(s *rx.Session, name string) QualityModel { return parseQuality(s, name) }
+
+// ResolutionStated is false when the resolution is a default for the source or extension.
+func (q QualityModel) ResolutionStated() bool { return q.resolutionDetection == detectionName }
+
 func parseQuality(s *rx.Session, name string) QualityModel {
 	name = strings.TrimSpace(name)
 	if name == "" {

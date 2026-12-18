@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/parser"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/providers/internal/sqlc"
@@ -74,6 +75,7 @@ queue:
 
 type rankedCandidate struct {
 	Candidate
+	hash  bool
 	score int
 }
 
@@ -103,11 +105,11 @@ func (p *Providers) rank(ctx context.Context, query Query, results []callResult)
 	})
 	scene := releaseFields(query.MediaKind, query.SceneName)
 	for idx := range ranked {
-		ranked[idx].score = scene.score(query.MediaKind, ranked[idx].Candidate)
+		ranked[idx].score, ranked[idx].hash = scene.rate(query.MediaKind, ranked[idx].Candidate)
 	}
 	slices.SortStableFunc(ranked, func(first, second rankedCandidate) int {
-		if first.HashMatch != second.HashMatch {
-			if first.HashMatch {
+		if first.hash != second.hash {
+			if first.hash {
 				return -1
 			}
 			return 1
@@ -142,58 +144,99 @@ func (s *Store) blockedKeys(ctx context.Context, keys map[candidateKey]struct{})
 }
 
 type releaseEvidence struct {
-	group              string
+	group, service     string
 	source, resolution int
 }
+
+// Field weights rank a single matching field above every combination of the fields after it.
+const (
+	groupWeight      = 8
+	serviceWeight    = 4
+	sourceWeight     = 2
+	resolutionWeight = 1
+)
 
 func releaseFields(kind MediaKind, name string) releaseEvidence {
 	if name == "" {
 		return releaseEvidence{}
 	}
+	evidence := releaseEvidence{service: streamingService(name)}
 	if kind == Movie {
 		if info, ok := parser.ParseMovie(name); ok {
-			return releaseEvidence{info.ReleaseGroup, info.Quality.Source, info.Quality.Resolution}
+			evidence.group, evidence.source, evidence.resolution = info.ReleaseGroup, info.Quality.Source, info.Quality.Resolution
 		}
 	} else if info, ok := parser.ParseEpisode(name); ok {
-		return releaseEvidence{info.ReleaseGroup, info.Quality.Source, info.Quality.Resolution}
+		evidence.group, evidence.source, evidence.resolution = info.ReleaseGroup, info.Quality.Source, info.Quality.Resolution
 	}
-	return releaseEvidence{}
+	return evidence
 }
 
-func (scene releaseEvidence) score(media MediaKind, candidate Candidate) int {
-	if candidate.Kind == Gestdown {
-		if scene.group != "" && versionMatchesGroup(candidate.ReleaseName, scene.group) {
-			return 1
-		}
-		return 0
-	}
+// rate returns the candidate's release score and whether its hash claim survives. A hash
+// claim is dropped only when both release names declare different sources.
+func (scene releaseEvidence) rate(media MediaKind, candidate Candidate) (int, bool) {
 	if scene == (releaseEvidence{}) {
-		return 0
+		return 0, candidate.HashMatch
 	}
-	other := releaseFields(media, candidate.ReleaseName)
+	if candidate.Kind != Gestdown {
+		other := releaseFields(media, candidate.ReleaseName)
+		contradicted := scene.source != 0 && other.source != 0 && scene.source != other.source
+		return scene.score(other), candidate.HashMatch && !contradicted
+	}
+	// Subvault versions are bare fragments such as "AMZN-NTb", each naming a separate release.
+	best := 0
+	for version := range strings.SplitSeq(candidate.ReleaseName, ",") {
+		version = strings.TrimSpace(version)
+		quality := parser.ParseEpisodeQuality(version)
+		other := releaseEvidence{service: streamingService(version), source: quality.Source, resolution: quality.Resolution}
+		if scene.group != "" && versionMatchesGroup(version, scene.group) {
+			other.group = scene.group
+		}
+		best = max(best, scene.score(other))
+	}
+	return best, candidate.HashMatch
+}
+
+func (scene releaseEvidence) score(other releaseEvidence) int {
 	var score int
 	if scene.group != "" && strings.EqualFold(scene.group, other.group) {
-		score++
+		score += groupWeight
+	}
+	if scene.service != "" && scene.service == other.service {
+		score += serviceWeight
 	}
 	if scene.source != 0 && scene.source == other.source {
-		score++
+		score += sourceWeight
 	}
 	if scene.resolution != 0 && scene.resolution == other.resolution {
-		score++
+		score += resolutionWeight
 	}
 	return score
 }
 
-func versionMatchesGroup(versions, group string) bool {
-	for version := range strings.SplitSeq(versions, ",") {
-		version = strings.TrimSpace(version)
-		if strings.EqualFold(version, group) {
-			return true
+// Case-sensitive, so title words such as "Max" or "Stan" do not count.
+var streamingServices = map[string]string{
+	"AMZN": "AMZN", "ATVP": "ATVP", "CRAV": "CRAV", "DSNP": "DSNP", "HMAX": "HMAX", "MAX": "HMAX",
+	"HULU": "HULU", "NF": "NF", "PCOK": "PCOK", "PMTP": "PMTP", "ROKU": "ROKU", "STAN": "STAN",
+}
+
+func streamingService(name string) string {
+	for _, token := range strings.FieldsFunc(name, func(char rune) bool {
+		return !unicode.IsLetter(char) && !unicode.IsDigit(char)
+	}) {
+		if service, ok := streamingServices[token]; ok {
+			return service
 		}
-		for idx, char := range version {
-			if (char == ' ' || char == '.' || char == '_' || char == '-') && strings.EqualFold(version[idx+1:], group) {
-				return true
-			}
+	}
+	return ""
+}
+
+func versionMatchesGroup(version, group string) bool {
+	if strings.EqualFold(version, group) {
+		return true
+	}
+	for idx, char := range version {
+		if (char == ' ' || char == '.' || char == '_' || char == '-') && strings.EqualFold(version[idx+1:], group) {
+			return true
 		}
 	}
 	return false

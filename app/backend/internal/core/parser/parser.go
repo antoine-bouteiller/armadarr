@@ -104,11 +104,31 @@ func ParseEpisodePath(path string) (Episode, bool) {
 	return episode(s, info, ok)
 }
 
+// ParseEpisodeQuality parses only the quality a series release name declares, as Sonarr does,
+// except that Resolution is 0 unless the name states it.
+func ParseEpisodeQuality(name string) Quality {
+	model := series.ParseQuality(rx.NewSession(), name)
+	quality := episodeQuality(model)
+	if !model.ResolutionStated() {
+		quality.Resolution = 0
+	}
+	return quality
+}
+
+func episodeQuality(queue series.QualityModel) Quality {
+	return Quality{
+		Name:       queue.Quality.Name,
+		Source:     queue.Quality.Source,
+		Resolution: queue.Quality.Resolution,
+		Version:    queue.Revision.Version,
+		Real:       queue.Revision.Real,
+	}
+}
+
 func episode(session *rx.Session, info series.Info, ok bool) (Episode, bool) {
 	if !ok {
 		return Episode{TimedOut: session.TimedOut}, false
 	}
-	queue := info.Quality
 	return Episode{
 		SeriesTitle:     info.SeriesTitle,
 		Seasons:         info.SeasonNumbers,
@@ -120,18 +140,12 @@ func episode(session *rx.Session, info series.Info, ok bool) (Episode, bool) {
 		IsSeasonExtra:   info.IsSeasonExtra,
 		Special:         info.Special,
 		ReleaseType:     info.ReleaseType(),
-		Quality: Quality{
-			Name:       queue.Quality.Name,
-			Source:     queue.Quality.Source,
-			Resolution: queue.Quality.Resolution,
-			Version:    queue.Revision.Version,
-			Real:       queue.Revision.Real,
-		},
-		ReleaseGroup:   info.ReleaseGroup,
-		Languages:      info.Languages,
-		AudioLanguages: info.AudioLanguages,
-		MultiAudio:     info.MultiAudio,
-		TimedOut:       session.TimedOut,
+		Quality:         episodeQuality(info.Quality),
+		ReleaseGroup:    info.ReleaseGroup,
+		Languages:       info.Languages,
+		AudioLanguages:  info.AudioLanguages,
+		MultiAudio:      info.MultiAudio,
+		TimedOut:        session.TimedOut,
 	}, true
 }
 
