@@ -296,7 +296,8 @@ subtitle mutation from the current catalog state under the catalog lock. Schedul
 also catches changes made by scanning or publication outside this domain. Search admission and
 fallback recheck one video and its issue. Enabling a due alert updates that issue alone. The job
 reconciles searches without an install once per title, not once per episode. Title or root removal
-clears both scopes and fences in-flight work (`docs/tasks.spec.md` `[C-3]`). The scheduled run
+clears both scopes and fences in-flight work (`docs/tasks.spec.md` `[C-3]`). Season removal drops
+both sources' issues for the videos and sidecars whose rows it deleted. The scheduled run
 also clears both sources' orphaned title scopes, never the manager's `run` scope.
 
 Read the whole scope including dismissed rows under the catalog lock. Reconcile a changed

@@ -186,6 +186,65 @@ func TestRemoveSeasonKeepsSuccessfulDeletesAndReconcilesFailedPaths(t *testing.T
 	}
 }
 
+func TestRemoveSeasonClearsSubtitleIssuesOfRemovedFiles(t *testing.T) {
+	ctx := t.Context()
+	pool := newPool(t)
+	profile := insertProfile(t, pool, "series", "Series")
+	store := tasks.NewStore(pool)
+	catalog := New(NewStore(pool), Dependencies{Prober: probeFunc(goodScanProbe), TaskStore: store})
+	root := scanRootForTest(t, catalog, MediaSeries)
+	id := insertSeries(t, pool, profile, 1, filepath.Join(root.Path, "Show"))
+	exec(t, pool, `INSERT INTO seasons VALUES ($1,1,true), ($1,2,true)`, id)
+	addRefreshEpisode(t, pool, id, 1, 1, 101, nil)
+	addRefreshEpisode(t, pool, id, 2, 1, 201, nil)
+	removed := writeScanFile(t, root.Path, "Show/Season 01/Show - S01E01.mkv")
+	sidecar := writeScanFile(t, root.Path, "Show/Season 01/Show - S01E01.en.srt")
+	kept := writeScanFile(t, root.Path, "Show/Season 02/Show - S02E01.mkv")
+	manager := startScanManager(t, pool, catalog)
+	requestScan(t, manager, catalog.scanJob)
+	removedID, keptID := scanEpisodeFile(t, pool, 101), scanEpisodeFile(t, pool, 201)
+	if removedID == nil || keptID == nil {
+		t.Fatal("scan did not link the videos")
+	}
+	scope := fmt.Sprintf("series/%d", id)
+	params := func(file *int32) map[string]string {
+		return map[string]string{"media_file_id": fmt.Sprint(*file), "language": "fr"}
+	}
+	if err := store.Reporter("subtitles.search").Reconcile(ctx, scope, []tasks.Issue{
+		{Subject: removed + ".fr.srt", Reason: "missing_subtitle", Params: params(removedID)},
+		{Subject: kept + ".fr.srt", Reason: "missing_subtitle", Params: params(keptID)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Reporter("subtitles.check").Reconcile(ctx, scope, []tasks.Issue{
+		{Subject: sidecar, Reason: "unverified_subtitle", Params: params(removedID)},
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	preview, err := catalog.PreviewRemoveSeason(ctx, id, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := catalog.RemoveSeason(ctx, id, 1, preview.Token); err != nil {
+		t.Fatal(err)
+	}
+
+	issues, err := store.ListIssues(ctx, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var subjects []string
+	for _, issue := range issues {
+		if issue.Source == "subtitles.search" || issue.Source == "subtitles.check" {
+			subjects = append(subjects, issue.Subject)
+		}
+	}
+	if !slices.Equal(subjects, []string{kept + ".fr.srt"}) {
+		t.Fatalf("subtitle issues after season removal = %v", subjects)
+	}
+}
+
 func TestRemoveSeasonPreviewsSidecarsOfAnAbsentVideo(t *testing.T) {
 	ctx := t.Context()
 	pool := newPool(t)

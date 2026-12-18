@@ -10,9 +10,11 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library/internal/sqlc"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
 
 // SeasonRemovalPreview describes the exact file set to confirm for season removal.
@@ -67,8 +69,41 @@ func (l *Library) removeSeason(ctx context.Context, seriesID, seasonNumber int32
 			failures.set(file.path, "season_delete_failed", map[string]string{"error": err.Error()})
 		}
 	}
-	return errors.Join(errors.Join(deletionErrs...), l.store.pruneRemovedFiles(ctx, root, plan),
+	videos, sidecars, err := l.store.pruneRemovedFiles(ctx, root, plan)
+	return errors.Join(errors.Join(deletionErrs...), err, l.clearSubtitleIssues(ctx, seriesID, videos, sidecars),
 		l.reportSeasonRemoval(ctx, seriesID, plan.preview.Paths, failures))
+}
+
+// Subtitle issues otherwise outlive removed files until the next scheduled subtitle search.
+func (l *Library) clearSubtitleIssues(ctx context.Context, seriesID int32, videos []int32, sidecars []string) error {
+	if len(videos)+len(sidecars) == 0 {
+		return nil
+	}
+	scope := (refreshTitleID{kind: MediaSeries, id: seriesID}).scope()
+	issues, err := l.taskStore.ListIssues(ctx, true)
+	if err != nil {
+		return err
+	}
+	gone := make(map[string]bool, len(videos))
+	for _, id := range videos {
+		gone[strconv.FormatInt(int64(id), 10)] = true
+	}
+	kept := map[tasks.IssueSource][]tasks.Issue{"subtitles.search": nil, "subtitles.check": nil}
+	changed := make(map[tasks.IssueSource]bool)
+	for _, issue := range issues {
+		if _, ok := kept[issue.Source]; !ok || issue.Scope != scope {
+			continue
+		}
+		if gone[issue.Params["media_file_id"]] || (issue.Source == "subtitles.check" && slices.Contains(sidecars, issue.Subject)) {
+			changed[issue.Source] = true
+			continue
+		}
+		kept[issue.Source] = append(kept[issue.Source], issue.Issue)
+	}
+	for source := range changed {
+		err = errors.Join(err, l.taskStore.Reporter(source).Reconcile(ctx, scope, kept[source]))
+	}
+	return err
 }
 
 type removalLink struct {
@@ -321,8 +356,10 @@ func removePreviewedFile(root *os.Root, file scanFile, unlink func(*os.Root, str
 	return unlink(parent, name)
 }
 
-func (s *Store) pruneRemovedFiles(ctx context.Context, root *os.Root, plan seasonRemovalPlan) error {
+// Returns the video IDs and sidecar paths whose rows were deleted.
+func (s *Store) pruneRemovedFiles(ctx context.Context, root *os.Root, plan seasonRemovalPlan) ([]int32, []string, error) {
 	var videos, sidecars []int32
+	var sidecarPaths []string
 	for _, row := range plan.videos {
 		if absentScanFile(root, row.Path) {
 			videos = append(videos, row.ID)
@@ -331,12 +368,13 @@ func (s *Store) pruneRemovedFiles(ctx context.Context, root *os.Root, plan seaso
 	for _, row := range plan.sidecars {
 		if absentScanFile(root, row.Path) {
 			sidecars = append(sidecars, row.ID)
+			sidecarPaths = append(sidecarPaths, row.Path)
 		}
 	}
 	if len(videos)+len(sidecars) == 0 {
-		return nil
+		return nil, nil, nil
 	}
-	return s.withTx(ctx, func(queries *sqlc.Queries) error {
+	err := s.withTx(ctx, func(queries *sqlc.Queries) error {
 		if len(videos) != 0 {
 			if err := queries.DeleteScanFiles(ctx, videos); err != nil {
 				return err
@@ -349,6 +387,10 @@ func (s *Store) pruneRemovedFiles(ctx context.Context, root *os.Root, plan seaso
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, nil, err
+	}
+	return videos, sidecarPaths, nil
 }
 
 func (l *Library) reportSeasonRemoval(ctx context.Context, seriesID int32, attempted []string, failures scanIssues) error {
