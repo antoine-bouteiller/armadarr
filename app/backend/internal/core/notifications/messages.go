@@ -1,12 +1,10 @@
 package notifications
 
 import (
-	"cmp"
 	"encoding/json"
 	"fmt"
 	"maps"
 	"regexp"
-	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +12,7 @@ import (
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/notifications/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/titlelabel"
 	"github.com/antoine-bouteiller/armadarr/app/frontend"
 )
 
@@ -125,50 +124,49 @@ func (c catalogue) text(key string, inputs map[string]string) (string, bool) {
 
 func (group historyGroup) message() string {
 	var text strings.Builder
-	grabbed := group.event == sqlc.HistoryEventGrabbed
-	if grabbed {
+	size := group.grab.SizeBytes
+	if group.event == sqlc.HistoryEventGrabbed {
 		text.WriteString("⬇️ Grabbed ")
 	} else {
 		text.WriteString("✅ Imported ")
+		size = 0
+		for _, bytes := range group.files {
+			size += bytes
+		}
 	}
-	text.WriteString(group.title)
-	if group.year != 0 {
-		fmt.Fprintf(&text, " (%d)", group.year)
+	text.WriteString(titlelabel.Format(group.title, group.year, group.episodes))
+	if group.grab.Quality != "" {
+		fmt.Fprintf(&text, "\nQuality: %s", group.grab.Quality)
 	}
-	if len(group.episodes) > 0 {
-		text.WriteByte(' ')
-		text.WriteString(episodeRanges(group.episodes))
+	if size > 0 {
+		fmt.Fprintf(&text, "\nSize: %s", formatSize(size))
 	}
-	text.WriteByte('\n')
-	text.WriteString(group.sourceTitle)
-	if grabbed {
-		d := group.data
-		fmt.Fprintf(&text, "\n%s · %s → %s · %s", d.Quality, d.IndexerName, d.ClientName, d.Origin)
+	if group.grab.Score != nil {
+		fmt.Fprintf(&text, "\nScore: %d", *group.grab.Score)
+	}
+	if group.grab.IndexerName != "" {
+		fmt.Fprintf(&text, "\nIndexer: %s", group.grab.IndexerName)
 	}
 	return truncateMessage(text.String())
 }
 
-func episodeRanges(episodes []historyEpisode) string {
-	sorted := slices.Clone(episodes)
-	slices.SortFunc(sorted, func(a, b historyEpisode) int {
-		return cmp.Or(cmp.Compare(a.season, b.season), cmp.Compare(a.number, b.number))
-	})
-	sorted = slices.Compact(sorted)
-	var ranges []string
-	for len(sorted) > 0 {
-		first := sorted[0]
-		end := 1
-		for end < len(sorted) && sorted[end].season == first.season && sorted[end].number == sorted[end-1].number+1 {
-			end++
-		}
-		label := fmt.Sprintf("S%02dE%02d", first.season, first.number)
-		if end > 1 {
-			label += fmt.Sprintf("–E%02d", sorted[end-1].number)
-		}
-		ranges = append(ranges, label)
-		sorted = sorted[end:]
+// formatSize matches the client's formatBytes: decimal units, one decimal below 10.
+func formatSize(bytes int64) string {
+	units := []string{"B", "KB", "MB", "GB", "TB"}
+	value := float64(bytes)
+	unit := 0
+	for value >= 1000 && unit < len(units)-1 {
+		value /= 1000
+		unit++
 	}
-	return strings.Join(ranges, ", ")
+	switch {
+	case unit == 0:
+		return fmt.Sprintf("%d B", bytes)
+	case value < 10:
+		return fmt.Sprintf("%.1f %s", value, units[unit])
+	default:
+		return fmt.Sprintf("%.0f %s", value, units[unit])
+	}
 }
 
 func truncateMessage(text string) string {

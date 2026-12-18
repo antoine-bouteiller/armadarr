@@ -11,6 +11,7 @@ import (
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/notifications/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/titlelabel"
 )
 
 type store struct{ *sqlc.Queries }
@@ -49,22 +50,20 @@ func (s *store) currentIssue(ctx context.Context, issue tasks.StoredIssue) (task
 
 type historyData struct {
 	ClientID    int32  `json:"client_id"`
-	ClientName  string `json:"client_name"`
 	IndexerName string `json:"indexer_name"`
 	Quality     string `json:"quality"`
-	Origin      string `json:"origin"`
+	SizeBytes   int64  `json:"size_bytes"`
+	Score       *int64 `json:"score"`
 }
 
-type historyEpisode struct{ season, number int32 }
-
 type historyGroup struct {
-	ids         []int32
-	event       sqlc.HistoryEvent
-	title       string
-	year        int32
-	sourceTitle string
-	data        historyData
-	episodes    []historyEpisode
+	ids      []int32
+	event    sqlc.HistoryEvent
+	title    string
+	year     int32
+	grab     historyData // an import's grab
+	files    map[int32]int64
+	episodes []titlelabel.Episode
 }
 
 func (s *store) pending(ctx context.Context) ([]historyGroup, error) {
@@ -95,14 +94,24 @@ func (s *store) pending(ctx context.Context) ([]historyGroup, error) {
 			}
 		}
 		if i == len(groups) { // The first row has the group's lowest id and supplies its text.
+			grab := data
+			if row.Event == sqlc.HistoryEventImported {
+				grab = historyData{}
+				if err := json.Unmarshal([]byte(row.GrabData), &grab); err != nil {
+					return nil, fmt.Errorf("decode grab of history row %d: %w", row.ID, err)
+				}
+			}
 			groups = append(groups, historyGroup{
-				event: row.Event, title: row.Title, year: row.Year, sourceTitle: row.SourceTitle, data: data,
+				event: row.Event, title: row.Title, year: row.Year, grab: grab, files: map[int32]int64{},
 			})
 		}
 		group := &groups[i]
 		group.ids = append(group.ids, row.ID)
 		if row.SeasonNumber != nil && row.EpisodeNumber != nil {
-			group.episodes = append(group.episodes, historyEpisode{*row.SeasonNumber, *row.EpisodeNumber})
+			group.episodes = append(group.episodes, titlelabel.Episode{Season: *row.SeasonNumber, Number: *row.EpisodeNumber})
+		}
+		if row.FileID != nil && row.FileSize != nil {
+			group.files[*row.FileID] = *row.FileSize
 		}
 	}
 	return groups, nil

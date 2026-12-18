@@ -62,13 +62,21 @@ func (q *Queries) OpenIssue(ctx context.Context, arg OpenIssueParams) (OpenIssue
 }
 
 const pendingHistory = `-- name: PendingHistory :many
-SELECT h.id, h.event, h.download_id, h.source_title, h.data,
+SELECT h.id, h.event, h.download_id, h.data,
        COALESCE(m.title, s.title, '') AS title, COALESCE(m.year, s.year, 0) AS year,
-       e.season_number, e.episode_number
+       e.season_number, e.episode_number,
+       COALESCE(g.data, '{}') AS grab_data, f.id AS file_id, f.size_bytes AS file_size
 FROM history h
 LEFT JOIN movies m ON m.id = h.movie_id
 LEFT JOIN series s ON s.id = h.series_id
 LEFT JOIN episodes e ON e.id = h.episode_id
+LEFT JOIN media_files f ON h.event = 'imported' AND (f.id = e.media_file_id OR f.movie_id = h.movie_id)
+LEFT JOIN LATERAL (
+  SELECT g.data FROM history g
+  WHERE h.event = 'imported' AND g.event = 'grabbed' AND g.download_id = h.download_id
+    AND g.data::jsonb->'client_id' = h.data::jsonb->'client_id'
+  ORDER BY g.id DESC LIMIT 1
+) g ON true
 WHERE h.notified_at IS NULL AND h.event IN ('grabbed', 'imported')
 ORDER BY h.id
 `
@@ -77,14 +85,18 @@ type PendingHistoryRow struct {
 	ID            int32
 	Event         HistoryEvent
 	DownloadID    *string
-	SourceTitle   string
 	Data          string
 	Title         string
 	Year          int32
 	SeasonNumber  *int32
 	EpisodeNumber *int32
+	GrabData      string
+	FileID        *int32
+	FileSize      *int64
 }
 
+// An imported row takes its grab's details from the grabbed row of the same client and download,
+// and its size from the file it imported.
 func (q *Queries) PendingHistory(ctx context.Context) ([]PendingHistoryRow, error) {
 	rows, err := q.db.Query(ctx, pendingHistory)
 	if err != nil {
@@ -98,12 +110,14 @@ func (q *Queries) PendingHistory(ctx context.Context) ([]PendingHistoryRow, erro
 			&i.ID,
 			&i.Event,
 			&i.DownloadID,
-			&i.SourceTitle,
 			&i.Data,
 			&i.Title,
 			&i.Year,
 			&i.SeasonNumber,
 			&i.EpisodeNumber,
+			&i.GrabData,
+			&i.FileID,
+			&i.FileSize,
 		); err != nil {
 			return nil, err
 		}

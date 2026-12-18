@@ -27,7 +27,7 @@ func moviePool(t *testing.T) *pgxpool.Pool {
 
 func grab(t *testing.T, pool *pgxpool.Pool, release string) {
 	t.Helper()
-	_, err := pool.Exec(t.Context(), `INSERT INTO history(occurred_at,event,movie_id,source_title,download_id,data) VALUES (now(),'grabbed',1,$1,$1,'{"client_id":1,"quality":"DVD","indexer_name":"Source","client_name":"Client","origin":"manual"}')`, release)
+	_, err := pool.Exec(t.Context(), `INSERT INTO history(occurred_at,event,movie_id,source_title,download_id,data) VALUES (now(),'grabbed',1,$1,$1,json_build_object('client_id',1,'quality','DVD','indexer_name',$1::text,'client_name','Client','origin','manual')::text)`, release)
 	must(t, err)
 }
 
@@ -53,7 +53,7 @@ func TestUnconfiguredPollSkipsOnlyPastHistoryAndClearsRefusal(t *testing.T) {
 		grab(t, pool, "current")
 		chat := new(chat)
 		defer start(t, pool, chat.client())()
-		if want := []string{"⚠️ Download clients ·  is unreachable: \nseedbox", "⬇️ Grabbed Movie\ncurrent\nDVD · Source → Client · manual"}; !slices.Equal(chat.texts(), want) {
+		if want := []string{"⚠️ Download clients ·  is unreachable: \nseedbox", "⬇️ Grabbed Movie\nQuality: DVD\nIndexer: current"}; !slices.Equal(chat.texts(), want) {
 			t.Fatalf("sent %q, want %q", chat.texts(), want)
 		}
 	})
@@ -129,8 +129,8 @@ func TestFailedGrabsStayPendingUntilAccepted(t *testing.T) {
 		advance(30 * time.Second)
 		check(0, false)
 		advance(30 * time.Second)
-		first := "⬇️ Grabbed Movie\nfirst\nDVD · Source → Client · manual"
-		second := "⬇️ Grabbed Movie\nsecond\nDVD · Source → Client · manual"
+		first := "⬇️ Grabbed Movie\nQuality: DVD\nIndexer: first"
+		second := "⬇️ Grabbed Movie\nQuality: DVD\nIndexer: second"
 		if want := []string{first, first, first, first, first, second, second}; !slices.Equal(chat.texts(), want) {
 			t.Fatalf("attempts = %q, want %q", chat.texts(), want)
 		}
@@ -183,7 +183,7 @@ func TestRateLimitWaitsBeforeRetryingTheSameGrab(t *testing.T) {
 			t.Fatalf("during backoff: %d pending, %d attempts", pending, len(chat.attempts))
 		}
 		advance(29 * time.Second)
-		if len(chat.attempts) != 3 || chat.attempts[1].at.Sub(chat.attempts[0].at) != 2*time.Second || chat.attempts[0].text != chat.attempts[1].text || !strings.Contains(chat.attempts[2].text, "\nnext\n") {
+		if len(chat.attempts) != 3 || chat.attempts[1].at.Sub(chat.attempts[0].at) != 2*time.Second || chat.attempts[0].text != chat.attempts[1].text || !strings.HasSuffix(chat.attempts[2].text, "\nIndexer: next") {
 			t.Fatalf("wrong retry: %+v", chat.attempts)
 		}
 	})

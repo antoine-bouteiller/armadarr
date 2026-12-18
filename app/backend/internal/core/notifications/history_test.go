@@ -16,7 +16,10 @@ INSERT INTO series(tmdb_id,tvdb_id,title,clean_title,year,overview,original_lang
 VALUES (1,1,'Show','show',2024,'','en','en','continuing','standard','/tv/show',true,1,now());
 INSERT INTO seasons VALUES (1,1,true), (1,2,true);
 INSERT INTO episodes(series_id,season_number,episode_number,tvdb_id,title,overview)
-VALUES (1,1,1,1,'Episode',''), (1,1,2,2,'Episode',''), (1,1,3,3,'Episode',''), (1,1,4,4,'Episode',''), (1,2,1,5,'Episode','');`)
+VALUES (1,1,1,1,'Episode',''), (1,1,2,2,'Episode',''), (1,1,3,3,'Episode',''), (1,1,4,4,'Episode',''), (1,2,1,5,'Episode','');
+INSERT INTO media_files(series_id,path,size_bytes,modified_at,quality,quality_revision,added_at)
+VALUES (1,'/tv/show/Season 01/Show.S01E02E03.mkv',1500000000,now(),'Bluray-1080p',1,now());
+UPDATE episodes SET media_file_id = 1 WHERE episode_number IN (2,3) AND season_number = 1;`)
 	must(t, err)
 
 	synctest.Test(t, func(t *testing.T) {
@@ -27,7 +30,8 @@ INSERT INTO history(occurred_at,event,series_id,episode_id,source_title,download
 SELECT now() - n * interval '1 second', event::history_event, 1, episode_id, source_title, download_id,
        CASE WHEN event = 'imported' THEN json_build_object('client_id',client_id)
             ELSE json_build_object('client_id',client_id,'client_name',client_name,
-                                   'indexer_name','Knaben','quality','Bluray-1080p','origin','manual') END::text
+                                   'indexer_name','Knaben','quality','Bluray-1080p','origin','manual',
+                                   'size_bytes',4200000000,'score',1250) END::text
 FROM (VALUES (1,'grabbed',3,'Show.S01E02E03','pack',1,'One'),
              (2,'grabbed',2,'Show.S01E02','pack',2,'Two'),
              (3,'grabbed',2,'Show.S01E02E03','pack',1,'One'),
@@ -45,10 +49,10 @@ ORDER BY n`)
 		advance(30 * time.Second)
 
 		want := []string{
-			"⬇️ Grabbed Show (2024) S01E02–E03\nShow.S01E02E03\nBluray-1080p · Knaben → One · manual",
-			"⬇️ Grabbed Show (2024) S01E02\nShow.S01E02\nBluray-1080p · Knaben → Two · manual",
-			"✅ Imported Show (2024) S01E02–E03\nShow.S01E02E03",
-			"⬇️ Grabbed Show (2024) S01E01–E02, S01E04, S02E01\nShow.Mixed.Pack\nBluray-1080p · Knaben → One · manual",
+			"⬇️ Grabbed Show (2024) S01E02–E03\nQuality: Bluray-1080p\nSize: 4.2 GB\nScore: 1250\nIndexer: Knaben",
+			"⬇️ Grabbed Show (2024) S01E02\nQuality: Bluray-1080p\nSize: 4.2 GB\nScore: 1250\nIndexer: Knaben",
+			"✅ Imported Show (2024) S01E02–E03\nQuality: Bluray-1080p\nSize: 1.5 GB\nScore: 1250\nIndexer: Knaben",
+			"⬇️ Grabbed Show (2024) S01E01–E02, S01E04, S02E01\nQuality: Bluray-1080p\nSize: 4.2 GB\nScore: 1250\nIndexer: Knaben",
 		}
 		if got := chat.texts(); !slices.Equal(got, want) {
 			t.Fatalf("messages = %q, want %q", got, want)
@@ -71,20 +75,19 @@ VALUES (1,'Movie','movie','','en','en','/movies/movie','released',1,now());`)
 	must(t, err)
 
 	const insert = `INSERT INTO history(occurred_at,event,movie_id,source_title,download_id,data)
-VALUES (now(),'imported',1,$1,'shared','{"client_id":1}')`
+VALUES (now(),'imported',1,$1,'shared','{"client_id":1}') RETURNING id`
 	// The first row gets the lower id, but is not committed when the store reads the group.
 	transaction, err := pool.Begin(ctx)
 	must(t, err)
 	defer func() { _ = transaction.Rollback(ctx) }()
-	_, err = transaction.Exec(ctx, insert, "Movie.Late")
-	must(t, err)
-	_, err = pool.Exec(ctx, insert, "Movie.Read")
-	must(t, err)
+	var late, read int32
+	must(t, transaction.QueryRow(ctx, insert, "Movie.Late").Scan(&late))
+	must(t, pool.QueryRow(ctx, insert, "Movie.Read").Scan(&read))
 
 	store := newStore(pool)
 	groups, err := store.pending(ctx)
 	must(t, err)
-	if len(groups) != 1 || groups[0].message() != "✅ Imported Movie\nMovie.Read" {
+	if len(groups) != 1 || !slices.Equal(groups[0].ids, []int32{read}) {
 		t.Fatalf("first read should contain only Movie.Read; got %+v", groups)
 	}
 	must(t, transaction.Commit(ctx))
@@ -92,7 +95,7 @@ VALUES (now(),'imported',1,$1,'shared','{"client_id":1}')`
 
 	groups, err = store.pending(ctx)
 	must(t, err)
-	if len(groups) != 1 || groups[0].message() != "✅ Imported Movie\nMovie.Late" {
+	if len(groups) != 1 || !slices.Equal(groups[0].ids, []int32{late}) {
 		t.Fatalf("after marking the first read, only Movie.Late should remain; got %+v", groups)
 	}
 }

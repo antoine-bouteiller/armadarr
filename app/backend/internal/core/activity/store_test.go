@@ -67,10 +67,11 @@ func TestAcceptedPackRecordsOnlyItsExactCoverage(t *testing.T) {
 	test := setup(t)
 	ctx := t.Context()
 	test.lock(t, 1, func(locked *Locked) {
-		grab := Grab{Media: Media{SeriesID: 1, EpisodeIDs: []int32{3, 2}}, ClientID: 1, ItemID: "client:opaque-ID", InfoHash: "abcd", SourceTitle: "Show.S01E02E03", ClientName: "One", IndexerID: 1, IndexerName: "Knaben", Quality: "Bluray-1080p", Origin: "manual"}
+		score := int64(1250)
+		grab := Grab{Media: Media{SeriesID: 1, EpisodeIDs: []int32{3, 2}}, ClientID: 1, ItemID: "client:opaque-ID", InfoHash: "abcd", SourceTitle: "Show.S01E02E03", ClientName: "One", IndexerID: 1, IndexerName: "Knaben", Quality: "Bluray-1080p", Origin: "manual", SizeBytes: 4200000000, Score: &score}
 		check(t, locked.Accepted(ctx, grab))
 		test.count(t, `SELECT count(*) FROM history`, 2)
-		test.count(t, `SELECT count(distinct episode_id) FROM history WHERE series_id=1 AND episode_id IN (2,3) AND event='grabbed' AND download_id='client:opaque-ID' AND source_title='Show.S01E02E03' AND data::jsonb @> '{"client_id":1,"client_name":"One","indexer_id":1,"indexer_name":"Knaben","quality":"Bluray-1080p","origin":"manual"}'`, 2)
+		test.count(t, `SELECT count(distinct episode_id) FROM history WHERE series_id=1 AND episode_id IN (2,3) AND event='grabbed' AND download_id='client:opaque-ID' AND source_title='Show.S01E02E03' AND data::jsonb @> '{"client_id":1,"client_name":"One","indexer_id":1,"indexer_name":"Knaben","quality":"Bluray-1080p","origin":"manual","size_bytes":4200000000,"score":1250}'`, 2)
 		got, err := test.Reservations(ctx)
 		check(t, err)
 		if len(got) != 1 || !slices.Equal(got[0].EpisodeIDs, []int32{2, 3}) || !locked.Present(grab.ItemID) {

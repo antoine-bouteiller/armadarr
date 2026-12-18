@@ -39,11 +39,18 @@ func (locked *Locked) Accepted(ctx context.Context, grab Grab) (err error) {
 		sourceTitle: display(grab.SourceTitle), hash: strings.ToLower(grab.InfoHash),
 		quality: grab.Quality, indexerID: grab.IndexerID, awaitingObservation: true, titleFingerprint: fingerprint(title),
 	}
-	data, _ := json.Marshal(map[string]any{
+	fields := map[string]any{
 		"client_id": grab.ClientID, "client_name": display(grab.ClientName),
 		"indexer_id": grab.IndexerID, "indexer_name": display(grab.IndexerName),
 		"quality": grab.Quality, "origin": grab.Origin,
-	})
+	}
+	if grab.SizeBytes > 0 {
+		fields["size_bytes"] = grab.SizeBytes
+	}
+	if grab.Score != nil {
+		fields["score"] = *grab.Score
+	}
+	data, _ := json.Marshal(fields)
 	err = pgx.BeginFunc(ctx, locked.s.pool, func(transaction pgx.Tx) error {
 		if err := insertLink(ctx, transaction, link); err != nil {
 			return err

@@ -277,7 +277,10 @@ func (d *Domain) deliver(ctx context.Context, client downloadclients.Client, ses
 		identity.locked.UncertainGrab(offer.Media, hashes)
 		return "", nil, ErrSubmission
 	}
-	grab := activity.Grab{Media: offer.Media, ClientID: client.ID, IndexerID: release.IndexerID, ItemID: itemID, InfoHash: itemID, SourceTitle: title, ListingTitle: release.Title, ClientName: client.Name, IndexerName: indexer, Quality: offer.Quality, Origin: origin}
+	grab := activity.Grab{Media: offer.Media, ClientID: client.ID, IndexerID: release.IndexerID, ItemID: itemID, InfoHash: itemID, SourceTitle: title, ListingTitle: release.Title, ClientName: client.Name, IndexerName: indexer, Quality: offer.Quality, Origin: origin, SizeBytes: release.SizeBytes}
+	if offer.Verdict.Score.Known {
+		grab.Score = &offer.Verdict.Score.Value
+	}
 	for _, hash := range hashes {
 		if hash != itemID {
 			grab.AlternateID = hash

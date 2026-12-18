@@ -41,6 +41,8 @@ type Grab struct {
 	ItemID, InfoHash, SourceTitle, ClientName, IndexerName, Quality, Origin string
 	AlternateID                                                             string
 	ListingTitle                                                            string // transient; persist only its fingerprint
+	SizeBytes                                                               int64
+	Score                                                                   *int64 // the custom format score, nil when unknown
 }
 
 // Item is the identity and classification input from a successful complete poll.

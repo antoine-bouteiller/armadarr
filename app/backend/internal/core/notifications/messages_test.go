@@ -84,10 +84,8 @@ func TestIssueMessage(t *testing.T) {
 }
 
 func TestHistoryMessageTruncates(t *testing.T) {
-	const header = "✅ Imported Movie\n"
-	group := historyGroup{
-		event: sqlc.HistoryEventImported, title: "Movie", sourceTitle: strings.Repeat("x", 4096),
-	}
+	const header = "✅ Imported "
+	group := historyGroup{event: sqlc.HistoryEventImported, title: strings.Repeat("x", 4096)}
 	want := header + strings.Repeat("x", 4095-len([]rune(header))) + "…"
 	if got := group.message(); got != want {
 		t.Errorf("message did not preserve the expected prefix and ellipsis; got %d bytes, want %d", len(got), len(want))

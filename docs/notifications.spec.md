@@ -5,6 +5,9 @@ author: Antoine Bouteiller
 date: 2026-12-12
 module:
   - app/backend/internal/core/notifications
+  - app/backend/internal/core/titlelabel
+  - app/backend/internal/core/activity
+  - app/backend/internal/core/grabbing
   - app/backend/internal/config
   - app/backend/internal/integrations/telegram
   - app/backend/internal/database/migrations
@@ -47,15 +50,16 @@ without repeating it on every run.
   durable, so a restart or a Telegram outage delays a message instead of losing it.
 - `[PI-2]` Prefer a repeated message over a lost one.
 
-| Decision                  | Choice                                                                                                                                                                                                                                                                                                                                                             | Rationale                                                                                                                                                                                                                                                                                                                                            |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[KD-1]` Notifier         | One loop in `app/backend/internal/core/notifications`, started by `main` next to the download queue, polls every 30 s. It is not a task-manager job.                                                                                                                                                                                                               | The task manager runs one job at a time (`docs/tasks.spec.md` `[KD-3]`), so a library scan would hold messages back for its whole run.                                                                                                                                                                                                               |
-| `[KD-2]` Issue messages   | The notifier reads `ListIssues` without dismissed issues, reversed so the oldest `first_seen_at` comes first, and sends each due issue (`[CT-2]`), then `MarkNotified`. Reminders reuse `notified_at` as the time of the last message, so no column is added.                                                                                                      | The issue store already keys an issue by its problem and restarts it on a reason change (`docs/tasks.spec.md` `[KD-9]`).                                                                                                                                                                                                                             |
-| `[KD-3]` Grab and import  | `grabbed` and `imported` rows of `history` are the events. A new `history.notified_at` marks the sent ones. Rows of one event, client and `download_id` in one poll make one message. The client is the `client_id` in `data`.                                                                                                                                     | A grab of a pack writes one row per episode (`docs/database_schema.spec.md` `[CT-8]`) in one transaction (`app/backend/internal/core/activity/store.go` `addHistory`), so a poll reads all of them or none. A `download_id` is unique only within its client. A cursor on `history.id` could skip a row whose transaction commits after a later one. |
-| `[KD-4]` Unconfigured     | Without a configuration, the notifier marks pending grab and import rows without sending them, and leaves issues unmarked.                                                                                                                                                                                                                                         | Configuring Telegram later sends the current problems, not a backlog of past downloads.                                                                                                                                                                                                                                                              |
-| `[KD-5]` Wording          | Messages are English text built on the server from stored fields: an issue's source, reason, subject and params, and a history row's titles and `data`. They never reuse the client's issue sentences.                                                                                                                                                             | Server text stays English (`docs/localization.spec.md` `[NG-4]`). The client's sentences live in the Paraglide catalog, which the server does not load.                                                                                                                                                                                              |
-| `[KD-6]` Configuration    | `config.Load` reads `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` at startup (`[CT-5]`), so a change applies at the next start. Startup sends no test message. A wrong token or chat shows as a refusal at the first send (`[KD-7]`).                                                                                                                                | Set at deploy time like the metadata credentials (`docs/library/metadata.spec.md` `[KD-2]`). A test message at startup would message the chat on every restart.                                                                                                                                                                                      |
-| `[KD-7]` Delivery failure | A failed send leaves the message pending for the next poll. A `4xx` response other than `429` is a refusal: an issue of the source `notifications.telegram`, cleared by the next accepted send. A `5xx`, a timeout, a transport error or a `2xx` without `"ok": true` is an outage and reports nothing. The notifier never sends a `notifications.telegram` issue. | A revoked token or a removed chat shows on Issues, the one place left to see it. An outage ends on its own. A send that succeeds resolves the issue, so its message would only report a solved problem.                                                                                                                                              |
+| Decision                  | Choice                                                                                                                                                                                                                                                                                                                                                                                              | Rationale                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[KD-1]` Notifier         | One loop in `app/backend/internal/core/notifications`, started by `main` next to the download queue, polls every 30 s. It is not a task-manager job.                                                                                                                                                                                                                                                | The task manager runs one job at a time (`docs/tasks.spec.md` `[KD-3]`), so a library scan would hold messages back for its whole run.                                                                                                                                                                                                               |
+| `[KD-2]` Issue messages   | The notifier reads `ListIssues` without dismissed issues, reversed so the oldest `first_seen_at` comes first, and sends each due issue (`[CT-2]`), then `MarkNotified`. Reminders reuse `notified_at` as the time of the last message, so no column is added.                                                                                                                                       | The issue store already keys an issue by its problem and restarts it on a reason change (`docs/tasks.spec.md` `[KD-9]`).                                                                                                                                                                                                                             |
+| `[KD-3]` Grab and import  | `grabbed` and `imported` rows of `history` are the events. A new `history.notified_at` marks the sent ones. Rows of one event, client and `download_id` in one poll make one message. The client is the `client_id` in `data`.                                                                                                                                                                      | A grab of a pack writes one row per episode (`docs/database_schema.spec.md` `[CT-8]`) in one transaction (`app/backend/internal/core/activity/store.go` `addHistory`), so a poll reads all of them or none. A `download_id` is unique only within its client. A cursor on `history.id` could skip a row whose transaction commits after a later one. |
+| `[KD-4]` Unconfigured     | Without a configuration, the notifier marks pending grab and import rows without sending them, and leaves issues unmarked.                                                                                                                                                                                                                                                                          | Configuring Telegram later sends the current problems, not a backlog of past downloads.                                                                                                                                                                                                                                                              |
+| ~~`[KD-5]` Wording~~      | ~~Messages are English text built on the server from stored fields: an issue's source, reason, subject and params, and a history row's titles and `data`. They never reuse the client's issue sentences.~~                                                                                                                                                                                          | ~~Server text stays English (`docs/localization.spec.md` `[NG-4]`). The client's sentences live in the Paraglide catalog, which the server does not load.~~                                                                                                                                                                                          |
+| `[KD-5.1]` Wording        | Messages are English text built on the server from stored fields: an issue's source, reason, params and title (`docs/tasks.spec.md` `[CT-6]`), or its subject without a title, and a history row's title, episodes, the grab's `data` and the imported file's size. They never reuse the client's issue sentences. A grab or import message leaves out the release name, the client and the origin. | Server text stays English (`docs/localization.spec.md` `[NG-4]`). The client's sentences live in the Paraglide catalog, which the server does not load. A title reads faster than a path or a release name on a phone.                                                                                                                               |
+| `[KD-6]` Configuration    | `config.Load` reads `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` at startup (`[CT-5]`), so a change applies at the next start. Startup sends no test message. A wrong token or chat shows as a refusal at the first send (`[KD-7]`).                                                                                                                                                                 | Set at deploy time like the metadata credentials (`docs/library/metadata.spec.md` `[KD-2]`). A test message at startup would message the chat on every restart.                                                                                                                                                                                      |
+| `[KD-7]` Delivery failure | A failed send leaves the message pending for the next poll. A `4xx` response other than `429` is a refusal: an issue of the source `notifications.telegram`, cleared by the next accepted send. A `5xx`, a timeout, a transport error or a `2xx` without `"ok": true` is an outage and reports nothing. The notifier never sends a `notifications.telegram` issue.                                  | A revoked token or a removed chat shows on Issues, the one place left to see it. An outage ends on its own. A send that succeeds resolves the issue, so its message would only report a solved problem.                                                                                                                                              |
 
 ## Outcome
 
@@ -67,6 +71,8 @@ without repeating it on every run.
   and the token never appears in an issue, a log or an error. — demonstrated by `[VC-2]`, `[VC-3]`
 - `[SO-4]` A Telegram outage delays messages without losing them, and a refused configuration
   shows on Issues. — demonstrated by `[VC-2]`, `[VC-4]`
+- `[SO-5]` A message names the title an issue concerns instead of its path, and a grab or import
+  message lists the quality, size, score and indexer on their own lines. — demonstrated by `[VC-5]`
 
 ## Contracts
 
@@ -153,27 +159,39 @@ CREATE INDEX ON history (id) WHERE notified_at IS NULL AND event IN ('grabbed', 
 `{"status", "error"}`: the HTTP status, and Telegram's `description` in `error` as
 `docs/localization.spec.md` `[CT-4]` requires for provider text.
 
-### [CT-4] Messages
+~~`[CT-4]` named an issue by its subject, and a grab or import by its release name, with the
+client and origin of a grab.~~
+
+### [CT-4.1] Messages
 
 Kind: type · Anchor: `app/backend/internal/core/notifications/messages.go` `issueMessage`, `historyGroup.message`
 
 ```text
 issue, first     ⚠️ <source> · <reason>                      # notified_at IS NULL
-                 <subject>
-                 <param>: <value>                 # one line per param, sorted by name
+                 <title or subject>
 issue, reminder  same, first line "⏰ Still open after <n> days · <source> · <reason>"
 grabbed          ⬇️ Grabbed <title>[ <episodes>]
-                 <source_title>
-                 <quality> · <indexer_name> → <client_name> · <origin>   # from data
 imported         ✅ Imported <title>[ <episodes>]
-                 <source_title>
+                 Quality: <quality>
+                 Size: <size>
+                 Score: <score>
+                 Indexer: <indexer_name>
 ```
 
 - Plain text, no `parse_mode`, so release names need no escaping.
 - `<n>` counts whole days from `first_seen_at` to the send.
+- An issue's second line is its title (`docs/tasks.spec.md` `[CT-6]`), or its subject without one.
 - `<title>` is the movie or series as `Title (Year)`, or `Title` without a year.
 - `<episodes>` lists a group's episodes in season and episode order, with consecutive episodes of
   one season as a range: `S01E01–E02, S01E04, S02E01`. Numbers have at least two digits.
+- A grab's `data` holds `quality`, `indexer_name`, `size_bytes`, the release size, and `score`, its
+  custom format score when known. An imported group reads them from the latest `grabbed` row of
+  the same client and `download_id`. Its size is the sum of the distinct media files its rows
+  imported, read at the send.
+- `<size>` uses decimal units with one decimal below 10, as the client's `formatBytes`: `4.2 GB`,
+  `15 GB`.
+- A detail line whose value is unknown is left out, such as the size and score of a grab recorded
+  before they were stored.
 - A message longer than 4096 UTF-16 code units becomes its longest prefix of whole code points
   within 4095 units, then `…`. The Bot API limit is 4096 characters. TDLib counts code points, and
   a cap in UTF-16 units is never longer.
@@ -248,6 +266,12 @@ parameter that `docs/localization.spec.md` `[CT-4]` otherwise passes unchanged.
   token. — demonstrates `[SO-3]`
 - `[VC-4]` Client story over a router transport: the Issues list words `telegram_refused` issues
   with their source label in `en` and `fr`, not with `issue_unknown`. — demonstrates `[SO-4]`
+
+- `[VC-5]` Under the setup of `[VC-1]`, grabs carrying `size_bytes` 4200000000 and `score` 1250,
+  and two import rows whose episodes share one 1.5 GB file, send `Quality`, `Size: 4.2 GB`,
+  `Score: 1250` and `Indexer` lines without the release name, and the import names `Size: 1.5 GB`.
+  A grab without `size_bytes` or `score` leaves those lines out. An issue with a title names it on
+  its second line. — demonstrates `[SO-5]`
 
 ## Caveats
 
