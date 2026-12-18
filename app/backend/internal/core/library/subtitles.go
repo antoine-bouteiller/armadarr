@@ -23,14 +23,7 @@ type SubtitleEpisode struct {
 // GetSubtitleEpisode reads only the requested video under WithSubtitleLock.
 // An absent or shared link returns no file.
 func (l *Library) GetSubtitleEpisode(ctx context.Context, seriesID, mediaID int32) (SubtitleEpisode, error) {
-	var item SubtitleEpisode
-	err := l.store.pool.QueryRow(ctx, `SELECT s.id, s.path, s.title, s.tmdb_id, s.tvdb_id, s.imdb_id, s.year,
- COALESCE(s.original_language_override, s.original_language), e.id, e.season_number, e.episode_number
- FROM episodes e JOIN series s ON s.id=e.series_id JOIN media_files f ON f.id=e.media_file_id AND f.series_id=s.id
- WHERE s.id=$1 AND e.media_file_id=$2
- AND NOT EXISTS (SELECT FROM episodes other WHERE other.media_file_id=e.media_file_id AND other.id<>e.id)`, seriesID, mediaID).
-		Scan(&item.ID, &item.Path, &item.Title.Title, &item.TMDBID, &item.TVDBID, &item.IMDbID, &item.Year,
-			&item.OriginalLanguage, &item.EpisodeID, &item.SeasonNumber, &item.EpisodeNumber)
+	row, err := l.store.queries.ReadSubtitleEpisode(ctx, sqlc.ReadSubtitleEpisodeParams{SeriesID: seriesID, MediaFileID: mediaID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return SubtitleEpisode{}, nil
 	}
@@ -38,8 +31,14 @@ func (l *Library) GetSubtitleEpisode(ctx context.Context, seriesID, mediaID int3
 		return SubtitleEpisode{}, err
 	}
 	files, err := readMediaFiles(ctx, l.store.queries, sqlc.ListCatalogFilesParams{FileID: &mediaID})
-	item.File = files[mediaID]
-	return item, err
+	return SubtitleEpisode{
+		Title: Title{
+			ID: row.SeriesID, Path: row.Path, Title: row.Title, TMDBID: row.TmdbID, IMDbID: row.ImdbID, Year: row.Year,
+			OriginalLanguage: string(row.OriginalLanguage),
+		},
+		TVDBID: row.TvdbID, EpisodeID: row.EpisodeID, SeasonNumber: row.SeasonNumber, EpisodeNumber: row.EpisodeNumber,
+		File: files[mediaID],
+	}, err
 }
 
 // SubtitleRoot returns the registered owner of a title not fenced by the journal.

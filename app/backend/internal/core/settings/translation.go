@@ -98,11 +98,10 @@ func (s *TranslationStore) Get(ctx context.Context) (TranslationSettings, error)
 func (s *TranslationStore) Update(ctx context.Context, update TranslationUpdate) (TranslationSettings, error) {
 	var next TranslationConfig
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
-		// Lock the setting rather than the row, which might not exist yet.
-		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))`, translationAAD); err != nil {
+		queries := sqlc.New(tx)
+		if err := queries.LockTranslationSetting(ctx, translationAAD); err != nil {
 			return fmt.Errorf("lock translation settings: %w", err)
 		}
-		queries := sqlc.New(tx)
 		current, err := s.read(ctx, queries)
 		if err != nil {
 			return err

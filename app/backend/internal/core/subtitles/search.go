@@ -171,7 +171,7 @@ func (s *Service) rejectDownload(ctx context.Context, before observation, want W
 			return errStale
 		}
 		err = pgx.BeginFunc(ctx, s.pool, func(txn pgx.Tx) error {
-			return current.block(ctx, txn, candidate.ReleaseName, historyData{Language: want.Language, Provider: string(candidate.Kind), Upstream: candidate.ID, Reason: reason})
+			return current.block(ctx, s.queries.WithTx(txn), candidate.ReleaseName, historyData{Language: want.Language, Provider: string(candidate.Kind), Upstream: candidate.ID, Reason: reason})
 		})
 		if err != nil {
 			return err

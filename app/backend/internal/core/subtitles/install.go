@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/internal/sqlc"
 )
 
 func (o observation) destination(path string) (*library.FileIdentity, error) {
@@ -58,8 +59,10 @@ func (s *Service) install(ctx context.Context, before observation, want Want, pi
 			}
 			return current.destination(path)
 		}
-		var blocked bool
-		if err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM subtitle_blocklist WHERE provider=$1 AND provider_subtitle_id=$2)`, row.Provider, row.ProviderSubtitleID).Scan(&blocked); err != nil {
+		blocked, err := s.queries.SubtitleBlocked(ctx, sqlc.SubtitleBlockedParams{
+			Provider: sqlc.SubtitleProviderKind(row.Provider), ProviderSubtitleID: row.ProviderSubtitleID,
+		})
+		if err != nil {
 			return nil, err
 		}
 		if blocked {
@@ -71,19 +74,21 @@ func (s *Service) install(ctx context.Context, before observation, want Want, pi
 		row.Device, row.Inode = &identity.Device, &identity.Inode
 		row.SizeBytes = identity.SizeBytes
 		row.ModifiedAt = time.Unix(0, identity.MTimeNS).Truncate(time.Microsecond)
-		err := txn.QueryRow(ctx, `INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,verdict,provider,provider_subtitle_id,device,inode,size_bytes,modified_at,added_at)
-   VALUES ($1,$2,$3,$4,$5,$6,NULLIF($7,'')::subtitle_verdict,NULLIF($8,'')::subtitle_provider_kind,NULLIF($9,''),$10,$11,$12,$13,now())
-   ON CONFLICT (path) DO UPDATE SET language=excluded.language, forced=excluded.forced, hearing_impaired=excluded.hearing_impaired,
-    origin=excluded.origin, verdict=excluded.verdict, provider=excluded.provider, provider_subtitle_id=excluded.provider_subtitle_id,
-    device=excluded.device,inode=excluded.inode,size_bytes=excluded.size_bytes,modified_at=excluded.modified_at,added_at=excluded.added_at
-   WHERE subtitle_files.media_file_id=excluded.media_file_id AND subtitle_files.verdict='invalid' RETURNING id`, before.file.ID, path, row.Language, row.Forced, row.HearingImpaired, row.Origin, row.Verdict, row.Provider, row.ProviderSubtitleID, catalogBits(identity.Device), catalogBits(identity.Inode), row.SizeBytes, row.ModifiedAt).Scan(&row.ID)
+		queries := s.queries.WithTx(txn)
+		id, err := queries.InstallSubtitle(ctx, sqlc.InstallSubtitleParams{
+			MediaFileID: before.file.ID, Path: path, Language: sqlc.Language(row.Language), Forced: row.Forced,
+			HearingImpaired: row.HearingImpaired, Origin: sqlc.SubtitleOrigin(row.Origin), Verdict: row.Verdict,
+			Provider: row.Provider, ProviderSubtitleID: row.ProviderSubtitleID, Device: catalogBits(identity.Device),
+			Inode: catalogBits(identity.Inode), SizeBytes: row.SizeBytes, ModifiedAt: row.ModifiedAt,
+		})
 		if err != nil {
 			return err
 		}
+		row.ID = id
 		if pick.translation != nil {
-			return before.event(ctx, txn, "subtitle_translated", filepath.Base(path), historyData{Language: want.Language, SourcePath: pick.translation.source.row.Path})
+			return before.event(ctx, queries, "subtitle_translated", filepath.Base(path), historyData{Language: want.Language, SourcePath: pick.translation.source.row.Path})
 		}
-		return before.event(ctx, txn, "subtitle_downloaded", candidate.ReleaseName, historyData{Language: want.Language, Provider: row.Provider, Upstream: row.ProviderSubtitleID})
+		return before.event(ctx, queries, "subtitle_downloaded", candidate.ReleaseName, historyData{Language: want.Language, Provider: row.Provider, Upstream: row.ProviderSubtitleID})
 	})
 	return row, err
 }

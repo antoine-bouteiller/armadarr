@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity/internal/sqlc"
 )
 
 // Accepted records a proven add atomically. A recording failure requires observing the client again.
@@ -52,10 +54,11 @@ func (locked *Locked) Accepted(ctx context.Context, grab Grab) (err error) {
 	}
 	data, _ := json.Marshal(fields)
 	err = pgx.BeginFunc(ctx, locked.s.pool, func(transaction pgx.Tx) error {
-		if err := insertLink(ctx, transaction, link); err != nil {
+		queries := locked.s.queries.WithTx(transaction)
+		if err := insertLink(ctx, queries, link); err != nil {
 			return err
 		}
-		return addHistory(ctx, transaction, link, "grabbed", data)
+		return addHistory(ctx, queries, link, sqlc.HistoryEventGrabbed, data)
 	})
 	if err != nil {
 		return safe(err)
@@ -76,11 +79,9 @@ func (s *Store) Blocked(ctx context.Context, media Media, title string, indexerI
 			aliases = append(aliases, strings.ToLower(hash))
 		}
 	}
-	var blocked bool
-	err := s.pool.QueryRow(ctx, `
-SELECT EXISTS (SELECT FROM release_blocklist
-  WHERE (movie_id = nullif($1,0) OR series_id = nullif($2,0))
-    AND (info_hash = ANY($3::text[]) OR alternate_hash = ANY($3) OR (cardinality($3) = 0 AND title_fingerprint = $4 AND indexer_id = $5)))`, media.MovieID, media.SeriesID, aliases, fingerprint(title), indexerID).Scan(&blocked)
+	blocked, err := s.queries.IsBlocked(ctx, sqlc.IsBlockedParams{
+		MovieID: media.MovieID, SeriesID: media.SeriesID, Hashes: aliases, TitleFingerprint: fingerprint(title), IndexerID: indexerID,
+	})
 	return blocked, safe(err)
 }
 

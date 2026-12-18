@@ -12,6 +12,8 @@ import (
 	"syscall"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library/internal/sqlc"
 )
 
 // FileIdentity distinguishes a changed inode even when its size and timestamp match.
@@ -100,9 +102,12 @@ func (l *Library) BeginPublication(ctx context.Context, rootID int32, titleDir s
 	operation := &Publication{library: l, registered: registered}
 	manifest := publicationManifest{RootDevice: identity.Device, RootInode: identity.Inode, TitleDir: titleDir}
 	err = pgx.BeginFunc(ctx, l.store.pool, func(transaction pgx.Tx) error {
-		if err := transaction.QueryRow(ctx, `INSERT INTO file_publications(root_folder_id,manifest) VALUES($1,'{}') RETURNING id`, registered.ID).Scan(&operation.id); err != nil {
+		queries := l.store.queries.WithTx(transaction)
+		id, err := queries.ReservePublication(ctx, registered.ID)
+		if err != nil {
 			return err
 		}
+		operation.id = id
 		work := publicationDir(operation.id)
 		manifest.WorkDirs = []string{work}
 		if _, err := root.Lstat(work); err == nil {
@@ -110,7 +115,7 @@ func (l *Library) BeginPublication(ctx context.Context, rootID int32, titleDir s
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
-		return setPublicationPhase(ctx, transaction, operation.id, "staging", manifest)
+		return setPublicationPhase(ctx, queries, operation.id, "staging", manifest)
 	})
 	if err != nil {
 		return nil, err
@@ -118,7 +123,7 @@ func (l *Library) BeginPublication(ctx context.Context, rootID int32, titleDir s
 	// Until our private mkdir succeeds, we own only the reservation. In
 	// particular, an occupant that won the mkdir race must not be discarded.
 	releaseReservation := func(cause error) error {
-		_, err := l.store.pool.Exec(context.WithoutCancel(ctx), `DELETE FROM file_publications WHERE id=$1 AND phase='staging'`, operation.id)
+		err := l.store.queries.ReleasePublicationReservation(context.WithoutCancel(ctx), operation.id)
 		return errors.Join(cause, err)
 	}
 	if err = root.Mkdir(".armadarr", 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
@@ -172,9 +177,7 @@ func removeEmptyWork(base *os.Root, name string, work *os.Root) error {
 }
 
 func (l *Library) hasPublication(ctx context.Context, rootID int32, titleDir string) (bool, error) {
-	var present bool
-	err := l.store.pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM file_publications WHERE root_folder_id=$1 AND ($2='' OR manifest::jsonb->>'TitleDir'=$2))`, rootID, titleDir).Scan(&present)
-	return present, err
+	return l.store.queries.HasPublication(ctx, sqlc.HasPublicationParams{RootFolderID: rootID, TitleDir: titleDir})
 }
 
 func (l *Library) checkPublication(ctx context.Context, rootID int32, titleDir string) error {
@@ -185,13 +188,13 @@ func (l *Library) checkPublication(ctx context.Context, rootID int32, titleDir s
 	return err
 }
 
-func setPublicationPhase(ctx context.Context, transaction pgx.Tx, id int32, phase string, manifest publicationManifest) error {
+func setPublicationPhase(ctx context.Context, queries *sqlc.Queries, id int32, phase sqlc.PublicationPhase, manifest publicationManifest) error {
 	b, err := json.Marshal(manifest)
 	if err != nil {
 		return err
 	}
-	tag, err := transaction.Exec(ctx, `UPDATE file_publications SET manifest=$1,phase=$2 WHERE id=$3`, string(b), phase, id)
-	if err == nil && tag.RowsAffected() != 1 {
+	count, err := queries.SetPublicationPhase(ctx, sqlc.SetPublicationPhaseParams{Manifest: string(b), Phase: phase, PublicationID: id})
+	if err == nil && count != 1 {
 		return fmt.Errorf("publication %d disappeared", id)
 	}
 	return err
@@ -199,14 +202,13 @@ func setPublicationPhase(ctx context.Context, transaction pgx.Tx, id int32, phas
 
 // lockPublication waits out a commit with an unknown outcome before deciding which
 // filesystem changes to undo. A plain snapshot read could still see 'prepared'.
-func lockPublication(ctx context.Context, transaction pgx.Tx, id int32) (string, publicationManifest, error) {
-	var phase, raw string
+func lockPublication(ctx context.Context, queries *sqlc.Queries, id int32) (string, publicationManifest, error) {
 	var manifest publicationManifest
-	err := transaction.QueryRow(ctx, `SELECT phase,manifest FROM file_publications WHERE id=$1 FOR UPDATE`, id).Scan(&phase, &raw)
+	row, err := queries.LockPublication(ctx, id)
 	if err == nil {
-		err = json.Unmarshal([]byte(raw), &manifest)
+		err = json.Unmarshal([]byte(row.Manifest), &manifest)
 	}
-	return phase, manifest, err
+	return string(row.Phase), manifest, err
 }
 
 func openPublicationRoot(registered RootFolder, manifest publicationManifest) (*os.Root, error) {
@@ -302,7 +304,8 @@ func (operation *Publication) Discard(ctx context.Context) error {
 func (operation *Publication) closeStage() { _ = operation.stage.Close(); operation.stage = nil }
 func (operation *Publication) discard(ctx context.Context) error {
 	return pgx.BeginFunc(ctx, operation.library.store.pool, func(transaction pgx.Tx) error {
-		phase, manifest, err := lockPublication(ctx, transaction, operation.id)
+		queries := operation.library.store.queries.WithTx(transaction)
+		phase, manifest, err := lockPublication(ctx, queries, operation.id)
 		if err != nil {
 			return err
 		}
@@ -317,7 +320,6 @@ func (operation *Publication) discard(ctx context.Context) error {
 		if err = removeWork(root, operation.id, manifest, false); err != nil {
 			return &publicationConflict{manifest.TitleDir, err}
 		}
-		_, err = transaction.Exec(ctx, `DELETE FROM file_publications WHERE id=$1`, operation.id)
-		return err
+		return queries.DeletePublication(ctx, operation.id)
 	})
 }

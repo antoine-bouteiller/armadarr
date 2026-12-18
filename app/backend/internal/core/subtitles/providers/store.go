@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/providers/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/secrets"
 )
 
@@ -60,13 +61,14 @@ var (
 
 // Store persists subtitle provider configuration and call history in PostgreSQL.
 type Store struct {
-	pool   *pgxpool.Pool
-	cipher *secrets.Cipher
+	pool    *pgxpool.Pool
+	queries *sqlc.Queries
+	cipher  *secrets.Cipher
 }
 
 // NewStore uses cipher to seal credentials bound to their configured account ID.
 func NewStore(pool *pgxpool.Pool, cipher *secrets.Cipher) *Store {
-	return &Store{pool: pool, cipher: cipher}
+	return &Store{pool: pool, queries: sqlc.New(pool), cipher: cipher}
 }
 
 type account struct {
@@ -75,15 +77,17 @@ type account struct {
 	sealed      *string
 }
 
-const accountColumns = `id, kind::text, name, enabled, priority, settings, secrets`
-
-func scanAccount(row pgx.Row) (account, error) {
-	var saved account
-	err := row.Scan(&saved.ID, &saved.Kind, &saved.Name, &saved.Enabled, &saved.Priority, &saved.rawSettings, &saved.sealed)
+func decodeAccount(row sqlc.SubtitleProvider) account {
+	kind := Kind(row.Kind)
 	// An invalid row remains listable and repairable; opening it reports misconfiguration.
-	saved.Settings, _ = decodeSettings(saved.Kind, saved.rawSettings)
-	saved.HasCredentials = saved.sealed != nil
-	return saved, err
+	settings, _ := decodeSettings(kind, row.Settings)
+	return account{
+		Config: Config{
+			ID: row.ID, Kind: kind, Name: row.Name, Enabled: row.Enabled, Priority: row.Priority,
+			Settings: settings, HasCredentials: row.Secrets != nil,
+		},
+		rawSettings: row.Settings, sealed: row.Secrets,
+	}
 }
 
 func decodeSettings(kind Kind, raw string) (Settings, bool) {
@@ -102,28 +106,25 @@ func decodeSettings(kind Kind, raw string) (Settings, bool) {
 }
 
 func (s *Store) list(ctx context.Context) ([]Config, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id, kind::text, name, enabled, priority, settings, secrets IS NOT NULL
-		FROM subtitle_providers ORDER BY priority, id`)
+	rows, err := s.queries.ListAccounts(ctx)
 	if err != nil {
 		return nil, storageError(ctx, "list accounts", err)
 	}
-	defer rows.Close()
 	var accounts []Config
-	for rows.Next() {
-		var config Config
-		var raw string
-		if err := rows.Scan(&config.ID, &config.Kind, &config.Name, &config.Enabled, &config.Priority, &raw, &config.HasCredentials); err != nil {
-			return nil, storageError(ctx, "list accounts", err)
-		}
-		config.Settings, _ = decodeSettings(config.Kind, raw)
-		accounts = append(accounts, config)
+	for _, row := range rows {
+		kind := Kind(row.Kind)
+		settings, _ := decodeSettings(kind, row.Settings)
+		accounts = append(accounts, Config{
+			ID: row.ID, Kind: kind, Name: row.Name, Enabled: row.Enabled, Priority: row.Priority,
+			Settings: settings, HasCredentials: row.HasCredentials,
+		})
 	}
-	return accounts, storageError(ctx, "list accounts", rows.Err())
+	return accounts, nil
 }
 
 func (s *Store) get(ctx context.Context, id int32) (account, error) {
-	saved, err := scanAccount(s.pool.QueryRow(ctx, `SELECT `+accountColumns+` FROM subtitle_providers WHERE id = $1`, id))
-	return saved, storageError(ctx, "get account", err)
+	row, err := s.queries.GetAccount(ctx, id)
+	return decodeAccount(row), storageError(ctx, "get account", err)
 }
 
 func (s *Store) create(ctx context.Context, kind Kind, change Change) (Config, error) {
@@ -132,13 +133,15 @@ func (s *Store) create(ctx context.Context, kind Kind, change Change) (Config, e
 		return Config{}, err
 	}
 	err := pgx.BeginFunc(ctx, s.pool, func(transaction pgx.Tx) error {
-		err := transaction.QueryRow(ctx, `INSERT INTO subtitle_providers (kind, name, enabled, priority, settings)
-			VALUES ($1, $2, $3, $4, $5) RETURNING id`, saved.Kind, saved.Name, saved.Enabled, saved.Priority, saved.rawSettings).Scan(&saved.ID)
+		queries := s.queries.WithTx(transaction)
+		id, err := queries.InsertAccount(ctx, sqlc.InsertAccountParams{
+			Kind: sqlc.SubtitleProviderKind(saved.Kind), Name: saved.Name, Enabled: saved.Enabled, Priority: saved.Priority, Settings: saved.rawSettings,
+		})
+		saved.ID = id
 		if err != nil || change.Credentials == nil {
 			return err
 		}
-		_, err = transaction.Exec(ctx, `UPDATE subtitle_providers SET secrets = $2 WHERE id = $1`, saved.ID, s.seal(saved.ID, change.Credentials))
-		return err
+		return queries.SetAccountSecrets(ctx, sqlc.SetAccountSecretsParams{ID: id, Secrets: s.seal(id, change.Credentials)})
 	})
 	if err != nil {
 		return Config{}, storageError(ctx, "create account", err)
@@ -149,20 +152,21 @@ func (s *Store) create(ctx context.Context, kind Kind, change Change) (Config, e
 func (s *Store) update(ctx context.Context, id int32, change Change) (Config, error) {
 	var saved account
 	err := pgx.BeginFunc(ctx, s.pool, func(transaction pgx.Tx) error {
-		current, err := scanAccount(transaction.QueryRow(ctx, `SELECT `+accountColumns+` FROM subtitle_providers WHERE id = $1 FOR UPDATE`, id))
+		queries := s.queries.WithTx(transaction)
+		current, err := queries.LockAccount(ctx, id)
 		if err != nil {
 			return err
 		}
-		saved = current
+		saved = decodeAccount(current)
 		if err := saved.apply(change); err != nil {
 			return err
 		}
 		if change.Credentials != nil {
 			saved.sealed = new(s.seal(id, change.Credentials))
 		}
-		_, err = transaction.Exec(ctx, `UPDATE subtitle_providers SET name = $2, enabled = $3, priority = $4, settings = $5, secrets = $6 WHERE id = $1`,
-			id, saved.Name, saved.Enabled, saved.Priority, saved.rawSettings, saved.sealed)
-		return err
+		return queries.UpdateAccount(ctx, sqlc.UpdateAccountParams{
+			ID: id, Name: saved.Name, Enabled: saved.Enabled, Priority: saved.Priority, Settings: saved.rawSettings, Secrets: saved.sealed,
+		})
 	})
 	if err != nil {
 		return Config{}, storageError(ctx, "update account", err)
@@ -171,8 +175,8 @@ func (s *Store) update(ctx context.Context, id int32, change Change) (Config, er
 }
 
 func (s *Store) delete(ctx context.Context, id int32) error {
-	tag, err := s.pool.Exec(ctx, `DELETE FROM subtitle_providers WHERE id = $1`, id)
-	if err == nil && tag.RowsAffected() == 0 {
+	rows, err := s.queries.DeleteAccount(ctx, id)
+	if err == nil && rows == 0 {
 		return ErrNotFound
 	}
 	return storageError(ctx, "delete account", err)

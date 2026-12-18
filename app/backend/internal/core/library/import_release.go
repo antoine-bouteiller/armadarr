@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library/internal/sqlc"
 )
 
 // BeginImport stages under the root that owns this exact catalog title path.
@@ -189,26 +191,34 @@ func (p *Publication) WriteImport(ctx context.Context, txn pgx.Tx, release *Impo
 	if err != nil {
 		return err
 	}
+	queries := p.library.store.queries.WithTx(txn)
 	if release.RetireID != 0 {
-		tag, err := txn.Exec(ctx, `DELETE FROM media_files f WHERE id=$1 AND (movie_id=$2 OR series_id=$3) AND NOT EXISTS(SELECT FROM episodes WHERE media_file_id=f.id AND id<>$4)`, release.RetireID, release.MovieID, release.SeriesID, release.EpisodeID)
+		count, err := queries.RetireImportedFile(ctx, sqlc.RetireImportedFileParams{
+			FileID: release.RetireID, MovieID: release.MovieID, SeriesID: release.SeriesID, EpisodeID: release.EpisodeID,
+		})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() != 1 {
+		if count != 1 {
 			return errors.New("replacement target changed")
 		}
 	}
-	var fileID int32
-	err = txn.QueryRow(ctx, `INSERT INTO media_files(movie_id,series_id,path,size_bytes,modified_at,quality,quality_revision,edition,release_group,scene_name,media_info,added_at) VALUES(nullif($1,0),nullif($2,0),$3,$4,$5,$6,$7,$8,$9,$10,$11,now()) RETURNING id`, release.MovieID, release.SeriesID, file.Path, id.SizeBytes, modified, file.Quality, file.QualityRevision, file.Edition, file.ReleaseGroup, file.SceneName, string(snap)).Scan(&fileID)
+	fileID, err := queries.InsertImportedFile(ctx, sqlc.InsertImportedFileParams{
+		MovieID: release.MovieID, SeriesID: release.SeriesID, Path: file.Path, SizeBytes: id.SizeBytes, ModifiedAt: dbTimestamp(&modified),
+		Quality: sqlc.Quality(file.Quality), QualityRevision: file.QualityRevision, Edition: file.Edition,
+		ReleaseGroup: file.ReleaseGroup, SceneName: file.SceneName, MediaInfo: string(snap),
+	})
 	if err != nil {
 		return err
 	}
 	if release.EpisodeID != 0 {
-		tag, err := txn.Exec(ctx, `UPDATE episodes SET media_file_id=$1 WHERE id=$2 AND series_id=$3`, fileID, release.EpisodeID, release.SeriesID)
+		count, err := queries.AttachImportedEpisodeFile(ctx, sqlc.AttachImportedEpisodeFileParams{
+			FileID: fileID, EpisodeID: release.EpisodeID, SeriesID: release.SeriesID,
+		})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() != 1 {
+		if count != 1 {
 			return errors.New("import episode disappeared")
 		}
 	}
@@ -217,8 +227,11 @@ func (p *Publication) WriteImport(ctx context.Context, txn pgx.Tx, release *Impo
 		if err != nil {
 			return err
 		}
-		_, err = txn.Exec(ctx, `INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at,device,inode)
-VALUES($1,$2,$3,$4,$5,$6,$7,$8,now(),$9,$10)`, fileID, sub.Path, sub.Language, sub.Forced, sub.HearingImpaired, sub.Origin, id.SizeBytes, modified, subtitleCatalogBits(id.Device), subtitleCatalogBits(id.Inode))
+		err = queries.InsertImportedSubtitle(ctx, sqlc.InsertImportedSubtitleParams{
+			MediaFileID: fileID, Path: sub.Path, Language: sqlc.Language(sub.Language), Forced: sub.Forced,
+			HearingImpaired: sub.HearingImpaired, Origin: sqlc.SubtitleOrigin(sub.Origin), SizeBytes: id.SizeBytes,
+			ModifiedAt: dbTimestamp(&modified), Device: subtitleCatalogBits(id.Device), Inode: subtitleCatalogBits(id.Inode),
+		})
 		if err != nil {
 			return err
 		}

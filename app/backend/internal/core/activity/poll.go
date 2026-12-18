@@ -10,6 +10,8 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity/internal/sqlc"
 )
 
 // Reconcile applies a complete successful poll. Failed identification leaves the old view intact.
@@ -30,7 +32,7 @@ func (locked *Locked) Reconcile(ctx context.Context, session uuid.UUID, movieCat
 	if err := locked.storeDeletes(ctx); err != nil {
 		return err
 	}
-	rows, err := records(ctx, locked.s.pool, &clientID, nil)
+	rows, err := records(ctx, locked.s.queries, &clientID, nil)
 	if err != nil {
 		return safe(err)
 	}
@@ -147,46 +149,48 @@ func (locked *Locked) Reconcile(ctx context.Context, session uuid.UUID, movieCat
 		}
 	}
 	err = pgx.BeginFunc(ctx, locked.s.pool, func(transaction pgx.Tx) error {
+		queries := locked.s.queries.WithTx(transaction)
 		if len(unattribute) > 0 {
-			if _, err := transaction.Exec(ctx, `DELETE FROM activity_links WHERE client_id=$1 AND item_id=ANY($2)`, clientID, unattribute); err != nil {
+			if err := queries.DeleteLinks(ctx, sqlc.DeleteLinksParams{ClientID: clientID, ItemIds: unattribute}); err != nil {
 				return err
 			}
 		}
 		if len(resume) > 0 {
-			if _, err := transaction.Exec(ctx, `UPDATE activity_links SET pending=false, awaiting_observation=false WHERE client_id=$1 AND item_id=ANY($2)`, clientID, resume); err != nil {
+			if err := queries.ResumeLinks(ctx, sqlc.ResumeLinksParams{ClientID: clientID, ItemIds: resume}); err != nil {
 				return err
 			}
 		}
 		for _, link := range add {
-			if err := insertLink(ctx, transaction, link); err != nil {
+			if err := insertLink(ctx, queries, link); err != nil {
 				return err
 			}
 		}
 		for itemID, media := range predictions {
-			if err := validate(ctx, transaction, media); err != nil {
+			if err := validate(ctx, queries, media); err != nil {
 				return err
 			}
-			if _, err := transaction.Exec(ctx, `UPDATE activity_links SET episode_ids=$3 WHERE client_id=$1 AND item_id=$2`, clientID, itemID, media.EpisodeIDs); err != nil {
+			if err := queries.UpdatePrediction(ctx, sqlc.UpdatePredictionParams{ClientID: clientID, ItemID: itemID, EpisodeIds: media.EpisodeIDs}); err != nil {
 				return err
 			}
 		}
 		for key, oldKey := range rekeyed {
-			if _, err := transaction.Exec(ctx, `UPDATE activity_links SET item_id=$3, alternate_hash=$4, pending=false, awaiting_observation=false
-				WHERE client_id=$1 AND item_id=$2`, clientID, oldKey, key, next.present[key].AlternateID); err != nil {
+			if err := queries.RekeyLink(ctx, sqlc.RekeyLinkParams{
+				ClientID: clientID, OldItemID: oldKey, NewItemID: key, AlternateHash: next.present[key].AlternateID,
+			}); err != nil {
 				return err
 			}
 		}
-		if err := locked.persistAliases(ctx, transaction, next); err != nil {
+		if err := locked.persistAliases(ctx, queries, next); err != nil {
 			return err
 		}
-		if err := locked.refreshAmbiguityDecisions(ctx, transaction, refreshDecisions); err != nil {
+		if err := locked.refreshAmbiguityDecisions(ctx, queries, refreshDecisions); err != nil {
 			return err
 		}
 		if len(missing) == 0 {
-			return locked.retireDecisionIssues(ctx, transaction, newDecisions)
+			return locked.retireDecisionIssues(ctx, queries, newDecisions)
 		}
 		// Imports and catalog updates may have committed while identifying the other items.
-		gone, err := records(ctx, transaction, &clientID, missing)
+		gone, err := records(ctx, queries, &clientID, missing)
 		if err != nil {
 			return err
 		}
@@ -194,11 +198,11 @@ func (locked *Locked) Reconcile(ctx context.Context, session uuid.UUID, movieCat
 			if first && !old.Pending && len(old.remaining) > 0 {
 				newDecisions = append(newDecisions, old.ItemID)
 			}
-			if err := absent(ctx, transaction, old, first); err != nil {
+			if err := absent(ctx, queries, old, first); err != nil {
 				return err
 			}
 		}
-		return locked.retireDecisionIssues(ctx, transaction, newDecisions)
+		return locked.retireDecisionIssues(ctx, queries, newDecisions)
 	})
 	if err != nil {
 		return safe(err)
@@ -262,7 +266,7 @@ func (locked *Locked) Confirm(ctx context.Context, session uuid.UUID, itemID str
 		return err
 	}
 	err = pgx.BeginFunc(ctx, locked.s.pool, func(transaction pgx.Tx) error {
-		return insertLink(ctx, transaction, observed(locked.id, item, m, "operator"))
+		return insertLink(ctx, locked.s.queries.WithTx(transaction), observed(locked.id, item, m, "operator"))
 	})
 	if err != nil {
 		return safe(err)

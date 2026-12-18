@@ -320,3 +320,116 @@ SELECT kind, id, tmdb_id, title, year, poster_path, added_at FROM (
 ) titles
 ORDER BY added_at DESC, kind, id
 LIMIT 12;
+
+-- name: RetireImportedFile :execrows
+DELETE FROM media_files f
+WHERE f.id = sqlc.arg(file_id) AND (f.movie_id = sqlc.arg(movie_id)::integer OR f.series_id = sqlc.arg(series_id)::integer)
+  AND NOT EXISTS (SELECT FROM episodes e WHERE e.media_file_id = f.id AND e.id <> sqlc.arg(episode_id));
+
+-- name: InsertImportedFile :one
+INSERT INTO media_files (movie_id, series_id, path, size_bytes, modified_at, quality, quality_revision,
+  edition, release_group, scene_name, media_info, added_at)
+VALUES (nullif(sqlc.arg(movie_id)::integer, 0), nullif(sqlc.arg(series_id)::integer, 0), sqlc.arg(path),
+  sqlc.arg(size_bytes), sqlc.arg(modified_at), sqlc.arg(quality), sqlc.arg(quality_revision),
+  sqlc.narg(edition), sqlc.narg(release_group), sqlc.narg(scene_name), sqlc.arg(media_info)::text, now())
+RETURNING id;
+
+-- name: AttachImportedEpisodeFile :execrows
+UPDATE episodes SET media_file_id = sqlc.arg(file_id)::integer
+WHERE id = sqlc.arg(episode_id) AND series_id = sqlc.arg(series_id);
+
+-- name: InsertImportedSubtitle :exec
+INSERT INTO subtitle_files (media_file_id, path, language, forced, hearing_impaired, origin,
+  size_bytes, modified_at, added_at, device, inode)
+VALUES (sqlc.arg(media_file_id), sqlc.arg(path), sqlc.arg(language), sqlc.arg(forced), sqlc.arg(hearing_impaired),
+  sqlc.arg(origin), sqlc.arg(size_bytes), sqlc.arg(modified_at), now(), sqlc.narg(device), sqlc.narg(inode));
+
+-- name: ReservePublication :one
+INSERT INTO file_publications (root_folder_id, manifest) VALUES (sqlc.arg(root_folder_id), '{}') RETURNING id;
+
+-- name: ReleasePublicationReservation :exec
+DELETE FROM file_publications WHERE id = sqlc.arg(publication_id) AND phase = 'staging';
+
+-- name: HasPublication :one
+SELECT EXISTS (SELECT FROM file_publications WHERE root_folder_id = sqlc.arg(root_folder_id)
+  AND (sqlc.arg(title_dir)::text = '' OR manifest::jsonb->>'TitleDir' = sqlc.arg(title_dir)));
+
+-- name: SetPublicationPhase :execrows
+UPDATE file_publications SET manifest = sqlc.arg(manifest), phase = sqlc.arg(phase) WHERE id = sqlc.arg(publication_id);
+
+-- name: LockPublication :one
+SELECT phase, manifest FROM file_publications WHERE id = sqlc.arg(publication_id) FOR UPDATE;
+
+-- name: DeletePublication :exec
+DELETE FROM file_publications WHERE id = sqlc.arg(publication_id);
+
+-- name: ReadPublicationReservation :one
+SELECT p.manifest FROM file_publications p JOIN root_folders r ON r.id = p.root_folder_id
+WHERE p.id = sqlc.arg(publication_id) AND p.phase = 'staging' AND r.id = sqlc.arg(root_folder_id)
+  AND r.path = sqlc.arg(root_path) AND r.media_kind = sqlc.arg(media_kind)
+  AND NOT EXISTS (SELECT FROM file_publications other WHERE other.root_folder_id = r.id AND other.id <> p.id
+    AND other.manifest::jsonb->>'TitleDir' = p.manifest::jsonb->>'TitleDir');
+
+-- name: CommitPublication :execrows
+UPDATE file_publications SET phase = 'committed' WHERE id = sqlc.arg(publication_id) AND phase = 'prepared';
+
+-- name: ListPendingPublications :many
+SELECT p.id AS publication_id, r.id AS root_folder_id, r.media_kind, r.path
+FROM file_publications p JOIN root_folders r ON r.id = p.root_folder_id ORDER BY p.id;
+
+-- name: MatchesPublicationMount :one
+SELECT NOT EXISTS (SELECT FROM file_publications WHERE root_folder_id = sqlc.arg(root_folder_id)
+  AND ((manifest::jsonb->>'RootDevice') IS DISTINCT FROM sqlc.arg(device)::text
+    OR (manifest::jsonb->>'RootInode') IS DISTINCT FROM sqlc.arg(inode)::text));
+
+-- name: ReadSubtitleEpisode :one
+SELECT s.id AS series_id, s.path, s.title, s.tmdb_id, s.tvdb_id, s.imdb_id, s.year,
+  COALESCE(s.original_language_override, s.original_language) AS original_language,
+  e.id AS episode_id, e.season_number, e.episode_number
+FROM episodes e JOIN series s ON s.id = e.series_id JOIN media_files f ON f.id = e.media_file_id AND f.series_id = s.id
+WHERE s.id = sqlc.arg(series_id) AND e.media_file_id = sqlc.arg(media_file_id)::integer
+  AND NOT EXISTS (SELECT FROM episodes other WHERE other.media_file_id = e.media_file_id AND other.id <> e.id);
+
+-- name: ListTranscodeFiles :many
+SELECT f.id, f.path, f.size_bytes, f.modified_at, f.media_info::text AS media_info,
+  COALESCE(m.original_language_override, m.original_language, s.original_language_override, s.original_language)::text AS original_language,
+  COALESCE(m.path, s.path)::text AS title_path, r.id AS root_id, r.path AS root_path
+FROM media_files f
+LEFT JOIN movies m ON m.id = f.movie_id LEFT JOIN series s ON s.id = f.series_id
+JOIN root_folders r ON regexp_replace(COALESCE(m.path, s.path), '/[^/]+$', '') = rtrim(r.path, '/')
+  AND ((m.id IS NOT NULL AND r.media_kind = 'movie') OR (s.id IS NOT NULL AND r.media_kind = 'series'))
+WHERE f.media_info IS NOT NULL ORDER BY f.id;
+
+-- name: ReadTranscodeFile :one
+SELECT f.id, f.path, f.size_bytes, f.modified_at, f.media_info::text AS media_info,
+  COALESCE(m.original_language_override, m.original_language, s.original_language_override, s.original_language)::text AS original_language,
+  COALESCE(m.path, s.path)::text AS title_path, r.id AS root_id, r.path AS root_path
+FROM media_files f
+LEFT JOIN movies m ON m.id = f.movie_id LEFT JOIN series s ON s.id = f.series_id
+JOIN root_folders r ON regexp_replace(COALESCE(m.path, s.path), '/[^/]+$', '') = rtrim(r.path, '/')
+  AND ((m.id IS NOT NULL AND r.media_kind = 'movie') OR (s.id IS NOT NULL AND r.media_kind = 'series'))
+WHERE f.media_info IS NOT NULL AND f.id = sqlc.arg(file_id);
+
+-- name: MediaFileExists :one
+SELECT EXISTS (SELECT FROM media_files WHERE id = sqlc.arg(file_id));
+
+-- name: UpsertTranscodeSubtitle :execrows
+INSERT INTO subtitle_files (media_file_id, path, language, forced, hearing_impaired, origin,
+  size_bytes, modified_at, added_at, device, inode)
+VALUES (sqlc.arg(media_file_id), sqlc.arg(path), sqlc.arg(language), sqlc.arg(forced), sqlc.arg(hearing_impaired),
+  'extracted', sqlc.arg(size_bytes), sqlc.arg(modified_at), now(), sqlc.narg(device), sqlc.narg(inode))
+ON CONFLICT (path) DO UPDATE SET language = EXCLUDED.language, forced = EXCLUDED.forced,
+  hearing_impaired = EXCLUDED.hearing_impaired, origin = 'extracted', size_bytes = EXCLUDED.size_bytes,
+  modified_at = EXCLUDED.modified_at, device = EXCLUDED.device, inode = EXCLUDED.inode,
+  provider = NULL, provider_subtitle_id = NULL, verdict = NULL
+WHERE subtitle_files.media_file_id = EXCLUDED.media_file_id;
+
+-- name: ReadTranscodeSubtitle :one
+SELECT media_file_id, size_bytes, modified_at, device, inode FROM subtitle_files WHERE path = sqlc.arg(path);
+
+-- name: UpdateTranscodedFile :one
+UPDATE media_files SET path = sqlc.arg(path), size_bytes = sqlc.arg(size_bytes), modified_at = sqlc.arg(modified_at),
+  media_info = sqlc.arg(media_info)::text
+WHERE id = sqlc.arg(file_id) AND path = sqlc.arg(old_path) AND size_bytes = sqlc.arg(old_size_bytes)
+  AND modified_at = sqlc.arg(old_modified_at)
+RETURNING id;

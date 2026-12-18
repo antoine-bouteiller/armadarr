@@ -6,8 +6,8 @@ import (
 	"strconv"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
 
@@ -39,9 +39,7 @@ func (locked *Locked) checkCurrentImport(ctx context.Context, session uuid.UUID,
 	if err := locked.checkImportSession(session, link); err != nil {
 		return err
 	}
-	var id int32
-	err := locked.s.pool.QueryRow(ctx, `SELECT l.client_id FROM activity_links l WHERE `+liveImportLink,
-		locked.id, link.ItemID, link.LinkedAt).Scan(&id)
+	_, err := locked.s.queries.CurrentImport(ctx, sqlc.CurrentImportParams{ClientID: locked.id, ItemID: link.ItemID, LinkedAt: link.LinkedAt})
 	return importRowError(err)
 }
 
@@ -50,17 +48,15 @@ func (locked *Locked) ImportIssues(ctx context.Context, session uuid.UUID, link 
 	if err := locked.checkCurrentImport(ctx, session, link); err != nil {
 		return nil, err
 	}
-	rows, err := locked.s.pool.Query(ctx, `SELECT id, subject, reason, params FROM issues
-WHERE source='downloads.import' AND scope=$1 ORDER BY subject`, locked.importScope(link.ItemID))
+	rows, err := locked.s.queries.ImportIssues(ctx, locked.importScope(link.ItemID))
 	if err != nil {
 		return nil, safe(err)
 	}
-	issues, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (ImportIssue, error) {
-		var issue ImportIssue
-		err := row.Scan(&issue.ID, &issue.Subject, &issue.Reason, &issue.Params)
-		return issue, err
-	})
-	return issues, safe(err)
+	issues := make([]ImportIssue, len(rows))
+	for i, row := range rows {
+		issues[i] = ImportIssue{ID: row.ID, Issue: tasks.Issue{Subject: row.Subject, Reason: tasks.IssueReason(row.Reason), Params: row.Params}}
+	}
+	return issues, nil
 }
 
 // ReconcileImportIssues replaces the live link's file issues with the results of a pass. Include
@@ -91,32 +87,20 @@ func (locked *Locked) ImportAssignments(ctx context.Context, session uuid.UUID, 
 	if err := locked.checkImportSession(session, link); err != nil {
 		return nil, err
 	}
-	rows, err := locked.s.pool.Query(ctx, `
-SELECT a.file, coalesce(l.movie_id,0), coalesce(l.series_id,0), coalesce(a.episode_id,0)
-FROM activity_links l LEFT JOIN import_assignments a USING (client_id,item_id)
-WHERE `+liveImportLink, locked.id, link.ItemID, link.LinkedAt)
+	rows, err := locked.s.queries.ImportAssignments(ctx, sqlc.ImportAssignmentsParams{
+		ClientID: locked.id, ItemID: link.ItemID, LinkedAt: link.LinkedAt,
+	})
 	if err != nil {
 		return nil, safe(err)
 	}
-	defer rows.Close()
-	assignments := make(map[string]ImportTarget)
-	found := false
-	for rows.Next() {
-		found = true
-		var file *string
-		var target ImportTarget
-		if err := rows.Scan(&file, &target.MovieID, &target.SeriesID, &target.EpisodeID); err != nil {
-			return nil, safe(err)
-		}
-		if file != nil {
-			assignments[*file] = target
-		}
-	}
-	if err := rows.Err(); err != nil {
-		return nil, safe(err)
-	}
-	if !found {
+	if len(rows) == 0 {
 		return nil, ErrConflict
+	}
+	assignments := make(map[string]ImportTarget)
+	for _, row := range rows {
+		if row.File != nil {
+			assignments[*row.File] = ImportTarget{MovieID: row.MovieID, SeriesID: row.SeriesID, EpisodeID: row.EpisodeID}
+		}
 	}
 	return assignments, nil
 }
@@ -124,23 +108,18 @@ WHERE `+liveImportLink, locked.id, link.ItemID, link.LinkedAt)
 // AssignImportFile stores an operator's match for this issue instance. Before acquiring the
 // client gate, the caller must verify file is a listed video in the expected session's manifest.
 func (locked *Locked) AssignImportFile(ctx context.Context, session uuid.UUID, link Link, issueID int32, file string, target ImportTarget) error {
-	args, err := locked.importArgs(session, link, target)
-	if err != nil {
+	if err := locked.checkImportSession(session, link); err != nil {
 		return err
 	}
 	if file == "" {
 		return ErrConflict
 	}
-	tag, err := locked.s.pool.Exec(ctx, `
-INSERT INTO import_assignments (client_id, item_id, file, episode_id)
-SELECT l.client_id, l.item_id, i.subject, nullif($6,0)
-FROM activity_links l JOIN issues i ON i.scope=$7
-WHERE `+liveImportLink+` AND `+eligibleImportTarget+`
-  AND i.source='downloads.import' AND i.id=$8 AND i.subject=$9 AND i.reason IN ('unmatched_file','ambiguous')
-ON CONFLICT (client_id,item_id,file) DO UPDATE SET episode_id=excluded.episode_id
-WHERE import_assignments.episode_id IS NOT DISTINCT FROM excluded.episode_id`,
-		append(args, locked.importScope(link.ItemID), issueID, file)...)
-	if err == nil && tag.RowsAffected() != 1 {
+	count, err := locked.s.queries.AssignImportFile(ctx, sqlc.AssignImportFileParams{
+		ClientID: locked.id, ItemID: link.ItemID, LinkedAt: link.LinkedAt,
+		MovieID: target.MovieID, SeriesID: target.SeriesID, EpisodeID: target.EpisodeID,
+		Scope: locked.importScope(link.ItemID), IssueID: issueID, File: file,
+	})
+	if err == nil && count != 1 {
 		return ErrConflict
 	}
 	return safe(err)
@@ -152,10 +131,8 @@ func (locked *Locked) RetryImportFile(ctx context.Context, session uuid.UUID, li
 	if err := locked.checkImportSession(session, link); err != nil {
 		return "", err
 	}
-	var file string
-	err := locked.s.pool.QueryRow(ctx, `
-SELECT i.subject FROM activity_links l JOIN issues i ON i.scope=$4
-WHERE `+liveImportLink+` AND i.source='downloads.import' AND i.id=$5 AND i.reason IN ('transcode_failed','import_failed','import_file_failed')`,
-		locked.id, link.ItemID, link.LinkedAt, locked.importScope(link.ItemID), issueID).Scan(&file)
+	file, err := locked.s.queries.RetryImportFile(ctx, sqlc.RetryImportFileParams{
+		ClientID: locked.id, ItemID: link.ItemID, LinkedAt: link.LinkedAt, Scope: locked.importScope(link.ItemID), IssueID: issueID,
+	})
 	return file, importRowError(err)
 }

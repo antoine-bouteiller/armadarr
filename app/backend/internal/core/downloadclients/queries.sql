@@ -37,3 +37,7 @@ WHERE id = $1;
 
 -- name: DeleteClient :execrows
 DELETE FROM download_clients WHERE id = $1;
+
+-- name: LockClientsForDispatch :exec
+-- SHARE conflicts with the lock taken by mutate, but permits other readers.
+LOCK TABLE download_clients IN SHARE MODE;

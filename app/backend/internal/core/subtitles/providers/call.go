@@ -8,6 +8,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/providers/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/transcoding"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/gestdown"
 )
@@ -271,8 +272,8 @@ func payloadFailure(kind callKind, err error) bool {
 }
 
 func (s *Store) blocked(ctx context.Context, candidate Candidate) (bool, error) {
-	var blocked bool
-	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM subtitle_blocklist WHERE provider = $1 AND provider_subtitle_id = $2)`,
-		candidate.Kind, candidate.ID).Scan(&blocked)
+	blocked, err := s.queries.SubtitleBlocked(ctx, sqlc.SubtitleBlockedParams{
+		Provider: sqlc.SubtitleProviderKind(candidate.Kind), ProviderSubtitleID: candidate.ID,
+	})
 	return blocked, storageError(ctx, "recheck subtitle blocklist", err)
 }

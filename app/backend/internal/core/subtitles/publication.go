@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/internal/sqlc"
 )
 
 // Delete retires only the displayed generation. The journal owns the backup until commit.
@@ -38,14 +39,15 @@ func (s *Service) Delete(ctx context.Context, id int32, generation library.FileI
 		}
 		return &generation, current.confirm(row, generation)
 	}, func(txn pgx.Tx, _ library.FileIdentity) error {
-		tag, err := txn.Exec(ctx, `DELETE FROM subtitle_files WHERE id=$1 AND media_file_id=$2`, id, before.file.ID)
+		queries := s.queries.WithTx(txn)
+		rows, err := queries.DeleteSubtitle(ctx, sqlc.DeleteSubtitleParams{ID: id, MediaFileID: before.file.ID})
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() != 1 {
+		if rows != 1 {
 			return errStale
 		}
-		return before.event(ctx, txn, "subtitle_deleted", filepath.Base(sub.Path), historyData{Language: sub.Language})
+		return before.event(ctx, queries, "subtitle_deleted", filepath.Base(sub.Path), historyData{Language: sub.Language})
 	})
 }
 

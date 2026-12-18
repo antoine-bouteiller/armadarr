@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/providers/internal/sqlc"
 )
 
 const authCall callKind = "auth"
@@ -76,12 +76,12 @@ func (r callRequest) searchLabel() string {
 func (p *Providers) record(ctx context.Context, id int32, auth []callRecord, operation callRecord) error {
 	writeCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), writeTimeout)
 	defer cancel()
-	var batch pgx.Batch
+	batch := make([]sqlc.RecordProviderCallsParams, 0, len(auth)+1)
 	for _, record := range append(auth, operation) {
-		batch.Queue(`INSERT INTO subtitle_provider_calls
-			(subtitle_provider_id, occurred_at, kind, query, failure, elapsed_ms, result_count)
-			VALUES ($1, $2, $3, $4, NULLIF($5, '')::subtitle_provider_call_failure, $6, $7)`,
-			id, record.started, record.kind, record.query, record.failure, record.elapsed.Milliseconds(), record.count)
+		batch = append(batch, sqlc.RecordProviderCallsParams{
+			SubtitleProviderID: id, OccurredAt: record.started, Kind: sqlc.SubtitleProviderCallKind(record.kind), Query: record.query,
+			Failure: string(record.failure), ElapsedMs: record.elapsed.Milliseconds(), ResultCount: record.count,
+		})
 	}
-	return storageError(writeCtx, "record provider call", p.store.pool.SendBatch(writeCtx, &batch).Close())
+	return storageError(writeCtx, "record provider call", p.store.queries.RecordProviderCalls(writeCtx, batch).Close())
 }

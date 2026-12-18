@@ -7,8 +7,7 @@ import (
 	"path/filepath"
 	"strconv"
 
-	"github.com/jackc/pgx/v5"
-
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
 
@@ -18,22 +17,15 @@ import (
 func (l *Library) RecoverPublications(ctx context.Context) error {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	rows, err := l.store.pool.Query(ctx, `SELECT p.id,r.id,r.media_kind,r.path FROM file_publications p JOIN root_folders r ON r.id=p.root_folder_id ORDER BY p.id`)
-	if err != nil {
-		return err
-	}
-	pending, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Publication, error) {
-		operation := Publication{library: l}
-		err := row.Scan(&operation.id, &operation.registered.ID, &operation.registered.Kind, &operation.registered.Path)
-		return operation, err
-	})
+	pending, err := l.store.queries.ListPendingPublications(ctx)
 	if err != nil {
 		return err
 	}
 	reporter := l.taskStore.Reporter(scanTaskName)
 	roots := map[int32][]tasks.Issue{}
-	for _, operation := range pending {
-		registered := operation.registered
+	for _, row := range pending {
+		registered := RootFolder{ID: row.RootFolderID, Kind: MediaKind(row.MediaKind), Path: row.Path}
+		operation := Publication{library: l, id: row.PublicationID, registered: registered}
 		if _, seen := roots[registered.ID]; !seen {
 			roots[registered.ID] = nil
 		}
@@ -84,7 +76,7 @@ func (e *publicationConflict) Unwrap() error { return e.err }
 
 // A nonempty directory on a replacement mount is not proof of availability.
 func (l *Library) matchesPublicationMount(ctx context.Context, rootID int32, id FileIdentity) (bool, error) {
-	var ok bool
-	err := l.store.pool.QueryRow(ctx, `SELECT NOT EXISTS(SELECT FROM file_publications WHERE root_folder_id=$1 AND ((manifest::jsonb->>'RootDevice') IS DISTINCT FROM $2 OR (manifest::jsonb->>'RootInode') IS DISTINCT FROM $3))`, rootID, strconv.FormatUint(id.Device, 10), strconv.FormatUint(id.Inode, 10)).Scan(&ok)
-	return ok, err
+	return l.store.queries.MatchesPublicationMount(ctx, sqlc.MatchesPublicationMountParams{
+		RootFolderID: rootID, Device: strconv.FormatUint(id.Device, 10), Inode: strconv.FormatUint(id.Inode, 10),
+	})
 }

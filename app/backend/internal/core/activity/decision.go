@@ -5,8 +5,8 @@ import (
 	"strconv"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
 
@@ -33,10 +33,13 @@ func (locked *Locked) ResolveRemovalIssue(ctx context.Context, session uuid.UUID
 }
 
 func (locked *Locked) checkDecisionIssue(ctx context.Context, itemID string, issueID int32, reasons ...tasks.IssueReason) error {
-	var exists bool
-	err := locked.s.pool.QueryRow(ctx, `SELECT EXISTS (
-		SELECT FROM issues WHERE id=$1 AND source='downloads.activity' AND scope=$2 AND subject=$3 AND reason=ANY($4::text[]::issue_reason[])
-	)`, issueID, strconv.Itoa(int(locked.id)), itemID, reasons).Scan(&exists)
+	allowed := make([]string, len(reasons))
+	for i, reason := range reasons {
+		allowed[i] = string(reason)
+	}
+	exists, err := locked.s.queries.DecisionIssueExists(ctx, sqlc.DecisionIssueExistsParams{
+		IssueID: issueID, Scope: strconv.Itoa(int(locked.id)), Subject: itemID, Reasons: allowed,
+	})
 	if err != nil {
 		return safe(err)
 	}
@@ -52,7 +55,7 @@ func ambiguousIssue(item Item) tasks.Issue {
 
 // A new session invalidates decisions based on the previous observation. Refresh the IDs,
 // but keep first-seen, dismissal and notification for the same reported ambiguity.
-func (locked *Locked) refreshAmbiguityDecisions(ctx context.Context, transaction pgx.Tx, items []Item) error {
+func (locked *Locked) refreshAmbiguityDecisions(ctx context.Context, queries *sqlc.Queries, items []Item) error {
 	if len(items) == 0 {
 		return nil
 	}
@@ -62,25 +65,16 @@ func (locked *Locked) refreshAmbiguityDecisions(ctx context.Context, transaction
 		subjects = append(subjects, item.ID)
 		names = append(names, item.Name)
 	}
-	_, err := transaction.Exec(ctx, `
-WITH matching AS (
-    SELECT i.id, i.reason='ambiguous_download' AND i.params=jsonb_build_object('name', incoming.name) AS continuing
-    FROM issues i
-    JOIN unnest($2::text[], $3::text[]) AS incoming(subject, name) ON i.subject=incoming.subject
-    WHERE i.source='downloads.activity' AND i.scope=$1
-), retired AS (
-    DELETE FROM issues i USING matching m WHERE i.id=m.id AND NOT m.continuing
-)
-UPDATE issues i SET id=DEFAULT FROM matching m WHERE i.id=m.id AND m.continuing`, strconv.Itoa(int(locked.id)), subjects, names)
-	return err
+	return queries.RefreshAmbiguityDecisions(ctx, sqlc.RefreshAmbiguityDecisionsParams{
+		Scope: strconv.Itoa(int(locked.id)), Subjects: subjects, Names: names,
+	})
 }
 
 // The generic issue reporter reuses rows by subject. Retire any previous ID before committing
 // a new decision at that key, even if a previous issue report failed and left the old row behind.
-func (locked *Locked) retireDecisionIssues(ctx context.Context, tx pgx.Tx, items []string) error {
+func (locked *Locked) retireDecisionIssues(ctx context.Context, queries *sqlc.Queries, items []string) error {
 	if len(items) == 0 {
 		return nil
 	}
-	_, err := tx.Exec(ctx, `DELETE FROM issues WHERE source='downloads.activity' AND scope=$1 AND subject=ANY($2)`, strconv.Itoa(int(locked.id)), items)
-	return err
+	return queries.RetireDecisionIssues(ctx, sqlc.RetireDecisionIssuesParams{Scope: strconv.Itoa(int(locked.id)), Subjects: items})
 }

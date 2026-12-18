@@ -471,6 +471,49 @@ func (ns NullMinimumAvailability) Value() (driver.Value, error) {
 	return string(ns.MinimumAvailability), nil
 }
 
+type PublicationPhase string
+
+const (
+	PublicationPhaseStaging   PublicationPhase = "staging"
+	PublicationPhasePrepared  PublicationPhase = "prepared"
+	PublicationPhaseCommitted PublicationPhase = "committed"
+)
+
+func (e *PublicationPhase) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = PublicationPhase(s)
+	case string:
+		*e = PublicationPhase(s)
+	default:
+		return fmt.Errorf("unsupported scan type for PublicationPhase: %T", src)
+	}
+	return nil
+}
+
+type NullPublicationPhase struct {
+	PublicationPhase PublicationPhase
+	Valid            bool // Valid is true if PublicationPhase is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullPublicationPhase) Scan(value interface{}) error {
+	if value == nil {
+		ns.PublicationPhase, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.PublicationPhase.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullPublicationPhase) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.PublicationPhase), nil
+}
+
 type Quality string
 
 const (

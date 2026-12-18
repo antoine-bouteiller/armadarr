@@ -35,7 +35,9 @@ func (s *Service) saveVerdict(ctx context.Context, observed observation, sub lib
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	err := pgx.BeginFunc(ctx, s.pool, func(txn pgx.Tx) error { return observed.verdict(ctx, txn, sub, generation, reason) })
+	err := pgx.BeginFunc(ctx, s.pool, func(txn pgx.Tx) error {
+		return observed.verdict(ctx, s.queries.WithTx(txn), sub, generation, reason)
+	})
 	if err != nil {
 		return err
 	}

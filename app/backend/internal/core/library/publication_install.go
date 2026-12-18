@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library/internal/sqlc"
 )
 
 // PublicationBackup retires a root-relative file only if its full expected identity matches.
@@ -60,11 +62,9 @@ func (p *Publication) finish(ctx context.Context, recheck func() (PublicationPla
 func (p *Publication) prepareAndInstall(ctx context.Context, recheck func() (PublicationPlan, error), disk publicationDisk) error {
 	// Do not pin a pool connection while the publisher reads its own preconditions.
 	// Check the registration and ignore only our own staging reservation.
-	var raw string
-	err := p.library.store.pool.QueryRow(ctx, `SELECT p.manifest FROM file_publications p JOIN root_folders r ON r.id=p.root_folder_id
- WHERE p.id=$1 AND p.phase='staging' AND r.id=$2 AND r.path=$3 AND r.media_kind=$4
- AND NOT EXISTS(SELECT FROM file_publications other WHERE other.root_folder_id=r.id AND other.id<>p.id
- AND other.manifest::jsonb->>'TitleDir'=p.manifest::jsonb->>'TitleDir')`, p.id, p.registered.ID, p.registered.Path, p.registered.Kind).Scan(&raw)
+	raw, err := p.library.store.queries.ReadPublicationReservation(ctx, sqlc.ReadPublicationReservationParams{
+		PublicationID: p.id, RootFolderID: p.registered.ID, RootPath: p.registered.Path, MediaKind: sqlc.MediaKind(p.registered.Kind),
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return fmt.Errorf("%w: publication reservation changed", ErrFailedPrecondition)
 	}
@@ -91,7 +91,7 @@ func (p *Publication) prepareAndInstall(ctx context.Context, recheck func() (Pub
 		return err
 	}
 	if err = pgx.BeginFunc(ctx, p.library.store.pool, func(transaction pgx.Tx) error {
-		return setPublicationPhase(ctx, transaction, p.id, "prepared", manifest)
+		return setPublicationPhase(ctx, p.library.store.queries.WithTx(transaction), p.id, "prepared", manifest)
 	}); err != nil {
 		return err
 	}
@@ -211,7 +211,7 @@ func (p *Publication) install(ctx context.Context, root *os.Root, manifest *publ
 					steps[i].Identity = actual
 					ctx := context.WithoutCancel(ctx)
 					err = errors.Join(err, pgx.BeginFunc(ctx, p.library.store.pool, func(transaction pgx.Tx) error {
-						return setPublicationPhase(ctx, transaction, p.id, "prepared", *manifest)
+						return setPublicationPhase(ctx, p.library.store.queries.WithTx(transaction), p.id, "prepared", *manifest)
 					}))
 				}
 				return err
@@ -230,11 +230,11 @@ func (p *Publication) commitCatalog(ctx context.Context, catalog func(pgx.Tx) er
 	if err = catalog(transaction); err != nil {
 		return err
 	}
-	tag, err := transaction.Exec(ctx, `UPDATE file_publications SET phase='committed' WHERE id=$1 AND phase='prepared'`, p.id)
+	count, err := p.library.store.queries.WithTx(transaction).CommitPublication(ctx, p.id)
 	if err != nil {
 		return err
 	}
-	if tag.RowsAffected() != 1 {
+	if count != 1 {
 		return errors.New("publication no longer prepared")
 	}
 	return commit(transaction, ctx)
@@ -248,7 +248,8 @@ func (p *Publication) settle(ctx context.Context, disk publicationDisk) (string,
 	err := pgx.BeginFunc(ctx, p.library.store.pool, func(transaction pgx.Tx) error {
 		var manifest publicationManifest
 		var err error
-		phase, manifest, err = lockPublication(ctx, transaction, p.id)
+		queries := p.library.store.queries.WithTx(transaction)
+		phase, manifest, err = lockPublication(ctx, queries, p.id)
 		if err != nil {
 			return err
 		}
@@ -271,7 +272,7 @@ func (p *Publication) settle(ctx context.Context, disk publicationDisk) (string,
 			}
 			manifest.Backups = nil
 			manifest.Installs = nil
-			return setPublicationPhase(ctx, transaction, p.id, "staging", manifest)
+			return setPublicationPhase(ctx, queries, p.id, "staging", manifest)
 		case "committed":
 			for _, step := range manifest.Installs {
 				got, err := inspectPublicationFile(root, step.To, nil)
@@ -286,8 +287,7 @@ func (p *Publication) settle(ctx context.Context, disk publicationDisk) (string,
 		if err := removeWork(root, p.id, manifest, phase == "committed"); err != nil {
 			return &publicationConflict{manifest.TitleDir, err}
 		}
-		_, err = transaction.Exec(ctx, `DELETE FROM file_publications WHERE id=$1`, p.id)
-		return err
+		return queries.DeletePublication(ctx, p.id)
 	})
 	if err == nil && phase == "prepared" {
 		err = p.discard(ctx)

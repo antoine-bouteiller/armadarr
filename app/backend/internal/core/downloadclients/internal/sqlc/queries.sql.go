@@ -147,6 +147,16 @@ func (q *Queries) LockClients(ctx context.Context) error {
 	return err
 }
 
+const lockClientsForDispatch = `-- name: LockClientsForDispatch :exec
+LOCK TABLE download_clients IN SHARE MODE
+`
+
+// SHARE conflicts with the lock taken by mutate, but permits other readers.
+func (q *Queries) LockClientsForDispatch(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockClientsForDispatch)
+	return err
+}
+
 const setClientSecrets = `-- name: SetClientSecrets :exec
 UPDATE download_clients SET secrets = $2 WHERE id = $1
 `

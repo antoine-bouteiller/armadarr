@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/internal/sqlc"
 )
 
 var errStale = fmt.Errorf("%w: subtitle inputs changed", library.ErrFailedPrecondition)
@@ -31,16 +32,17 @@ func (observed observation) open(path string) (*os.File, library.FileIdentity, e
 }
 
 func (s *Service) owner(ctx context.Context, mediaID, subtitleID int32) (titleID, int32, error) {
-	var owner titleID
 	if mediaID <= 0 && subtitleID <= 0 {
-		return owner, 0, library.ErrInvalidArgument
+		return titleID{}, 0, library.ErrInvalidArgument
 	}
-	err := s.pool.QueryRow(ctx, `SELECT CASE WHEN movie_id IS NOT NULL THEN 'movie' ELSE 'series' END,coalesce(movie_id,series_id),id
- FROM media_files WHERE id=coalesce(nullif($1::integer,0),(SELECT media_file_id FROM subtitle_files WHERE id=$2))`, mediaID, subtitleID).Scan(&owner.Kind, &owner.ID, &mediaID)
+	row, err := s.queries.MediaOwner(ctx, sqlc.MediaOwnerParams{MediaFileID: mediaID, SubtitleFileID: subtitleID})
 	if errors.Is(err, pgx.ErrNoRows) {
 		err = library.ErrNotFound
 	}
-	return owner, mediaID, err
+	if err != nil {
+		return titleID{}, mediaID, err
+	}
+	return titleID{Kind: library.MediaKind(row.Kind), ID: row.OwnerID}, row.MediaFileID, nil
 }
 
 func (state titleState) find(mediaID int32) (video, bool) {

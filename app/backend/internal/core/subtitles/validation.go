@@ -144,10 +144,11 @@ func (s *Service) Check(ctx context.Context, id int32) (check.Result, error) {
 		err = s.publish(ctx, before, sub.Path, result.SRT, issueChange{sidecar: sub.Path, reason: result.Reason}, func(current observation) (*library.FileIdentity, error) {
 			return &input.generation, input.unchanged(current)
 		}, func(txn pgx.Tx, generation library.FileIdentity) error {
-			if err := before.verdict(ctx, txn, sub, generation, result.Reason); err != nil {
+			queries := s.queries.WithTx(txn)
+			if err := before.verdict(ctx, queries, sub, generation, result.Reason); err != nil {
 				return err
 			}
-			return before.event(ctx, txn, "subtitle_repaired", filepath.Base(sub.Path), historyData{Language: sub.Language})
+			return before.event(ctx, queries, "subtitle_repaired", filepath.Base(sub.Path), historyData{Language: sub.Language})
 		})
 	}
 	if err != nil {

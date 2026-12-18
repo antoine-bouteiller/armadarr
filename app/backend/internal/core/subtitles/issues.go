@@ -4,8 +4,6 @@ import (
 	"context"
 	"strconv"
 
-	"github.com/jackc/pgx/v5"
-
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
@@ -26,20 +24,19 @@ type issueKey struct {
 }
 
 func (s *Service) scopeIssues(ctx context.Context, scope string) (map[issueKey]tasks.StoredIssue, error) {
-	rows, err := s.pool.Query(ctx, `SELECT id,source,subject,reason,params,first_seen_at FROM issues WHERE scope=$1 AND source IN ('subtitles.search','subtitles.check')`, scope)
+	rows, err := s.queries.ScopeIssues(ctx, scope)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	issues := make(map[issueKey]tasks.StoredIssue)
-	for rows.Next() {
-		var issue tasks.StoredIssue
-		if err := rows.Scan(&issue.ID, &issue.Source, &issue.Subject, &issue.Reason, &issue.Params, &issue.FirstSeenAt); err != nil {
-			return nil, err
+	issues := make(map[issueKey]tasks.StoredIssue, len(rows))
+	for _, row := range rows {
+		source := tasks.IssueSource(row.Source)
+		issues[issueKey{source, row.Subject}] = tasks.StoredIssue{
+			ID: row.ID, Source: source, FirstSeenAt: row.FirstSeenAt,
+			Issue: tasks.Issue{Subject: row.Subject, Reason: tasks.IssueReason(row.Reason), Params: row.Params},
 		}
-		issues[issueKey{issue.Source, issue.Subject}] = issue
 	}
-	return issues, rows.Err()
+	return issues, nil
 }
 
 func decimal(id int32) string { return strconv.FormatInt(int64(id), 10) }
@@ -100,13 +97,7 @@ func (s *Service) reconcile(ctx context.Context, state titleState, change issueC
 // Interrupted title removals can leave either scope behind. Do not touch task-run issues.
 func (s *Service) clearOrphans(ctx context.Context) error {
 	return s.catalog.WithSubtitleLock(ctx, func() error {
-		rows, err := s.pool.Query(ctx, `SELECT DISTINCT scope FROM issues i WHERE source IN ('subtitles.search','subtitles.check') AND scope <> 'run'
- AND NOT EXISTS(SELECT FROM movies WHERE 'movie/'||id=i.scope)
- AND NOT EXISTS(SELECT FROM series WHERE 'series/'||id=i.scope)`)
-		if err != nil {
-			return err
-		}
-		scopes, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		scopes, err := s.queries.OrphanScopes(ctx)
 		if err != nil {
 			return err
 		}

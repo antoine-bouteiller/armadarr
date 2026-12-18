@@ -8,12 +8,12 @@ import (
 	"sync"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/settings"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/check"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/providers"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
@@ -21,6 +21,7 @@ import (
 // Service coordinates subtitle searches and operator actions on the shared catalog.
 type Service struct {
 	pool      *pgxpool.Pool
+	queries   *sqlc.Queries
 	catalog   *library.Library
 	providers *providers.Providers
 	settings  *settings.TranslationStore
@@ -35,7 +36,7 @@ type Service struct {
 // A nil translation client leaves configured engines unavailable, not disabled.
 func New(pool *pgxpool.Pool, catalog *library.Library, accounts *providers.Providers, store *settings.TranslationStore, client *http.Client, detector check.VAD) *Service {
 	return &Service{
-		pool: pool, catalog: catalog, providers: accounts, settings: store,
+		pool: pool, queries: sqlc.New(pool), catalog: catalog, providers: accounts, settings: store,
 		client: client, detector: detector, issues: tasks.NewStore(pool), now: time.Now,
 	}
 }
@@ -52,16 +53,13 @@ func (s *Service) run(ctx context.Context, _ *tasks.Report) error {
 	if err := s.clearOrphans(ctx); err != nil {
 		return err
 	}
-	rows, err := s.pool.Query(ctx, `SELECT 'movie' AS kind,id FROM movies UNION ALL SELECT 'series',id FROM series ORDER BY kind,id`)
-	if err != nil {
-		return err
-	}
-	titles, err := pgx.CollectRows(rows, pgx.RowToStructByPos[titleID])
+	titles, err := s.queries.ListTitles(ctx)
 	if err != nil {
 		return err
 	}
 	run := s.translationRun(ctx)
-	for _, id := range titles {
+	for _, row := range titles {
+		id := titleID{Kind: library.MediaKind(row.Kind), ID: row.ID}
 		if err := ctx.Err(); err != nil {
 			return err
 		}

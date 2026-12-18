@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/grabbing/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/parser"
 )
@@ -109,19 +110,20 @@ func LoadCatalog(ctx context.Context, pool *pgxpool.Pool, now time.Time) (*Catal
 	var movies []CatalogMovie
 	var series []CatalogSeries
 	if err := pgx.BeginTxFunc(ctx, pool, pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}, func(snapshot pgx.Tx) error {
-		files, err := readCatalogFiles(ctx, snapshot)
+		queries := sqlc.New(snapshot)
+		files, err := readCatalogFiles(ctx, queries)
 		if err != nil {
 			return fmt.Errorf("read files: %w", err)
 		}
-		movies, err = readCatalogMovies(ctx, snapshot, files, now.UTC())
+		movies, err = readCatalogMovies(ctx, queries, files, now.UTC())
 		if err != nil {
 			return fmt.Errorf("read movies: %w", err)
 		}
-		series, err = readCatalogSeries(ctx, snapshot)
+		series, err = readCatalogSeries(ctx, queries)
 		if err != nil {
 			return fmt.Errorf("read series: %w", err)
 		}
-		if err := readCatalogSeasons(ctx, snapshot, series, files, now); err != nil {
+		if err := readCatalogSeasons(ctx, queries, series, files, now); err != nil {
 			return fmt.Errorf("read seasons: %w", err)
 		}
 		return nil
@@ -131,121 +133,103 @@ func LoadCatalog(ctx context.Context, pool *pgxpool.Pool, now time.Time) (*Catal
 	return NewCatalog(movies, series), nil
 }
 
-func readCatalogFiles(ctx context.Context, tx pgx.Tx) (map[int32]*library.MediaFile, error) {
-	rows, err := tx.Query(ctx, `
-		SELECT id, path, size_bytes, modified_at, quality, quality_revision, release_group, edition, scene_name
-		FROM media_files`)
+func readCatalogFiles(ctx context.Context, queries *sqlc.Queries) (map[int32]*library.MediaFile, error) {
+	rows, err := queries.CatalogFiles(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
-	files := make(map[int32]*library.MediaFile)
-	for rows.Next() {
-		file := new(library.MediaFile)
-		if err := rows.Scan(&file.ID, &file.Path, &file.SizeBytes, &file.ModifiedAt, &file.Quality, &file.QualityRevision,
-			&file.ReleaseGroup, &file.Edition, &file.SceneName); err != nil {
-			return nil, err
+	files := make(map[int32]*library.MediaFile, len(rows))
+	for _, row := range rows {
+		files[row.ID] = &library.MediaFile{
+			ID: row.ID, Path: row.Path, SizeBytes: row.SizeBytes, ModifiedAt: row.ModifiedAt,
+			Quality: string(row.Quality), QualityRevision: row.QualityRevision,
+			ReleaseGroup: row.ReleaseGroup, Edition: row.Edition, SceneName: row.SceneName,
 		}
-		files[file.ID] = file
 	}
-	return files, rows.Err()
+	return files, nil
 }
 
-func readCatalogMovies(ctx context.Context, tx pgx.Tx, files map[int32]*library.MediaFile, today time.Time) ([]CatalogMovie, error) {
-	// Use the same UTC release thresholds as the library's movie read, including the
-	// 90-day fallback only when neither digital nor physical release is known.
-	rows, err := tx.Query(ctx, `
-		SELECT m.id, m.tmdb_id, m.imdb_id, m.title, m.year, m.overview, m.poster_path, m.runtime_minutes,
-		       m.tmdb_rating, m.tmdb_votes, COALESCE(m.original_language_override, m.original_language), m.original_language,
-		       COALESCE(m.original_language_override::text, ''), m.path, m.quality_profile_id, m.added_at, m.refreshed_at,
-		       m.minimum_availability, m.in_cinemas_on, m.digital_release_on, m.physical_release_on, f.id,
-		       COALESCE(m.minimum_availability = 'announced'
-		             OR (m.minimum_availability = 'in_cinemas' AND m.in_cinemas_on <= $1::date)
-		             OR COALESCE(LEAST(m.digital_release_on, m.physical_release_on), m.in_cinemas_on + 90) <= $1::date, FALSE),
-		       ARRAY(SELECT a.title FROM movie_alternate_titles a WHERE a.movie_id = m.id ORDER BY a.clean_title)
-		FROM movies m LEFT JOIN media_files f ON f.movie_id = m.id
-		ORDER BY m.title, m.id`, today)
+func readCatalogMovies(ctx context.Context, queries *sqlc.Queries, files map[int32]*library.MediaFile, today time.Time) ([]CatalogMovie, error) {
+	rows, err := queries.CatalogMovies(ctx, today)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (CatalogMovie, error) {
-		var movie CatalogMovie
-		var fileID *int32
-		err := row.Scan(&movie.ID, &movie.TMDBID, &movie.IMDbID, &movie.Title.Title, &movie.Year, &movie.Overview, &movie.PosterPath, &movie.RuntimeMinutes,
-			&movie.TMDBRating, &movie.TMDBVotes, &movie.OriginalLanguage, &movie.TMDBOriginalLanguage, &movie.OriginalLanguageOverride, &movie.Path, &movie.QualityProfileID, &movie.AddedAt, &movie.RefreshedAt,
-			&movie.MinimumAvailability, &movie.InCinemasOn, &movie.DigitalReleaseOn, &movie.PhysicalReleaseOn, &fileID, &movie.Available, &movie.AlternateTitles)
-		if fileID != nil {
-			movie.File = files[*fileID]
+	movies := make([]CatalogMovie, 0, len(rows))
+	for _, row := range rows {
+		movie := CatalogMovie{
+			Movie: library.Movie{
+				Title: library.Title{
+					ID: row.ID, TMDBID: row.TmdbID, IMDbID: row.ImdbID, Title: row.Title,
+					Year: row.Year, Overview: row.Overview, PosterPath: row.PosterPath, RuntimeMinutes: row.RuntimeMinutes,
+					TMDBRating: row.TmdbRating, TMDBVotes: row.TmdbVotes, OriginalLanguage: string(row.EffectiveLanguage),
+					TMDBOriginalLanguage: string(row.OriginalLanguage), OriginalLanguageOverride: row.OriginalLanguageOverride,
+					Path: row.Path, QualityProfileID: row.QualityProfileID, AddedAt: row.AddedAt, RefreshedAt: row.RefreshedAt,
+				},
+				MinimumAvailability: library.MinimumAvailability(row.MinimumAvailability), InCinemasOn: row.InCinemasOn,
+				DigitalReleaseOn: row.DigitalReleaseOn, PhysicalReleaseOn: row.PhysicalReleaseOn, Available: row.Available,
+			},
+			AlternateTitles: row.AlternateTitles,
+		}
+		if row.FileID != nil {
+			movie.File = files[*row.FileID]
 		}
 		movie.HasFile = movie.File != nil
 		movie.Missing = movie.Available && !movie.HasFile
-		return movie, err
-	})
+		movies = append(movies, movie)
+	}
+	return movies, nil
 }
 
-func readCatalogSeries(ctx context.Context, tx pgx.Tx) ([]CatalogSeries, error) {
-	rows, err := tx.Query(ctx, `
-		SELECT s.id, s.tmdb_id, s.imdb_id, s.title, s.year, s.overview, s.poster_path, s.runtime_minutes,
-		       s.tmdb_rating, s.tmdb_votes, COALESCE(s.original_language_override, s.original_language), s.original_language,
-		       COALESCE(s.original_language_override::text, ''), s.path, s.quality_profile_id, s.added_at, s.refreshed_at,
-		       s.tvdb_id, s.status, s.series_type, s.season_folder,
-		       ARRAY(SELECT a.title FROM series_alternate_titles a WHERE a.series_id = s.id ORDER BY a.clean_title)
-		FROM series s
-		ORDER BY s.title, s.id`)
+func readCatalogSeries(ctx context.Context, queries *sqlc.Queries) ([]CatalogSeries, error) {
+	rows, err := queries.CatalogSeries(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (CatalogSeries, error) {
-		var s CatalogSeries
-		err := row.Scan(&s.ID, &s.TMDBID, &s.IMDbID, &s.Title.Title, &s.Year, &s.Overview, &s.PosterPath, &s.RuntimeMinutes,
-			&s.TMDBRating, &s.TMDBVotes, &s.OriginalLanguage, &s.TMDBOriginalLanguage, &s.OriginalLanguageOverride, &s.Path, &s.QualityProfileID, &s.AddedAt, &s.RefreshedAt,
-			&s.TVDBID, &s.Status, &s.SeriesType, &s.SeasonFolder, &s.AlternateTitles)
-		return s, err
-	})
+	series := make([]CatalogSeries, 0, len(rows))
+	for _, row := range rows {
+		series = append(series, CatalogSeries{
+			Series: library.Series{
+				Title: library.Title{
+					ID: row.ID, TMDBID: row.TmdbID, IMDbID: row.ImdbID, Title: row.Title,
+					Year: row.Year, Overview: row.Overview, PosterPath: row.PosterPath, RuntimeMinutes: row.RuntimeMinutes,
+					TMDBRating: row.TmdbRating, TMDBVotes: row.TmdbVotes, OriginalLanguage: string(row.EffectiveLanguage),
+					TMDBOriginalLanguage: string(row.OriginalLanguage), OriginalLanguageOverride: row.OriginalLanguageOverride,
+					Path: row.Path, QualityProfileID: row.QualityProfileID, AddedAt: row.AddedAt, RefreshedAt: row.RefreshedAt,
+				},
+				TVDBID: row.TvdbID, Status: library.SeriesStatus(row.Status), SeriesType: library.SeriesType(row.SeriesType),
+				SeasonFolder: row.SeasonFolder,
+			},
+			AlternateTitles: row.AlternateTitles,
+		})
+	}
+	return series, nil
 }
 
-func readCatalogSeasons(ctx context.Context, tx pgx.Tx, series []CatalogSeries, files map[int32]*library.MediaFile, now time.Time) error {
-	rows, err := tx.Query(ctx, `
-		SELECT s.series_id, s.season_number, s.selected, e.id, e.tvdb_id, e.episode_number, e.absolute_number,
-		       e.title, e.overview, e.aired_at, e.runtime_minutes, e.media_file_id
-		FROM seasons s LEFT JOIN episodes e USING (series_id, season_number)
-		ORDER BY s.series_id, s.season_number, e.episode_number`)
+func readCatalogSeasons(ctx context.Context, queries *sqlc.Queries, series []CatalogSeries, files map[int32]*library.MediaFile, now time.Time) error {
+	rows, err := queries.CatalogSeasons(ctx)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
 	byID := make(map[int32]*CatalogSeries, len(series))
 	for i := range series {
 		byID[series[i].ID] = &series[i]
 	}
-	for rows.Next() {
-		var seriesID, number int32
-		var selected bool
-		var id, tvdbID, episodeNumber, absolute, runtime, fileID *int32
-		var title, overview *string
-		var airedAt *time.Time
-		if err := rows.Scan(&seriesID, &number, &selected, &id, &tvdbID, &episodeNumber, &absolute,
-			&title, &overview, &airedAt, &runtime, &fileID); err != nil {
-			return err
+	for _, row := range rows {
+		show := byID[row.SeriesID]
+		if n := len(show.Seasons); n == 0 || show.Seasons[n-1].Number != row.SeasonNumber {
+			show.Seasons = append(show.Seasons, library.Season{Number: row.SeasonNumber, Selected: row.Selected})
 		}
-		show := byID[seriesID]
-		if n := len(show.Seasons); n == 0 || show.Seasons[n-1].Number != number {
-			show.Seasons = append(show.Seasons, library.Season{Number: number, Selected: selected})
-		}
-		if id != nil {
+		if row.EpisodeID != nil {
 			episode := library.Episode{
-				ID: *id, TVDBID: *tvdbID, Number: *episodeNumber, AbsoluteNumber: absolute,
-				Title: *title, Overview: *overview, AiredAt: airedAt, RuntimeMinutes: runtime,
+				ID: *row.EpisodeID, TVDBID: *row.TvdbID, Number: *row.EpisodeNumber, AbsoluteNumber: row.AbsoluteNumber,
+				Title: *row.Title, Overview: *row.Overview, AiredAt: row.AiredAt, RuntimeMinutes: row.RuntimeMinutes,
 			}
-			if fileID != nil {
-				episode.File = files[*fileID]
+			if row.MediaFileID != nil {
+				episode.File = files[*row.MediaFileID]
 			}
 			season := &show.Seasons[len(show.Seasons)-1]
 			season.Episodes = append(season.Episodes, episode)
 		}
-	}
-	if err := rows.Err(); err != nil {
-		return err
 	}
 	for i := range series {
 		setCatalogAvailability(&series[i], now)

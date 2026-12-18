@@ -8,29 +8,31 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity/internal/sqlc"
 )
 
-func absent(ctx context.Context, transaction pgx.Tx, link record, first bool) error {
+func absent(ctx context.Context, queries *sqlc.Queries, link record, first bool) error {
 	if len(link.remaining) > 0 && (link.Pending || first) {
 		if link.Pending {
 			return nil
 		}
-		_, err := transaction.Exec(ctx, `UPDATE activity_links SET pending=true WHERE client_id=$1 AND item_id=$2`, link.ClientID, link.ItemID)
-		return err
+		return queries.MarkPending(ctx, sqlc.MarkPendingParams{ClientID: link.ClientID, ItemID: link.ItemID})
 	}
-	return finish(ctx, transaction, link, "external", false)
+	return finish(ctx, queries, link, "external", false)
 }
 
-func finish(ctx context.Context, transaction pgx.Tx, link record, origin string, blocklist bool) error {
+func finish(ctx context.Context, queries *sqlc.Queries, link record, origin string, blocklist bool) error {
 	if blocklist {
 		message := "Removed by operator"
 		if origin == stallOrigin {
 			message = "Removed stalled download"
 		}
-		_, err := transaction.Exec(ctx, `
-INSERT INTO release_blocklist (movie_id, series_id, source_title, info_hash, indexer_id, quality, message, blocked_at, alternate_hash, title_fingerprint)
-VALUES (nullif($1,0), nullif($2,0), $3, $4, (SELECT id FROM indexers WHERE id = $5), $6, $9, now(), nullif($7,''), nullif($8,''))`, link.MovieID, link.SeriesID, link.sourceTitle, link.hash, link.indexerID, link.quality, link.AlternateID, link.titleFingerprint, message)
-		if err != nil {
+		if err := queries.InsertBlocklistEntry(ctx, sqlc.InsertBlocklistEntryParams{
+			MovieID: link.MovieID, SeriesID: link.SeriesID, SourceTitle: link.sourceTitle, InfoHash: link.hash,
+			IndexerID: link.indexerID, Quality: sqlc.Quality(link.quality), Message: message,
+			AlternateHash: link.AlternateID, TitleFingerprint: link.titleFingerprint,
+		}); err != nil {
 			return err
 		}
 	}
@@ -39,12 +41,11 @@ VALUES (nullif($1,0), nullif($2,0), $3, $4, (SELECT id FROM indexers WHERE id = 
 			link.EpisodeIDs = link.remaining
 		}
 		data, _ := json.Marshal(map[string]any{"client_id": link.ClientID, "origin": origin, "blocklisted": blocklist})
-		if err := addHistory(ctx, transaction, link, "download_failed", data); err != nil {
+		if err := addHistory(ctx, queries, link, sqlc.HistoryEventDownloadFailed, data); err != nil {
 			return err
 		}
 	}
-	_, err := transaction.Exec(ctx, `DELETE FROM activity_links WHERE client_id=$1 AND item_id=$2`, link.ClientID, link.ItemID)
-	return err
+	return queries.DeleteLink(ctx, sqlc.DeleteLinkParams{ClientID: link.ClientID, ItemID: link.ItemID})
 }
 
 const (
@@ -74,14 +75,17 @@ func (locked *Locked) SettledImportCoverage(ctx context.Context, session uuid.UU
 		return Media{}, false, err
 	}
 	// Read the link and its issues together: catalog deletion can remove both at once.
-	rows, err := readRecords(ctx, locked.s.pool, readLinks+`
-WHERE `+liveImportLink+`
-  AND NOT EXISTS (SELECT FROM issues WHERE source=$4 AND scope=$5)`,
-		locked.id, observed.ItemID, observed.LinkedAt, ImportIssueSource, locked.importScope(observed.ItemID))
-	if err != nil || len(rows) == 0 || !rows[0].Imported {
+	rows, err := locked.s.queries.SettledImportLink(ctx, sqlc.SettledImportLinkParams{
+		ClientID: locked.id, ItemID: observed.ItemID, LinkedAt: observed.LinkedAt,
+		Source: sqlc.IssueSource(ImportIssueSource), Scope: locked.importScope(observed.ItemID),
+	})
+	if err != nil || len(rows) == 0 {
 		return Media{}, false, safe(err)
 	}
-	live := rows[0]
+	live := recordFromRow(sqlc.ListLinksRow(rows[0]))
+	if !live.Imported {
+		return Media{}, false, nil
+	}
 	if live.MovieID != 0 {
 		return Media{MovieID: live.MovieID}, true, nil
 	}
@@ -118,14 +122,15 @@ func (locked *Locked) storeDeletes(ctx context.Context) error {
 		return nil
 	}
 	err := pgx.BeginFunc(ctx, locked.s.pool, func(transaction pgx.Tx) error {
-		rows, err := records(ctx, transaction, &clientID, slices.Sorted(maps.Keys(state.unrecordedDeletes)))
+		queries := locked.s.queries.WithTx(transaction)
+		rows, err := records(ctx, queries, &clientID, slices.Sorted(maps.Keys(state.unrecordedDeletes)))
 		if err != nil {
 			return err
 		}
 		for _, link := range rows {
 			if !link.Pending {
 				origin := state.unrecordedDeletes[link.ItemID]
-				if err := finish(ctx, transaction, link, origin, origin != importedOrigin); err != nil {
+				if err := finish(ctx, queries, link, origin, origin != importedOrigin); err != nil {
 					return err
 				}
 			}
@@ -154,13 +159,14 @@ func (locked *Locked) ResolveRemoval(ctx context.Context, session uuid.UUID, ite
 		return ErrConflict
 	}
 	err := pgx.BeginFunc(ctx, locked.s.pool, func(transaction pgx.Tx) error {
-		rows, err := records(ctx, transaction, &clientID, []string{itemID})
+		queries := locked.s.queries.WithTx(transaction)
+		rows, err := records(ctx, queries, &clientID, []string{itemID})
 		if err != nil {
 			return err
 		}
 		for _, link := range rows {
 			if link.Pending {
-				return finish(ctx, transaction, link, "operator", blocklist)
+				return finish(ctx, queries, link, "operator", blocklist)
 			}
 		}
 		return ErrConflict

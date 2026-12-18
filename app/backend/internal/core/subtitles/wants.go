@@ -29,7 +29,8 @@ func Wanted(languages library.Languages, originalLanguage string, fileAddedAt, n
 	return nil
 }
 
-// sidecarPath is where a subtitle meeting want is written beside videoPath.
+// sidecarPath is where a subtitle meeting want is written beside videoPath. Keep in sync with
+// ListMissing in queries.sql.
 func sidecarPath(videoPath string, want Want) string {
 	path := strings.TrimSuffix(videoPath, filepath.Ext(videoPath)) + "." + want.Language
 	if want.Forced {

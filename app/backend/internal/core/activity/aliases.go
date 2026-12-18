@@ -3,7 +3,7 @@ package activity
 import (
 	"context"
 
-	"github.com/jackc/pgx/v5"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity/internal/sqlc"
 )
 
 // MatchesID checks the queue key and its alternative representation.
@@ -57,7 +57,7 @@ func (locked *Locked) syncAliases(next *clientState, links []record) error {
 	return nil
 }
 
-func (locked *Locked) persistAliases(ctx context.Context, transaction pgx.Tx, next *clientState) error {
+func (locked *Locked) persistAliases(ctx context.Context, queries *sqlc.Queries, next *clientState) error {
 	if len(next.aliases) == 0 {
 		return nil
 	}
@@ -65,11 +65,7 @@ func (locked *Locked) persistAliases(ctx context.Context, transaction pgx.Tx, ne
 	for alias, key := range next.aliases {
 		keys, aliases = append(keys, key), append(aliases, alias)
 	}
-	// Update only an existing attribution. Unmanaged items contribute presence, not ownership.
-	_, err := transaction.Exec(ctx, `UPDATE activity_links l SET alternate_hash = observed.alias
-		FROM unnest($2::text[], $3::text[]) AS observed(key, alias)
-		WHERE l.client_id = $1 AND l.item_id = observed.key AND l.alternate_hash IS DISTINCT FROM observed.alias`, locked.id, keys, aliases)
-	return err
+	return queries.PersistAliases(ctx, sqlc.PersistAliasesParams{ClientID: locked.id, Keys: keys, Aliases: aliases})
 }
 
 // replacementKey finds a live key sharing either identity of a no-longer-keyed link.

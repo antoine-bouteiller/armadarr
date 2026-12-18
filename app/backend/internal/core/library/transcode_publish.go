@@ -13,6 +13,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/ffprobe"
 )
 
@@ -92,7 +93,8 @@ func (p *Publication) FinishTranscode(ctx context.Context, candidate TranscodeFi
 		if err != nil {
 			return err
 		}
-		if err := candidate.updateTranscode(ctx, transaction, video.path, identity.SizeBytes, time.Unix(0, identity.MTimeNS), string(raw)); err != nil {
+		queries := p.library.store.queries.WithTx(transaction)
+		if err := candidate.updateTranscode(ctx, queries, video.path, identity.SizeBytes, time.Unix(0, identity.MTimeNS), string(raw)); err != nil {
 			return err
 		}
 		for _, subtitle := range files[1:] {
@@ -100,17 +102,16 @@ func (p *Publication) FinishTranscode(ctx context.Context, candidate TranscodeFi
 			if err != nil {
 				return err
 			}
-			tag, err := transaction.Exec(ctx, `INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at,device,inode)
-VALUES($1,$2,$3,$4,$5,'extracted',$6,$7,now(),$8,$9)
-ON CONFLICT(path) DO UPDATE SET language=EXCLUDED.language,forced=EXCLUDED.forced,hearing_impaired=EXCLUDED.hearing_impaired,
-origin='extracted',size_bytes=EXCLUDED.size_bytes,modified_at=EXCLUDED.modified_at,device=EXCLUDED.device,inode=EXCLUDED.inode,
-provider=NULL,provider_subtitle_id=NULL,verdict=NULL WHERE subtitle_files.media_file_id=EXCLUDED.media_file_id`, candidate.ID,
-				subtitle.path, subtitle.sub.language, subtitle.sub.forced, subtitle.sub.hearingImpaired, identity.SizeBytes, subtitleCatalogModifiedAt(identity),
-				subtitleCatalogBits(identity.Device), subtitleCatalogBits(identity.Inode))
+			modified := subtitleCatalogModifiedAt(identity)
+			count, err := queries.UpsertTranscodeSubtitle(ctx, sqlc.UpsertTranscodeSubtitleParams{
+				MediaFileID: candidate.ID, Path: subtitle.path, Language: sqlc.Language(subtitle.sub.language),
+				Forced: subtitle.sub.forced, HearingImpaired: subtitle.sub.hearingImpaired, SizeBytes: identity.SizeBytes,
+				ModifiedAt: dbTimestamp(&modified), Device: subtitleCatalogBits(identity.Device), Inode: subtitleCatalogBits(identity.Inode),
+			})
 			if err != nil {
 				return err
 			}
-			if tag.RowsAffected() != 1 {
+			if count != 1 {
 				return fmt.Errorf("%w: sidecar %q has another owner", ErrFailedPrecondition, subtitle.path)
 			}
 		}
@@ -121,18 +122,14 @@ provider=NULL,provider_subtitle_id=NULL,verdict=NULL WHERE subtitle_files.media_
 // Back up only a catalogued sidecar of this video. An untracked file at the
 // target is never moved; the journal's exclusive install will reject it.
 func (l *Library) transcodeSidecarBackup(ctx context.Context, candidate TranscodeFile, parent *os.Root, path, rel string) (*PublicationBackup, error) {
-	var owner int32
-	var subtitle SubtitleFile
-	var device, inode *int64
-	err := l.store.pool.QueryRow(ctx, `SELECT media_file_id,size_bytes,modified_at,device,inode FROM subtitle_files WHERE path=$1`, path).
-		Scan(&owner, &subtitle.SizeBytes, &subtitle.ModifiedAt, &device, &inode)
+	row, err := l.store.queries.ReadTranscodeSubtitle(ctx, path)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if owner != candidate.ID {
+	if row.MediaFileID != candidate.ID {
 		return nil, fmt.Errorf("%w: sidecar %q belongs to another video", ErrFailedPrecondition, path)
 	}
 	info, err := parent.Lstat(filepath.Base(path))
@@ -143,7 +140,10 @@ func (l *Library) transcodeSidecarBackup(ctx context.Context, candidate Transcod
 		return nil, err
 	}
 	identity := IdentifyFile(info)
-	subtitle.Device, subtitle.Inode = subtitleIdentityBits(device), subtitleIdentityBits(inode)
+	subtitle := SubtitleFile{
+		SizeBytes: row.SizeBytes, ModifiedAt: row.ModifiedAt.Time,
+		Device: subtitleIdentityBits(row.Device), Inode: subtitleIdentityBits(row.Inode),
+	}
 	if !info.Mode().IsRegular() || !subtitle.MatchesIdentity(identity) {
 		return nil, fmt.Errorf("%w: sidecar %q has changed or has no catalog identity", ErrFailedPrecondition, path)
 	}
@@ -164,9 +164,13 @@ func (l *Library) checkTranscodeIdentity(ctx context.Context, candidate Transcod
 	return nil
 }
 
-func (f TranscodeFile) updateTranscode(ctx context.Context, tx pgx.Tx, path string, size int64, modified time.Time, raw string) error {
-	var id int32
-	return tx.QueryRow(ctx, `UPDATE media_files SET path=$2,size_bytes=$3,modified_at=$4,media_info=$5 WHERE id=$1 AND path=$6 AND size_bytes=$7 AND modified_at=$8 RETURNING id`, f.ID, path, size, modified.Truncate(time.Microsecond), raw, f.Path, f.size, f.modified).Scan(&id)
+func (f TranscodeFile) updateTranscode(ctx context.Context, queries *sqlc.Queries, path string, size int64, modified time.Time, raw string) error {
+	modified = modified.Truncate(time.Microsecond)
+	_, err := queries.UpdateTranscodedFile(ctx, sqlc.UpdateTranscodedFileParams{
+		FileID: f.ID, Path: path, SizeBytes: size, ModifiedAt: dbTimestamp(&modified), MediaInfo: raw,
+		OldPath: f.Path, OldSizeBytes: f.size, OldModifiedAt: dbTimestamp(&f.modified),
+	})
+	return err
 }
 
 // SaveUnchangedTranscode corrects a stale discovery snapshot when the fresh
@@ -182,6 +186,6 @@ func (l *Library) SaveUnchangedTranscode(ctx context.Context, candidate Transcod
 		return err
 	}
 	return pgx.BeginFunc(ctx, l.store.pool, func(tx pgx.Tx) error {
-		return candidate.updateTranscode(ctx, tx, candidate.Path, candidate.size, candidate.modified, string(raw))
+		return candidate.updateTranscode(ctx, l.store.queries.WithTx(tx), candidate.Path, candidate.size, candidate.modified, string(raw))
 	})
 }

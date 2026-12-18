@@ -20,6 +20,16 @@ func (q *Queries) GetSetting(ctx context.Context, key string) (string, error) {
 	return value, err
 }
 
+const lockTranslationSetting = `-- name: LockTranslationSetting :exec
+SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
+`
+
+// Lock the setting rather than the row, which might not exist yet.
+func (q *Queries) LockTranslationSetting(ctx context.Context, aad string) error {
+	_, err := q.db.Exec(ctx, lockTranslationSetting, aad)
+	return err
+}
+
 const upsertSetting = `-- name: UpsertSetting :exec
 INSERT INTO settings (key, value) VALUES ($1::text::setting_key, $2::text)
 ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value

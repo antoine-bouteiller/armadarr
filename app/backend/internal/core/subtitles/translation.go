@@ -12,6 +12,7 @@ import (
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/check"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/translate"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/transcoding"
@@ -92,20 +93,18 @@ func (s *Service) due(ctx context.Context, current observation, want Want) (task
 	if !slices.Contains(current.missing, want) {
 		return issue, false, nil
 	}
-	err := s.pool.QueryRow(ctx, `SELECT id, first_seen_at FROM issues
- WHERE source='subtitles.search' AND scope=$1 AND subject=$2 AND reason='missing_subtitle'
- AND params->>'language'=$3 AND params->>'media_file_id'=$4 AND params->>'alert'='false'`,
-		current.scope(), sidecarPath(current.file.Path, want), want.Language, decimal(current.file.ID)).Scan(&issue.ID, &issue.FirstSeenAt)
+	row, err := s.queries.TranslationIssue(ctx, sqlc.TranslationIssueParams{
+		Scope: current.scope(), Subject: sidecarPath(current.file.Path, want), Language: want.Language, MediaFileID: decimal(current.file.ID),
+	})
 	if errors.Is(err, pgx.ErrNoRows) {
 		return issue, false, nil
 	}
+	issue.ID, issue.FirstSeenAt = row.ID, row.FirstSeenAt
 	return issue, err == nil && !s.now().Before(issue.FirstSeenAt.Add(72*time.Hour)), err
 }
 
 func (s *Service) translated(ctx context.Context, id int32, language string) (bool, error) {
-	var success bool
-	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT FROM history WHERE event='subtitle_translated' AND data::jsonb @> jsonb_build_object('media_file_id',$1::int,'language',$2::text))`, id, language).Scan(&success)
-	return success, err
+	return s.queries.WasTranslated(ctx, sqlc.WasTranslatedParams{MediaFileID: id, Language: language})
 }
 
 func (s *Service) fallback(ctx context.Context, before observation, want Want, run *translationRun) (*choice, error) {
@@ -176,10 +175,9 @@ func (s *Service) enableAlert(ctx context.Context, before observation, want Want
 			}
 		}
 		// Only this issue changed. The job reconciles both full scopes after the title.
-		_, err = s.pool.Exec(ctx, `UPDATE issues SET params=jsonb_set(params, '{alert}', '"true"')
- WHERE id=$1 AND first_seen_at=$2 AND params->>'language'=$3 AND params->>'media_file_id'=$4 AND params->>'alert'='false'`,
-			issue.ID, issue.FirstSeenAt, want.Language, decimal(current.file.ID))
-		return err
+		return s.queries.MarkTranslationAlert(ctx, sqlc.MarkTranslationAlertParams{
+			ID: issue.ID, FirstSeenAt: issue.FirstSeenAt, Language: want.Language, MediaFileID: decimal(current.file.ID),
+		})
 	})
 }
 

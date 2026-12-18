@@ -109,11 +109,11 @@ func (s *Store) WithDefault(ctx context.Context, use func(Client)) error {
 		defer cancel()
 		_ = transaction.Rollback(releaseCtx)
 	}()
-	// SHARE conflicts with the lock taken by mutate, but permits other readers.
-	if _, err := transaction.Exec(ctx, `LOCK TABLE download_clients IN SHARE MODE`); err != nil {
+	queries := s.q.WithTx(transaction)
+	if err := queries.LockClientsForDispatch(ctx); err != nil {
 		return err
 	}
-	row, err := s.q.WithTx(transaction).GetDefaultClient(ctx)
+	row, err := queries.GetDefaultClient(ctx)
 	if err != nil {
 		return storeError("get default download client", err)
 	}

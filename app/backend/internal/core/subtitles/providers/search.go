@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/parser"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/providers/internal/sqlc"
 )
 
 const searchConcurrency = 5
@@ -130,22 +131,15 @@ func (s *Store) blockedKeys(ctx context.Context, keys map[candidateKey]struct{})
 		kinds = append(kinds, string(key.kind))
 		ids = append(ids, key.id)
 	}
-	rows, err := s.pool.Query(ctx, `SELECT b.provider::text, b.provider_subtitle_id FROM subtitle_blocklist b
-		JOIN unnest($1::text[], $2::text[]) AS wanted(kind, id)
-		ON b.provider = wanted.kind::subtitle_provider_kind AND b.provider_subtitle_id = wanted.id`, kinds, ids)
+	rows, err := s.queries.BlockedSubtitles(ctx, sqlc.BlockedSubtitlesParams{Kinds: kinds, UpstreamIds: ids})
 	if err != nil {
 		return nil, storageError(ctx, "read subtitle blocklist", err)
 	}
-	defer rows.Close()
-	blocked := make(map[candidateKey]bool)
-	for rows.Next() {
-		var key candidateKey
-		if err := rows.Scan(&key.kind, &key.id); err != nil {
-			return nil, storageError(ctx, "read subtitle blocklist", err)
-		}
-		blocked[key] = true
+	blocked := make(map[candidateKey]bool, len(rows))
+	for _, row := range rows {
+		blocked[candidateKey{kind: Kind(row.Provider), id: row.ProviderSubtitleID}] = true
 	}
-	return blocked, storageError(ctx, "read subtitle blocklist", rows.Err())
+	return blocked, nil
 }
 
 type releaseEvidence struct {

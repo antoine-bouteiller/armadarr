@@ -6,6 +6,7 @@ linters:
     - bodyclose
     - depguard
     - errorlint
+    - forbidigo
     - gocritic
     - gosec
     - misspell
@@ -16,6 +17,11 @@ linters:
     - usetesting
     - varnamelen
   settings:
+    forbidigo:
+      analyze-types: true
+      forbid:
+        - pattern: ^(pgxpool\.Pool|pgxpool\.Conn|pgx\.Tx|pgx\.Conn)\.(Query|QueryRow|Exec|SendBatch|CopyFrom)$
+          msg: put the query in the package's queries.sql and call the sqlc code
     varnamelen:
       ignore-names: [id, ok, db, tc]
       ignore-decls:
@@ -140,6 +146,10 @@ linters:
               desc: only internal/database and the domain packages use the driver
   exclusions:
     generated: lax
+    rules:
+      # Test fixtures and the migration and test-cluster code run SQL directly.
+      - linters: [forbidigo]
+        path: (_test\.go$|/internal/database/)
     presets:
       - std-error-handling
 

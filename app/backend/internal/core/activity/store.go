@@ -10,9 +10,9 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/activity/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
 
@@ -60,6 +60,7 @@ type Identify func(context.Context, Item, bool, bool) (Identification, error)
 // Store coordinates one service's queue polls, submissions and removals. Share a single instance.
 type Store struct {
 	pool         *pgxpool.Pool
+	queries      *sqlc.Queries
 	mu           sync.Mutex
 	gates        map[int32]chan struct{}
 	clients      map[int32]*clientState
@@ -88,7 +89,7 @@ type Locked struct {
 func NewStore(pool *pgxpool.Pool) *Store {
 	issues := tasks.NewStore(pool)
 	return &Store{
-		pool: pool, gates: make(map[int32]chan struct{}), clients: make(map[int32]*clientState), attempts: make(map[int32]attempt),
+		pool: pool, queries: sqlc.New(pool), gates: make(map[int32]chan struct{}), clients: make(map[int32]*clientState), attempts: make(map[int32]attempt),
 		issues: issues.Reporter("downloads.activity"), importIssues: issues.Reporter(ImportIssueSource),
 	}
 }
@@ -198,12 +199,8 @@ func (m Media) normalized() (Media, error) {
 	return Media{}, ErrInvalidMedia
 }
 
-func validate(ctx context.Context, transaction pgx.Tx, m Media) error {
-	var found bool
-	err := transaction.QueryRow(ctx, `
-SELECT CASE WHEN $1::integer <> 0 THEN EXISTS (SELECT FROM movies WHERE id = $1)
-            ELSE (SELECT count(*) FROM episodes WHERE series_id = $2 AND id = ANY($3::integer[])) = cardinality($3)
-       END`, m.MovieID, m.SeriesID, m.EpisodeIDs).Scan(&found)
+func validate(ctx context.Context, queries *sqlc.Queries, m Media) error {
+	found, err := queries.ValidateMedia(ctx, sqlc.ValidateMediaParams{MovieID: m.MovieID, SeriesID: m.SeriesID, EpisodeIds: m.EpisodeIDs})
 	if err == nil && !found {
 		return ErrInvalidMedia
 	}
@@ -219,49 +216,36 @@ type record struct {
 	// Movie reservations use a single zero; episode reservations contain only unimported IDs.
 	remaining []int32
 }
-type reader interface {
-	Query(context.Context, string, ...any) (pgx.Rows, error)
-}
 
-const readLinks = `
-SELECT client_id, item_id, coalesce(movie_id, 0), coalesce(series_id, 0), coverage.episodes,
-       origin, pending, source_title, info_hash, coalesce(alternate_hash, ''), quality, coalesce(indexer_id, 0),
-       coalesce(title_fingerprint, ''), awaiting_observation, awaiting_observation AND linked_at > now() - interval '2 minutes',
-       linked_at, effective.episodes, l.episode_ids, ARRAY(
-  SELECT episode.id FROM unnest(CASE WHEN movie_id IS NOT NULL THEN ARRAY[0] ELSE effective.episodes END) episode(id)
-  WHERE NOT ` + targetWasImported + ` ORDER BY episode.id
-)
-FROM activity_links l
-CROSS JOIN LATERAL (SELECT ARRAY(
-  SELECT id FROM episodes WHERE series_id = l.series_id AND id = ANY(l.episode_ids) ORDER BY id
-) AS episodes) coverage
-CROSS JOIN LATERAL (SELECT ARRAY(
-  SELECT id FROM episodes WHERE series_id = l.series_id
-    AND id = ANY(COALESCE(l.inspected_episode_ids, l.episode_ids)) ORDER BY id
-) AS episodes) effective`
-
-func records(ctx context.Context, db reader, clientID *int32, itemIDs []string) ([]record, error) {
-	return readRecords(ctx, db, readLinks+`
-WHERE ($1::integer IS NULL OR client_id = $1) AND ($2::text[] IS NULL OR item_id = ANY($2))
-ORDER BY client_id, item_id`, clientID, itemIDs)
-}
-
-func readRecords(ctx context.Context, db reader, query string, args ...any) ([]record, error) {
-	rows, err := db.Query(ctx, query, args...)
+func records(ctx context.Context, queries *sqlc.Queries, clientID *int32, itemIDs []string) ([]record, error) {
+	rows, err := queries.ListLinks(ctx, sqlc.ListLinksParams{ClientID: clientID, ItemIds: itemIDs})
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (record, error) {
-		var link record
-		err := row.Scan(&link.ClientID, &link.ItemID, &link.MovieID, &link.SeriesID, &link.EpisodeIDs, &link.Origin, &link.Pending, &link.sourceTitle, &link.hash, &link.AlternateID, &link.quality, &link.indexerID, &link.titleFingerprint, &link.awaitingObservation, &link.inObservationGrace, &link.LinkedAt, &link.EffectiveEpisodeIDs, &link.prediction, &link.remaining)
-		link.Imported = len(link.remaining) == 0 && (link.MovieID != 0 || len(link.EffectiveEpisodeIDs) != 0)
-		return link, err
-	})
+	links := make([]record, len(rows))
+	for i, row := range rows {
+		links[i] = recordFromRow(row)
+	}
+	return links, nil
+}
+
+func recordFromRow(row sqlc.ListLinksRow) record {
+	return record{
+		Link: Link{
+			Media:    Media{MovieID: row.MovieID, SeriesID: row.SeriesID, EpisodeIDs: row.Episodes},
+			ClientID: row.ClientID, ItemID: row.ItemID, Origin: row.Origin, AlternateID: row.AlternateHash,
+			Pending: row.Pending, LinkedAt: row.LinkedAt, EffectiveEpisodeIDs: row.EffectiveEpisodes,
+			Imported: len(row.Remaining) == 0 && (row.MovieID != 0 || len(row.EffectiveEpisodes) != 0),
+		},
+		sourceTitle: row.SourceTitle, hash: row.InfoHash, quality: string(row.Quality), indexerID: row.IndexerID,
+		titleFingerprint: row.TitleFingerprint, awaitingObservation: row.AwaitingObservation, inObservationGrace: row.InObservationGrace,
+		prediction: row.EpisodeIds, remaining: row.Remaining,
+	}
 }
 
 // Links returns attributions including imported coverage; filter by originating client.
 func (s *Store) Links(ctx context.Context, clientID int32) ([]Link, error) {
-	rows, err := records(ctx, s.pool, &clientID, nil)
+	rows, err := records(ctx, s.queries, &clientID, nil)
 	if err != nil {
 		return nil, safe(err)
 	}
@@ -275,7 +259,7 @@ func (s *Store) Links(ctx context.Context, clientID int32) ([]Link, error) {
 // Reservations returns coverage still awaiting import across clients, projecting the remaining set
 // into EpisodeIDs for reservation consumers. Use Links to read the original prediction.
 func (s *Store) Reservations(ctx context.Context) ([]Link, error) {
-	rows, err := records(ctx, s.pool, nil, nil)
+	rows, err := records(ctx, s.queries, nil, nil)
 	if err != nil {
 		return nil, safe(err)
 	}
@@ -292,25 +276,24 @@ func (s *Store) Reservations(ctx context.Context) ([]Link, error) {
 	return reserved, nil
 }
 
-func insertLink(ctx context.Context, transaction pgx.Tx, link record) error {
-	if err := validate(ctx, transaction, link.Media); err != nil {
+func insertLink(ctx context.Context, queries *sqlc.Queries, link record) error {
+	if err := validate(ctx, queries, link.Media); err != nil {
 		return err
 	}
-	tag, err := transaction.Exec(ctx, `
-INSERT INTO activity_links (client_id, item_id, movie_id, series_id, episode_ids, origin, source_title, info_hash, quality, indexer_id, alternate_hash, awaiting_observation, title_fingerprint)
-VALUES ($1, $2, nullif($3,0), nullif($4,0), $5, $6, $7, $8, $9, (SELECT id FROM indexers WHERE id = $10), nullif($11,''), $12, nullif($13,''))
-ON CONFLICT (client_id, item_id) DO NOTHING`, link.ClientID, link.ItemID, link.MovieID, link.SeriesID, link.EpisodeIDs,
-		link.Origin, link.sourceTitle, link.hash, link.quality, link.indexerID, link.AlternateID, link.awaitingObservation, link.titleFingerprint)
-	if err == nil && tag.RowsAffected() == 0 {
+	count, err := queries.InsertLink(ctx, sqlc.InsertLinkParams{
+		ClientID: link.ClientID, ItemID: link.ItemID, MovieID: link.MovieID, SeriesID: link.SeriesID, EpisodeIds: link.EpisodeIDs,
+		Origin: link.Origin, SourceTitle: link.sourceTitle, InfoHash: link.hash, Quality: sqlc.Quality(link.quality), IndexerID: link.indexerID,
+		AlternateHash: link.AlternateID, AwaitingObservation: link.awaitingObservation, TitleFingerprint: link.titleFingerprint,
+	})
+	if err == nil && count == 0 {
 		return ErrConflict
 	}
 	return err
 }
 
-func addHistory(ctx context.Context, transaction pgx.Tx, link record, event string, data []byte) error {
-	_, err := transaction.Exec(ctx, `
-INSERT INTO history (occurred_at, event, movie_id, series_id, episode_id, source_title, download_id, data)
-SELECT now(), $1, nullif($2,0), nullif($3,0), episode, $4, $5, $6
-FROM unnest(CASE WHEN $2::integer > 0 THEN ARRAY[NULL::integer] ELSE $7::integer[] END) episode`, event, link.MovieID, link.SeriesID, link.sourceTitle, link.ItemID, string(data), link.EpisodeIDs)
-	return err
+func addHistory(ctx context.Context, queries *sqlc.Queries, link record, event sqlc.HistoryEvent, data []byte) error {
+	return queries.AddHistory(ctx, sqlc.AddHistoryParams{
+		Event: event, MovieID: link.MovieID, SeriesID: link.SeriesID, SourceTitle: link.sourceTitle,
+		DownloadID: link.ItemID, Data: string(data), EpisodeIds: link.EpisodeIDs,
+	})
 }

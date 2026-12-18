@@ -117,3 +117,81 @@ sql:
         overrides:
           - db_type: timestamptz
             go_type: time.Time
+  - engine: postgresql
+    schema: app/backend/internal/database/migrations
+    queries: app/backend/internal/core/activity/queries.sql
+    gen:
+      go:
+        package: sqlc
+        out: app/backend/internal/core/activity/internal/sqlc
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        omit_unused_structs: true
+        overrides:
+          - db_type: timestamptz
+            go_type: time.Time
+          - column: issues.params
+            go_type:
+              type: 'map[string]string'
+  - engine: postgresql
+    schema: app/backend/internal/database/migrations
+    queries: app/backend/internal/core/grabbing/queries.sql
+    gen:
+      go:
+        package: sqlc
+        out: app/backend/internal/core/grabbing/internal/sqlc
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        omit_unused_structs: true
+        overrides:
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true
+          - db_type: date
+            go_type: time.Time
+          - db_type: date
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true
+  - engine: postgresql
+    schema: app/backend/internal/database/migrations
+    queries: app/backend/internal/core/subtitles/queries.sql
+    gen:
+      go:
+        package: sqlc
+        out: app/backend/internal/core/subtitles/internal/sqlc
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        omit_unused_structs: true
+        overrides:
+          - db_type: timestamptz
+            go_type: time.Time
+          - column: issues.params
+            go_type:
+              type: 'map[string]string'
+  - engine: postgresql
+    schema: app/backend/internal/database/migrations
+    queries: app/backend/internal/core/subtitles/providers/queries.sql
+    gen:
+      go:
+        package: sqlc
+        out: app/backend/internal/core/subtitles/providers/internal/sqlc
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        omit_unused_structs: true
+        overrides:
+          - db_type: timestamptz
+            go_type: time.Time
+          - column: subtitle_provider_calls.elapsed_ms
+            go_type: int64
+          - column: subtitle_provider_calls.result_count
+            go_type:
+              type: int
+              pointer: true
