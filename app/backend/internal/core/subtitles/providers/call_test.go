@@ -75,11 +75,14 @@ func request(ctx context.Context, client *http.Client, path string) error {
 	return res.Body.Close()
 }
 
-func createAccount(t *testing.T, domain *Providers, kind Kind, name string, priority int32, hash bool) Config {
+func enableAccount(t *testing.T, domain *Providers, kind Kind, hash bool) Config {
 	t.Helper()
-	account, err := domain.Create(t.Context(), kind, Change{Name: &name, Enabled: new(true), Priority: &priority, Settings: &Settings{UseHash: hash}})
-	must(t, err)
-	return account
+	change := Change{Enabled: new(true)}
+	if kind == OpenSubtitlesCom {
+		change.Settings = &Settings{UseHash: hash}
+		change.Credentials = &Credentials{APIKey: "fixture-key", Username: "fixture-user", Password: "fixture-password"}
+	}
+	return updateAccount(t, domain, kind, change)
 }
 
 func issueList(t *testing.T, pool *pgxpool.Pool) []tasks.StoredIssue {
@@ -136,7 +139,7 @@ func TestPayloadFailuresPreserveHealthAndInteractiveSearchBypassesBackoff(t *tes
 	domain := New(store, []Driver{driver}, Clients{Direct: client})
 	now := time.Now()
 	domain.now = func() time.Time { return now }
-	account := createAccount(t, domain, OpenSubtitlesCom, "Movies", 10, false)
+	account := enableAccount(t, domain, OpenSubtitlesCom, false)
 	candidates, err := domain.Candidates(ctx, movieWant)
 	must(t, err)
 	if len(candidates) != 1 {
@@ -166,8 +169,13 @@ func TestPayloadFailuresPreserveHealthAndInteractiveSearchBypassesBackoff(t *tes
 	issues := issueList(t, pool)
 	if subject := fmt.Sprint(account.ID); len(issues) != 1 || issues[0].Reason != "subtitle_provider_failing" ||
 		issues[0].Source != "subtitles.providers" || issues[0].Scope != "provider/"+subject || issues[0].Subject != subject ||
-		issues[0].Params["name"] != "Movies" || issues[0].Params["failure"] != "rate_limited" {
+		issues[0].Params["name"] != "OpenSubtitles.com" || issues[0].Params["failure"] != "rate_limited" {
 		t.Fatalf("second failure issue = %+v", issues)
+	}
+	listed, err := domain.List(ctx)
+	must(t, err)
+	if !listed[0].BackoffUntil.Equal(now.Add(time.Hour)) {
+		t.Fatalf("listed backoff = %v, want Retry-After deadline", listed[0].BackoffUntil)
 	}
 	now = now.Add(time.Hour - time.Second)
 	searchErr = nil

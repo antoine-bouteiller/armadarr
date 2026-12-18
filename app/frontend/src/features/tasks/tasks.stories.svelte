@@ -383,6 +383,7 @@
     const menu = within(canvas.getByRole('navigation', { name: 'Settings' }))
     await expect(menu.getAllByRole('link').map((link) => link.textContent?.trim())).toEqual([
       'Download clients',
+      'Indexers',
       'Profiles',
       'Library',
       'Subtitles',

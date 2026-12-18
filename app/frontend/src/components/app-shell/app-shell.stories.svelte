@@ -82,7 +82,6 @@
       'Discover',
       'Requests',
       'Subtitles',
-      'Indexers',
       'Activity',
       'Issues',
       'Settings',

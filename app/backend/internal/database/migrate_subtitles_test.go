@@ -87,3 +87,87 @@ func TestMissingSubtitleIssuesMoveToTheirSidecarPathOnUpgrade(t *testing.T) {
 		t.Fatalf("subjects after upgrade = %q", got)
 	}
 }
+
+func TestSubtitleProviderUpgradeKeepsCredentialsAndCallHistory(t *testing.T) {
+	ctx := t.Context()
+	pool := open(t, dbtest.NewUnmigrated(t))
+	db := stdlib.OpenDB(*pool.Config().ConnConfig)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS("migrations"), goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 25); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO subtitle_providers (name,kind,enabled,priority,settings,secrets) VALUES
+		('OpenSubtitles.com','opensubtitlescom',true,5,'{}',NULL),
+		('Subvault','opensubtitlescom',true,9,'{"use_hash":true}','v1:old-sealed-value'),
+		('Later','opensubtitlescom',true,9,'{}','v1:other-sealed-value'),
+		('Lower precedence','opensubtitlescom',true,10,'{}','v1:other-sealed-value');
+		INSERT INTO subtitle_provider_calls (subtitle_provider_id,occurred_at,kind,query,elapsed_ms) VALUES
+		(1,now(),'test','',5),(2,now(),'test','',7);
+		INSERT INTO issues (source,scope,subject,reason,params,first_seen_at) VALUES
+		('subtitles.providers','provider/1','1','subtitle_provider_failing','{}',now()),
+		('subtitles.providers','provider/2','2','subtitle_provider_failing','{}',now())`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if got := scalar[int](t, pool, `SELECT count(*) FROM subtitle_providers`); got != 2 {
+		t.Fatalf("providers = %d, want 2", got)
+	}
+	if !scalar[bool](t, pool, `SELECT id = 2 AND name = 'OpenSubtitles.com' AND enabled
+		AND secrets = 'v1:old-sealed-value' AND settings = '{"use_hash":true}' FROM subtitle_providers WHERE kind = 'opensubtitlescom'`) {
+		t.Fatal("OpenSubtitles.com did not preserve the credentialed account")
+	}
+	if !scalar[bool](t, pool, `SELECT name = 'Subvault' AND NOT enabled AND settings = '{}' AND secrets IS NULL
+		FROM subtitle_providers WHERE kind = 'gestdown'`) {
+		t.Fatal("Subvault was not seeded disabled with default settings")
+	}
+	if got := scalar[string](t, pool, `SELECT string_agg(subtitle_provider_id || ':' || elapsed_ms, ',') FROM subtitle_provider_calls`); got != "2:7" {
+		t.Fatalf("retained call history = %q, want 2:7", got)
+	}
+	if got := scalar[string](t, pool, `SELECT string_agg(scope, ',') FROM issues`); got != "provider/2" {
+		t.Fatalf("retained issue scopes = %q, want provider/2", got)
+	}
+	for _, tc := range []struct{ query, code string }{
+		{`INSERT INTO subtitle_providers (name,kind,enabled,settings) VALUES ('Duplicate','gestdown',false,'{}')`, "23505"},
+		{`UPDATE subtitle_providers SET enabled = true, secrets = NULL WHERE kind = 'opensubtitlescom'`, "23514"},
+		{`UPDATE subtitle_providers SET secrets = 'v1:unsupported' WHERE kind = 'gestdown'`, "23514"},
+	} {
+		_, err := pool.Exec(ctx, tc.query)
+		var pgErr *pgconn.PgError
+		if !errors.As(err, &pgErr) || pgErr.Code != tc.code {
+			t.Errorf("%s: got %v, want PostgreSQL error %s", tc.query, err, tc.code)
+		}
+	}
+}
+
+func TestSubtitleProviderUpgradeRenamesSwappedBuiltins(t *testing.T) {
+	ctx := t.Context()
+	pool := open(t, dbtest.NewUnmigrated(t))
+	db := stdlib.OpenDB(*pool.Config().ConnConfig)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS("migrations"), goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 25); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO subtitle_providers (name,kind,enabled,priority,settings) VALUES
+		('OpenSubtitles.com','gestdown',true,1,'{}'),('Subvault','opensubtitlescom',true,2,'{}')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if !scalar[bool](t, pool, `SELECT name = 'OpenSubtitles.com' AND NOT enabled FROM subtitle_providers WHERE id = 2 AND kind = 'opensubtitlescom'`) {
+		t.Fatal("OpenSubtitles.com was not renamed and disabled")
+	}
+	if !scalar[bool](t, pool, `SELECT name = 'Subvault' AND enabled FROM subtitle_providers WHERE id = 1 AND kind = 'gestdown'`) {
+		t.Fatal("Subvault was not renamed or lost its enabled setting")
+	}
+}

@@ -46,8 +46,7 @@ func TestRequiredAuthRecordsSeparatelyWithoutDoubleCountingHealth(t *testing.T) 
 		}}, nil
 	}}
 	domain := New(store, []Driver{driver}, Clients{Direct: client})
-	account, err := domain.Create(ctx, OpenSubtitlesCom, Change{Name: new("Account"), Priority: new(int32(1)), Enabled: new(true), Credentials: &credential})
-	must(t, err)
+	account := updateAccount(t, domain, OpenSubtitlesCom, Change{Enabled: new(true), Credentials: &credential})
 	failAuth = true
 	outcome, err := domain.Test(ctx, account.ID)
 	must(t, err)
@@ -57,7 +56,7 @@ func TestRequiredAuthRecordsSeparatelyWithoutDoubleCountingHealth(t *testing.T) 
 	if got := callResults(t, pool, account.ID); !slices.Equal(got, []string{"auth:unauthorized", "test:unauthorized"}) {
 		t.Fatalf("failed login rows = %v", got)
 	}
-	_, err = domain.Update(ctx, account.ID, Change{Priority: new(int32(2))})
+	_, err = domain.Update(ctx, account.ID, Change{Settings: &Settings{UseHash: false}})
 	must(t, err)
 	failAuth, failInfo = false, true
 	outcome, err = domain.Test(ctx, account.ID)
@@ -124,7 +123,7 @@ func TestQuotaSignalsDoNotInventDeadlinesAndLastAllowanceCompletes(t *testing.T)
 	}}
 	domain := New(store, []Driver{driver}, Clients{Direct: client})
 	domain.now = func() time.Time { return now }
-	account := createAccount(t, domain, OpenSubtitlesCom, "Movies", 10, false)
+	account := enableAccount(t, domain, OpenSubtitlesCom, false)
 	candidates, err := domain.Candidates(ctx, movieWant)
 	must(t, err)
 	if len(candidates) != 1 {
@@ -202,35 +201,36 @@ func TestQualifiedQuotaOrdersConcurrentAdmissionWithoutBarringAnotherAccount(t *
 		}
 		return response(req), nil
 	})}
-	driver := fixtureDriver{kind: OpenSubtitlesCom, open: func(raw, _ json.RawMessage, client *http.Client) (Session, error) {
-		var settings Settings
-		if err := json.Unmarshal(raw, &settings); err != nil {
-			return nil, err
-		}
+	deadline := time.Now().Add(time.Hour)
+	limitedDriver := fixtureDriver{kind: OpenSubtitlesCom, open: func(_, _ json.RawMessage, client *http.Client) (Session, error) {
 		return fixtureSession{
 			search: func(ctx context.Context, _ Query) ([]Candidate, error) {
-				path := "search-b"
-				if settings.UseHash {
-					path = "search-a"
-				}
-				return []Candidate{{ID: "same-file", Language: "en"}}, request(ctx, client, path)
+				return []Candidate{{ID: "same-file", Language: "en"}}, request(ctx, client, "search-a")
 			},
 			download: func(ctx context.Context, _ Candidate) ([]byte, error) {
-				if !settings.UseHash {
-					return []byte(validSRT), request(ctx, client, "signed-b")
-				}
 				if err := request(ctx, client, "download-api"); err != nil {
 					return nil, err
 				}
-				SetQuotaDeadline(ctx, time.Now().Add(time.Hour))
+				SetQuotaDeadline(ctx, deadline)
 				return []byte(validSRT), request(ctx, client, "signed-a")
 			},
 		}, nil
 	}}
-	domain := New(store, []Driver{driver}, Clients{Direct: client})
-	limited := createAccount(t, domain, OpenSubtitlesCom, "Limited", 1, true)
-	other := createAccount(t, domain, OpenSubtitlesCom, "Other", 2, false)
-	first, err := domain.Candidates(ctx, movieWant)
+	otherDriver := fixtureDriver{kind: Gestdown, open: func(_, _ json.RawMessage, client *http.Client) (Session, error) {
+		return fixtureSession{
+			search: func(ctx context.Context, _ Query) ([]Candidate, error) {
+				return []Candidate{{ID: "same-file", Language: "en"}}, request(ctx, client, "search-b")
+			},
+			download: func(ctx context.Context, _ Candidate) ([]byte, error) {
+				return []byte(validSRT), request(ctx, client, "signed-b")
+			},
+		}, nil
+	}}
+	domain := New(store, []Driver{limitedDriver, otherDriver}, Clients{Direct: client})
+	limited := enableAccount(t, domain, OpenSubtitlesCom, false)
+	other := enableAccount(t, domain, Gestdown, false)
+	want := Query{MediaKind: Episode, TVDBID: 42, IMDbID: "tt0133093", Episode: 1, Language: "en"}
+	first, err := domain.Candidates(ctx, want)
 	must(t, err)
 	<-searchedOther
 	if len(first) != 2 || first[0].ProviderID != limited.ID {
@@ -255,7 +255,7 @@ func TestQualifiedQuotaOrdersConcurrentAdmissionWithoutBarringAnotherAccount(t *
 	}
 	searchDone := make(chan searchResult, 1)
 	go func() {
-		candidates, err := domain.Candidates(ctx, movieWant)
+		candidates, err := domain.Candidates(ctx, want)
 		searchDone <- searchResult{candidates, err}
 	}()
 	select {
@@ -275,6 +275,11 @@ func TestQualifiedQuotaOrdersConcurrentAdmissionWithoutBarringAnotherAccount(t *
 	}
 	if _, attempted, err := domain.Download(ctx, first[1]); !attempted || err != nil {
 		t.Fatalf("second account was barred from the same ID: attempted=%t err=%v", attempted, err)
+	}
+	listed, err := domain.List(ctx)
+	must(t, err)
+	if !listed[0].QuotaUntil.Equal(deadline) || !listed[1].QuotaUntil.IsZero() {
+		t.Fatalf("quota deadlines = %v, %v", listed[0].QuotaUntil, listed[1].QuotaUntil)
 	}
 	if got := callResults(t, pool, limited.ID); !slices.Equal(got, []string{"automatic_search:", "download:"}) {
 		t.Fatalf("limited account records = %v", got)

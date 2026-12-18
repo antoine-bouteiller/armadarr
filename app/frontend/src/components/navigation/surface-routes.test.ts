@@ -41,7 +41,7 @@ test('the private surface shows every route, and starts at Home', () => {
     expect(isVisibleOn(Surface.PRIVATE, path)).toBe(true)
   }
   expect(visibleNavGroups(Surface.PRIVATE).flatMap((group) => labels(group.items))).toEqual(
-    expect.arrayContaining(['Home', 'Requests', 'Downloads', 'Indexers', 'Issues', 'Settings'])
+    expect.arrayContaining(['Home', 'Requests', 'Downloads', 'Issues', 'Settings'])
   )
   expect(startLink(Surface.PRIVATE).href).toBe('/')
 })
@@ -49,8 +49,8 @@ test('the private surface shows every route, and starts at Home', () => {
 test('the tab bar keeps four sections and moves the rest to More', () => {
   const { more, tabs } = tabBarItems(Surface.PRIVATE)
   expect(labels(tabs)).toEqual(['Home', 'Movies', 'Series', 'Downloads'])
-  expect(labels(more)).toEqual(['Discover', 'Requests', 'Subtitles', 'Indexers', 'Activity', 'Issues', 'Settings'])
-  expect(more.some((item) => isCurrentPath('/settings/download-clients', item.href))).toBe(true)
+  expect(labels(more)).toEqual(['Discover', 'Requests', 'Subtitles', 'Activity', 'Issues', 'Settings'])
+  expect(more.some((item) => isCurrentPath('/settings/indexers', item.href))).toBe(true)
 })
 
 test('Issues sits in the Manage group right before Settings', () => {

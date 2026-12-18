@@ -20,10 +20,16 @@ test('a scope is encoded so it cannot add to or end the query', () => {
 test('an indexer issue focuses its indexer regardless of the failure reason', () => {
   for (const reason of ['indexer_failing', 'indexer_misconfigured']) {
     expect(fixLink({ reason, scope: '12', source: 'indexers.calls' })).toEqual({
-      href: '/indexers?focus=12',
+      href: '/settings/indexers?focus=12',
       label: 'Open indexer',
     })
   }
+})
+
+test('a subtitle provider issue focuses the account from its scope', () => {
+  const issue = { reason: 'subtitle_provider_failing', scope: 'provider/7', source: 'subtitles.providers' }
+  expect(fixLink(issue)).toEqual({ href: '/settings/subtitles?focus=7', label: 'Open provider' })
+  expect(fixLink({ ...issue, scope: 'provider/7?focus=2' })).toBeUndefined()
 })
 
 test('a guide sync issue opens the profiles screen whatever its scope', () => {

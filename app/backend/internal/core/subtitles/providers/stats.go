@@ -2,37 +2,33 @@ package providers
 
 import (
 	"context"
+	"math"
 	"time"
+
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/providers/internal/sqlc"
 )
 
-// WindowStats aggregates recorded logical calls over a rolling number of days.
-type WindowStats struct {
-	Days                                                                            int
-	Calls, AutomaticSearches, InteractiveSearches, Downloads, Auth, Tests, Failures int64
-}
-
-// Stats includes the 1-, 7-, 30- and 90-day windows for one configured account.
+// Stats summarizes an account's recorded calls in the requested period.
 type Stats struct {
-	ProviderID int32
-	Windows    []WindowStats
+	ProviderID                    int32
+	Searches, Downloads, Failures int64
+	MeanResponse                  time.Duration
 }
 
 const retention = 90 * 24 * time.Hour
 
-// Stats returns the four rolling call windows for every saved account, including empty windows.
-func (p *Providers) Stats(ctx context.Context) ([]Stats, error) {
-	rows, err := p.store.queries.AccountStats(ctx, p.now())
+// Stats includes accounts with no calls. Only successful calls affect the mean.
+func (p *Providers) Stats(ctx context.Context, since time.Time) ([]Stats, error) {
+	now := p.now()
+	rows, err := p.store.queries.GetProviderStats(ctx, sqlc.GetProviderStatsParams{Since: since, Cutoff: now.Add(-retention), AsOf: now})
 	if err != nil {
 		return nil, storageError(ctx, "read account statistics", err)
 	}
-	var stats []Stats
+	stats := make([]Stats, 0, len(rows))
 	for _, row := range rows {
-		if len(stats) == 0 || stats[len(stats)-1].ProviderID != row.ProviderID {
-			stats = append(stats, Stats{ProviderID: row.ProviderID})
-		}
-		stats[len(stats)-1].Windows = append(stats[len(stats)-1].Windows, WindowStats{
-			Days: int(row.Days), Calls: row.Calls, AutomaticSearches: row.AutomaticSearches, InteractiveSearches: row.InteractiveSearches,
-			Downloads: row.Downloads, Auth: row.Auth, Tests: row.Tests, Failures: row.Failures,
+		stats = append(stats, Stats{
+			ProviderID: row.ProviderID, Searches: row.Searches, Downloads: row.Downloads, Failures: row.Failures,
+			MeanResponse: time.Duration(math.Round(row.MeanMs * float64(time.Millisecond))),
 		})
 	}
 	return stats, nil

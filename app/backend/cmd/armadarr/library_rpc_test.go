@@ -352,9 +352,15 @@ printf ']\n'
 	exec(`INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at)
  VALUES(1,$1,'fr',false,false,'external',$2,now(),now())`, source, len(cue+"Bonjour\n"))
 	accounts := armadarrv1connect.NewSubtitleProvidersServiceClient(client)
-	if _, err := accounts.CreateSubtitleProvider(ctx, &pb.CreateSubtitleProviderRequest{
-		Name: "Test", Kind: "opensubtitlescom", Priority: 1, Enabled: true,
-		Credentials: &pb.SubtitleProviderCredentials{ApiKey: "fixture-key", Username: "fixture", Password: "fixture"},
+	listed, err := accounts.ListSubtitleProviders(ctx, &pb.ListSubtitleProvidersRequest{})
+	if err != nil || len(listed.GetProviders()) == 0 || listed.GetProviders()[0].GetKind() != pb.SubtitleProviderKind_SUBTITLE_PROVIDER_KIND_OPEN_SUBTITLES_COM {
+		t.Fatalf("list built-in providers: %v, %v", listed, err)
+	}
+	if _, err := accounts.UpdateSubtitleProvider(ctx, &pb.UpdateSubtitleProviderRequest{
+		Id: listed.GetProviders()[0].GetId(), Enabled: new(true),
+		CredentialChange: &pb.UpdateSubtitleProviderRequest_Credentials{Credentials: &pb.SubtitleProviderCredentials{
+			ApiKey: "fixture-key", Username: "fixture", Password: "fixture",
+		}},
 	}); err != nil {
 		t.Fatal(err)
 	}

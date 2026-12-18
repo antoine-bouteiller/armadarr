@@ -9,6 +9,9 @@ package armadarrv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -21,23 +24,243 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type SubtitleProviderKind int32
+
+const (
+	SubtitleProviderKind_SUBTITLE_PROVIDER_KIND_UNSPECIFIED        SubtitleProviderKind = 0
+	SubtitleProviderKind_SUBTITLE_PROVIDER_KIND_OPEN_SUBTITLES_COM SubtitleProviderKind = 1
+	SubtitleProviderKind_SUBTITLE_PROVIDER_KIND_GESTDOWN           SubtitleProviderKind = 2 // shown as Subvault
+)
+
+// Enum value maps for SubtitleProviderKind.
+var (
+	SubtitleProviderKind_name = map[int32]string{
+		0: "SUBTITLE_PROVIDER_KIND_UNSPECIFIED",
+		1: "SUBTITLE_PROVIDER_KIND_OPEN_SUBTITLES_COM",
+		2: "SUBTITLE_PROVIDER_KIND_GESTDOWN",
+	}
+	SubtitleProviderKind_value = map[string]int32{
+		"SUBTITLE_PROVIDER_KIND_UNSPECIFIED":        0,
+		"SUBTITLE_PROVIDER_KIND_OPEN_SUBTITLES_COM": 1,
+		"SUBTITLE_PROVIDER_KIND_GESTDOWN":           2,
+	}
+)
+
+func (x SubtitleProviderKind) Enum() *SubtitleProviderKind {
+	p := new(SubtitleProviderKind)
+	*p = x
+	return p
+}
+
+func (x SubtitleProviderKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SubtitleProviderKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_armadarr_v1_subtitle_providers_proto_enumTypes[0].Descriptor()
+}
+
+func (SubtitleProviderKind) Type() protoreflect.EnumType {
+	return &file_armadarr_v1_subtitle_providers_proto_enumTypes[0]
+}
+
+func (x SubtitleProviderKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SubtitleProviderKind.Descriptor instead.
+func (SubtitleProviderKind) EnumDescriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{0}
+}
+
+type SubtitleProviderFailure int32
+
+const (
+	SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_UNSPECIFIED      SubtitleProviderFailure = 0 // the test succeeded
+	SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_UNREACHABLE      SubtitleProviderFailure = 1
+	SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_UNAUTHORIZED     SubtitleProviderFailure = 2
+	SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_RATE_LIMITED     SubtitleProviderFailure = 3
+	SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_BLOCKED          SubtitleProviderFailure = 4
+	SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_INVALID_RESPONSE SubtitleProviderFailure = 5
+	SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_QUOTA_EXCEEDED   SubtitleProviderFailure = 6
+)
+
+// Enum value maps for SubtitleProviderFailure.
+var (
+	SubtitleProviderFailure_name = map[int32]string{
+		0: "SUBTITLE_PROVIDER_FAILURE_UNSPECIFIED",
+		1: "SUBTITLE_PROVIDER_FAILURE_UNREACHABLE",
+		2: "SUBTITLE_PROVIDER_FAILURE_UNAUTHORIZED",
+		3: "SUBTITLE_PROVIDER_FAILURE_RATE_LIMITED",
+		4: "SUBTITLE_PROVIDER_FAILURE_BLOCKED",
+		5: "SUBTITLE_PROVIDER_FAILURE_INVALID_RESPONSE",
+		6: "SUBTITLE_PROVIDER_FAILURE_QUOTA_EXCEEDED",
+	}
+	SubtitleProviderFailure_value = map[string]int32{
+		"SUBTITLE_PROVIDER_FAILURE_UNSPECIFIED":      0,
+		"SUBTITLE_PROVIDER_FAILURE_UNREACHABLE":      1,
+		"SUBTITLE_PROVIDER_FAILURE_UNAUTHORIZED":     2,
+		"SUBTITLE_PROVIDER_FAILURE_RATE_LIMITED":     3,
+		"SUBTITLE_PROVIDER_FAILURE_BLOCKED":          4,
+		"SUBTITLE_PROVIDER_FAILURE_INVALID_RESPONSE": 5,
+		"SUBTITLE_PROVIDER_FAILURE_QUOTA_EXCEEDED":   6,
+	}
+)
+
+func (x SubtitleProviderFailure) Enum() *SubtitleProviderFailure {
+	p := new(SubtitleProviderFailure)
+	*p = x
+	return p
+}
+
+func (x SubtitleProviderFailure) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SubtitleProviderFailure) Descriptor() protoreflect.EnumDescriptor {
+	return file_armadarr_v1_subtitle_providers_proto_enumTypes[1].Descriptor()
+}
+
+func (SubtitleProviderFailure) Type() protoreflect.EnumType {
+	return &file_armadarr_v1_subtitle_providers_proto_enumTypes[1]
+}
+
+func (x SubtitleProviderFailure) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SubtitleProviderFailure.Descriptor instead.
+func (SubtitleProviderFailure) EnumDescriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{1}
+}
+
+type OpenSubtitlesComSettings struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	UseHash       bool                   `protobuf:"varint,1,opt,name=use_hash,json=useHash,proto3" json:"use_hash,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *OpenSubtitlesComSettings) Reset() {
+	*x = OpenSubtitlesComSettings{}
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *OpenSubtitlesComSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*OpenSubtitlesComSettings) ProtoMessage() {}
+
+func (x *OpenSubtitlesComSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use OpenSubtitlesComSettings.ProtoReflect.Descriptor instead.
+func (*OpenSubtitlesComSettings) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *OpenSubtitlesComSettings) GetUseHash() bool {
+	if x != nil {
+		return x.UseHash
+	}
+	return false
+}
+
+type SubtitleProviderSettings struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Types that are valid to be assigned to Kind:
+	//
+	//	*SubtitleProviderSettings_OpenSubtitlesCom
+	Kind          isSubtitleProviderSettings_Kind `protobuf_oneof:"kind"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubtitleProviderSettings) Reset() {
+	*x = SubtitleProviderSettings{}
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubtitleProviderSettings) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubtitleProviderSettings) ProtoMessage() {}
+
+func (x *SubtitleProviderSettings) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubtitleProviderSettings.ProtoReflect.Descriptor instead.
+func (*SubtitleProviderSettings) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *SubtitleProviderSettings) GetKind() isSubtitleProviderSettings_Kind {
+	if x != nil {
+		return x.Kind
+	}
+	return nil
+}
+
+func (x *SubtitleProviderSettings) GetOpenSubtitlesCom() *OpenSubtitlesComSettings {
+	if x != nil {
+		if x, ok := x.Kind.(*SubtitleProviderSettings_OpenSubtitlesCom); ok {
+			return x.OpenSubtitlesCom
+		}
+	}
+	return nil
+}
+
+type isSubtitleProviderSettings_Kind interface {
+	isSubtitleProviderSettings_Kind()
+}
+
+type SubtitleProviderSettings_OpenSubtitlesCom struct {
+	OpenSubtitlesCom *OpenSubtitlesComSettings `protobuf:"bytes,1,opt,name=open_subtitles_com,json=openSubtitlesCom,proto3,oneof"`
+}
+
+func (*SubtitleProviderSettings_OpenSubtitlesCom) isSubtitleProviderSettings_Kind() {}
+
 type SubtitleProvider struct {
-	state          protoimpl.MessageState   `protogen:"open.v1"`
-	Id             int32                    `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Kind           string                   `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"`
-	Name           string                   `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Priority       int32                    `protobuf:"varint,4,opt,name=priority,proto3" json:"priority,omitempty"`
-	Enabled        bool                     `protobuf:"varint,5,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	UseHash        bool                     `protobuf:"varint,6,opt,name=use_hash,json=useHash,proto3" json:"use_hash,omitempty"`
-	HasCredentials bool                     `protobuf:"varint,7,opt,name=has_credentials,json=hasCredentials,proto3" json:"has_credentials,omitempty"`
-	Stats          []*SubtitleProviderStats `protobuf:"bytes,8,rep,name=stats,proto3" json:"stats,omitempty"`
+	state          protoimpl.MessageState    `protogen:"open.v1"`
+	Id             int32                     `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Kind           SubtitleProviderKind      `protobuf:"varint,2,opt,name=kind,proto3,enum=armadarr.v1.SubtitleProviderKind" json:"kind,omitempty"`
+	Name           string                    `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	Enabled        bool                      `protobuf:"varint,5,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	HasCredentials bool                      `protobuf:"varint,7,opt,name=has_credentials,json=hasCredentials,proto3" json:"has_credentials,omitempty"`
+	Settings       *SubtitleProviderSettings `protobuf:"bytes,9,opt,name=settings,proto3" json:"settings,omitempty"`
+	BackoffUntil   *timestamppb.Timestamp    `protobuf:"bytes,10,opt,name=backoff_until,json=backoffUntil,proto3" json:"backoff_until,omitempty"`
+	QuotaUntil     *timestamppb.Timestamp    `protobuf:"bytes,11,opt,name=quota_until,json=quotaUntil,proto3" json:"quota_until,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SubtitleProvider) Reset() {
 	*x = SubtitleProvider{}
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[0]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -49,7 +272,7 @@ func (x *SubtitleProvider) String() string {
 func (*SubtitleProvider) ProtoMessage() {}
 
 func (x *SubtitleProvider) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[0]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -62,7 +285,7 @@ func (x *SubtitleProvider) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubtitleProvider.ProtoReflect.Descriptor instead.
 func (*SubtitleProvider) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{0}
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *SubtitleProvider) GetId() int32 {
@@ -72,11 +295,11 @@ func (x *SubtitleProvider) GetId() int32 {
 	return 0
 }
 
-func (x *SubtitleProvider) GetKind() string {
+func (x *SubtitleProvider) GetKind() SubtitleProviderKind {
 	if x != nil {
 		return x.Kind
 	}
-	return ""
+	return SubtitleProviderKind_SUBTITLE_PROVIDER_KIND_UNSPECIFIED
 }
 
 func (x *SubtitleProvider) GetName() string {
@@ -86,23 +309,9 @@ func (x *SubtitleProvider) GetName() string {
 	return ""
 }
 
-func (x *SubtitleProvider) GetPriority() int32 {
-	if x != nil {
-		return x.Priority
-	}
-	return 0
-}
-
 func (x *SubtitleProvider) GetEnabled() bool {
 	if x != nil {
 		return x.Enabled
-	}
-	return false
-}
-
-func (x *SubtitleProvider) GetUseHash() bool {
-	if x != nil {
-		return x.UseHash
 	}
 	return false
 }
@@ -114,71 +323,25 @@ func (x *SubtitleProvider) GetHasCredentials() bool {
 	return false
 }
 
-func (x *SubtitleProvider) GetStats() []*SubtitleProviderStats {
+func (x *SubtitleProvider) GetSettings() *SubtitleProviderSettings {
 	if x != nil {
-		return x.Stats
+		return x.Settings
 	}
 	return nil
 }
 
-type SubtitleProviderStats struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Days          int32                  `protobuf:"varint,1,opt,name=days,proto3" json:"days,omitempty"`
-	Calls         int64                  `protobuf:"varint,2,opt,name=calls,proto3" json:"calls,omitempty"`
-	Failures      int64                  `protobuf:"varint,3,opt,name=failures,proto3" json:"failures,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *SubtitleProviderStats) Reset() {
-	*x = SubtitleProviderStats{}
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *SubtitleProviderStats) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*SubtitleProviderStats) ProtoMessage() {}
-
-func (x *SubtitleProviderStats) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[1]
+func (x *SubtitleProvider) GetBackoffUntil() *timestamppb.Timestamp {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
+		return x.BackoffUntil
 	}
-	return mi.MessageOf(x)
+	return nil
 }
 
-// Deprecated: Use SubtitleProviderStats.ProtoReflect.Descriptor instead.
-func (*SubtitleProviderStats) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{1}
-}
-
-func (x *SubtitleProviderStats) GetDays() int32 {
+func (x *SubtitleProvider) GetQuotaUntil() *timestamppb.Timestamp {
 	if x != nil {
-		return x.Days
+		return x.QuotaUntil
 	}
-	return 0
-}
-
-func (x *SubtitleProviderStats) GetCalls() int64 {
-	if x != nil {
-		return x.Calls
-	}
-	return 0
-}
-
-func (x *SubtitleProviderStats) GetFailures() int64 {
-	if x != nil {
-		return x.Failures
-	}
-	return 0
+	return nil
 }
 
 type SubtitleProviderCredentials struct {
@@ -192,7 +355,7 @@ type SubtitleProviderCredentials struct {
 
 func (x *SubtitleProviderCredentials) Reset() {
 	*x = SubtitleProviderCredentials{}
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[2]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -204,7 +367,7 @@ func (x *SubtitleProviderCredentials) String() string {
 func (*SubtitleProviderCredentials) ProtoMessage() {}
 
 func (x *SubtitleProviderCredentials) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[2]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -217,7 +380,7 @@ func (x *SubtitleProviderCredentials) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubtitleProviderCredentials.ProtoReflect.Descriptor instead.
 func (*SubtitleProviderCredentials) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{2}
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *SubtitleProviderCredentials) GetApiKey() string {
@@ -249,7 +412,7 @@ type ListSubtitleProvidersRequest struct {
 
 func (x *ListSubtitleProvidersRequest) Reset() {
 	*x = ListSubtitleProvidersRequest{}
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[3]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -261,7 +424,7 @@ func (x *ListSubtitleProvidersRequest) String() string {
 func (*ListSubtitleProvidersRequest) ProtoMessage() {}
 
 func (x *ListSubtitleProvidersRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[3]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -274,7 +437,7 @@ func (x *ListSubtitleProvidersRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSubtitleProvidersRequest.ProtoReflect.Descriptor instead.
 func (*ListSubtitleProvidersRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{3}
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{4}
 }
 
 type ListSubtitleProvidersResponse struct {
@@ -286,7 +449,7 @@ type ListSubtitleProvidersResponse struct {
 
 func (x *ListSubtitleProvidersResponse) Reset() {
 	*x = ListSubtitleProvidersResponse{}
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[4]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -298,7 +461,7 @@ func (x *ListSubtitleProvidersResponse) String() string {
 func (*ListSubtitleProvidersResponse) ProtoMessage() {}
 
 func (x *ListSubtitleProvidersResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[4]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -311,7 +474,7 @@ func (x *ListSubtitleProvidersResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListSubtitleProvidersResponse.ProtoReflect.Descriptor instead.
 func (*ListSubtitleProvidersResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{4}
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *ListSubtitleProvidersResponse) GetProviders() []*SubtitleProvider {
@@ -321,149 +484,23 @@ func (x *ListSubtitleProvidersResponse) GetProviders() []*SubtitleProvider {
 	return nil
 }
 
-type CreateSubtitleProviderRequest struct {
-	state         protoimpl.MessageState       `protogen:"open.v1"`
-	Kind          string                       `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
-	Name          string                       `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
-	Priority      int32                        `protobuf:"varint,3,opt,name=priority,proto3" json:"priority,omitempty"`
-	Enabled       bool                         `protobuf:"varint,4,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	UseHash       bool                         `protobuf:"varint,5,opt,name=use_hash,json=useHash,proto3" json:"use_hash,omitempty"`
-	Credentials   *SubtitleProviderCredentials `protobuf:"bytes,6,opt,name=credentials,proto3" json:"credentials,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateSubtitleProviderRequest) Reset() {
-	*x = CreateSubtitleProviderRequest{}
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[5]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateSubtitleProviderRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateSubtitleProviderRequest) ProtoMessage() {}
-
-func (x *CreateSubtitleProviderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[5]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateSubtitleProviderRequest.ProtoReflect.Descriptor instead.
-func (*CreateSubtitleProviderRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{5}
-}
-
-func (x *CreateSubtitleProviderRequest) GetKind() string {
-	if x != nil {
-		return x.Kind
-	}
-	return ""
-}
-
-func (x *CreateSubtitleProviderRequest) GetName() string {
-	if x != nil {
-		return x.Name
-	}
-	return ""
-}
-
-func (x *CreateSubtitleProviderRequest) GetPriority() int32 {
-	if x != nil {
-		return x.Priority
-	}
-	return 0
-}
-
-func (x *CreateSubtitleProviderRequest) GetEnabled() bool {
-	if x != nil {
-		return x.Enabled
-	}
-	return false
-}
-
-func (x *CreateSubtitleProviderRequest) GetUseHash() bool {
-	if x != nil {
-		return x.UseHash
-	}
-	return false
-}
-
-func (x *CreateSubtitleProviderRequest) GetCredentials() *SubtitleProviderCredentials {
-	if x != nil {
-		return x.Credentials
-	}
-	return nil
-}
-
-type CreateSubtitleProviderResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Provider      *SubtitleProvider      `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *CreateSubtitleProviderResponse) Reset() {
-	*x = CreateSubtitleProviderResponse{}
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[6]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *CreateSubtitleProviderResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*CreateSubtitleProviderResponse) ProtoMessage() {}
-
-func (x *CreateSubtitleProviderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[6]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use CreateSubtitleProviderResponse.ProtoReflect.Descriptor instead.
-func (*CreateSubtitleProviderResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{6}
-}
-
-func (x *CreateSubtitleProviderResponse) GetProvider() *SubtitleProvider {
-	if x != nil {
-		return x.Provider
-	}
-	return nil
-}
-
 type UpdateSubtitleProviderRequest struct {
-	state         protoimpl.MessageState       `protogen:"open.v1"`
-	Id            int32                        `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	Name          *string                      `protobuf:"bytes,2,opt,name=name,proto3,oneof" json:"name,omitempty"`
-	Priority      *int32                       `protobuf:"varint,3,opt,name=priority,proto3,oneof" json:"priority,omitempty"`
-	Enabled       *bool                        `protobuf:"varint,4,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
-	UseHash       *bool                        `protobuf:"varint,5,opt,name=use_hash,json=useHash,proto3,oneof" json:"use_hash,omitempty"`
-	Credentials   *SubtitleProviderCredentials `protobuf:"bytes,6,opt,name=credentials,proto3" json:"credentials,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state    protoimpl.MessageState    `protogen:"open.v1"`
+	Id       int32                     `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
+	Enabled  *bool                     `protobuf:"varint,4,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	Settings *SubtitleProviderSettings `protobuf:"bytes,7,opt,name=settings,proto3" json:"settings,omitempty"`
+	// Types that are valid to be assigned to CredentialChange:
+	//
+	//	*UpdateSubtitleProviderRequest_Credentials
+	//	*UpdateSubtitleProviderRequest_ClearCredentials
+	CredentialChange isUpdateSubtitleProviderRequest_CredentialChange `protobuf_oneof:"credential_change"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *UpdateSubtitleProviderRequest) Reset() {
 	*x = UpdateSubtitleProviderRequest{}
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[7]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -475,7 +512,7 @@ func (x *UpdateSubtitleProviderRequest) String() string {
 func (*UpdateSubtitleProviderRequest) ProtoMessage() {}
 
 func (x *UpdateSubtitleProviderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[7]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -488,26 +525,12 @@ func (x *UpdateSubtitleProviderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSubtitleProviderRequest.ProtoReflect.Descriptor instead.
 func (*UpdateSubtitleProviderRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{7}
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *UpdateSubtitleProviderRequest) GetId() int32 {
 	if x != nil {
 		return x.Id
-	}
-	return 0
-}
-
-func (x *UpdateSubtitleProviderRequest) GetName() string {
-	if x != nil && x.Name != nil {
-		return *x.Name
-	}
-	return ""
-}
-
-func (x *UpdateSubtitleProviderRequest) GetPriority() int32 {
-	if x != nil && x.Priority != nil {
-		return *x.Priority
 	}
 	return 0
 }
@@ -519,18 +542,54 @@ func (x *UpdateSubtitleProviderRequest) GetEnabled() bool {
 	return false
 }
 
-func (x *UpdateSubtitleProviderRequest) GetUseHash() bool {
-	if x != nil && x.UseHash != nil {
-		return *x.UseHash
+func (x *UpdateSubtitleProviderRequest) GetSettings() *SubtitleProviderSettings {
+	if x != nil {
+		return x.Settings
 	}
-	return false
+	return nil
+}
+
+func (x *UpdateSubtitleProviderRequest) GetCredentialChange() isUpdateSubtitleProviderRequest_CredentialChange {
+	if x != nil {
+		return x.CredentialChange
+	}
+	return nil
 }
 
 func (x *UpdateSubtitleProviderRequest) GetCredentials() *SubtitleProviderCredentials {
 	if x != nil {
-		return x.Credentials
+		if x, ok := x.CredentialChange.(*UpdateSubtitleProviderRequest_Credentials); ok {
+			return x.Credentials
+		}
 	}
 	return nil
+}
+
+func (x *UpdateSubtitleProviderRequest) GetClearCredentials() *emptypb.Empty {
+	if x != nil {
+		if x, ok := x.CredentialChange.(*UpdateSubtitleProviderRequest_ClearCredentials); ok {
+			return x.ClearCredentials
+		}
+	}
+	return nil
+}
+
+type isUpdateSubtitleProviderRequest_CredentialChange interface {
+	isUpdateSubtitleProviderRequest_CredentialChange()
+}
+
+type UpdateSubtitleProviderRequest_Credentials struct {
+	Credentials *SubtitleProviderCredentials `protobuf:"bytes,6,opt,name=credentials,proto3,oneof"` // OpenSubtitles.com only
+}
+
+type UpdateSubtitleProviderRequest_ClearCredentials struct {
+	ClearCredentials *emptypb.Empty `protobuf:"bytes,8,opt,name=clear_credentials,json=clearCredentials,proto3,oneof"`
+}
+
+func (*UpdateSubtitleProviderRequest_Credentials) isUpdateSubtitleProviderRequest_CredentialChange() {
+}
+
+func (*UpdateSubtitleProviderRequest_ClearCredentials) isUpdateSubtitleProviderRequest_CredentialChange() {
 }
 
 type UpdateSubtitleProviderResponse struct {
@@ -542,7 +601,7 @@ type UpdateSubtitleProviderResponse struct {
 
 func (x *UpdateSubtitleProviderResponse) Reset() {
 	*x = UpdateSubtitleProviderResponse{}
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[8]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -554,7 +613,7 @@ func (x *UpdateSubtitleProviderResponse) String() string {
 func (*UpdateSubtitleProviderResponse) ProtoMessage() {}
 
 func (x *UpdateSubtitleProviderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[8]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -567,7 +626,7 @@ func (x *UpdateSubtitleProviderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateSubtitleProviderResponse.ProtoReflect.Descriptor instead.
 func (*UpdateSubtitleProviderResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{8}
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *UpdateSubtitleProviderResponse) GetProvider() *SubtitleProvider {
@@ -575,86 +634,6 @@ func (x *UpdateSubtitleProviderResponse) GetProvider() *SubtitleProvider {
 		return x.Provider
 	}
 	return nil
-}
-
-type DeleteSubtitleProviderRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            int32                  `protobuf:"varint,1,opt,name=id,proto3" json:"id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DeleteSubtitleProviderRequest) Reset() {
-	*x = DeleteSubtitleProviderRequest{}
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[9]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DeleteSubtitleProviderRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DeleteSubtitleProviderRequest) ProtoMessage() {}
-
-func (x *DeleteSubtitleProviderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[9]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DeleteSubtitleProviderRequest.ProtoReflect.Descriptor instead.
-func (*DeleteSubtitleProviderRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{9}
-}
-
-func (x *DeleteSubtitleProviderRequest) GetId() int32 {
-	if x != nil {
-		return x.Id
-	}
-	return 0
-}
-
-type DeleteSubtitleProviderResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *DeleteSubtitleProviderResponse) Reset() {
-	*x = DeleteSubtitleProviderResponse{}
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[10]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *DeleteSubtitleProviderResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*DeleteSubtitleProviderResponse) ProtoMessage() {}
-
-func (x *DeleteSubtitleProviderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[10]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use DeleteSubtitleProviderResponse.ProtoReflect.Descriptor instead.
-func (*DeleteSubtitleProviderResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{10}
 }
 
 type TestSubtitleProviderRequest struct {
@@ -666,7 +645,7 @@ type TestSubtitleProviderRequest struct {
 
 func (x *TestSubtitleProviderRequest) Reset() {
 	*x = TestSubtitleProviderRequest{}
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[11]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -678,7 +657,7 @@ func (x *TestSubtitleProviderRequest) String() string {
 func (*TestSubtitleProviderRequest) ProtoMessage() {}
 
 func (x *TestSubtitleProviderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[11]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -691,7 +670,7 @@ func (x *TestSubtitleProviderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestSubtitleProviderRequest.ProtoReflect.Descriptor instead.
 func (*TestSubtitleProviderRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{11}
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *TestSubtitleProviderRequest) GetId() int32 {
@@ -702,16 +681,16 @@ func (x *TestSubtitleProviderRequest) GetId() int32 {
 }
 
 type TestSubtitleProviderResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Attempted     bool                   `protobuf:"varint,1,opt,name=attempted,proto3" json:"attempted,omitempty"`
-	Failure       string                 `protobuf:"bytes,2,opt,name=failure,proto3" json:"failure,omitempty"`
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Failure       SubtitleProviderFailure `protobuf:"varint,3,opt,name=failure,proto3,enum=armadarr.v1.SubtitleProviderFailure" json:"failure,omitempty"`
+	Elapsed       *durationpb.Duration    `protobuf:"bytes,4,opt,name=elapsed,proto3" json:"elapsed,omitempty"` // absent when no request was made
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TestSubtitleProviderResponse) Reset() {
 	*x = TestSubtitleProviderResponse{}
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[12]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -723,7 +702,7 @@ func (x *TestSubtitleProviderResponse) String() string {
 func (*TestSubtitleProviderResponse) ProtoMessage() {}
 
 func (x *TestSubtitleProviderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[12]
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -736,85 +715,259 @@ func (x *TestSubtitleProviderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TestSubtitleProviderResponse.ProtoReflect.Descriptor instead.
 func (*TestSubtitleProviderResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{12}
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{9}
 }
 
-func (x *TestSubtitleProviderResponse) GetAttempted() bool {
-	if x != nil {
-		return x.Attempted
-	}
-	return false
-}
-
-func (x *TestSubtitleProviderResponse) GetFailure() string {
+func (x *TestSubtitleProviderResponse) GetFailure() SubtitleProviderFailure {
 	if x != nil {
 		return x.Failure
 	}
-	return ""
+	return SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_UNSPECIFIED
+}
+
+func (x *TestSubtitleProviderResponse) GetElapsed() *durationpb.Duration {
+	if x != nil {
+		return x.Elapsed
+	}
+	return nil
+}
+
+type GetSubtitleProviderStatsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Days          int32                  `protobuf:"varint,1,opt,name=days,proto3" json:"days,omitempty"` // 1, 7, 30 or 90
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSubtitleProviderStatsRequest) Reset() {
+	*x = GetSubtitleProviderStatsRequest{}
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSubtitleProviderStatsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSubtitleProviderStatsRequest) ProtoMessage() {}
+
+func (x *GetSubtitleProviderStatsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSubtitleProviderStatsRequest.ProtoReflect.Descriptor instead.
+func (*GetSubtitleProviderStatsRequest) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *GetSubtitleProviderStatsRequest) GetDays() int32 {
+	if x != nil {
+		return x.Days
+	}
+	return 0
+}
+
+type SubtitleProviderStats struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	ProviderId    int32                  `protobuf:"varint,1,opt,name=provider_id,json=providerId,proto3" json:"provider_id,omitempty"`
+	Searches      int64                  `protobuf:"varint,2,opt,name=searches,proto3" json:"searches,omitempty"`
+	Downloads     int64                  `protobuf:"varint,3,opt,name=downloads,proto3" json:"downloads,omitempty"`
+	Failures      int64                  `protobuf:"varint,4,opt,name=failures,proto3" json:"failures,omitempty"`
+	MeanResponse  *durationpb.Duration   `protobuf:"bytes,5,opt,name=mean_response,json=meanResponse,proto3" json:"mean_response,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SubtitleProviderStats) Reset() {
+	*x = SubtitleProviderStats{}
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[11]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SubtitleProviderStats) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SubtitleProviderStats) ProtoMessage() {}
+
+func (x *SubtitleProviderStats) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[11]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SubtitleProviderStats.ProtoReflect.Descriptor instead.
+func (*SubtitleProviderStats) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{11}
+}
+
+func (x *SubtitleProviderStats) GetProviderId() int32 {
+	if x != nil {
+		return x.ProviderId
+	}
+	return 0
+}
+
+func (x *SubtitleProviderStats) GetSearches() int64 {
+	if x != nil {
+		return x.Searches
+	}
+	return 0
+}
+
+func (x *SubtitleProviderStats) GetDownloads() int64 {
+	if x != nil {
+		return x.Downloads
+	}
+	return 0
+}
+
+func (x *SubtitleProviderStats) GetFailures() int64 {
+	if x != nil {
+		return x.Failures
+	}
+	return 0
+}
+
+func (x *SubtitleProviderStats) GetMeanResponse() *durationpb.Duration {
+	if x != nil {
+		return x.MeanResponse
+	}
+	return nil
+}
+
+type GetSubtitleProviderStatsResponse struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	Stats         []*SubtitleProviderStats `protobuf:"bytes,1,rep,name=stats,proto3" json:"stats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetSubtitleProviderStatsResponse) Reset() {
+	*x = GetSubtitleProviderStatsResponse{}
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetSubtitleProviderStatsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetSubtitleProviderStatsResponse) ProtoMessage() {}
+
+func (x *GetSubtitleProviderStatsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_subtitle_providers_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetSubtitleProviderStatsResponse.ProtoReflect.Descriptor instead.
+func (*GetSubtitleProviderStatsResponse) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_providers_proto_rawDescGZIP(), []int{12}
+}
+
+func (x *GetSubtitleProviderStatsResponse) GetStats() []*SubtitleProviderStats {
+	if x != nil {
+		return x.Stats
+	}
+	return nil
 }
 
 var File_armadarr_v1_subtitle_providers_proto protoreflect.FileDescriptor
 
 const file_armadarr_v1_subtitle_providers_proto_rawDesc = "" +
 	"\n" +
-	"$armadarr/v1/subtitle_providers.proto\x12\varmadarr.v1\"\xfe\x01\n" +
+	"$armadarr/v1/subtitle_providers.proto\x12\varmadarr.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"5\n" +
+	"\x18OpenSubtitlesComSettings\x12\x19\n" +
+	"\buse_hash\x18\x01 \x01(\bR\auseHash\"y\n" +
+	"\x18SubtitleProviderSettings\x12U\n" +
+	"\x12open_subtitles_com\x18\x01 \x01(\v2%.armadarr.v1.OpenSubtitlesComSettingsH\x00R\x10openSubtitlesComB\x06\n" +
+	"\x04kind\"\x9e\x03\n" +
 	"\x10SubtitleProvider\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
-	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x12\n" +
-	"\x04name\x18\x03 \x01(\tR\x04name\x12\x1a\n" +
-	"\bpriority\x18\x04 \x01(\x05R\bpriority\x12\x18\n" +
-	"\aenabled\x18\x05 \x01(\bR\aenabled\x12\x19\n" +
-	"\buse_hash\x18\x06 \x01(\bR\auseHash\x12'\n" +
-	"\x0fhas_credentials\x18\a \x01(\bR\x0ehasCredentials\x128\n" +
-	"\x05stats\x18\b \x03(\v2\".armadarr.v1.SubtitleProviderStatsR\x05stats\"]\n" +
-	"\x15SubtitleProviderStats\x12\x12\n" +
-	"\x04days\x18\x01 \x01(\x05R\x04days\x12\x14\n" +
-	"\x05calls\x18\x02 \x01(\x03R\x05calls\x12\x1a\n" +
-	"\bfailures\x18\x03 \x01(\x03R\bfailures\"n\n" +
+	"\x02id\x18\x01 \x01(\x05R\x02id\x125\n" +
+	"\x04kind\x18\x02 \x01(\x0e2!.armadarr.v1.SubtitleProviderKindR\x04kind\x12\x12\n" +
+	"\x04name\x18\x03 \x01(\tR\x04name\x12\x18\n" +
+	"\aenabled\x18\x05 \x01(\bR\aenabled\x12'\n" +
+	"\x0fhas_credentials\x18\a \x01(\bR\x0ehasCredentials\x12A\n" +
+	"\bsettings\x18\t \x01(\v2%.armadarr.v1.SubtitleProviderSettingsR\bsettings\x12?\n" +
+	"\rbackoff_until\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampR\fbackoffUntil\x12;\n" +
+	"\vquota_until\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"quotaUntilJ\x04\b\x04\x10\x05J\x04\b\x06\x10\aJ\x04\b\b\x10\tR\bpriorityR\buse_hashR\x05stats\"n\n" +
 	"\x1bSubtitleProviderCredentials\x12\x17\n" +
 	"\aapi_key\x18\x01 \x01(\tR\x06apiKey\x12\x1a\n" +
 	"\busername\x18\x02 \x01(\tR\busername\x12\x1a\n" +
 	"\bpassword\x18\x03 \x01(\tR\bpassword\"\x1e\n" +
 	"\x1cListSubtitleProvidersRequest\"\\\n" +
 	"\x1dListSubtitleProvidersResponse\x12;\n" +
-	"\tproviders\x18\x01 \x03(\v2\x1d.armadarr.v1.SubtitleProviderR\tproviders\"\xe4\x01\n" +
-	"\x1dCreateSubtitleProviderRequest\x12\x12\n" +
-	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
-	"\bpriority\x18\x03 \x01(\x05R\bpriority\x12\x18\n" +
-	"\aenabled\x18\x04 \x01(\bR\aenabled\x12\x19\n" +
-	"\buse_hash\x18\x05 \x01(\bR\auseHash\x12J\n" +
-	"\vcredentials\x18\x06 \x01(\v2(.armadarr.v1.SubtitleProviderCredentialsR\vcredentials\"[\n" +
-	"\x1eCreateSubtitleProviderResponse\x129\n" +
-	"\bprovider\x18\x01 \x01(\v2\x1d.armadarr.v1.SubtitleProviderR\bprovider\"\xa3\x02\n" +
+	"\tproviders\x18\x01 \x03(\v2\x1d.armadarr.v1.SubtitleProviderR\tproviders\"\xf3\x02\n" +
 	"\x1dUpdateSubtitleProviderRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x17\n" +
-	"\x04name\x18\x02 \x01(\tH\x00R\x04name\x88\x01\x01\x12\x1f\n" +
-	"\bpriority\x18\x03 \x01(\x05H\x01R\bpriority\x88\x01\x01\x12\x1d\n" +
-	"\aenabled\x18\x04 \x01(\bH\x02R\aenabled\x88\x01\x01\x12\x1e\n" +
-	"\buse_hash\x18\x05 \x01(\bH\x03R\auseHash\x88\x01\x01\x12J\n" +
-	"\vcredentials\x18\x06 \x01(\v2(.armadarr.v1.SubtitleProviderCredentialsR\vcredentialsB\a\n" +
-	"\x05_nameB\v\n" +
-	"\t_priorityB\n" +
+	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x1d\n" +
+	"\aenabled\x18\x04 \x01(\bH\x01R\aenabled\x88\x01\x01\x12A\n" +
+	"\bsettings\x18\a \x01(\v2%.armadarr.v1.SubtitleProviderSettingsR\bsettings\x12L\n" +
+	"\vcredentials\x18\x06 \x01(\v2(.armadarr.v1.SubtitleProviderCredentialsH\x00R\vcredentials\x12E\n" +
+	"\x11clear_credentials\x18\b \x01(\v2\x16.google.protobuf.EmptyH\x00R\x10clearCredentialsB\x13\n" +
+	"\x11credential_changeB\n" +
 	"\n" +
-	"\b_enabledB\v\n" +
-	"\t_use_hash\"[\n" +
+	"\b_enabledJ\x04\b\x02\x10\x03J\x04\b\x03\x10\x04J\x04\b\x05\x10\x06R\x04nameR\bpriorityR\buse_hash\"[\n" +
 	"\x1eUpdateSubtitleProviderResponse\x129\n" +
-	"\bprovider\x18\x01 \x01(\v2\x1d.armadarr.v1.SubtitleProviderR\bprovider\"/\n" +
-	"\x1dDeleteSubtitleProviderRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x05R\x02id\" \n" +
-	"\x1eDeleteSubtitleProviderResponse\"-\n" +
+	"\bprovider\x18\x01 \x01(\v2\x1d.armadarr.v1.SubtitleProviderR\bprovider\"-\n" +
 	"\x1bTestSubtitleProviderRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\x05R\x02id\"V\n" +
-	"\x1cTestSubtitleProviderResponse\x12\x1c\n" +
-	"\tattempted\x18\x01 \x01(\bR\tattempted\x12\x18\n" +
-	"\afailure\x18\x02 \x01(\tR\afailure2\xd5\x04\n" +
+	"\x02id\x18\x01 \x01(\x05R\x02id\"\xaa\x01\n" +
+	"\x1cTestSubtitleProviderResponse\x12>\n" +
+	"\afailure\x18\x03 \x01(\x0e2$.armadarr.v1.SubtitleProviderFailureR\afailure\x123\n" +
+	"\aelapsed\x18\x04 \x01(\v2\x19.google.protobuf.DurationR\aelapsedJ\x04\b\x01\x10\x02J\x04\b\x02\x10\x03R\tattempted\"5\n" +
+	"\x1fGetSubtitleProviderStatsRequest\x12\x12\n" +
+	"\x04days\x18\x01 \x01(\x05R\x04days\"\xce\x01\n" +
+	"\x15SubtitleProviderStats\x12\x1f\n" +
+	"\vprovider_id\x18\x01 \x01(\x05R\n" +
+	"providerId\x12\x1a\n" +
+	"\bsearches\x18\x02 \x01(\x03R\bsearches\x12\x1c\n" +
+	"\tdownloads\x18\x03 \x01(\x03R\tdownloads\x12\x1a\n" +
+	"\bfailures\x18\x04 \x01(\x03R\bfailures\x12>\n" +
+	"\rmean_response\x18\x05 \x01(\v2\x19.google.protobuf.DurationR\fmeanResponse\"\\\n" +
+	" GetSubtitleProviderStatsResponse\x128\n" +
+	"\x05stats\x18\x01 \x03(\v2\".armadarr.v1.SubtitleProviderStatsR\x05stats*\x92\x01\n" +
+	"\x14SubtitleProviderKind\x12&\n" +
+	"\"SUBTITLE_PROVIDER_KIND_UNSPECIFIED\x10\x00\x12-\n" +
+	")SUBTITLE_PROVIDER_KIND_OPEN_SUBTITLES_COM\x10\x01\x12#\n" +
+	"\x1fSUBTITLE_PROVIDER_KIND_GESTDOWN\x10\x02*\xcc\x02\n" +
+	"\x17SubtitleProviderFailure\x12)\n" +
+	"%SUBTITLE_PROVIDER_FAILURE_UNSPECIFIED\x10\x00\x12)\n" +
+	"%SUBTITLE_PROVIDER_FAILURE_UNREACHABLE\x10\x01\x12*\n" +
+	"&SUBTITLE_PROVIDER_FAILURE_UNAUTHORIZED\x10\x02\x12*\n" +
+	"&SUBTITLE_PROVIDER_FAILURE_RATE_LIMITED\x10\x03\x12%\n" +
+	"!SUBTITLE_PROVIDER_FAILURE_BLOCKED\x10\x04\x12.\n" +
+	"*SUBTITLE_PROVIDER_FAILURE_INVALID_RESPONSE\x10\x05\x12,\n" +
+	"(SUBTITLE_PROVIDER_FAILURE_QUOTA_EXCEEDED\x10\x062\xed\x03\n" +
 	"\x18SubtitleProvidersService\x12s\n" +
 	"\x15ListSubtitleProviders\x12).armadarr.v1.ListSubtitleProvidersRequest\x1a*.armadarr.v1.ListSubtitleProvidersResponse\"\x03\x90\x02\x01\x12q\n" +
-	"\x16CreateSubtitleProvider\x12*.armadarr.v1.CreateSubtitleProviderRequest\x1a+.armadarr.v1.CreateSubtitleProviderResponse\x12q\n" +
-	"\x16UpdateSubtitleProvider\x12*.armadarr.v1.UpdateSubtitleProviderRequest\x1a+.armadarr.v1.UpdateSubtitleProviderResponse\x12q\n" +
-	"\x16DeleteSubtitleProvider\x12*.armadarr.v1.DeleteSubtitleProviderRequest\x1a+.armadarr.v1.DeleteSubtitleProviderResponse\x12k\n" +
-	"\x14TestSubtitleProvider\x12(.armadarr.v1.TestSubtitleProviderRequest\x1a).armadarr.v1.TestSubtitleProviderResponseB\xce\x01\n" +
+	"\x16UpdateSubtitleProvider\x12*.armadarr.v1.UpdateSubtitleProviderRequest\x1a+.armadarr.v1.UpdateSubtitleProviderResponse\x12k\n" +
+	"\x14TestSubtitleProvider\x12(.armadarr.v1.TestSubtitleProviderRequest\x1a).armadarr.v1.TestSubtitleProviderResponse\x12|\n" +
+	"\x18GetSubtitleProviderStats\x12,.armadarr.v1.GetSubtitleProviderStatsRequest\x1a-.armadarr.v1.GetSubtitleProviderStatsResponse\"\x03\x90\x02\x01B\xce\x01\n" +
 	"\x0fcom.armadarr.v1B\x16SubtitleProvidersProtoP\x01ZVgithub.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1;armadarrv1\xa2\x02\x03AXX\xaa\x02\vArmadarr.V1\xca\x02\vArmadarr\\V1\xe2\x02\x17Armadarr\\V1\\GPBMetadata\xea\x02\fArmadarr::V1b\x06proto3"
 
 var (
@@ -829,44 +982,56 @@ func file_armadarr_v1_subtitle_providers_proto_rawDescGZIP() []byte {
 	return file_armadarr_v1_subtitle_providers_proto_rawDescData
 }
 
+var file_armadarr_v1_subtitle_providers_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_armadarr_v1_subtitle_providers_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_armadarr_v1_subtitle_providers_proto_goTypes = []any{
-	(*SubtitleProvider)(nil),               // 0: armadarr.v1.SubtitleProvider
-	(*SubtitleProviderStats)(nil),          // 1: armadarr.v1.SubtitleProviderStats
-	(*SubtitleProviderCredentials)(nil),    // 2: armadarr.v1.SubtitleProviderCredentials
-	(*ListSubtitleProvidersRequest)(nil),   // 3: armadarr.v1.ListSubtitleProvidersRequest
-	(*ListSubtitleProvidersResponse)(nil),  // 4: armadarr.v1.ListSubtitleProvidersResponse
-	(*CreateSubtitleProviderRequest)(nil),  // 5: armadarr.v1.CreateSubtitleProviderRequest
-	(*CreateSubtitleProviderResponse)(nil), // 6: armadarr.v1.CreateSubtitleProviderResponse
-	(*UpdateSubtitleProviderRequest)(nil),  // 7: armadarr.v1.UpdateSubtitleProviderRequest
-	(*UpdateSubtitleProviderResponse)(nil), // 8: armadarr.v1.UpdateSubtitleProviderResponse
-	(*DeleteSubtitleProviderRequest)(nil),  // 9: armadarr.v1.DeleteSubtitleProviderRequest
-	(*DeleteSubtitleProviderResponse)(nil), // 10: armadarr.v1.DeleteSubtitleProviderResponse
-	(*TestSubtitleProviderRequest)(nil),    // 11: armadarr.v1.TestSubtitleProviderRequest
-	(*TestSubtitleProviderResponse)(nil),   // 12: armadarr.v1.TestSubtitleProviderResponse
+	(SubtitleProviderKind)(0),                // 0: armadarr.v1.SubtitleProviderKind
+	(SubtitleProviderFailure)(0),             // 1: armadarr.v1.SubtitleProviderFailure
+	(*OpenSubtitlesComSettings)(nil),         // 2: armadarr.v1.OpenSubtitlesComSettings
+	(*SubtitleProviderSettings)(nil),         // 3: armadarr.v1.SubtitleProviderSettings
+	(*SubtitleProvider)(nil),                 // 4: armadarr.v1.SubtitleProvider
+	(*SubtitleProviderCredentials)(nil),      // 5: armadarr.v1.SubtitleProviderCredentials
+	(*ListSubtitleProvidersRequest)(nil),     // 6: armadarr.v1.ListSubtitleProvidersRequest
+	(*ListSubtitleProvidersResponse)(nil),    // 7: armadarr.v1.ListSubtitleProvidersResponse
+	(*UpdateSubtitleProviderRequest)(nil),    // 8: armadarr.v1.UpdateSubtitleProviderRequest
+	(*UpdateSubtitleProviderResponse)(nil),   // 9: armadarr.v1.UpdateSubtitleProviderResponse
+	(*TestSubtitleProviderRequest)(nil),      // 10: armadarr.v1.TestSubtitleProviderRequest
+	(*TestSubtitleProviderResponse)(nil),     // 11: armadarr.v1.TestSubtitleProviderResponse
+	(*GetSubtitleProviderStatsRequest)(nil),  // 12: armadarr.v1.GetSubtitleProviderStatsRequest
+	(*SubtitleProviderStats)(nil),            // 13: armadarr.v1.SubtitleProviderStats
+	(*GetSubtitleProviderStatsResponse)(nil), // 14: armadarr.v1.GetSubtitleProviderStatsResponse
+	(*timestamppb.Timestamp)(nil),            // 15: google.protobuf.Timestamp
+	(*emptypb.Empty)(nil),                    // 16: google.protobuf.Empty
+	(*durationpb.Duration)(nil),              // 17: google.protobuf.Duration
 }
 var file_armadarr_v1_subtitle_providers_proto_depIdxs = []int32{
-	1,  // 0: armadarr.v1.SubtitleProvider.stats:type_name -> armadarr.v1.SubtitleProviderStats
-	0,  // 1: armadarr.v1.ListSubtitleProvidersResponse.providers:type_name -> armadarr.v1.SubtitleProvider
-	2,  // 2: armadarr.v1.CreateSubtitleProviderRequest.credentials:type_name -> armadarr.v1.SubtitleProviderCredentials
-	0,  // 3: armadarr.v1.CreateSubtitleProviderResponse.provider:type_name -> armadarr.v1.SubtitleProvider
-	2,  // 4: armadarr.v1.UpdateSubtitleProviderRequest.credentials:type_name -> armadarr.v1.SubtitleProviderCredentials
-	0,  // 5: armadarr.v1.UpdateSubtitleProviderResponse.provider:type_name -> armadarr.v1.SubtitleProvider
-	3,  // 6: armadarr.v1.SubtitleProvidersService.ListSubtitleProviders:input_type -> armadarr.v1.ListSubtitleProvidersRequest
-	5,  // 7: armadarr.v1.SubtitleProvidersService.CreateSubtitleProvider:input_type -> armadarr.v1.CreateSubtitleProviderRequest
-	7,  // 8: armadarr.v1.SubtitleProvidersService.UpdateSubtitleProvider:input_type -> armadarr.v1.UpdateSubtitleProviderRequest
-	9,  // 9: armadarr.v1.SubtitleProvidersService.DeleteSubtitleProvider:input_type -> armadarr.v1.DeleteSubtitleProviderRequest
-	11, // 10: armadarr.v1.SubtitleProvidersService.TestSubtitleProvider:input_type -> armadarr.v1.TestSubtitleProviderRequest
-	4,  // 11: armadarr.v1.SubtitleProvidersService.ListSubtitleProviders:output_type -> armadarr.v1.ListSubtitleProvidersResponse
-	6,  // 12: armadarr.v1.SubtitleProvidersService.CreateSubtitleProvider:output_type -> armadarr.v1.CreateSubtitleProviderResponse
-	8,  // 13: armadarr.v1.SubtitleProvidersService.UpdateSubtitleProvider:output_type -> armadarr.v1.UpdateSubtitleProviderResponse
-	10, // 14: armadarr.v1.SubtitleProvidersService.DeleteSubtitleProvider:output_type -> armadarr.v1.DeleteSubtitleProviderResponse
-	12, // 15: armadarr.v1.SubtitleProvidersService.TestSubtitleProvider:output_type -> armadarr.v1.TestSubtitleProviderResponse
-	11, // [11:16] is the sub-list for method output_type
-	6,  // [6:11] is the sub-list for method input_type
-	6,  // [6:6] is the sub-list for extension type_name
-	6,  // [6:6] is the sub-list for extension extendee
-	0,  // [0:6] is the sub-list for field type_name
+	2,  // 0: armadarr.v1.SubtitleProviderSettings.open_subtitles_com:type_name -> armadarr.v1.OpenSubtitlesComSettings
+	0,  // 1: armadarr.v1.SubtitleProvider.kind:type_name -> armadarr.v1.SubtitleProviderKind
+	3,  // 2: armadarr.v1.SubtitleProvider.settings:type_name -> armadarr.v1.SubtitleProviderSettings
+	15, // 3: armadarr.v1.SubtitleProvider.backoff_until:type_name -> google.protobuf.Timestamp
+	15, // 4: armadarr.v1.SubtitleProvider.quota_until:type_name -> google.protobuf.Timestamp
+	4,  // 5: armadarr.v1.ListSubtitleProvidersResponse.providers:type_name -> armadarr.v1.SubtitleProvider
+	3,  // 6: armadarr.v1.UpdateSubtitleProviderRequest.settings:type_name -> armadarr.v1.SubtitleProviderSettings
+	5,  // 7: armadarr.v1.UpdateSubtitleProviderRequest.credentials:type_name -> armadarr.v1.SubtitleProviderCredentials
+	16, // 8: armadarr.v1.UpdateSubtitleProviderRequest.clear_credentials:type_name -> google.protobuf.Empty
+	4,  // 9: armadarr.v1.UpdateSubtitleProviderResponse.provider:type_name -> armadarr.v1.SubtitleProvider
+	1,  // 10: armadarr.v1.TestSubtitleProviderResponse.failure:type_name -> armadarr.v1.SubtitleProviderFailure
+	17, // 11: armadarr.v1.TestSubtitleProviderResponse.elapsed:type_name -> google.protobuf.Duration
+	17, // 12: armadarr.v1.SubtitleProviderStats.mean_response:type_name -> google.protobuf.Duration
+	13, // 13: armadarr.v1.GetSubtitleProviderStatsResponse.stats:type_name -> armadarr.v1.SubtitleProviderStats
+	6,  // 14: armadarr.v1.SubtitleProvidersService.ListSubtitleProviders:input_type -> armadarr.v1.ListSubtitleProvidersRequest
+	8,  // 15: armadarr.v1.SubtitleProvidersService.UpdateSubtitleProvider:input_type -> armadarr.v1.UpdateSubtitleProviderRequest
+	10, // 16: armadarr.v1.SubtitleProvidersService.TestSubtitleProvider:input_type -> armadarr.v1.TestSubtitleProviderRequest
+	12, // 17: armadarr.v1.SubtitleProvidersService.GetSubtitleProviderStats:input_type -> armadarr.v1.GetSubtitleProviderStatsRequest
+	7,  // 18: armadarr.v1.SubtitleProvidersService.ListSubtitleProviders:output_type -> armadarr.v1.ListSubtitleProvidersResponse
+	9,  // 19: armadarr.v1.SubtitleProvidersService.UpdateSubtitleProvider:output_type -> armadarr.v1.UpdateSubtitleProviderResponse
+	11, // 20: armadarr.v1.SubtitleProvidersService.TestSubtitleProvider:output_type -> armadarr.v1.TestSubtitleProviderResponse
+	14, // 21: armadarr.v1.SubtitleProvidersService.GetSubtitleProviderStats:output_type -> armadarr.v1.GetSubtitleProviderStatsResponse
+	18, // [18:22] is the sub-list for method output_type
+	14, // [14:18] is the sub-list for method input_type
+	14, // [14:14] is the sub-list for extension type_name
+	14, // [14:14] is the sub-list for extension extendee
+	0,  // [0:14] is the sub-list for field type_name
 }
 
 func init() { file_armadarr_v1_subtitle_providers_proto_init() }
@@ -874,19 +1039,26 @@ func file_armadarr_v1_subtitle_providers_proto_init() {
 	if File_armadarr_v1_subtitle_providers_proto != nil {
 		return
 	}
-	file_armadarr_v1_subtitle_providers_proto_msgTypes[7].OneofWrappers = []any{}
+	file_armadarr_v1_subtitle_providers_proto_msgTypes[1].OneofWrappers = []any{
+		(*SubtitleProviderSettings_OpenSubtitlesCom)(nil),
+	}
+	file_armadarr_v1_subtitle_providers_proto_msgTypes[6].OneofWrappers = []any{
+		(*UpdateSubtitleProviderRequest_Credentials)(nil),
+		(*UpdateSubtitleProviderRequest_ClearCredentials)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_armadarr_v1_subtitle_providers_proto_rawDesc), len(file_armadarr_v1_subtitle_providers_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      2,
 			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_armadarr_v1_subtitle_providers_proto_goTypes,
 		DependencyIndexes: file_armadarr_v1_subtitle_providers_proto_depIdxs,
+		EnumInfos:         file_armadarr_v1_subtitle_providers_proto_enumTypes,
 		MessageInfos:      file_armadarr_v1_subtitle_providers_proto_msgTypes,
 	}.Build()
 	File_armadarr_v1_subtitle_providers_proto = out.File

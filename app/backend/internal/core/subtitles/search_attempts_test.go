@@ -87,7 +87,8 @@ func TestRejectingSearchFallbackAllowsNextRankedPass(t *testing.T) {
 
 func TestSearchCountsQuotaDiscoveryButNotSkippedDownloads(t *testing.T) {
 	suite := newFixture(t)
-	file := suite.movie(t, 600)
+	_, files := suite.seriesFiles(t, 1)
+	file := files[0]
 	vad, plain, _ := suite.timedVideo(t, file)
 	stub := suite.configure(t, "exhausted", "skipped-under-quota")
 	suite.addSearchAccount(t, stub, "invalid-one", "invalid-two", "otherwise-passing")
@@ -106,8 +107,8 @@ func TestSearchCountsQuotaDiscoveryButNotSkippedDownloads(t *testing.T) {
 	}
 	assertNoSearchSidecar(t, file)
 	suite.count(t, `subtitle_provider_calls WHERE kind='download'`, 3)
-	suite.count(t, `subtitle_provider_calls c JOIN subtitle_providers p ON p.id=c.subtitle_provider_id WHERE c.kind='download' AND p.name='fixture' AND c.failure='quota_exceeded'`, 1)
-	suite.count(t, `subtitle_provider_calls c JOIN subtitle_providers p ON p.id=c.subtitle_provider_id WHERE c.kind='download' AND p.name='secondary' AND c.failure IS NULL`, 2)
+	suite.count(t, `subtitle_provider_calls c JOIN subtitle_providers p ON p.id=c.subtitle_provider_id WHERE c.kind='download' AND p.kind='opensubtitlescom' AND c.failure='quota_exceeded'`, 1)
+	suite.count(t, `subtitle_provider_calls c JOIN subtitle_providers p ON p.id=c.subtitle_provider_id WHERE c.kind='download' AND p.kind='gestdown' AND c.failure IS NULL`, 2)
 	suite.count(t, `subtitle_blocklist WHERE provider_subtitle_id IN ('invalid-one','invalid-two')`, 2)
 	suite.count(t, `subtitle_blocklist`, 2)
 	suite.count(t, `history WHERE event='subtitle_blocklisted'`, 2)

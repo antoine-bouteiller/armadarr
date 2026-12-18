@@ -2,15 +2,57 @@
 // @generated from file armadarr/v1/subtitle_providers.proto (package armadarr.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Duration, Empty, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_duration, file_google_protobuf_empty, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file armadarr/v1/subtitle_providers.proto.
  */
 export const file_armadarr_v1_subtitle_providers: GenFile = /*@__PURE__*/
-  fileDesc("CiRhcm1hZGFyci92MS9zdWJ0aXRsZV9wcm92aWRlcnMucHJvdG8SC2FybWFkYXJyLnYxIrsBChBTdWJ0aXRsZVByb3ZpZGVyEgoKAmlkGAEgASgFEgwKBGtpbmQYAiABKAkSDAoEbmFtZRgDIAEoCRIQCghwcmlvcml0eRgEIAEoBRIPCgdlbmFibGVkGAUgASgIEhAKCHVzZV9oYXNoGAYgASgIEhcKD2hhc19jcmVkZW50aWFscxgHIAEoCBIxCgVzdGF0cxgIIAMoCzIiLmFybWFkYXJyLnYxLlN1YnRpdGxlUHJvdmlkZXJTdGF0cyJGChVTdWJ0aXRsZVByb3ZpZGVyU3RhdHMSDAoEZGF5cxgBIAEoBRINCgVjYWxscxgCIAEoAxIQCghmYWlsdXJlcxgDIAEoAyJSChtTdWJ0aXRsZVByb3ZpZGVyQ3JlZGVudGlhbHMSDwoHYXBpX2tleRgBIAEoCRIQCgh1c2VybmFtZRgCIAEoCRIQCghwYXNzd29yZBgDIAEoCSIeChxMaXN0U3VidGl0bGVQcm92aWRlcnNSZXF1ZXN0IlEKHUxpc3RTdWJ0aXRsZVByb3ZpZGVyc1Jlc3BvbnNlEjAKCXByb3ZpZGVycxgBIAMoCzIdLmFybWFkYXJyLnYxLlN1YnRpdGxlUHJvdmlkZXIirwEKHUNyZWF0ZVN1YnRpdGxlUHJvdmlkZXJSZXF1ZXN0EgwKBGtpbmQYASABKAkSDAoEbmFtZRgCIAEoCRIQCghwcmlvcml0eRgDIAEoBRIPCgdlbmFibGVkGAQgASgIEhAKCHVzZV9oYXNoGAUgASgIEj0KC2NyZWRlbnRpYWxzGAYgASgLMiguYXJtYWRhcnIudjEuU3VidGl0bGVQcm92aWRlckNyZWRlbnRpYWxzIlEKHkNyZWF0ZVN1YnRpdGxlUHJvdmlkZXJSZXNwb25zZRIvCghwcm92aWRlchgBIAEoCzIdLmFybWFkYXJyLnYxLlN1YnRpdGxlUHJvdmlkZXIi8AEKHVVwZGF0ZVN1YnRpdGxlUHJvdmlkZXJSZXF1ZXN0EgoKAmlkGAEgASgFEhEKBG5hbWUYAiABKAlIAIgBARIVCghwcmlvcml0eRgDIAEoBUgBiAEBEhQKB2VuYWJsZWQYBCABKAhIAogBARIVCgh1c2VfaGFzaBgFIAEoCEgDiAEBEj0KC2NyZWRlbnRpYWxzGAYgASgLMiguYXJtYWRhcnIudjEuU3VidGl0bGVQcm92aWRlckNyZWRlbnRpYWxzQgcKBV9uYW1lQgsKCV9wcmlvcml0eUIKCghfZW5hYmxlZEILCglfdXNlX2hhc2giUQoeVXBkYXRlU3VidGl0bGVQcm92aWRlclJlc3BvbnNlEi8KCHByb3ZpZGVyGAEgASgLMh0uYXJtYWRhcnIudjEuU3VidGl0bGVQcm92aWRlciIrCh1EZWxldGVTdWJ0aXRsZVByb3ZpZGVyUmVxdWVzdBIKCgJpZBgBIAEoBSIgCh5EZWxldGVTdWJ0aXRsZVByb3ZpZGVyUmVzcG9uc2UiKQobVGVzdFN1YnRpdGxlUHJvdmlkZXJSZXF1ZXN0EgoKAmlkGAEgASgFIkIKHFRlc3RTdWJ0aXRsZVByb3ZpZGVyUmVzcG9uc2USEQoJYXR0ZW1wdGVkGAEgASgIEg8KB2ZhaWx1cmUYAiABKAky1QQKGFN1YnRpdGxlUHJvdmlkZXJzU2VydmljZRJzChVMaXN0U3VidGl0bGVQcm92aWRlcnMSKS5hcm1hZGFyci52MS5MaXN0U3VidGl0bGVQcm92aWRlcnNSZXF1ZXN0GiouYXJtYWRhcnIudjEuTGlzdFN1YnRpdGxlUHJvdmlkZXJzUmVzcG9uc2UiA5ACARJxChZDcmVhdGVTdWJ0aXRsZVByb3ZpZGVyEiouYXJtYWRhcnIudjEuQ3JlYXRlU3VidGl0bGVQcm92aWRlclJlcXVlc3QaKy5hcm1hZGFyci52MS5DcmVhdGVTdWJ0aXRsZVByb3ZpZGVyUmVzcG9uc2UScQoWVXBkYXRlU3VidGl0bGVQcm92aWRlchIqLmFybWFkYXJyLnYxLlVwZGF0ZVN1YnRpdGxlUHJvdmlkZXJSZXF1ZXN0GisuYXJtYWRhcnIudjEuVXBkYXRlU3VidGl0bGVQcm92aWRlclJlc3BvbnNlEnEKFkRlbGV0ZVN1YnRpdGxlUHJvdmlkZXISKi5hcm1hZGFyci52MS5EZWxldGVTdWJ0aXRsZVByb3ZpZGVyUmVxdWVzdBorLmFybWFkYXJyLnYxLkRlbGV0ZVN1YnRpdGxlUHJvdmlkZXJSZXNwb25zZRJrChRUZXN0U3VidGl0bGVQcm92aWRlchIoLmFybWFkYXJyLnYxLlRlc3RTdWJ0aXRsZVByb3ZpZGVyUmVxdWVzdBopLmFybWFkYXJyLnYxLlRlc3RTdWJ0aXRsZVByb3ZpZGVyUmVzcG9uc2VCzgEKD2NvbS5hcm1hZGFyci52MUIWU3VidGl0bGVQcm92aWRlcnNQcm90b1ABWlZnaXRodWIuY29tL2FudG9pbmUtYm91dGVpbGxlci9hcm1hZGFyci9hcHAvYmFja2VuZC9pbnRlcm5hbC9nZW4vYXJtYWRhcnIvdjE7YXJtYWRhcnJ2MaICA0FYWKoCC0FybWFkYXJyLlYxygILQXJtYWRhcnJcVjHiAhdBcm1hZGFyclxWMVxHUEJNZXRhZGF0YeoCDEFybWFkYXJyOjpWMWIGcHJvdG8z");
+  fileDesc("CiRhcm1hZGFyci92MS9zdWJ0aXRsZV9wcm92aWRlcnMucHJvdG8SC2FybWFkYXJyLnYxIiwKGE9wZW5TdWJ0aXRsZXNDb21TZXR0aW5ncxIQCgh1c2VfaGFzaBgBIAEoCCJnChhTdWJ0aXRsZVByb3ZpZGVyU2V0dGluZ3MSQwoSb3Blbl9zdWJ0aXRsZXNfY29tGAEgASgLMiUuYXJtYWRhcnIudjEuT3BlblN1YnRpdGxlc0NvbVNldHRpbmdzSABCBgoEa2luZCLRAgoQU3VidGl0bGVQcm92aWRlchIKCgJpZBgBIAEoBRIvCgRraW5kGAIgASgOMiEuYXJtYWRhcnIudjEuU3VidGl0bGVQcm92aWRlcktpbmQSDAoEbmFtZRgDIAEoCRIPCgdlbmFibGVkGAUgASgIEhcKD2hhc19jcmVkZW50aWFscxgHIAEoCBI3CghzZXR0aW5ncxgJIAEoCzIlLmFybWFkYXJyLnYxLlN1YnRpdGxlUHJvdmlkZXJTZXR0aW5ncxIxCg1iYWNrb2ZmX3VudGlsGAogASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgtxdW90YV91bnRpbBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXBKBAgEEAVKBAgGEAdKBAgIEAlSCHByaW9yaXR5Ugh1c2VfaGFzaFIFc3RhdHMiUgobU3VidGl0bGVQcm92aWRlckNyZWRlbnRpYWxzEg8KB2FwaV9rZXkYASABKAkSEAoIdXNlcm5hbWUYAiABKAkSEAoIcGFzc3dvcmQYAyABKAkiHgocTGlzdFN1YnRpdGxlUHJvdmlkZXJzUmVxdWVzdCJRCh1MaXN0U3VidGl0bGVQcm92aWRlcnNSZXNwb25zZRIwCglwcm92aWRlcnMYASADKAsyHS5hcm1hZGFyci52MS5TdWJ0aXRsZVByb3ZpZGVyIr0CCh1VcGRhdGVTdWJ0aXRsZVByb3ZpZGVyUmVxdWVzdBIKCgJpZBgBIAEoBRIUCgdlbmFibGVkGAQgASgISAGIAQESNwoIc2V0dGluZ3MYByABKAsyJS5hcm1hZGFyci52MS5TdWJ0aXRsZVByb3ZpZGVyU2V0dGluZ3MSPwoLY3JlZGVudGlhbHMYBiABKAsyKC5hcm1hZGFyci52MS5TdWJ0aXRsZVByb3ZpZGVyQ3JlZGVudGlhbHNIABIzChFjbGVhcl9jcmVkZW50aWFscxgIIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUgAQhMKEWNyZWRlbnRpYWxfY2hhbmdlQgoKCF9lbmFibGVkSgQIAhADSgQIAxAESgQIBRAGUgRuYW1lUghwcmlvcml0eVIIdXNlX2hhc2giUQoeVXBkYXRlU3VidGl0bGVQcm92aWRlclJlc3BvbnNlEi8KCHByb3ZpZGVyGAEgASgLMh0uYXJtYWRhcnIudjEuU3VidGl0bGVQcm92aWRlciIpChtUZXN0U3VidGl0bGVQcm92aWRlclJlcXVlc3QSCgoCaWQYASABKAUimAEKHFRlc3RTdWJ0aXRsZVByb3ZpZGVyUmVzcG9uc2USNQoHZmFpbHVyZRgDIAEoDjIkLmFybWFkYXJyLnYxLlN1YnRpdGxlUHJvdmlkZXJGYWlsdXJlEioKB2VsYXBzZWQYBCABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb25KBAgBEAJKBAgCEANSCWF0dGVtcHRlZCIvCh9HZXRTdWJ0aXRsZVByb3ZpZGVyU3RhdHNSZXF1ZXN0EgwKBGRheXMYASABKAUilQEKFVN1YnRpdGxlUHJvdmlkZXJTdGF0cxITCgtwcm92aWRlcl9pZBgBIAEoBRIQCghzZWFyY2hlcxgCIAEoAxIRCglkb3dubG9hZHMYAyABKAMSEAoIZmFpbHVyZXMYBCABKAMSMAoNbWVhbl9yZXNwb25zZRgFIAEoCzIZLmdvb2dsZS5wcm90b2J1Zi5EdXJhdGlvbiJVCiBHZXRTdWJ0aXRsZVByb3ZpZGVyU3RhdHNSZXNwb25zZRIxCgVzdGF0cxgBIAMoCzIiLmFybWFkYXJyLnYxLlN1YnRpdGxlUHJvdmlkZXJTdGF0cyqSAQoUU3VidGl0bGVQcm92aWRlcktpbmQSJgoiU1VCVElUTEVfUFJPVklERVJfS0lORF9VTlNQRUNJRklFRBAAEi0KKVNVQlRJVExFX1BST1ZJREVSX0tJTkRfT1BFTl9TVUJUSVRMRVNfQ09NEAESIwofU1VCVElUTEVfUFJPVklERVJfS0lORF9HRVNURE9XThACKswCChdTdWJ0aXRsZVByb3ZpZGVyRmFpbHVyZRIpCiVTVUJUSVRMRV9QUk9WSURFUl9GQUlMVVJFX1VOU1BFQ0lGSUVEEAASKQolU1VCVElUTEVfUFJPVklERVJfRkFJTFVSRV9VTlJFQUNIQUJMRRABEioKJlNVQlRJVExFX1BST1ZJREVSX0ZBSUxVUkVfVU5BVVRIT1JJWkVEEAISKgomU1VCVElUTEVfUFJPVklERVJfRkFJTFVSRV9SQVRFX0xJTUlURUQQAxIlCiFTVUJUSVRMRV9QUk9WSURFUl9GQUlMVVJFX0JMT0NLRUQQBBIuCipTVUJUSVRMRV9QUk9WSURFUl9GQUlMVVJFX0lOVkFMSURfUkVTUE9OU0UQBRIsCihTVUJUSVRMRV9QUk9WSURFUl9GQUlMVVJFX1FVT1RBX0VYQ0VFREVEEAYy7QMKGFN1YnRpdGxlUHJvdmlkZXJzU2VydmljZRJzChVMaXN0U3VidGl0bGVQcm92aWRlcnMSKS5hcm1hZGFyci52MS5MaXN0U3VidGl0bGVQcm92aWRlcnNSZXF1ZXN0GiouYXJtYWRhcnIudjEuTGlzdFN1YnRpdGxlUHJvdmlkZXJzUmVzcG9uc2UiA5ACARJxChZVcGRhdGVTdWJ0aXRsZVByb3ZpZGVyEiouYXJtYWRhcnIudjEuVXBkYXRlU3VidGl0bGVQcm92aWRlclJlcXVlc3QaKy5hcm1hZGFyci52MS5VcGRhdGVTdWJ0aXRsZVByb3ZpZGVyUmVzcG9uc2USawoUVGVzdFN1YnRpdGxlUHJvdmlkZXISKC5hcm1hZGFyci52MS5UZXN0U3VidGl0bGVQcm92aWRlclJlcXVlc3QaKS5hcm1hZGFyci52MS5UZXN0U3VidGl0bGVQcm92aWRlclJlc3BvbnNlEnwKGEdldFN1YnRpdGxlUHJvdmlkZXJTdGF0cxIsLmFybWFkYXJyLnYxLkdldFN1YnRpdGxlUHJvdmlkZXJTdGF0c1JlcXVlc3QaLS5hcm1hZGFyci52MS5HZXRTdWJ0aXRsZVByb3ZpZGVyU3RhdHNSZXNwb25zZSIDkAIBQs4BCg9jb20uYXJtYWRhcnIudjFCFlN1YnRpdGxlUHJvdmlkZXJzUHJvdG9QAVpWZ2l0aHViLmNvbS9hbnRvaW5lLWJvdXRlaWxsZXIvYXJtYWRhcnIvYXBwL2JhY2tlbmQvaW50ZXJuYWwvZ2VuL2FybWFkYXJyL3YxO2FybWFkYXJydjGiAgNBWFiqAgtBcm1hZGFyci5WMcoCC0FybWFkYXJyXFYx4gIXQXJtYWRhcnJcVjFcR1BCTWV0YWRhdGHqAgxBcm1hZGFycjo6VjFiBnByb3RvMw", [file_google_protobuf_duration, file_google_protobuf_empty, file_google_protobuf_timestamp]);
+
+/**
+ * @generated from message armadarr.v1.OpenSubtitlesComSettings
+ */
+export type OpenSubtitlesComSettings = Message<"armadarr.v1.OpenSubtitlesComSettings"> & {
+  /**
+   * @generated from field: bool use_hash = 1;
+   */
+  useHash: boolean;
+};
+
+/**
+ * Describes the message armadarr.v1.OpenSubtitlesComSettings.
+ * Use `create(OpenSubtitlesComSettingsSchema)` to create a new message.
+ */
+export const OpenSubtitlesComSettingsSchema: GenMessage<OpenSubtitlesComSettings> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_subtitle_providers, 0);
+
+/**
+ * @generated from message armadarr.v1.SubtitleProviderSettings
+ */
+export type SubtitleProviderSettings = Message<"armadarr.v1.SubtitleProviderSettings"> & {
+  /**
+   * @generated from oneof armadarr.v1.SubtitleProviderSettings.kind
+   */
+  kind: {
+    /**
+     * @generated from field: armadarr.v1.OpenSubtitlesComSettings open_subtitles_com = 1;
+     */
+    value: OpenSubtitlesComSettings;
+    case: "openSubtitlesCom";
+  } | { case: undefined; value?: undefined };
+};
+
+/**
+ * Describes the message armadarr.v1.SubtitleProviderSettings.
+ * Use `create(SubtitleProviderSettingsSchema)` to create a new message.
+ */
+export const SubtitleProviderSettingsSchema: GenMessage<SubtitleProviderSettings> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_subtitle_providers, 1);
 
 /**
  * @generated from message armadarr.v1.SubtitleProvider
@@ -22,9 +64,9 @@ export type SubtitleProvider = Message<"armadarr.v1.SubtitleProvider"> & {
   id: number;
 
   /**
-   * @generated from field: string kind = 2;
+   * @generated from field: armadarr.v1.SubtitleProviderKind kind = 2;
    */
-  kind: string;
+  kind: SubtitleProviderKind;
 
   /**
    * @generated from field: string name = 3;
@@ -32,19 +74,9 @@ export type SubtitleProvider = Message<"armadarr.v1.SubtitleProvider"> & {
   name: string;
 
   /**
-   * @generated from field: int32 priority = 4;
-   */
-  priority: number;
-
-  /**
    * @generated from field: bool enabled = 5;
    */
   enabled: boolean;
-
-  /**
-   * @generated from field: bool use_hash = 6;
-   */
-  useHash: boolean;
 
   /**
    * @generated from field: bool has_credentials = 7;
@@ -52,9 +84,19 @@ export type SubtitleProvider = Message<"armadarr.v1.SubtitleProvider"> & {
   hasCredentials: boolean;
 
   /**
-   * @generated from field: repeated armadarr.v1.SubtitleProviderStats stats = 8;
+   * @generated from field: armadarr.v1.SubtitleProviderSettings settings = 9;
    */
-  stats: SubtitleProviderStats[];
+  settings?: SubtitleProviderSettings | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp backoff_until = 10;
+   */
+  backoffUntil?: Timestamp | undefined;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp quota_until = 11;
+   */
+  quotaUntil?: Timestamp | undefined;
 };
 
 /**
@@ -62,34 +104,7 @@ export type SubtitleProvider = Message<"armadarr.v1.SubtitleProvider"> & {
  * Use `create(SubtitleProviderSchema)` to create a new message.
  */
 export const SubtitleProviderSchema: GenMessage<SubtitleProvider> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_subtitle_providers, 0);
-
-/**
- * @generated from message armadarr.v1.SubtitleProviderStats
- */
-export type SubtitleProviderStats = Message<"armadarr.v1.SubtitleProviderStats"> & {
-  /**
-   * @generated from field: int32 days = 1;
-   */
-  days: number;
-
-  /**
-   * @generated from field: int64 calls = 2;
-   */
-  calls: bigint;
-
-  /**
-   * @generated from field: int64 failures = 3;
-   */
-  failures: bigint;
-};
-
-/**
- * Describes the message armadarr.v1.SubtitleProviderStats.
- * Use `create(SubtitleProviderStatsSchema)` to create a new message.
- */
-export const SubtitleProviderStatsSchema: GenMessage<SubtitleProviderStats> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_subtitle_providers, 1);
+  messageDesc(file_armadarr_v1_subtitle_providers, 2);
 
 /**
  * @generated from message armadarr.v1.SubtitleProviderCredentials
@@ -116,7 +131,7 @@ export type SubtitleProviderCredentials = Message<"armadarr.v1.SubtitleProviderC
  * Use `create(SubtitleProviderCredentialsSchema)` to create a new message.
  */
 export const SubtitleProviderCredentialsSchema: GenMessage<SubtitleProviderCredentials> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_subtitle_providers, 2);
+  messageDesc(file_armadarr_v1_subtitle_providers, 3);
 
 /**
  * @generated from message armadarr.v1.ListSubtitleProvidersRequest
@@ -129,7 +144,7 @@ export type ListSubtitleProvidersRequest = Message<"armadarr.v1.ListSubtitleProv
  * Use `create(ListSubtitleProvidersRequestSchema)` to create a new message.
  */
 export const ListSubtitleProvidersRequestSchema: GenMessage<ListSubtitleProvidersRequest> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_subtitle_providers, 3);
+  messageDesc(file_armadarr_v1_subtitle_providers, 4);
 
 /**
  * @generated from message armadarr.v1.ListSubtitleProvidersResponse
@@ -146,66 +161,7 @@ export type ListSubtitleProvidersResponse = Message<"armadarr.v1.ListSubtitlePro
  * Use `create(ListSubtitleProvidersResponseSchema)` to create a new message.
  */
 export const ListSubtitleProvidersResponseSchema: GenMessage<ListSubtitleProvidersResponse> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_subtitle_providers, 4);
-
-/**
- * @generated from message armadarr.v1.CreateSubtitleProviderRequest
- */
-export type CreateSubtitleProviderRequest = Message<"armadarr.v1.CreateSubtitleProviderRequest"> & {
-  /**
-   * @generated from field: string kind = 1;
-   */
-  kind: string;
-
-  /**
-   * @generated from field: string name = 2;
-   */
-  name: string;
-
-  /**
-   * @generated from field: int32 priority = 3;
-   */
-  priority: number;
-
-  /**
-   * @generated from field: bool enabled = 4;
-   */
-  enabled: boolean;
-
-  /**
-   * @generated from field: bool use_hash = 5;
-   */
-  useHash: boolean;
-
-  /**
-   * @generated from field: armadarr.v1.SubtitleProviderCredentials credentials = 6;
-   */
-  credentials?: SubtitleProviderCredentials | undefined;
-};
-
-/**
- * Describes the message armadarr.v1.CreateSubtitleProviderRequest.
- * Use `create(CreateSubtitleProviderRequestSchema)` to create a new message.
- */
-export const CreateSubtitleProviderRequestSchema: GenMessage<CreateSubtitleProviderRequest> = /*@__PURE__*/
   messageDesc(file_armadarr_v1_subtitle_providers, 5);
-
-/**
- * @generated from message armadarr.v1.CreateSubtitleProviderResponse
- */
-export type CreateSubtitleProviderResponse = Message<"armadarr.v1.CreateSubtitleProviderResponse"> & {
-  /**
-   * @generated from field: armadarr.v1.SubtitleProvider provider = 1;
-   */
-  provider?: SubtitleProvider | undefined;
-};
-
-/**
- * Describes the message armadarr.v1.CreateSubtitleProviderResponse.
- * Use `create(CreateSubtitleProviderResponseSchema)` to create a new message.
- */
-export const CreateSubtitleProviderResponseSchema: GenMessage<CreateSubtitleProviderResponse> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_subtitle_providers, 6);
 
 /**
  * @generated from message armadarr.v1.UpdateSubtitleProviderRequest
@@ -217,29 +173,33 @@ export type UpdateSubtitleProviderRequest = Message<"armadarr.v1.UpdateSubtitleP
   id: number;
 
   /**
-   * @generated from field: optional string name = 2;
-   */
-  name?: string | undefined;
-
-  /**
-   * @generated from field: optional int32 priority = 3;
-   */
-  priority?: number | undefined;
-
-  /**
    * @generated from field: optional bool enabled = 4;
    */
   enabled?: boolean | undefined;
 
   /**
-   * @generated from field: optional bool use_hash = 5;
+   * @generated from field: armadarr.v1.SubtitleProviderSettings settings = 7;
    */
-  useHash?: boolean | undefined;
+  settings?: SubtitleProviderSettings | undefined;
 
   /**
-   * @generated from field: armadarr.v1.SubtitleProviderCredentials credentials = 6;
+   * @generated from oneof armadarr.v1.UpdateSubtitleProviderRequest.credential_change
    */
-  credentials?: SubtitleProviderCredentials | undefined;
+  credentialChange: {
+    /**
+     * OpenSubtitles.com only
+     *
+     * @generated from field: armadarr.v1.SubtitleProviderCredentials credentials = 6;
+     */
+    value: SubtitleProviderCredentials;
+    case: "credentials";
+  } | {
+    /**
+     * @generated from field: google.protobuf.Empty clear_credentials = 8;
+     */
+    value: Empty;
+    case: "clearCredentials";
+  } | { case: undefined; value?: undefined };
 };
 
 /**
@@ -247,7 +207,7 @@ export type UpdateSubtitleProviderRequest = Message<"armadarr.v1.UpdateSubtitleP
  * Use `create(UpdateSubtitleProviderRequestSchema)` to create a new message.
  */
 export const UpdateSubtitleProviderRequestSchema: GenMessage<UpdateSubtitleProviderRequest> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_subtitle_providers, 7);
+  messageDesc(file_armadarr_v1_subtitle_providers, 6);
 
 /**
  * @generated from message armadarr.v1.UpdateSubtitleProviderResponse
@@ -264,37 +224,7 @@ export type UpdateSubtitleProviderResponse = Message<"armadarr.v1.UpdateSubtitle
  * Use `create(UpdateSubtitleProviderResponseSchema)` to create a new message.
  */
 export const UpdateSubtitleProviderResponseSchema: GenMessage<UpdateSubtitleProviderResponse> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_subtitle_providers, 8);
-
-/**
- * @generated from message armadarr.v1.DeleteSubtitleProviderRequest
- */
-export type DeleteSubtitleProviderRequest = Message<"armadarr.v1.DeleteSubtitleProviderRequest"> & {
-  /**
-   * @generated from field: int32 id = 1;
-   */
-  id: number;
-};
-
-/**
- * Describes the message armadarr.v1.DeleteSubtitleProviderRequest.
- * Use `create(DeleteSubtitleProviderRequestSchema)` to create a new message.
- */
-export const DeleteSubtitleProviderRequestSchema: GenMessage<DeleteSubtitleProviderRequest> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_subtitle_providers, 9);
-
-/**
- * @generated from message armadarr.v1.DeleteSubtitleProviderResponse
- */
-export type DeleteSubtitleProviderResponse = Message<"armadarr.v1.DeleteSubtitleProviderResponse"> & {
-};
-
-/**
- * Describes the message armadarr.v1.DeleteSubtitleProviderResponse.
- * Use `create(DeleteSubtitleProviderResponseSchema)` to create a new message.
- */
-export const DeleteSubtitleProviderResponseSchema: GenMessage<DeleteSubtitleProviderResponse> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_subtitle_providers, 10);
+  messageDesc(file_armadarr_v1_subtitle_providers, 7);
 
 /**
  * @generated from message armadarr.v1.TestSubtitleProviderRequest
@@ -311,21 +241,23 @@ export type TestSubtitleProviderRequest = Message<"armadarr.v1.TestSubtitleProvi
  * Use `create(TestSubtitleProviderRequestSchema)` to create a new message.
  */
 export const TestSubtitleProviderRequestSchema: GenMessage<TestSubtitleProviderRequest> = /*@__PURE__*/
-  messageDesc(file_armadarr_v1_subtitle_providers, 11);
+  messageDesc(file_armadarr_v1_subtitle_providers, 8);
 
 /**
  * @generated from message armadarr.v1.TestSubtitleProviderResponse
  */
 export type TestSubtitleProviderResponse = Message<"armadarr.v1.TestSubtitleProviderResponse"> & {
   /**
-   * @generated from field: bool attempted = 1;
+   * @generated from field: armadarr.v1.SubtitleProviderFailure failure = 3;
    */
-  attempted: boolean;
+  failure: SubtitleProviderFailure;
 
   /**
-   * @generated from field: string failure = 2;
+   * absent when no request was made
+   *
+   * @generated from field: google.protobuf.Duration elapsed = 4;
    */
-  failure: string;
+  elapsed?: Duration | undefined;
 };
 
 /**
@@ -333,9 +265,160 @@ export type TestSubtitleProviderResponse = Message<"armadarr.v1.TestSubtitleProv
  * Use `create(TestSubtitleProviderResponseSchema)` to create a new message.
  */
 export const TestSubtitleProviderResponseSchema: GenMessage<TestSubtitleProviderResponse> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_subtitle_providers, 9);
+
+/**
+ * @generated from message armadarr.v1.GetSubtitleProviderStatsRequest
+ */
+export type GetSubtitleProviderStatsRequest = Message<"armadarr.v1.GetSubtitleProviderStatsRequest"> & {
+  /**
+   * 1, 7, 30 or 90
+   *
+   * @generated from field: int32 days = 1;
+   */
+  days: number;
+};
+
+/**
+ * Describes the message armadarr.v1.GetSubtitleProviderStatsRequest.
+ * Use `create(GetSubtitleProviderStatsRequestSchema)` to create a new message.
+ */
+export const GetSubtitleProviderStatsRequestSchema: GenMessage<GetSubtitleProviderStatsRequest> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_subtitle_providers, 10);
+
+/**
+ * @generated from message armadarr.v1.SubtitleProviderStats
+ */
+export type SubtitleProviderStats = Message<"armadarr.v1.SubtitleProviderStats"> & {
+  /**
+   * @generated from field: int32 provider_id = 1;
+   */
+  providerId: number;
+
+  /**
+   * @generated from field: int64 searches = 2;
+   */
+  searches: bigint;
+
+  /**
+   * @generated from field: int64 downloads = 3;
+   */
+  downloads: bigint;
+
+  /**
+   * @generated from field: int64 failures = 4;
+   */
+  failures: bigint;
+
+  /**
+   * @generated from field: google.protobuf.Duration mean_response = 5;
+   */
+  meanResponse?: Duration | undefined;
+};
+
+/**
+ * Describes the message armadarr.v1.SubtitleProviderStats.
+ * Use `create(SubtitleProviderStatsSchema)` to create a new message.
+ */
+export const SubtitleProviderStatsSchema: GenMessage<SubtitleProviderStats> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_subtitle_providers, 11);
+
+/**
+ * @generated from message armadarr.v1.GetSubtitleProviderStatsResponse
+ */
+export type GetSubtitleProviderStatsResponse = Message<"armadarr.v1.GetSubtitleProviderStatsResponse"> & {
+  /**
+   * @generated from field: repeated armadarr.v1.SubtitleProviderStats stats = 1;
+   */
+  stats: SubtitleProviderStats[];
+};
+
+/**
+ * Describes the message armadarr.v1.GetSubtitleProviderStatsResponse.
+ * Use `create(GetSubtitleProviderStatsResponseSchema)` to create a new message.
+ */
+export const GetSubtitleProviderStatsResponseSchema: GenMessage<GetSubtitleProviderStatsResponse> = /*@__PURE__*/
   messageDesc(file_armadarr_v1_subtitle_providers, 12);
 
 /**
+ * @generated from enum armadarr.v1.SubtitleProviderKind
+ */
+export enum SubtitleProviderKind {
+  /**
+   * @generated from enum value: SUBTITLE_PROVIDER_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SUBTITLE_PROVIDER_KIND_OPEN_SUBTITLES_COM = 1;
+   */
+  OPEN_SUBTITLES_COM = 1,
+
+  /**
+   * shown as Subvault
+   *
+   * @generated from enum value: SUBTITLE_PROVIDER_KIND_GESTDOWN = 2;
+   */
+  GESTDOWN = 2,
+}
+
+/**
+ * Describes the enum armadarr.v1.SubtitleProviderKind.
+ */
+export const SubtitleProviderKindSchema: GenEnum<SubtitleProviderKind> = /*@__PURE__*/
+  enumDesc(file_armadarr_v1_subtitle_providers, 0);
+
+/**
+ * @generated from enum armadarr.v1.SubtitleProviderFailure
+ */
+export enum SubtitleProviderFailure {
+  /**
+   * the test succeeded
+   *
+   * @generated from enum value: SUBTITLE_PROVIDER_FAILURE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: SUBTITLE_PROVIDER_FAILURE_UNREACHABLE = 1;
+   */
+  UNREACHABLE = 1,
+
+  /**
+   * @generated from enum value: SUBTITLE_PROVIDER_FAILURE_UNAUTHORIZED = 2;
+   */
+  UNAUTHORIZED = 2,
+
+  /**
+   * @generated from enum value: SUBTITLE_PROVIDER_FAILURE_RATE_LIMITED = 3;
+   */
+  RATE_LIMITED = 3,
+
+  /**
+   * @generated from enum value: SUBTITLE_PROVIDER_FAILURE_BLOCKED = 4;
+   */
+  BLOCKED = 4,
+
+  /**
+   * @generated from enum value: SUBTITLE_PROVIDER_FAILURE_INVALID_RESPONSE = 5;
+   */
+  INVALID_RESPONSE = 5,
+
+  /**
+   * @generated from enum value: SUBTITLE_PROVIDER_FAILURE_QUOTA_EXCEEDED = 6;
+   */
+  QUOTA_EXCEEDED = 6,
+}
+
+/**
+ * Describes the enum armadarr.v1.SubtitleProviderFailure.
+ */
+export const SubtitleProviderFailureSchema: GenEnum<SubtitleProviderFailure> = /*@__PURE__*/
+  enumDesc(file_armadarr_v1_subtitle_providers, 1);
+
+/**
+ * Manages the built-in subtitle providers on the private API.
+ *
  * @generated from service armadarr.v1.SubtitleProvidersService
  */
 export const SubtitleProvidersService: GenService<{
@@ -348,14 +431,6 @@ export const SubtitleProvidersService: GenService<{
     output: typeof ListSubtitleProvidersResponseSchema;
   },
   /**
-   * @generated from rpc armadarr.v1.SubtitleProvidersService.CreateSubtitleProvider
-   */
-  createSubtitleProvider: {
-    methodKind: "unary";
-    input: typeof CreateSubtitleProviderRequestSchema;
-    output: typeof CreateSubtitleProviderResponseSchema;
-  },
-  /**
    * @generated from rpc armadarr.v1.SubtitleProvidersService.UpdateSubtitleProvider
    */
   updateSubtitleProvider: {
@@ -364,20 +439,20 @@ export const SubtitleProvidersService: GenService<{
     output: typeof UpdateSubtitleProviderResponseSchema;
   },
   /**
-   * @generated from rpc armadarr.v1.SubtitleProvidersService.DeleteSubtitleProvider
-   */
-  deleteSubtitleProvider: {
-    methodKind: "unary";
-    input: typeof DeleteSubtitleProviderRequestSchema;
-    output: typeof DeleteSubtitleProviderResponseSchema;
-  },
-  /**
    * @generated from rpc armadarr.v1.SubtitleProvidersService.TestSubtitleProvider
    */
   testSubtitleProvider: {
     methodKind: "unary";
     input: typeof TestSubtitleProviderRequestSchema;
     output: typeof TestSubtitleProviderResponseSchema;
+  },
+  /**
+   * @generated from rpc armadarr.v1.SubtitleProvidersService.GetSubtitleProviderStats
+   */
+  getSubtitleProviderStats: {
+    methodKind: "unary";
+    input: typeof GetSubtitleProviderStatsRequestSchema;
+    output: typeof GetSubtitleProviderStatsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_armadarr_v1_subtitle_providers, 0);

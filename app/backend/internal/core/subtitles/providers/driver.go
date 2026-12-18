@@ -16,6 +16,13 @@ const (
 	Gestdown         Kind = "gestdown"
 )
 
+func driverPriority(kind Kind) int {
+	if kind == OpenSubtitlesCom {
+		return 0
+	}
+	return 1
+}
+
 // MediaKind identifies the title being searched.
 type MediaKind string
 

@@ -73,7 +73,7 @@ const messages = {
   series_tvdb_id_in_use: m.error_series_tvdb_id_in_use,
   series_tvdb_id_missing: m.error_series_tvdb_id_missing,
   subtitle_provider_configuration_invalid: m.error_subtitle_provider_configuration_invalid,
-  subtitle_provider_name_taken: m.error_subtitle_provider_name_taken,
+  subtitle_provider_credentials_required: m.subtitle_providers_credentials_required,
   subtitle_provider_not_found: m.error_subtitle_provider_not_found,
   subtitle_search_unavailable: m.error_subtitle_search_unavailable,
   subtitle_timing_unavailable: m.error_subtitle_timing_unavailable,

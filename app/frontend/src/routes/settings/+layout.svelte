@@ -8,6 +8,7 @@
   import Film from '@/components/ui/data-display/icons/film.svelte'
   import type { IconProps } from '@/components/ui/data-display/icons/icon-types'
   import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
+  import Radar from '@/components/ui/data-display/icons/radar.svelte'
   import Sliders from '@/components/ui/data-display/icons/sliders.svelte'
   import User from '@/components/ui/data-display/icons/user.svelte'
   import PageHeader from '@/components/ui/layout/page-header/page-header.svelte'
@@ -18,6 +19,7 @@
   // Kept out of areas.ts, which the index route's load reads, so that file stays plain data.
   const icons = new Map<string, Component<IconProps>>([
     ['/settings/download-clients', Monitor],
+    ['/settings/indexers', Radar],
     ['/settings/profiles', Sliders],
     ['/settings/library', Film],
     ['/settings/subtitles', Captions],

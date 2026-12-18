@@ -53,13 +53,12 @@ func TestOpenSubtitlesSavedTestUsesFreshLoginAndRecordsRefresh(t *testing.T) {
 		return nil, nil
 	})}
 	domain := New(store, []Driver{OpenSubtitlesDriver{}}, Clients{Direct: client})
-	account, err := domain.Create(t.Context(), OpenSubtitlesCom, Change{Name: new("Fixture"), Priority: new(int32(1)), Credentials: &Credentials{
+	account := updateAccount(t, domain, OpenSubtitlesCom, Change{Credentials: &Credentials{
 		APIKey: "dummy-key", Username: "dummy-user", Password: "dummy-password",
 	}})
-	must(t, err)
 	for index, failure := range []Failure{Unauthorized, "", Unauthorized} {
 		if index == 1 {
-			_, err := domain.Update(t.Context(), account.ID, Change{Priority: new(int32(2))})
+			_, err := domain.Update(t.Context(), account.ID, Change{Enabled: new(true), Settings: &Settings{UseHash: false}})
 			must(t, err)
 		}
 		outcome, err := domain.Test(t.Context(), account.ID)
@@ -86,7 +85,7 @@ func TestOpenSubtitlesSavedTestUsesFreshLoginAndRecordsRefresh(t *testing.T) {
 		t.Fatalf("test rows = %v", got)
 	}
 	if len(issueList(t, pool)) != 0 {
-		t.Fatal("testing a disabled account raised an issue")
+		t.Fatal("isolated test failures raised an issue")
 	}
 }
 

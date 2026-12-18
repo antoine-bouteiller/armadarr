@@ -25,9 +25,16 @@ const subtitleFile = ({ params, scope }: Subject) => {
 const fixLinks = new Map<string, (issue: Subject) => FixLink | undefined>([
   ['downloads.import', ({ scope }) => ({ href: `/downloads?focus=${encodeURIComponent(scope)}`, label: m.issues_fix_open_download() })],
   ['downloads.poller', ({ scope }) => ({ href: `/settings/download-clients?edit=${encodeURIComponent(scope)}`, label: m.issues_fix_edit_client() })],
-  ['indexers.calls', ({ scope }) => ({ href: `/indexers?focus=${encodeURIComponent(scope)}`, label: m.issues_fix_open_indexer() })],
+  ['indexers.calls', ({ scope }) => ({ href: `/settings/indexers?focus=${encodeURIComponent(scope)}`, label: m.issues_fix_open_indexer() })],
   ['profiles.sync', () => ({ href: '/settings/profiles', label: m.issues_fix_open_profiles() })],
   ['subtitles.check/unverified_subtitle', subtitleFile],
+  [
+    'subtitles.providers',
+    ({ scope }) => {
+      const id = /^provider\/(?<id>[1-9]\d*)$/.exec(scope)?.groups?.['id']
+      return id === undefined ? undefined : { href: `/settings/subtitles?focus=${id}`, label: m.issues_fix_open_provider() }
+    },
+  ],
   ['subtitles.search/missing_subtitle', subtitleFile],
 ])
 

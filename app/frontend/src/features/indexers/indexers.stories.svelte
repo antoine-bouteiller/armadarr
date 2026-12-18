@@ -15,7 +15,7 @@
 
   import Indexers from './indexers.svelte'
 
-  const { Story } = defineMeta({ component: Indexers, parameters: { layout: 'padded' }, title: 'Indexers' })
+  const { Story } = defineMeta({ component: Indexers, parameters: { layout: 'padded' }, title: 'Settings/Indexers' })
 
   const controls = stubIndexers()
   const duplicateName = stubIndexers()
@@ -542,7 +542,7 @@
     await expect(publicSurface.listIndexers).not.toHaveBeenCalled()
   }}
 >
-  <AppShell currentPath="/indexers" surface={Surface.PUBLIC}>
+  <AppShell currentPath="/settings/indexers" surface={Surface.PUBLIC}>
     <Indexers client={publicSurface.client} />
   </AppShell>
 </Story>
@@ -558,7 +558,7 @@
     await expect(knaben).toHaveFocus()
   }}
 >
-  <AppShell currentPath="/indexers" surface={Surface.PRIVATE}>
+  <AppShell currentPath="/settings/indexers" surface={Surface.PRIVATE}>
     <Indexers {client} issues={issueClient} target="2" />
   </AppShell>
 </Story>

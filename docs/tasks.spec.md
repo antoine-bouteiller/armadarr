@@ -405,13 +405,15 @@ The client labels each job, and shows a name it has no label for as is.
 
 Fix links (`[KD-15]`). The spec owning a source adds its rows here:
 
-| Source             | Reason                | Fix link                                                                          | Label         |
-| ------------------ | --------------------- | --------------------------------------------------------------------------------- | ------------- |
-| `downloads.import` | any                   | `/downloads?focus=<encoded scope>`                                                | Open download |
-| `downloads.poller` | any                   | `/settings/download-clients?edit=<scope>`                                         | Edit client   |
-| `profiles.sync`    | any                   | `/settings/profiles`                                                              | Open profiles |
-| `subtitles.search` | `missing_subtitle`    | `/movie/<tmdb_id>?media=<media_file_id>` or `/tv/<tmdb_id>?media=<media_file_id>` | Open file     |
-| `subtitles.check`  | `unverified_subtitle` | Same title and file selection as `missing_subtitle`                               | Open file     |
+| Source                | Reason                | Fix link                                                                          | Label         |
+| --------------------- | --------------------- | --------------------------------------------------------------------------------- | ------------- |
+| `downloads.import`    | any                   | `/downloads?focus=<encoded scope>`                                                | Open download |
+| `downloads.poller`    | any                   | `/settings/download-clients?edit=<scope>`                                         | Edit client   |
+| `indexers.calls`      | any                   | `/settings/indexers?focus=<encoded scope>`                                        | Open indexer  |
+| `subtitles.providers` | any                   | `/settings/subtitles?focus=<account ID from scope>`                               | Open provider |
+| `profiles.sync`       | any                   | `/settings/profiles`                                                              | Open profiles |
+| `subtitles.search`    | `missing_subtitle`    | `/movie/<tmdb_id>?media=<media_file_id>` or `/tv/<tmdb_id>?media=<media_file_id>` | Open file     |
+| `subtitles.check`     | `unverified_subtitle` | Same title and file selection as `missing_subtitle`                               | Open file     |
 
 `docs/mockups/index.html` shows the Tasks area, the Issues screen and its navigation entry, and
 issues on the screens of their objects, before the client lands.

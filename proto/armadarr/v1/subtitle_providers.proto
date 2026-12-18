@@ -2,70 +2,112 @@ syntax = "proto3";
 
 package armadarr.v1;
 
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// Manages the built-in subtitle providers on the private API.
 service SubtitleProvidersService {
   rpc ListSubtitleProviders(ListSubtitleProvidersRequest) returns (ListSubtitleProvidersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  rpc CreateSubtitleProvider(CreateSubtitleProviderRequest) returns (CreateSubtitleProviderResponse);
   rpc UpdateSubtitleProvider(UpdateSubtitleProviderRequest) returns (UpdateSubtitleProviderResponse);
-  rpc DeleteSubtitleProvider(DeleteSubtitleProviderRequest) returns (DeleteSubtitleProviderResponse);
   rpc TestSubtitleProvider(TestSubtitleProviderRequest) returns (TestSubtitleProviderResponse);
+  rpc GetSubtitleProviderStats(GetSubtitleProviderStatsRequest) returns (GetSubtitleProviderStatsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+}
+
+enum SubtitleProviderKind {
+  SUBTITLE_PROVIDER_KIND_UNSPECIFIED = 0;
+  SUBTITLE_PROVIDER_KIND_OPEN_SUBTITLES_COM = 1;
+  SUBTITLE_PROVIDER_KIND_GESTDOWN = 2; // shown as Subvault
+}
+
+message OpenSubtitlesComSettings {
+  bool use_hash = 1;
+}
+
+message SubtitleProviderSettings {
+  oneof kind {
+    OpenSubtitlesComSettings open_subtitles_com = 1;
+  }
 }
 
 message SubtitleProvider {
   int32 id = 1;
-  string kind = 2;
+  SubtitleProviderKind kind = 2;
   string name = 3;
-  int32 priority = 4;
+  reserved 4, 6, 8;
+  reserved "priority", "use_hash", "stats";
   bool enabled = 5;
-  bool use_hash = 6;
   bool has_credentials = 7;
-  repeated SubtitleProviderStats stats = 8;
+  SubtitleProviderSettings settings = 9;
+  google.protobuf.Timestamp backoff_until = 10;
+  google.protobuf.Timestamp quota_until = 11;
 }
-message SubtitleProviderStats {
-  int32 days = 1;
-  int64 calls = 2;
-  int64 failures = 3;
-}
+
 message SubtitleProviderCredentials {
   string api_key = 1;
   string username = 2;
   string password = 3;
 }
+
 message ListSubtitleProvidersRequest {}
+
 message ListSubtitleProvidersResponse {
   repeated SubtitleProvider providers = 1;
 }
-message CreateSubtitleProviderRequest {
-  string kind = 1;
-  string name = 2;
-  int32 priority = 3;
-  bool enabled = 4;
-  bool use_hash = 5;
-  SubtitleProviderCredentials credentials = 6;
-}
-message CreateSubtitleProviderResponse {
-  SubtitleProvider provider = 1;
-}
+
 message UpdateSubtitleProviderRequest {
   int32 id = 1;
-  optional string name = 2;
-  optional int32 priority = 3;
+  reserved 2, 3, 5;
+  reserved "name", "priority", "use_hash";
   optional bool enabled = 4;
-  optional bool use_hash = 5;
-  SubtitleProviderCredentials credentials = 6;
+  SubtitleProviderSettings settings = 7;
+  oneof credential_change {
+    SubtitleProviderCredentials credentials = 6; // OpenSubtitles.com only
+    google.protobuf.Empty clear_credentials = 8;
+  }
 }
+
 message UpdateSubtitleProviderResponse {
   SubtitleProvider provider = 1;
 }
-message DeleteSubtitleProviderRequest {
-  int32 id = 1;
+
+enum SubtitleProviderFailure {
+  SUBTITLE_PROVIDER_FAILURE_UNSPECIFIED = 0; // the test succeeded
+  SUBTITLE_PROVIDER_FAILURE_UNREACHABLE = 1;
+  SUBTITLE_PROVIDER_FAILURE_UNAUTHORIZED = 2;
+  SUBTITLE_PROVIDER_FAILURE_RATE_LIMITED = 3;
+  SUBTITLE_PROVIDER_FAILURE_BLOCKED = 4;
+  SUBTITLE_PROVIDER_FAILURE_INVALID_RESPONSE = 5;
+  SUBTITLE_PROVIDER_FAILURE_QUOTA_EXCEEDED = 6;
 }
-message DeleteSubtitleProviderResponse {}
+
 message TestSubtitleProviderRequest {
   int32 id = 1;
 }
+
 message TestSubtitleProviderResponse {
-  bool attempted = 1;
-  string failure = 2;
+  reserved 1, 2;
+  reserved "attempted";
+  SubtitleProviderFailure failure = 3;
+  google.protobuf.Duration elapsed = 4; // absent when no request was made
+}
+
+message GetSubtitleProviderStatsRequest {
+  int32 days = 1; // 1, 7, 30 or 90
+}
+
+message SubtitleProviderStats {
+  int32 provider_id = 1;
+  int64 searches = 2;
+  int64 downloads = 3;
+  int64 failures = 4;
+  google.protobuf.Duration mean_response = 5;
+}
+
+message GetSubtitleProviderStatsResponse {
+  repeated SubtitleProviderStats stats = 1;
 }

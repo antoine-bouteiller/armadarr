@@ -13,6 +13,8 @@ import (
 	"connectrpc.com/connect/v2"
 	"connectrpc.com/connect/v2/connecthttp"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/emptypb"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/providers"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
@@ -37,6 +39,25 @@ func serveProviders(t *testing.T, domain *providers.Providers) armadarrv1connect
 	return armadarrv1connect.NewSubtitleProvidersServiceClient(connect.NewClient(connecthttp.NewTransport(httpServer.Client(), httpServer.URL)))
 }
 
+func listProviders(t *testing.T, api armadarrv1connect.SubtitleProvidersServiceClient) []*pb.SubtitleProvider {
+	t.Helper()
+	listed, err := api.ListSubtitleProviders(t.Context(), &pb.ListSubtitleProvidersRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertNoProviderSecrets(t, listed)
+	if len(listed.GetProviders()) != 2 {
+		t.Fatalf("list = %v; want two built-ins", listed)
+	}
+	return listed.GetProviders()
+}
+
+func openSubtitlesSettings(useHash bool) *pb.SubtitleProviderSettings {
+	return &pb.SubtitleProviderSettings{Kind: &pb.SubtitleProviderSettings_OpenSubtitlesCom{
+		OpenSubtitlesCom: &pb.OpenSubtitlesComSettings{UseHash: useHash},
+	}}
+}
+
 func TestProviderAccountUpdatesPreserveOptionalFieldsOverConnect(t *testing.T) {
 	ctx := t.Context()
 	pool, err := database.Open(ctx, dbtest.New(t))
@@ -49,50 +70,63 @@ func TestProviderAccountUpdatesPreserveOptionalFieldsOverConnect(t *testing.T) {
 		t.Fatal(err)
 	}
 	api := serveProviders(t, providers.New(providers.NewStore(pool, cipher), nil, providers.Clients{}))
-	created, err := api.CreateSubtitleProvider(ctx, &pb.CreateSubtitleProviderRequest{
-		Kind: "opensubtitlescom", Name: "Fixture account", Priority: 9, Enabled: true, UseHash: true,
-	})
-	if err != nil {
-		t.Fatal(err)
+	listed := listProviders(t, api)
+	id, otherID := listed[0].GetId(), listed[1].GetId()
+	want := &pb.SubtitleProvider{
+		Id: id, Kind: pb.SubtitleProviderKind_SUBTITLE_PROVIDER_KIND_OPEN_SUBTITLES_COM,
+		Name: "OpenSubtitles.com", Settings: openSubtitlesSettings(true),
 	}
-	id := created.GetProvider().GetId()
-	want := &pb.SubtitleProvider{Id: id, Kind: "opensubtitlescom", Name: "Fixture account", Priority: 9, Enabled: true, UseHash: true}
-	if id == 0 || !proto.Equal(created.GetProvider(), want) {
-		t.Fatal("create did not return the saved account")
+	other := &pb.SubtitleProvider{Id: otherID, Kind: pb.SubtitleProviderKind_SUBTITLE_PROVIDER_KIND_GESTDOWN, Name: "Subvault"}
+	if id == 0 || otherID == 0 || !proto.Equal(listed[0], want) || !proto.Equal(listed[1], other) {
+		t.Fatalf("fresh list = %v", listed)
 	}
-	changed, err := api.UpdateSubtitleProvider(ctx, &pb.UpdateSubtitleProviderRequest{Id: id, Priority: new(int32(5))})
-	want.Priority = 5
-	if err != nil || !proto.Equal(changed.GetProvider(), want) {
-		t.Fatalf("priority-only edit did not preserve other fields: %v", err)
-	}
-	changed, err = api.UpdateSubtitleProvider(ctx, &pb.UpdateSubtitleProviderRequest{
-		Id: id, Name: new("Renamed"), Enabled: new(false), UseHash: new(false),
-	})
-	want.Name, want.Enabled, want.UseHash = "Renamed", false, false
-	if err != nil || !proto.Equal(changed.GetProvider(), want) {
-		t.Fatalf("edit did not apply explicit false values: %v", err)
-	}
-	for _, tc := range []struct {
-		name, kind string
-		priority   int32
-		code       connect.Code
-		reason     string
-	}{
-		{"Renamed", "gestdown", 4, connect.CodeAlreadyExists, "subtitle_provider_name_taken"},
-		{"Out of range", "gestdown", 51, connect.CodeInvalidArgument, "subtitle_provider_configuration_invalid"},
-		{"Unknown kind", "unknown", 1, connect.CodeInvalidArgument, "subtitle_provider_configuration_invalid"},
+	_, err = api.UpdateSubtitleProvider(ctx, &pb.UpdateSubtitleProviderRequest{Id: id, Enabled: new(true)})
+	assertCredentialsRequired(t, err)
+	_, err = api.TestSubtitleProvider(ctx, &pb.TestSubtitleProviderRequest{Id: id})
+	assertCredentialsRequired(t, err)
+	for _, req := range []*pb.UpdateSubtitleProviderRequest{
+		{Id: otherID, Settings: openSubtitlesSettings(false)},
+		{Id: id, Settings: &pb.SubtitleProviderSettings{}},
+		{Id: id, CredentialChange: &pb.UpdateSubtitleProviderRequest_Credentials{Credentials: &pb.SubtitleProviderCredentials{
+			ApiKey: fixtureAPIKey, Username: fixtureUsername, Password: " ",
+		}}},
+		{Id: otherID, CredentialChange: &pb.UpdateSubtitleProviderRequest_ClearCredentials{ClearCredentials: &emptypb.Empty{}}},
 	} {
-		_, err := api.CreateSubtitleProvider(ctx, &pb.CreateSubtitleProviderRequest{Name: tc.name, Kind: tc.kind, Priority: tc.priority})
-		if connect.CodeOf(err) != tc.code || rpcerror.Detail(err).GetReason() != tc.reason {
-			t.Fatalf("create %s = %v; want %v with %s", tc.name, err, tc.code, tc.reason)
+		if _, err := api.UpdateSubtitleProvider(ctx, req); connect.CodeOf(err) != connect.CodeInvalidArgument {
+			t.Fatalf("invalid update = %v", err)
 		}
 	}
-	if _, err := api.DeleteSubtitleProvider(ctx, &pb.DeleteSubtitleProviderRequest{Id: id}); err != nil {
-		t.Fatal(err)
+	assertUpdate := func(req *pb.UpdateSubtitleProviderRequest) {
+		t.Helper()
+		req.Id = id
+		changed, err := api.UpdateSubtitleProvider(ctx, req)
+		if err != nil || !proto.Equal(changed.GetProvider(), want) {
+			t.Fatalf("update = %v, %v; want %v", changed, err, want)
+		}
+		assertNoProviderSecrets(t, changed)
 	}
-	_, err = api.UpdateSubtitleProvider(ctx, &pb.UpdateSubtitleProviderRequest{Id: id})
-	if connect.CodeOf(err) != connect.CodeNotFound || rpcerror.Detail(err).GetReason() != "subtitle_provider_not_found" {
-		t.Fatalf("update after delete = %v; want not_found with provider detail", err)
+	want.HasCredentials = true
+	assertUpdate(&pb.UpdateSubtitleProviderRequest{CredentialChange: fixtureCredentials()})
+	if !listProviders(t, api)[0].GetHasCredentials() {
+		t.Fatal("list did not report saved credentials")
+	}
+	want.Enabled = true
+	assertUpdate(&pb.UpdateSubtitleProviderRequest{Enabled: new(true)})
+	want.Settings = openSubtitlesSettings(false)
+	assertUpdate(&pb.UpdateSubtitleProviderRequest{Settings: want.Settings})
+	want.Enabled, want.HasCredentials = false, false
+	assertUpdate(&pb.UpdateSubtitleProviderRequest{CredentialChange: &pb.UpdateSubtitleProviderRequest_ClearCredentials{ClearCredentials: &emptypb.Empty{}}})
+	if listed := listProviders(t, api); !proto.Equal(listed[0], want) {
+		t.Fatalf("list after clearing = %v; want %v", listed[0], want)
+	}
+	_, err = api.TestSubtitleProvider(ctx, &pb.TestSubtitleProviderRequest{Id: id})
+	assertCredentialsRequired(t, err)
+}
+
+func assertCredentialsRequired(t *testing.T, err error) {
+	t.Helper()
+	if connect.CodeOf(err) != connect.CodeFailedPrecondition || rpcerror.Detail(err).GetReason() != "subtitle_provider_credentials_required" {
+		t.Fatalf("credentials precondition = %v", err)
 	}
 }
 
@@ -116,44 +150,58 @@ func assertNoProviderSecrets(t *testing.T, response proto.Message) {
 	}
 }
 
-func TestProviderListJoinsRollingStatsByAccount(t *testing.T) {
+func fixtureCredentials() *pb.UpdateSubtitleProviderRequest_Credentials {
+	return &pb.UpdateSubtitleProviderRequest_Credentials{Credentials: &pb.SubtitleProviderCredentials{
+		ApiKey: fixtureAPIKey, Username: fixtureUsername, Password: fixturePassword,
+	}}
+}
+
+func TestProviderStatsSelectRollingWindow(t *testing.T) {
 	ctx := t.Context()
 	pool, err := database.Open(ctx, dbtest.New(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	domain := providers.New(providers.NewStore(pool, nil), nil, providers.Clients{})
-	api := serveProviders(t, domain)
-	first, err := domain.Create(ctx, providers.OpenSubtitlesCom, providers.Change{Name: new("Older account"), Priority: new(int32(10))})
+	cipher, err := secrets.New(make([]byte, 32))
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := domain.Create(ctx, providers.Gestdown, providers.Change{Name: new("Newer account"), Priority: new(int32(1))})
-	if err != nil {
+	api := serveProviders(t, providers.New(providers.NewStore(pool, cipher), nil, providers.Clients{}))
+	listed := listProviders(t, api)
+	id, otherID := listed[0].GetId(), listed[1].GetId()
+	if _, err := api.UpdateSubtitleProvider(ctx, &pb.UpdateSubtitleProviderRequest{Id: id, CredentialChange: fixtureCredentials()}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := pool.Exec(ctx, `INSERT INTO subtitle_provider_calls (subtitle_provider_id, occurred_at, kind, query, elapsed_ms, failure)
-		SELECT $1, statement_timestamp() - age, 'test', '', 0, failure::subtitle_provider_call_failure
-		FROM (VALUES (interval '12 hours', NULL), (interval '2 days', 'blocked'),
-		             (interval '8 days', NULL), (interval '31 days', 'unreachable'), (interval '91 days', NULL)) AS seeded(age, failure)`, first.ID); err != nil {
+		SELECT $1, statement_timestamp() - age, kind::subtitle_provider_call_kind, '', elapsed_ms, failure::subtitle_provider_call_failure
+		FROM (VALUES (interval '12 hours', 'automatic_search', 10, NULL), (interval '2 days', 'download', 20, NULL),
+		             (interval '8 days', 'auth', 500, 'unauthorized'), (interval '31 days', 'interactive_search', 30, NULL),
+		             (interval '91 days', 'test', 900, 'rate_limited')) AS seeded(age, kind, elapsed_ms, failure)`, id); err != nil {
 		t.Fatal(err)
 	}
-
-	listed, err := api.ListSubtitleProviders(ctx, &pb.ListSubtitleProvidersRequest{})
-	if err != nil {
-		t.Fatal(err)
+	for _, tc := range []struct {
+		days                          int32
+		searches, downloads, failures int64
+		mean                          time.Duration
+	}{
+		{1, 1, 0, 0, 10 * time.Millisecond},
+		{7, 1, 1, 0, 15 * time.Millisecond},
+		{30, 1, 1, 1, 15 * time.Millisecond},
+		{90, 2, 1, 1, 20 * time.Millisecond},
+	} {
+		got, err := api.GetSubtitleProviderStats(ctx, &pb.GetSubtitleProviderStatsRequest{Days: tc.days})
+		want := &pb.GetSubtitleProviderStatsResponse{Stats: []*pb.SubtitleProviderStats{
+			{ProviderId: id, Searches: tc.searches, Downloads: tc.downloads, Failures: tc.failures, MeanResponse: durationpb.New(tc.mean)},
+			{ProviderId: otherID, MeanResponse: durationpb.New(0)},
+		}}
+		if err != nil || !proto.Equal(got, want) {
+			t.Fatalf("stats for %d days = %v, %v; want %v", tc.days, got, err, want)
+		}
+		assertNoProviderSecrets(t, got)
 	}
-	want := &pb.ListSubtitleProvidersResponse{Providers: []*pb.SubtitleProvider{
-		{Id: second.ID, Kind: "gestdown", Name: "Newer account", Priority: 1, Stats: []*pb.SubtitleProviderStats{
-			{Days: 1}, {Days: 7}, {Days: 30}, {Days: 90},
-		}},
-		{Id: first.ID, Kind: "opensubtitlescom", Name: "Older account", Priority: 10, Stats: []*pb.SubtitleProviderStats{
-			{Days: 1, Calls: 1}, {Days: 7, Calls: 2, Failures: 1}, {Days: 30, Calls: 3, Failures: 1}, {Days: 90, Calls: 4, Failures: 2},
-		}},
-	}}
-	if !proto.Equal(listed, want) {
-		t.Fatalf("list = %v; want %v", listed, want)
+	if _, err := api.GetSubtitleProviderStats(ctx, &pb.GetSubtitleProviderStatsRequest{Days: 14}); connect.CodeOf(err) != connect.CodeInvalidArgument {
+		t.Fatalf("stats for 14 days = %v", err)
 	}
 }
 
@@ -171,29 +219,17 @@ func TestProviderTestUsesSavedCredentialsAndReturnsOnlyOutcome(t *testing.T) {
 	api := serveProviders(t, providers.New(providers.NewStore(pool, cipher), []providers.Driver{testDriver{}}, providers.Clients{
 		Direct: &http.Client{Transport: refusingTransport{}},
 	}))
-	created, err := api.CreateSubtitleProvider(ctx, &pb.CreateSubtitleProviderRequest{
-		Kind: "opensubtitlescom", Name: "Fixture credentials", Priority: 3,
-		Credentials: &pb.SubtitleProviderCredentials{ApiKey: fixtureAPIKey, Username: fixtureUsername, Password: fixturePassword},
-	})
-	if err != nil {
+	listed := listProviders(t, api)
+	id := listed[0].GetId()
+	if _, err := api.UpdateSubtitleProvider(ctx, &pb.UpdateSubtitleProviderRequest{Id: id, CredentialChange: fixtureCredentials()}); err != nil {
 		t.Fatal(err)
 	}
-	assertNoProviderSecrets(t, created)
-	if !created.GetProvider().GetHasCredentials() {
-		t.Fatal("create did not report saved credentials")
-	}
-	id := created.GetProvider().GetId()
-	changed, err := api.UpdateSubtitleProvider(ctx, &pb.UpdateSubtitleProviderRequest{Id: id, Priority: new(int32(4))})
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertNoProviderSecrets(t, changed)
 	outcome, err := api.TestSubtitleProvider(ctx, &pb.TestSubtitleProviderRequest{Id: id})
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertNoProviderSecrets(t, outcome)
-	if !outcome.GetAttempted() || outcome.GetFailure() != "unauthorized" {
+	if outcome.GetElapsed() == nil || outcome.GetFailure() != pb.SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_UNAUTHORIZED {
 		t.Fatal("test did not report the simulated refusal of the saved credentials")
 	}
 	var tests int
@@ -201,13 +237,9 @@ func TestProviderTestUsesSavedCredentialsAndReturnsOnlyOutcome(t *testing.T) {
 		WHERE subtitle_provider_id = $1 AND kind = 'test' AND failure = 'unauthorized'`, id).Scan(&tests); err != nil || tests != 1 {
 		t.Fatalf("recorded test refusals = %d, err = %v; want 1", tests, err)
 	}
-	listed, err := api.ListSubtitleProviders(ctx, &pb.ListSubtitleProvidersRequest{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	assertNoProviderSecrets(t, listed)
-	if accounts := listed.GetProviders(); len(accounts) != 1 || !accounts[0].GetHasCredentials() {
-		t.Fatal("list did not report saved credentials")
+	noAttempt, err := api.TestSubtitleProvider(ctx, &pb.TestSubtitleProviderRequest{Id: listed[1].GetId()})
+	if err != nil || noAttempt.GetFailure() != pb.SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_INVALID_RESPONSE || noAttempt.GetElapsed() != nil {
+		t.Fatalf("test with no registered driver = %v, %v", noAttempt, err)
 	}
 }
 

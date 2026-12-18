@@ -21,8 +21,9 @@ func TestMain(m *testing.M) { dbtest.Main(m) }
 
 type fixture struct {
 	*Service
-	root    library.RootFolder
-	profile int32
+	root          library.RootFolder
+	profile       int32
+	providerStore *providers.Store
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -41,9 +42,10 @@ func newFixture(t *testing.T) *fixture {
 	if err != nil {
 		t.Fatal(err)
 	}
-	accounts := providers.New(providers.NewStore(pool, cipher), nil, providers.Clients{})
+	providerStore := providers.NewStore(pool, cipher)
+	accounts := providers.New(providerStore, nil, providers.Clients{})
 	service := New(pool, catalog, accounts, settings.NewTranslationStore(pool, cipher), nil, nil)
-	suite := &fixture{Service: service, root: root}
+	suite := &fixture{Service: service, root: root, providerStore: providerStore}
 	suite.profile = suite.insert(t, `INSERT INTO quality_profiles(media_kind,name,upgrade_allowed,items,cutoff,min_format_score,cutoff_format_score,min_upgrade_format_score,trash_id) VALUES ('movie','Movies',false,'[]','',0,0,0,'movies')`)
 	return suite
 }

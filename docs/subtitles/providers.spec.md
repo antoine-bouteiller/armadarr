@@ -1,6 +1,6 @@
 ---
 title: Subtitle Providers
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-14
 module:
@@ -10,6 +10,8 @@ module:
   - app/backend/internal/services/subtitleproviders
   - proto/armadarr/v1/subtitle_providers.proto
   - app/frontend/src/features/subtitle-providers
+  - app/frontend/src/features/sources
+  - app/backend/internal/database/migrations/00026_subtitle_provider_builtins.sql
   - app/frontend/src/routes/settings/subtitles
 related:
   - docs/subtitles/subtitles.spec.md
@@ -21,12 +23,14 @@ related:
   - docs/subtitles/translation.spec.md
   - docs/subtitles/checks.spec.md
   - docs/library/scan.spec.md
+  - docs/tasks.spec.md
 ---
 
 ## Why
 
 Armadarr searches OpenSubtitles.com and Subvault (formerly Gestdown) through compiled drivers.
-This leaf owns provider accounts, candidate ranking and health. It returns a ranked list to
+Each driver has one built-in row, configured the same way as an indexer. This leaf owns those
+rows, candidate ranking and health. It returns a ranked list to
 `docs/subtitles/subtitles.spec.md` `[CT-3]`, which decides which subtitle to publish. Keep
 `gestdown` as the driver kind in `docs/database_schema.spec.md` `[KD-18]`; the screen says Subvault.
 
@@ -41,21 +45,25 @@ This leaf owns provider accounts, candidate ranking and health. It returns a ran
 | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `[KD-1]` Driver             | A driver opens a session from settings, secrets and the HTTP client supplied by the domain. Search returns candidates. Download uses the configured account that found the candidate, not any account of the same kind.                                                                                                                                                                                                                                                                                                                           |
 | `[KD-2]` Query              | Use catalog IDs and the want. For a series use the sole linked episode's aired coordinates (`docs/library/scan.spec.md` `[CT-1.1]`). Use `media_files.scene_name` for release evidence, never a pack's `imported` history row. Without a scene name there is no release evidence.                                                                                                                                                                                                                                                                 |
-| `[KD-3]` Ranking            | Drop a candidate if its language or forced flag differs from the want or its `(kind, ID)` is blocklisted. Sort by hash match, then number of matching release fields (`[CT-1]`), then ascending account priority, ascending account ID and provider response order. Hearing impairment is not a ranking factor.                                                                                                                                                                                                                                   |
+| ~~`[KD-3]` Ranking~~        | ~~Sort ties by ascending account priority, then account ID.~~                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `[KD-3.1]` Ranking          | Drop a candidate if its language or forced flag differs from the want or its `(kind, ID)` is blocklisted. Sort by hash match, then number of matching release fields (`[CT-1]`), then the fixed driver priority (OpenSubtitles.com before Subvault) and provider response order. Hearing impairment is not a ranking factor.                                                                                                                                                                                                                      |
 | `[KD-4]` Format             | Bound both the subtitle body and its decoded UTF-8 representation to 2 MiB inclusive. A malformed, empty or oversize download is a candidate `invalid_response`, not a timing verdict. It consumes one attempt without changing the blocklist, backoff or health streak. Invalid search JSON is an account failure.                                                                                                                                                                                                                               |
 | `[KD-5]` Quota              | An OpenSubtitles.com download refused for confirmed exhaustion records `quota_exceeded`. HTTP 406 alone is insufficient. A last allowed download is still a success if its content fetch succeeds. Remember a deadline per account only from a qualified exhaustion signal and reset instant (`[C-1]`). Skip that account's searches and downloads while `now < deadline`, including file-card Search. A skip makes no request and writes no call row. A restart clears the deadline. Without a qualified deadline do not invent a skip interval. |
 | `[KD-6]` Backoff and issues | Reuse the in-memory backoff, `Retry-After` and second-consecutive-failure rules of `docs/indexers/indexers.spec.md` `[KD-6]` and `[KD-10]`. A file-card search bypasses ordinary backoff, not an active quota deadline. `rate_limited` counts as an account failure. Quota and bad subtitle bodies leave backoff and the health streak unchanged.                                                                                                                                                                                                 |
 | ~~`[KD-7]` Byparr~~         | ~~Use the configured Byparr client for Subvault.~~                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `[KD-7.1]` Transport        | Only Subvault accepts a separate HTTP client. The server uses direct HTTPS for both providers. OpenSubtitles.com never uses Byparr (`docs/indexers/byparr.spec.md` `[KD-1.1]`).                                                                                                                                                                                                                                                                                                                                                                   |
-| `[KD-8]` Screen             | `/settings/subtitles` lists accounts with Enable, Test, priority, credentials and call statistics for 1, 7, 30 and 90 days. Add picks a provider kind. Do not seed accounts. Below the accounts, the page renders the translation section owned by `docs/subtitles/translation.spec.md` `[CT-4]`.                                                                                                                                                                                                                                                 |
+| ~~`[KD-8]` Screen~~         | ~~`/settings/subtitles` lists operator-added accounts with priority and fixed 1-, 7-, 30- and 90-day call counts.~~                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `[KD-8.1]` Screen           | `/settings/subtitles` shows both built-in providers with the indexer controls (`docs/indexers/indexers.spec.md` `[KD-12.1]`): an Enable switch, Test with its elapsed time, backoff, quota and issue status, and searches, downloads, failures and mean response for a selected 1-, 7-, 30- or 90-day period. Advanced edits the OpenSubtitles.com credentials and movie hash. Nothing can be added or removed. Below the providers, the page renders the translation section owned by `docs/subtitles/translation.spec.md` `[CT-4]`.             |
+| `[KD-9]` Built-ins          | One row per driver kind, seeded disabled as `OpenSubtitles.com` and `Subvault`. Kind and name are read-only and driver priority is fixed. Like YggReborn (`docs/indexers/indexers.spec.md` `[CT-6.1]`), OpenSubtitles.com is enabled or tested only with saved credentials. The rest of this spec calls each row an account. Several accounts of one driver, and the quota they would pool, are not supported.                                                                                                                                    |
 
 ## Outcome
 
 - `[SO-1]` A search ranks compatible results across configured accounts and downloads from the
-  account that found the selected file. — demonstrated by `[VC-1]`–`[VC-3]`
-- `[SO-2]` The operator can configure, test and inspect accounts without their secrets coming
-  back to the browser. Quota and individual bad uploads do not raise account health issues.
-  — demonstrated by `[VC-4]`, `[VC-5]` and `[VC-6.1]`
+  account that found the selected file. — demonstrated by `[VC-1]`, `[VC-2]` and `[VC-3.1]`
+- `[SO-2]` The operator configures, tests and inspects the two built-in providers with the same
+  controls as indexers, without their secrets coming back to the browser. Quota and individual
+  bad uploads do not raise account health issues. — demonstrated by `[VC-4]`, `[VC-5.1]`,
+  `[VC-6.1]` and `[VC-7]`
 
 ## Contracts
 
@@ -153,22 +161,82 @@ only a whole group or a suffix preceded by a space, dot, underscore or hyphen. C
 entire group, including internal hyphens. Do not parse `version` as an episode title or award
 source and resolution points for it or `qualities`.
 
-### [CT-2] Settings and secrets
+### [CT-2.1] Settings, secrets and API
 
-Kind: config · Anchor: `app/backend/internal/core/subtitles/providers/store.go#Change`, `proto/armadarr/v1/subtitle_providers.proto`
+~~`[CT-2]` Operators created and deleted accounts with a name and a priority from 1 to 50.~~
 
-| Kind               | `settings`           | `secrets` (sealed, aad `subtitle_providers.secrets:<id>`) |
-| ------------------ | -------------------- | --------------------------------------------------------- |
-| `opensubtitlescom` | `{"use_hash": true}` | `{"api_key":"…","username":"…","password":"…"}`           |
-| `gestdown`         | `{}`                 | none                                                      |
+Kind: api · Anchor: `app/backend/internal/core/subtitles/providers/store.go#Change`, `proto/armadarr/v1/subtitle_providers.proto#SubtitleProvidersService`, `app/backend/internal/database/migrations/00026_subtitle_provider_builtins.sql`
 
-The provider service is private (`docs/authentication.spec.md` `[CT-1]`). Credentials are
-write-only. Account, test and statistics responses never return them. The screen's four rolling
-windows aggregate recorded logical calls, not candidates or individual HTTP hops (`[CT-1]`).
-New accounts default to disabled. Validate priority 1–50 and unique account names (`docs/database_schema.spec.md` `[CT-9]`).
-An edit that omits credentials keeps the sealed value. Test uses the saved account and records
-a `test` outcome, not a synthetic successful search or download. Qualify its non-download
-exchange per driver under `[C-1]` and `[C-2]`.
+| Kind               | Name                | `settings`           | `secrets` (sealed, aad `subtitle_providers.secrets:<id>`) |
+| ------------------ | ------------------- | -------------------- | --------------------------------------------------------- |
+| `opensubtitlescom` | `OpenSubtitles.com` | `{"use_hash": true}` | `{"api_key":"…","username":"…","password":"…"}`           |
+| `gestdown`         | `Subvault`          | `{}`                 | none                                                      |
+
+```proto
+// proto/armadarr/v1/subtitle_providers.proto
+service SubtitleProvidersService {
+  rpc ListSubtitleProviders(ListSubtitleProvidersRequest) returns (ListSubtitleProvidersResponse); // NO_SIDE_EFFECTS
+  rpc UpdateSubtitleProvider(UpdateSubtitleProviderRequest) returns (UpdateSubtitleProviderResponse);
+  rpc TestSubtitleProvider(TestSubtitleProviderRequest) returns (TestSubtitleProviderResponse);
+  rpc GetSubtitleProviderStats(GetSubtitleProviderStatsRequest) returns (GetSubtitleProviderStatsResponse); // NO_SIDE_EFFECTS
+}
+
+message SubtitleProvider {
+  int32 id = 1;
+  SubtitleProviderKind kind = 2;
+  string name = 3;
+  bool enabled = 5;
+  bool has_credentials = 7;
+  SubtitleProviderSettings settings = 9; // oneof { OpenSubtitlesComSettings{use_hash} }
+  google.protobuf.Timestamp backoff_until = 10;
+  google.protobuf.Timestamp quota_until = 11;
+}
+
+message UpdateSubtitleProviderRequest {
+  int32 id = 1;
+  optional bool enabled = 4;
+  SubtitleProviderSettings settings = 7;
+  oneof credential_change {
+    SubtitleProviderCredentials credentials = 6; // api_key, username, password
+    google.protobuf.Empty clear_credentials = 8;
+  }
+}
+
+message TestSubtitleProviderResponse {
+  SubtitleProviderFailure failure = 3; // UNSPECIFIED: success; the [CT-3] categories otherwise
+  google.protobuf.Duration elapsed = 4; // absent when no request was made
+}
+
+message SubtitleProviderStats {
+  int32 provider_id = 1;
+  int64 searches = 2;  // automatic and interactive
+  int64 downloads = 3;
+  int64 failures = 4;  // every failed call row, including auth and test
+  google.protobuf.Duration mean_response = 5; // successful calls only
+}
+```
+
+The service is private (`docs/authentication.spec.md` `[CT-1]`) and mirrors
+`docs/indexers/indexers.spec.md` `[CT-6.1]`. `ListSubtitleProviders` returns both built-ins in
+driver priority order, with the in-memory backoff and quota deadlines. Credentials are
+write-only. No response returns them.
+
+An update changes only the supplied fields. A supplied settings case must match the kind.
+Credentials apply only to OpenSubtitles.com and need all three values nonblank. Saving them does
+not enable the account. Clearing them disables it in the same transaction. Enabling or testing
+OpenSubtitles.com without credentials returns `FailedPrecondition`. Test bypasses enabled state,
+backoff and quota deadlines. It uses the saved account and records a `test`
+outcome, not a synthetic successful search or download. Qualify its non-download exchange per
+driver under `[C-1]` and `[C-2]`.
+
+`GetSubtitleProviderStats` accepts 1, 7, 30 or 90 days and returns `InvalidArgument` otherwise.
+It aggregates recorded logical calls, not candidates or individual HTTP hops (`[CT-1]`).
+
+The `00026_subtitle_provider_builtins` migration keeps one row per kind: the one with
+credentials, then the lowest former priority, then the lowest ID. It deletes the other rows with
+their call records and active `subtitles.providers` issues, applies the names above, disables
+OpenSubtitles.com without credentials, seeds a missing kind disabled with the settings above, and
+drops `priority`. A kept row keeps its ID, so its sealed credentials still open.
 
 ### [CT-3] Provider exchanges
 
@@ -242,6 +310,7 @@ Kind: schema · Anchor: `app/backend/internal/core/subtitles/providers/state.go#
 Apply `[KD-6]` only to completed operations for an enabled account. Caller cancellation, skips,
 quota, rejected subtitle payloads and nested auth calls neither advance nor reset the streak.
 A success, disable or removal clears the issue (`docs/indexers/indexers.spec.md` `[CT-5]`).
+The fix link opens `/settings/subtitles?focus=<account ID>` (`docs/tasks.spec.md` `[CT-5]`).
 A disabled account's test records the network attempt without backoff or issues. Report
 `name` and `failure` as string params, not upstream diagnostics.
 
@@ -281,18 +350,19 @@ A disabled account's test records the network attempt without backoff or issues.
   For two matching shows, return 404, 200 with `matchingSubtitles: []`, or 423 on the
   second lookup in separate runs. Only the first two keep the first result. The 423 records
   one `rate_limited` search without retry and preserves another account's results. — demonstrates `[SO-1]`
-- `[VC-3]` Give two accounts of one kind different priorities, and conflicting pack and per-file
-  release names. A hash hit beats a better release-name match. Without a hash hit, match a
-  per-file `WEB-DL`, `720p`, group A against a conflicting import-history pack tagged `BluRay`,
-  `1080p`, group B. The per-file match wins. With an unparseable `SceneName`, two missing fields
-  do not earn a match. With equal evidence, the lower priority number wins and the download
-  uses that account. Tie priorities and reverse account enumeration: lower account ID wins,
-  then response order, not file ID. For Subvault and scene group `REWARD`, give one point
-  each to `BluRay REWARD`, `BDRip.XviD-REWARD` and `OTHER, reward`. Give `NOTREWARD` and
-  `REWARD2` zero even with matching `qualities`. Remove the scene name and only the account
-  tiebreakers remain. A compatible hearing-impaired result stays eligible. A wrong forced flag, wrong
-  language and a blocklisted key from either account are excluded. — demonstrates `[SO-1]`
-  and `docs/subtitles/subtitles.spec.md` `[SO-2]`
+- ~~`[VC-3]` Two accounts of one kind tie-break on priority, then account ID.~~
+- `[VC-3.1]` Give an OpenSubtitles.com and a Subvault account conflicting pack and per-file
+  release names for one episode. A hash hit beats a better release-name match. Without a hash
+  hit, match a per-file `WEB-DL`, `720p`, group A against a conflicting import-history pack
+  tagged `BluRay`, `1080p`, group B. The per-file match wins. With an unparseable `SceneName`,
+  two missing fields do not earn a match. With equal evidence, OpenSubtitles.com wins and the
+  download uses that account, even when accounts are enumerated in reverse ID order. Within one
+  account, equal evidence keeps response order, not file ID. For Subvault and scene group
+  `REWARD`, give one point each to `BluRay REWARD`, `BDRip.XviD-REWARD` and `OTHER, reward`.
+  Give `NOTREWARD` and `REWARD2` zero even with matching `qualities`. Remove the scene name and
+  only the driver priority remains. A compatible hearing-impaired result stays eligible. A wrong
+  forced flag, wrong language and a blocklisted key from either account are excluded.
+  — demonstrates `[SO-1]` and `docs/subtitles/subtitles.spec.md` `[SO-2]`
 - `[VC-4]` Give one account a health-eligible failure, a malformed download of an already-ranked
   candidate on the interactive path, then a second health-eligible failure. Only the second
   failure opens an issue. The bad download records `invalid_response` without adding a blocklist
@@ -313,18 +383,31 @@ A disabled account's test records the network attempt without backoff or issues.
   ranking and download. The issue clears and the download makes no request or call row.
   A failed Test while disabled records a test row but does not reopen the issue. An enabled
   account that cannot open reports misconfiguration without network I/O. — demonstrates `[SO-2]`
-- `[VC-5]` On `/settings/subtitles`, add, test and enable an OpenSubtitles.com account and add a
-  Subvault account without credentials. In the statistics test, seed one call at each of ages
-  12 hours, 2 days, 8 days and 31 days. The account's 1-, 7-, 30- and 90-day counts are 1, 2, 3
-  and 4. Add a row older than 90 days and prune. Only that extra row disappears. Display the
-  four counts in the screen test. Change priority without supplying secrets and test again.
-  Expect a fresh login with the saved credentials, then `infos/user` with the returned token,
-  never a download. A refused login stops before `infos/user`. Neither list nor test replies
-  return credentials or tokens.
-  — demonstrates `[SO-2]`
+- ~~`[VC-5]` On `/settings/subtitles`, the operator adds accounts and reads fixed 1-, 7-, 30- and 90-day call counts.~~
+- `[VC-5.1]` A fresh installation lists OpenSubtitles.com then Subvault, both disabled, and
+  offers no Add or Delete. Enabling or testing OpenSubtitles.com without credentials returns
+  `FailedPrecondition`. Saving credentials keeps it disabled, and the list reports only
+  `has_credentials`. Enable it and Test: expect a fresh login with the saved credentials, then
+  `infos/user` with the returned token, never a download. A refused login stops before
+  `infos/user`. Changing `use_hash` keeps the credentials. Clearing them disables the account.
+  Seed a successful search 12 hours old, a successful download 2 days old, a failed auth 8 days
+  old and a successful search 31 days old. Stats for 1, 7, 30 and 90 days report searches 1, 1,
+  1, 2, downloads 0, 1, 1, 1 and failures 0, 0, 1, 1. Days 14 returns `InvalidArgument`. Add a
+  row older than 90 days and prune: only that row disappears. The `/settings/subtitles` story
+  switches the shown figures with the period, shows the Test result with its elapsed time, and
+  shows backoff, quota and issue status. `?focus=<id>` focuses that provider. No list, stats or
+  test reply contains credentials or tokens. — demonstrates `[SO-2]`
 - ~~`[VC-6]` A challenged Subvault lookup reaches the configured Byparr instance.~~
 - `[VC-6.1]` Supply separate transports in the harness. Only Subvault uses the second one.
   An explicit refusal from the transport records `blocked` and preserves `Retry-After`.
+  — demonstrates `[SO-2]`
+
+- `[VC-7]` Migrate a database at version 25 holding two OpenSubtitles.com accounts, one with
+  priority 5 and no credentials, one with priority 9, sealed credentials and a call row, an
+  active issue on the first, and no Subvault account. After migration, only the second
+  OpenSubtitles.com row remains, with its ID, sealed value and call row, named
+  `OpenSubtitles.com`. The first row's issue is gone. A disabled `Subvault` row exists. Inserting
+  a second row of a kind or enabling OpenSubtitles.com without secrets is rejected.
   — demonstrates `[SO-2]`
 
 ## Caveats

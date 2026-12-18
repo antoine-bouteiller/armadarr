@@ -36,16 +36,13 @@ func TestUnavailableIntegrationsNeverAuthorizeFallback(t *testing.T) {
 	if _, err := suite.settings.Update(t.Context(), settings.TranslationUpdate{}); err != nil {
 		t.Fatal(err)
 	}
-	account, err := suite.providers.Create(t.Context(), providers.OpenSubtitlesCom, providers.Change{Name: new("Pending"), Priority: new(int32(1)), Enabled: new(true)})
-	if err != nil {
-		t.Fatal(err)
-	}
+	account := suite.enableProvider(t, providers.OpenSubtitlesCom)
 	suite.runJob(t)
 	suite.count(t, `issues WHERE params->>'alert'='false'`, 1)
 	if _, err := suite.Search(t.Context(), file.ID); !errors.Is(err, providers.ErrUnavailable) {
 		t.Fatalf("eligible search: got %v, want unavailable", err)
 	}
-	if err := suite.providers.Delete(t.Context(), account.ID); err != nil {
+	if _, err := suite.providers.Update(t.Context(), account.ID, providers.Change{Enabled: new(false)}); err != nil {
 		t.Fatal(err)
 	}
 	suite.runJob(t)
@@ -77,9 +74,7 @@ func TestIneligibleProviderDoesNotBlockDueAlert(t *testing.T) {
 			first := issues[0]
 			suite.now = func() time.Time { return first.FirstSeenAt.Add(72 * time.Hour) }
 
-			if _, err := suite.providers.Create(t.Context(), providers.OpenSubtitlesCom, providers.Change{Name: new("Pending"), Priority: new(int32(1)), Enabled: new(true)}); err != nil {
-				t.Fatal(err)
-			}
+			suite.enableProvider(t, providers.OpenSubtitlesCom)
 			suite.runJob(t)
 			issues = suite.stored(t)
 			if len(issues) != 1 || issues[0].ID != first.ID || issues[0].Subject != sidecarPath(file.Path, Want{Language: tc.language}) || issues[0].Params["alert"] != "true" {

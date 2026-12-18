@@ -75,7 +75,7 @@ func TestGestdownBindsDownloadLocatorAndBlocklistIdentity(t *testing.T) {
 		gestdownStep{path: "/subtitles/download/second-locator", status: 200, body: validSRT},
 	)
 	domain := New(store, []Driver{GestdownDriver{}}, Clients{Direct: client})
-	account := createAccount(t, domain, Gestdown, "Subvault", 1, false)
+	account := enableAccount(t, domain, Gestdown, false)
 	got, err := domain.Candidates(t.Context(), gestdownWant())
 	must(t, err)
 	want := []Candidate{
@@ -127,8 +127,7 @@ func TestGestdownSavedAccountTestOnlyChecksShowMetadata(t *testing.T) {
 		gestdownStep{path: "/shows/external/tvdb/81189", status: 200, body: `{"shows":[]}`},
 	)
 	domain := New(store, []Driver{GestdownDriver{}}, Clients{Direct: client})
-	account, err := domain.Create(t.Context(), Gestdown, Change{Name: new("Subvault"), Priority: new(int32(1))})
-	must(t, err)
+	account := updateAccount(t, domain, Gestdown, Change{})
 	if account.HasCredentials || account.Enabled {
 		t.Fatalf("unexpected account configuration: %+v", account)
 	}
@@ -146,7 +145,7 @@ func TestGestdownSavedAccountTestOnlyChecksShowMetadata(t *testing.T) {
 func TestUnregisteredGestdownIsUnavailableOnlyForEligibleQueries(t *testing.T) {
 	store, _, _ := openStore(t)
 	domain := New(store, nil, Clients{})
-	createAccount(t, domain, Gestdown, "Subvault", 1, false)
+	enableAccount(t, domain, Gestdown, false)
 	want := gestdownWant()
 	unsupported := want
 	unsupported.Language = "fr"
@@ -162,7 +161,7 @@ func TestGestdownSkipsIneligibleSearchesAndAcceptsMissingShow(t *testing.T) {
 	store, pool, _ := openStore(t)
 	client := gestdownReplay(t, gestdownStep{path: "/shows/external/tvdb/42", status: 404})
 	domain := New(store, []Driver{GestdownDriver{}}, Clients{Direct: client})
-	account := createAccount(t, domain, Gestdown, "Subvault", 1, false)
+	account := enableAccount(t, domain, Gestdown, false)
 	want := gestdownWant()
 	ineligible := []Query{want, want, want, want}
 	ineligible[0].MediaKind = Movie
@@ -205,20 +204,21 @@ func TestGestdownSecondLookupControlsPartialResults(t *testing.T) {
 			}}
 			direct := &http.Client{Transport: fixtureTransport(func(req *http.Request) (*http.Response, error) { return response(req), nil })}
 			domain := New(store, []Driver{GestdownDriver{}, alternate}, Clients{Direct: direct, Solving: client})
-			account := createAccount(t, domain, Gestdown, "Subvault", 1, false)
-			other := createAccount(t, domain, OpenSubtitlesCom, "Alternate", 2, false)
+			account := enableAccount(t, domain, Gestdown, false)
+			other := enableAccount(t, domain, OpenSubtitlesCom, false)
 			want := gestdownWant()
 			want.IMDbID = "tt0133093"
 			found, err := domain.Candidates(t.Context(), want)
 			must(t, err)
+			if len(found) == 0 || found[0].ProviderID != other.ID || found[0].ID != "available" {
+				t.Fatalf("missing result from unaffected account: %v", found)
+			}
 			if tc.failure == "" {
-				if len(found) != 2 || found[0].ProviderID != account.ID || found[0].ID != "partial" {
+				if len(found) != 2 || found[1].ProviderID != account.ID || found[1].ID != "partial" {
 					t.Fatalf("missing result from first lookup: %v", found)
 				}
-				found = found[1:]
-			}
-			if len(found) != 1 || found[0].ProviderID != other.ID || found[0].ID != "available" {
-				t.Fatalf("want only unaffected account after removing eligible partial results: %v", found)
+			} else if len(found) != 1 {
+				t.Fatalf("failed lookup kept partial results: %v", found)
 			}
 			if rows := callResults(t, pool, account.ID); !slices.Equal(rows, []string{"automatic_search:" + tc.failure}) {
 				t.Fatalf("logical search rows = %v", rows)
@@ -251,7 +251,7 @@ func TestGestdownRejectedBodiesDoNotAdvanceOrResetHealth(t *testing.T) {
 	}
 	steps = append(steps, gestdownStep{path: "/shows/external/tvdb/42", status: 423}, gestdownStep{path: path, status: 200, body: exactlyLimit})
 	domain := New(store, []Driver{GestdownDriver{}}, Clients{Direct: gestdownReplay(t, steps...)})
-	account := createAccount(t, domain, Gestdown, "Subvault", 1, false)
+	account := enableAccount(t, domain, Gestdown, false)
 	candidate := Candidate{ProviderID: account.ID, Kind: Gestdown, ID: "chosen", DownloadURI: path}
 	want := gestdownWant()
 	want.Interactive = true
@@ -290,7 +290,7 @@ func TestGestdownTransportRefusalFailsWithoutRetry(t *testing.T) {
 	store, pool, _ := openStore(t)
 	client := gestdownReplay(t, gestdownStep{path: "/shows/external/tvdb/81189", refusal: gestdownRefusal{}})
 	domain := New(store, []Driver{GestdownDriver{}}, Clients{Direct: client})
-	account := createAccount(t, domain, Gestdown, "Subvault", 1, false)
+	account := enableAccount(t, domain, Gestdown, false)
 	outcome, err := domain.Test(t.Context(), account.ID)
 	if err != nil || !outcome.Attempted || outcome.Failure != Blocked {
 		t.Fatalf("refusal outcome = %+v, %v", outcome, err)

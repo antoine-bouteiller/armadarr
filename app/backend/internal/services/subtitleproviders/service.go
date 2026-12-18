@@ -4,8 +4,11 @@ package subtitleproviders
 import (
 	"context"
 	"errors"
+	"time"
 
 	"connectrpc.com/connect/v2"
+	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/providers"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
@@ -24,52 +27,35 @@ func (s *Service) Register(server *connect.Server) {
 	armadarrv1connect.RegisterSubtitleProvidersServiceHandler(server, s)
 }
 
-// ListSubtitleProviders lists saved accounts and their rolling logical-call totals.
+// ListSubtitleProviders lists the built-in accounts in driver priority order.
 func (s *Service) ListSubtitleProviders(ctx context.Context, _ *pb.ListSubtitleProvidersRequest) (*pb.ListSubtitleProvidersResponse, error) {
 	accounts, err := s.providers.List(ctx)
 	if err != nil {
 		return nil, providerError(err, "could not list subtitle providers")
 	}
-	stats, err := s.providers.Stats(ctx)
-	if err != nil {
-		return nil, providerError(err, "could not read subtitle provider statistics")
-	}
-	byID := make(map[int32][]providers.WindowStats, len(stats))
-	for _, accountStats := range stats {
-		byID[accountStats.ProviderID] = accountStats.Windows
-	}
 	result := &pb.ListSubtitleProvidersResponse{Providers: make([]*pb.SubtitleProvider, 0, len(accounts))}
 	for _, account := range accounts {
-		view := encodeProvider(account)
-		for _, window := range byID[account.ID] {
-			view.Stats = append(view.Stats, &pb.SubtitleProviderStats{
-				Days: int32(window.Days), Calls: window.Calls, Failures: window.Failures, //nolint:gosec // Domain windows are 1, 7, 30 and 90 days.
-			})
-		}
-		result.Providers = append(result.Providers, view)
+		result.Providers = append(result.Providers, encodeProvider(account))
 	}
 	return result, nil
 }
 
-// CreateSubtitleProvider adds an account with the supplied settings.
-func (s *Service) CreateSubtitleProvider(ctx context.Context, req *pb.CreateSubtitleProviderRequest) (*pb.CreateSubtitleProviderResponse, error) {
-	config, err := s.providers.Create(ctx, providers.Kind(req.GetKind()), providers.Change{
-		Name: new(req.GetName()), Priority: new(req.GetPriority()), Enabled: new(req.GetEnabled()),
-		Settings: &providers.Settings{UseHash: req.GetUseHash()}, Credentials: decodeCredentials(req.GetCredentials()),
-	})
-	if err != nil {
-		return nil, providerError(err, "could not create subtitle provider")
-	}
-	return &pb.CreateSubtitleProviderResponse{Provider: encodeProvider(config)}, nil
-}
-
 // UpdateSubtitleProvider changes only the supplied account fields.
 func (s *Service) UpdateSubtitleProvider(ctx context.Context, req *pb.UpdateSubtitleProviderRequest) (*pb.UpdateSubtitleProviderResponse, error) {
-	change := providers.Change{
-		Name: req.Name, Priority: req.Priority, Enabled: req.Enabled, Credentials: decodeCredentials(req.GetCredentials()),
+	change := providers.Change{Enabled: req.Enabled}
+	if settings := req.GetSettings(); settings != nil {
+		openSubtitles := settings.GetOpenSubtitlesCom()
+		if openSubtitles == nil {
+			return nil, providerError(providers.ErrInvalid, "could not update subtitle provider")
+		}
+		change.Settings = &providers.Settings{UseHash: openSubtitles.GetUseHash()}
 	}
-	if req.UseHash != nil {
-		change.Settings = &providers.Settings{UseHash: req.GetUseHash()}
+	switch credential := req.GetCredentialChange().(type) {
+	case *pb.UpdateSubtitleProviderRequest_Credentials:
+		input := credential.Credentials
+		change.Credentials = &providers.Credentials{APIKey: input.GetApiKey(), Username: input.GetUsername(), Password: input.GetPassword()}
+	case *pb.UpdateSubtitleProviderRequest_ClearCredentials:
+		change.ClearCredentials = true
 	}
 	config, err := s.providers.Update(ctx, req.GetId(), change)
 	if err != nil {
@@ -78,41 +64,84 @@ func (s *Service) UpdateSubtitleProvider(ctx context.Context, req *pb.UpdateSubt
 	return &pb.UpdateSubtitleProviderResponse{Provider: encodeProvider(config)}, nil
 }
 
-// DeleteSubtitleProvider removes an account and its call history.
-func (s *Service) DeleteSubtitleProvider(ctx context.Context, req *pb.DeleteSubtitleProviderRequest) (*pb.DeleteSubtitleProviderResponse, error) {
-	if err := s.providers.Delete(ctx, req.GetId()); err != nil {
-		return nil, providerError(err, "could not delete subtitle provider")
-	}
-	return &pb.DeleteSubtitleProviderResponse{}, nil
-}
-
 // TestSubtitleProvider tests the saved account and reports only its classified outcome.
 func (s *Service) TestSubtitleProvider(ctx context.Context, req *pb.TestSubtitleProviderRequest) (*pb.TestSubtitleProviderResponse, error) {
 	outcome, err := s.providers.Test(ctx, req.GetId())
 	if err != nil {
 		return nil, providerError(err, "could not test subtitle provider")
 	}
-	return &pb.TestSubtitleProviderResponse{Attempted: outcome.Attempted, Failure: string(outcome.Failure)}, nil
+	result := &pb.TestSubtitleProviderResponse{Failure: encodeFailure(outcome.Failure)}
+	if outcome.Attempted {
+		result.Elapsed = durationpb.New(outcome.Elapsed)
+	}
+	return result, nil
 }
 
-func decodeCredentials(input *pb.SubtitleProviderCredentials) *providers.Credentials {
-	if input == nil {
-		return nil
+// GetSubtitleProviderStats returns call aggregates for the selected rolling period.
+func (s *Service) GetSubtitleProviderStats(ctx context.Context, req *pb.GetSubtitleProviderStatsRequest) (*pb.GetSubtitleProviderStatsResponse, error) {
+	days := req.GetDays()
+	switch days {
+	case 1, 7, 30, 90:
+	default:
+		return nil, rpcerror.New(connect.CodeInvalidArgument, "subtitle_provider_stats_period_invalid", "days must be 1, 7, 30 or 90", nil)
 	}
-	return &providers.Credentials{APIKey: input.GetApiKey(), Username: input.GetUsername(), Password: input.GetPassword()}
+	stats, err := s.providers.Stats(ctx, time.Now().Add(-time.Duration(days)*24*time.Hour))
+	if err != nil {
+		return nil, providerError(err, "could not read subtitle provider statistics")
+	}
+	result := &pb.GetSubtitleProviderStatsResponse{Stats: make([]*pb.SubtitleProviderStats, 0, len(stats))}
+	for _, row := range stats {
+		result.Stats = append(result.Stats, &pb.SubtitleProviderStats{
+			ProviderId: row.ProviderID, Searches: row.Searches, Downloads: row.Downloads, Failures: row.Failures,
+			MeanResponse: durationpb.New(row.MeanResponse),
+		})
+	}
+	return result, nil
 }
 
 func encodeProvider(config providers.Config) *pb.SubtitleProvider {
-	return &pb.SubtitleProvider{
-		Id: config.ID, Kind: string(config.Kind), Name: config.Name, Enabled: config.Enabled,
-		Priority: config.Priority, UseHash: config.Settings.UseHash, HasCredentials: config.HasCredentials,
+	view := &pb.SubtitleProvider{Id: config.ID, Name: config.Name, Enabled: config.Enabled, HasCredentials: config.HasCredentials}
+	switch config.Kind {
+	case providers.OpenSubtitlesCom:
+		view.Kind = pb.SubtitleProviderKind_SUBTITLE_PROVIDER_KIND_OPEN_SUBTITLES_COM
+		view.Settings = &pb.SubtitleProviderSettings{Kind: &pb.SubtitleProviderSettings_OpenSubtitlesCom{
+			OpenSubtitlesCom: &pb.OpenSubtitlesComSettings{UseHash: config.Settings.UseHash},
+		}}
+	case providers.Gestdown:
+		view.Kind = pb.SubtitleProviderKind_SUBTITLE_PROVIDER_KIND_GESTDOWN
+	}
+	if !config.BackoffUntil.IsZero() {
+		view.BackoffUntil = timestamppb.New(config.BackoffUntil)
+	}
+	if !config.QuotaUntil.IsZero() {
+		view.QuotaUntil = timestamppb.New(config.QuotaUntil)
+	}
+	return view
+}
+
+func encodeFailure(failure providers.Failure) pb.SubtitleProviderFailure {
+	switch failure {
+	case providers.Unreachable:
+		return pb.SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_UNREACHABLE
+	case providers.Unauthorized:
+		return pb.SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_UNAUTHORIZED
+	case providers.RateLimited:
+		return pb.SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_RATE_LIMITED
+	case providers.QuotaExceeded:
+		return pb.SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_QUOTA_EXCEEDED
+	case providers.Blocked:
+		return pb.SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_BLOCKED
+	case providers.InvalidResponse:
+		return pb.SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_INVALID_RESPONSE
+	default:
+		return pb.SubtitleProviderFailure_SUBTITLE_PROVIDER_FAILURE_UNSPECIFIED
 	}
 }
 
 func providerError(err error, fallback string) error {
 	switch {
-	case errors.Is(err, providers.ErrNameTaken):
-		return rpcerror.New(connect.CodeAlreadyExists, "subtitle_provider_name_taken", "subtitle provider name is already in use", nil)
+	case errors.Is(err, providers.ErrPrecondition):
+		return rpcerror.New(connect.CodeFailedPrecondition, "subtitle_provider_credentials_required", "OpenSubtitles.com requires saved credentials", nil)
 	case errors.Is(err, providers.ErrInvalid):
 		return rpcerror.New(connect.CodeInvalidArgument, "subtitle_provider_configuration_invalid", "invalid subtitle provider configuration", nil)
 	case errors.Is(err, providers.ErrNotFound):

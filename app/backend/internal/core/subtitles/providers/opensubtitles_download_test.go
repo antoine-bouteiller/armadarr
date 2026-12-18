@@ -141,8 +141,7 @@ func TestOpenSubtitlesSavedAccountDownloadsWithIsolatedContent(t *testing.T) {
 		}
 	})}
 	domain := New(store, []Driver{OpenSubtitlesDriver{}}, Clients{Direct: client})
-	account, err := domain.Create(ctx, OpenSubtitlesCom, Change{Name: new("Movies"), Priority: new(int32(1)), Enabled: new(true), Credentials: &credentials})
-	must(t, err)
+	account := updateAccount(t, domain, OpenSubtitlesCom, Change{Enabled: new(true), Credentials: &credentials})
 	candidates, err := domain.Candidates(ctx, movieWant)
 	must(t, err)
 	if len(candidates) != 1 || candidates[0].ProviderID != account.ID {
@@ -323,10 +322,9 @@ func TestOpenSubtitlesDownloadAppliesOnlyQualifiedAccountDeadlines(t *testing.T)
 			domain := New(store, []Driver{OpenSubtitlesDriver{}}, Clients{Direct: client})
 			now := reset.Add(-time.Nanosecond)
 			domain.now = func() time.Time { return now }
-			account, err := domain.Create(ctx, OpenSubtitlesCom, Change{Name: new("Movies"), Priority: new(int32(1)), Enabled: new(true), Credentials: &Credentials{
+			account := updateAccount(t, domain, OpenSubtitlesCom, Change{Enabled: new(true), Credentials: &Credentials{
 				APIKey: "dummy-key", Username: "dummy-user", Password: "dummy-password",
 			}})
-			must(t, err)
 			candidate := Candidate{ID: "42", Kind: account.Kind, ProviderID: account.ID}
 			data, attempted, err := domain.Download(ctx, candidate)
 			switch {

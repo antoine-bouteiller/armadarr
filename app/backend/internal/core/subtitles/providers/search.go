@@ -74,8 +74,7 @@ queue:
 
 type rankedCandidate struct {
 	Candidate
-	priority int32
-	score    int
+	score int
 }
 
 type candidateKey struct {
@@ -91,7 +90,7 @@ func (p *Providers) rank(ctx context.Context, query Query, results []callResult)
 			if candidate.ID == "" || candidate.Language != query.Language || candidate.Forced != query.Forced {
 				continue
 			}
-			ranked = append(ranked, rankedCandidate{Candidate: candidate, priority: result.config.Priority})
+			ranked = append(ranked, rankedCandidate{Candidate: candidate})
 			keys[candidateKey{candidate.Kind, candidate.ID}] = struct{}{}
 		}
 	}
@@ -113,7 +112,7 @@ func (p *Providers) rank(ctx context.Context, query Query, results []callResult)
 			}
 			return 1
 		}
-		return cmp.Or(cmp.Compare(second.score, first.score), cmp.Compare(first.priority, second.priority), cmp.Compare(first.ProviderID, second.ProviderID))
+		return cmp.Or(cmp.Compare(second.score, first.score), cmp.Compare(driverPriority(first.Kind), driverPriority(second.Kind)))
 	})
 	var candidates []Candidate
 	for _, result := range ranked {

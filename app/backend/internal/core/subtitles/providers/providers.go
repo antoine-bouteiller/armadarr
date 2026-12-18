@@ -2,8 +2,10 @@
 package providers
 
 import (
+	"cmp"
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 
@@ -34,13 +36,23 @@ func New(store *Store, drivers []Driver, clients Clients) *Providers {
 	}
 }
 
-// Create saves a new account. It is disabled unless explicitly enabled.
-func (p *Providers) Create(ctx context.Context, kind Kind, change Change) (Config, error) {
-	return p.store.create(ctx, kind, change)
+// List returns saved accounts in driver priority order with their active deadlines.
+func (p *Providers) List(ctx context.Context) ([]Config, error) {
+	accounts, err := p.store.list(ctx)
+	if err != nil {
+		return nil, err
+	}
+	slices.SortFunc(accounts, func(a, b Config) int { return cmp.Compare(driverPriority(a.Kind), driverPriority(b.Kind)) })
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	now := p.now()
+	for i := range accounts {
+		if state := p.states[accounts[i].ID]; state != nil {
+			state.fillDeadlines(&accounts[i], now)
+		}
+	}
+	return accounts, nil
 }
-
-// List returns saved accounts ordered by priority, then account ID.
-func (p *Providers) List(ctx context.Context) ([]Config, error) { return p.store.list(ctx) }
 
 // Update changes only supplied configuration fields.
 func (p *Providers) Update(ctx context.Context, id int32, change Change) (Config, error) {
@@ -59,25 +71,12 @@ func (p *Providers) Update(ctx context.Context, id int32, change Change) (Config
 	p.setKnown(state, true)
 	if !config.Enabled {
 		state.session = nil
-		return config, p.clearHealth(ctx, config, state)
-	}
-	return config, nil
-}
-
-// Delete removes the account and its call history, without touching driver-wide blocklist entries.
-func (p *Providers) Delete(ctx context.Context, id int32) error {
-	state, err := p.lock(ctx, id)
-	if err != nil {
-		return err
-	}
-	defer p.unlock(id, state)
-	if err := p.store.delete(ctx, id); err != nil {
-		if errors.Is(err, ErrNotFound) {
-			p.setKnown(state, false)
+		if err := p.clearHealth(ctx, config, state); err != nil {
+			return config, err
 		}
-		return err
 	}
-	p.setKnown(state, false)
-	state.session = nil
-	return p.clearHealth(ctx, Config{ID: id}, state)
+	p.mu.Lock()
+	state.fillDeadlines(&config, p.now())
+	p.mu.Unlock()
+	return config, nil
 }

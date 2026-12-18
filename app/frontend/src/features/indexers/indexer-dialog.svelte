@@ -277,7 +277,7 @@
   }
 </script>
 
-<Dialog bind:open title={initial ? m.indexers_advanced_title({ name: initial.name }) : m.indexers_add_torznab()}>
+<Dialog bind:open title={initial ? m.sources_advanced_title({ name: initial.name }) : m.indexers_add_torznab()}>
   <fieldset class="fields" disabled={saving}>
     {#if torznab}
       <TextField autocomplete="off" label={m.common_name()} bind:value={name} />

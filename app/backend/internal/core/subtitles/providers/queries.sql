@@ -11,42 +11,29 @@ SELECT b.provider::text AS provider, b.provider_subtitle_id FROM subtitle_blockl
 JOIN ROWS FROM (unnest(sqlc.arg(kinds)::text[]), unnest(sqlc.arg(upstream_ids)::text[])) AS wanted(kind, id)
   ON b.provider=wanted.kind::subtitle_provider_kind AND b.provider_subtitle_id=wanted.id;
 
--- name: AccountStats :many
-SELECT a.id AS provider_id, w.days::integer AS days, count(c.id) AS calls,
-  count(c.id) FILTER (WHERE c.kind = 'automatic_search') AS automatic_searches,
-  count(c.id) FILTER (WHERE c.kind = 'interactive_search') AS interactive_searches,
-  count(c.id) FILTER (WHERE c.kind = 'download') AS downloads,
-  count(c.id) FILTER (WHERE c.kind = 'auth') AS auth,
-  count(c.id) FILTER (WHERE c.kind = 'test') AS tests,
-  count(c.failure) AS failures
-FROM subtitle_providers a CROSS JOIN (VALUES (1), (7), (30), (90)) AS w(days)
-LEFT JOIN subtitle_provider_calls c ON c.subtitle_provider_id = a.id
-  AND c.occurred_at BETWEEN sqlc.arg(as_of)::timestamptz - w.days * interval '24 hours' AND sqlc.arg(as_of)
-GROUP BY a.id, w.days ORDER BY a.id, w.days;
+-- name: GetProviderStats :many
+SELECT a.id AS provider_id,
+  count(*) FILTER (WHERE c.kind IN ('automatic_search', 'interactive_search')) AS searches,
+  count(*) FILTER (WHERE c.kind = 'download') AS downloads,
+  count(c.failure) AS failures,
+  coalesce(avg(c.elapsed_ms) FILTER (WHERE c.failure IS NULL), 0)::double precision AS mean_ms
+FROM subtitle_providers a LEFT JOIN subtitle_provider_calls c ON c.subtitle_provider_id = a.id
+  AND c.occurred_at BETWEEN greatest(sqlc.arg(since)::timestamptz, sqlc.arg(cutoff)::timestamptz) AND sqlc.arg(as_of)::timestamptz
+GROUP BY a.id ORDER BY a.id;
 
 -- name: PruneCalls :exec
 DELETE FROM subtitle_provider_calls WHERE occurred_at < sqlc.arg(cutoff)::timestamptz;
 
 -- name: ListAccounts :many
-SELECT id, kind::text AS kind, name, enabled, priority, settings, (secrets IS NOT NULL)::boolean AS has_credentials
-FROM subtitle_providers ORDER BY priority, id;
+SELECT id, kind::text AS kind, name, enabled, settings, (secrets IS NOT NULL)::boolean AS has_credentials
+FROM subtitle_providers;
 
 -- name: GetAccount :one
-SELECT id, name, kind, enabled, priority, settings, secrets FROM subtitle_providers WHERE id=$1;
-
--- name: InsertAccount :one
-INSERT INTO subtitle_providers (kind, name, enabled, priority, settings)
-VALUES (sqlc.arg(kind), sqlc.arg(name), sqlc.arg(enabled), sqlc.arg(priority), sqlc.arg(settings)) RETURNING id;
-
--- name: SetAccountSecrets :exec
-UPDATE subtitle_providers SET secrets=sqlc.arg(secrets)::text WHERE id=sqlc.arg(id);
+SELECT id, name, kind, enabled, settings, secrets FROM subtitle_providers WHERE id=$1;
 
 -- name: LockAccount :one
-SELECT id, name, kind, enabled, priority, settings, secrets FROM subtitle_providers WHERE id=$1 FOR UPDATE;
+SELECT id, name, kind, enabled, settings, secrets FROM subtitle_providers WHERE id=$1 FOR UPDATE;
 
 -- name: UpdateAccount :exec
-UPDATE subtitle_providers SET name=sqlc.arg(name), enabled=sqlc.arg(enabled), priority=sqlc.arg(priority), settings=sqlc.arg(settings), secrets=sqlc.narg(secrets)
+UPDATE subtitle_providers SET enabled=sqlc.arg(enabled), settings=sqlc.arg(settings), secrets=sqlc.narg(secrets)
 WHERE id=sqlc.arg(id);
-
--- name: DeleteAccount :execrows
-DELETE FROM subtitle_providers WHERE id=$1;

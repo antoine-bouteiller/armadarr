@@ -11,17 +11,26 @@ import (
 type accountState struct {
 	gate chan struct{} // serializes logical calls and configuration changes for an account
 
-	// These are guarded by Providers.mu.
-	refs  int
-	known bool
-
-	session    Session
-	settings   string
-	sealed     string
-	pace       pacing
-	failures   int
+	// Guarded by Providers.mu; writes to deadlines also hold the account gate.
+	refs       int
+	known      bool
 	backoff    time.Time
 	quotaUntil time.Time
+
+	session  Session
+	settings string
+	sealed   string
+	pace     pacing
+	failures int
+}
+
+func (s *accountState) fillDeadlines(config *Config, now time.Time) {
+	if config.Enabled && s.backoff.After(now) {
+		config.BackoffUntil = s.backoff
+	}
+	if s.quotaUntil.After(now) {
+		config.QuotaUntil = s.quotaUntil
+	}
 }
 
 func (p *Providers) lock(ctx context.Context, id int32) (*accountState, error) {
@@ -69,7 +78,9 @@ func (p *Providers) setKnown(state *accountState, known bool) {
 func (p *Providers) failHealth(ctx context.Context, config Config, state *accountState, failure *Error) error {
 	state.failures = min(state.failures+1, 8)
 	backoff := min(5*time.Minute<<uint(state.failures-1), 6*time.Hour)
+	p.mu.Lock()
 	state.backoff = p.now().Add(max(backoff, failure.RetryAfter))
+	p.mu.Unlock()
 	if state.failures < 2 {
 		return nil
 	}
@@ -78,7 +89,9 @@ func (p *Providers) failHealth(ctx context.Context, config Config, state *accoun
 
 func (p *Providers) clearHealth(ctx context.Context, config Config, state *accountState) error {
 	state.failures = 0
+	p.mu.Lock()
 	state.backoff = time.Time{}
+	p.mu.Unlock()
 	return p.reconcile(ctx, config, "", "")
 }
 

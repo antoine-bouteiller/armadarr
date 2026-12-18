@@ -27,6 +27,7 @@ func (roundTrip transport) RoundTrip(r *http.Request) (*http.Response, error) { 
 type driver struct {
 	candidates          []string
 	secondaryCandidates []string
+	releases            map[string]string
 	bodies              map[string]string
 	quota               string
 	hook                func()
@@ -48,14 +49,18 @@ func (*driver) MediaKinds() []providers.MediaKind {
 	return []providers.MediaKind{providers.Movie, providers.Episode}
 }
 
-func (stub *driver) Open(raw, _ json.RawMessage, client *http.Client) (providers.Session, error) {
-	var settings providers.Settings
-	if err := json.Unmarshal(raw, &settings); err != nil {
-		return nil, err
-	}
-	// Use a valid settings value to distinguish the two fixture accounts of this driver.
-	return &searchSession{driver: stub, client: client, secondary: settings.UseHash}, nil
+func (stub *driver) Open(_, _ json.RawMessage, client *http.Client) (providers.Session, error) {
+	return &searchSession{driver: stub, client: client}, nil
 }
+
+type alternativeDriver struct{ *driver }
+
+func (alternativeDriver) Kind() providers.Kind { return providers.Gestdown }
+
+func (stub alternativeDriver) Open(_, _ json.RawMessage, client *http.Client) (providers.Session, error) {
+	return &searchSession{driver: stub.driver, client: client, secondary: true}, nil
+}
+
 func (*searchSession) Test(context.Context) error { return nil }
 func (stub *searchSession) Search(_ context.Context, query providers.Query) ([]providers.Candidate, error) {
 	stub.mu.Lock()
@@ -67,7 +72,11 @@ func (stub *searchSession) Search(_ context.Context, query providers.Query) ([]p
 	}
 	var matches []providers.Candidate
 	for _, id := range ids {
-		matches = append(matches, providers.Candidate{ID: id, Language: query.Language, Forced: query.Forced, HearingImpaired: true, ReleaseName: "Release " + id})
+		release := stub.releases[id]
+		if release == "" {
+			release = "Release " + id
+		}
+		matches = append(matches, providers.Candidate{ID: id, Language: query.Language, Forced: query.Forced, HearingImpaired: true, ReleaseName: release})
 	}
 	return matches, nil
 }
@@ -105,15 +114,60 @@ func (suite *fixture) configure(t *testing.T, ids ...string) *driver {
 		}
 		return &http.Response{StatusCode: status, Body: io.NopCloser(strings.NewReader(stub.bodies[id]))}, nil
 	})}
-	suite.providers = providers.New(providers.NewStore(suite.pool, nil), []providers.Driver{stub}, providers.Clients{Direct: client})
-	suite.exec(t, `INSERT INTO subtitle_providers(name,kind,enabled,priority,settings) VALUES ('fixture','opensubtitlescom',true,1,'{}')`)
+	suite.providers = providers.New(suite.providerStore, []providers.Driver{stub, alternativeDriver{stub}}, providers.Clients{Direct: client})
+	suite.enableProvider(t, providers.OpenSubtitlesCom)
 	return stub
+}
+
+func (suite *fixture) enableProvider(t *testing.T, kind providers.Kind) providers.Config {
+	t.Helper()
+	accounts, err := suite.providers.List(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, account := range accounts {
+		if account.Kind != kind {
+			continue
+		}
+		change := providers.Change{Enabled: new(true)}
+		if kind == providers.OpenSubtitlesCom {
+			change.Settings = &providers.Settings{UseHash: false}
+			change.Credentials = &providers.Credentials{APIKey: "fixture-key", Username: "fixture-user", Password: "fixture-password"}
+		}
+		account, err := suite.providers.Update(t.Context(), account.ID, change)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return account
+	}
+	t.Fatalf("missing seeded account for %s", kind)
+	return providers.Config{}
 }
 
 func (suite *fixture) addSearchAccount(t *testing.T, stub *driver, ids ...string) {
 	t.Helper()
 	stub.secondaryCandidates = ids
-	suite.exec(t, `INSERT INTO subtitle_providers(name,kind,enabled,priority,settings) VALUES ('secondary','opensubtitlescom',true,2,'{"use_hash":true}')`)
+	suite.enableProvider(t, providers.Gestdown)
+}
+
+func TestEpisodeSearchRanksPerFileSceneNameOverPackHistory(t *testing.T) {
+	suite := newFixture(t)
+	show, files := suite.seriesFiles(t, 1)
+	file := files[0]
+	_, plain, _ := suite.timedVideo(t, file)
+	const scene = "Show.S01E01.720p.WEB-DL-GRPNAME"
+	const pack = "Show.S01.1080p.BluRay-OTHER"
+	suite.exec(t, `UPDATE media_files SET scene_name = $1 WHERE id = $2`, scene, file.ID)
+	suite.exec(t, `INSERT INTO history (occurred_at,event,series_id,episode_id,source_title,download_id,data)
+		SELECT now(),'imported',series_id,id,$1,'pack','{}' FROM episodes WHERE series_id = $2`, pack, show)
+	stub := suite.configure(t, "pack")
+	suite.addSearchAccount(t, stub, "per-file")
+	stub.releases = map[string]string{"pack": pack, "per-file": "WEB-DL GRPNAME"}
+	stub.bodies["pack"], stub.bodies["per-file"] = plain, plain
+	rows, err := suite.Search(t.Context(), file.ID)
+	if err != nil || len(rows) != 1 || rows[0].ProviderSubtitleID != "per-file" || !slices.Equal(stub.downloads, []string{"per-file"}) {
+		t.Fatalf("episode search: rows = %+v, downloads = %v, err = %v", rows, stub.downloads, err)
+	}
 }
 
 func TestCardSearchWaitsForScheduledVideoAndCanCancel(t *testing.T) {
@@ -330,8 +384,7 @@ func TestSearchBlocksOnceSkipsDuplicateAndPublishesFirstPass(t *testing.T) {
 	file := suite.movie(t, 600)
 	vad, plain, drift := suite.timedVideo(t, file)
 	old := suite.sidecar(t, file, "en", "invalid", text)
-	stub := suite.configure(t, "bad")
-	suite.addSearchAccount(t, stub, "bad", "drift", "good", "extra")
+	stub := suite.configure(t, "bad", "bad", "drift", "good", "extra")
 	stub.bodies["bad"] = text
 	stub.bodies["drift"] = drift
 	stub.bodies["extra"] = plain
@@ -349,7 +402,7 @@ func TestSearchBlocksOnceSkipsDuplicateAndPublishesFirstPass(t *testing.T) {
 	if err != nil || len(rows) != 1 || rows[0].Origin != "provider" || rows[0].Verdict != "passed" || rows[0].HearingImpaired || rows[0].ProviderSubtitleID != "good" || rows[0].Generation == nil {
 		t.Fatalf("installed: %+v %v", rows, err)
 	}
-	if len(stub.queries) != 2 || !slices.Equal(stub.downloads, []string{"bad", "drift", "good"}) || vad.calls != 1 {
+	if len(stub.queries) != 1 || !slices.Equal(stub.downloads, []string{"bad", "drift", "good"}) || vad.calls != 1 {
 		t.Fatalf("queries: %+v downloads: %v detector: %d", stub.queries, stub.downloads, vad.calls)
 	}
 	for _, query := range stub.queries {

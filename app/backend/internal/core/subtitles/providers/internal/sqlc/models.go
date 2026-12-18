@@ -101,7 +101,6 @@ type SubtitleProvider struct {
 	Name     string
 	Kind     SubtitleProviderKind
 	Enabled  bool
-	Priority int32
 	Settings string
 	Secrets  *string
 }

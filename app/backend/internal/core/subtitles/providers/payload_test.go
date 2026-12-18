@@ -23,7 +23,7 @@ func TestDownloadChecksDecodedUTF8AndInclusiveSize(t *testing.T) {
 		}}, nil
 	}}
 	domain := New(store, []Driver{driver}, Clients{Direct: client})
-	account := createAccount(t, domain, Gestdown, "Shows", 1, false)
+	account := enableAccount(t, domain, Gestdown, false)
 	candidate := Candidate{ProviderID: account.ID, Kind: Gestdown, ID: "file"}
 	prefix := []byte("1\n00:00:01,000 --> 00:00:02,000\n")
 	const limit = 2 * 1024 * 1024

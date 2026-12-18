@@ -27,18 +27,15 @@ const (
 	// SubtitleProvidersServiceListSubtitleProvidersProcedure is the procedure name of the
 	// SubtitleProvidersService's ListSubtitleProviders RPC.
 	SubtitleProvidersServiceListSubtitleProvidersProcedure = "/armadarr.v1.SubtitleProvidersService/ListSubtitleProviders"
-	// SubtitleProvidersServiceCreateSubtitleProviderProcedure is the procedure name of the
-	// SubtitleProvidersService's CreateSubtitleProvider RPC.
-	SubtitleProvidersServiceCreateSubtitleProviderProcedure = "/armadarr.v1.SubtitleProvidersService/CreateSubtitleProvider"
 	// SubtitleProvidersServiceUpdateSubtitleProviderProcedure is the procedure name of the
 	// SubtitleProvidersService's UpdateSubtitleProvider RPC.
 	SubtitleProvidersServiceUpdateSubtitleProviderProcedure = "/armadarr.v1.SubtitleProvidersService/UpdateSubtitleProvider"
-	// SubtitleProvidersServiceDeleteSubtitleProviderProcedure is the procedure name of the
-	// SubtitleProvidersService's DeleteSubtitleProvider RPC.
-	SubtitleProvidersServiceDeleteSubtitleProviderProcedure = "/armadarr.v1.SubtitleProvidersService/DeleteSubtitleProvider"
 	// SubtitleProvidersServiceTestSubtitleProviderProcedure is the procedure name of the
 	// SubtitleProvidersService's TestSubtitleProvider RPC.
 	SubtitleProvidersServiceTestSubtitleProviderProcedure = "/armadarr.v1.SubtitleProvidersService/TestSubtitleProvider"
+	// SubtitleProvidersServiceGetSubtitleProviderStatsProcedure is the procedure name of the
+	// SubtitleProvidersService's GetSubtitleProviderStats RPC.
+	SubtitleProvidersServiceGetSubtitleProviderStatsProcedure = "/armadarr.v1.SubtitleProvidersService/GetSubtitleProviderStats"
 )
 
 var (
@@ -50,25 +47,11 @@ var (
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
-	subtitleProvidersServiceCreateSubtitleProviderSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_armadarr_v1_subtitle_providers_proto.Services().ByName("SubtitleProvidersService").Methods().ByName("CreateSubtitleProvider"),
-			Procedure:  SubtitleProvidersServiceCreateSubtitleProviderProcedure,
-		}
-	})
 	subtitleProvidersServiceUpdateSubtitleProviderSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
 			Schema:     v1.File_armadarr_v1_subtitle_providers_proto.Services().ByName("SubtitleProvidersService").Methods().ByName("UpdateSubtitleProvider"),
 			Procedure:  SubtitleProvidersServiceUpdateSubtitleProviderProcedure,
-		}
-	})
-	subtitleProvidersServiceDeleteSubtitleProviderSpec = sync.OnceValue(func() connect.Spec {
-		return connect.Spec{
-			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_armadarr_v1_subtitle_providers_proto.Services().ByName("SubtitleProvidersService").Methods().ByName("DeleteSubtitleProvider"),
-			Procedure:  SubtitleProvidersServiceDeleteSubtitleProviderProcedure,
 		}
 	})
 	subtitleProvidersServiceTestSubtitleProviderSpec = sync.OnceValue(func() connect.Spec {
@@ -78,15 +61,22 @@ var (
 			Procedure:  SubtitleProvidersServiceTestSubtitleProviderProcedure,
 		}
 	})
+	subtitleProvidersServiceGetSubtitleProviderStatsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_armadarr_v1_subtitle_providers_proto.Services().ByName("SubtitleProvidersService").Methods().ByName("GetSubtitleProviderStats"),
+			Procedure:        SubtitleProvidersServiceGetSubtitleProviderStatsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
+		}
+	})
 )
 
 // SubtitleProvidersServiceClient is a client for the armadarr.v1.SubtitleProvidersService service.
 type SubtitleProvidersServiceClient interface {
 	ListSubtitleProviders(context.Context, *v1.ListSubtitleProvidersRequest) (*v1.ListSubtitleProvidersResponse, error)
-	CreateSubtitleProvider(context.Context, *v1.CreateSubtitleProviderRequest) (*v1.CreateSubtitleProviderResponse, error)
 	UpdateSubtitleProvider(context.Context, *v1.UpdateSubtitleProviderRequest) (*v1.UpdateSubtitleProviderResponse, error)
-	DeleteSubtitleProvider(context.Context, *v1.DeleteSubtitleProviderRequest) (*v1.DeleteSubtitleProviderResponse, error)
 	TestSubtitleProvider(context.Context, *v1.TestSubtitleProviderRequest) (*v1.TestSubtitleProviderResponse, error)
+	GetSubtitleProviderStats(context.Context, *v1.GetSubtitleProviderStatsRequest) (*v1.GetSubtitleProviderStatsResponse, error)
 }
 
 // NewSubtitleProvidersServiceClient constructs a client for the
@@ -100,10 +90,9 @@ func NewSubtitleProvidersServiceClient(client *connect.Client) SubtitleProviders
 // service.
 type SubtitleProvidersServiceHandler interface {
 	ListSubtitleProviders(context.Context, *v1.ListSubtitleProvidersRequest) (*v1.ListSubtitleProvidersResponse, error)
-	CreateSubtitleProvider(context.Context, *v1.CreateSubtitleProviderRequest) (*v1.CreateSubtitleProviderResponse, error)
 	UpdateSubtitleProvider(context.Context, *v1.UpdateSubtitleProviderRequest) (*v1.UpdateSubtitleProviderResponse, error)
-	DeleteSubtitleProvider(context.Context, *v1.DeleteSubtitleProviderRequest) (*v1.DeleteSubtitleProviderResponse, error)
 	TestSubtitleProvider(context.Context, *v1.TestSubtitleProviderRequest) (*v1.TestSubtitleProviderResponse, error)
+	GetSubtitleProviderStats(context.Context, *v1.GetSubtitleProviderStatsRequest) (*v1.GetSubtitleProviderStatsResponse, error)
 }
 
 // RegisterSubtitleProvidersServiceHandler registers svc as the armadarr.v1.SubtitleProvidersService
@@ -112,10 +101,9 @@ func RegisterSubtitleProvidersServiceHandler(server *connect.Server, svc Subtitl
 	adapter := subtitleProvidersServiceHandler{svc: svc}
 	server.Register(
 		connect.Method{Spec: subtitleProvidersServiceListSubtitleProvidersSpec(), Handler: adapter.listSubtitleProviders},
-		connect.Method{Spec: subtitleProvidersServiceCreateSubtitleProviderSpec(), Handler: adapter.createSubtitleProvider},
 		connect.Method{Spec: subtitleProvidersServiceUpdateSubtitleProviderSpec(), Handler: adapter.updateSubtitleProvider},
-		connect.Method{Spec: subtitleProvidersServiceDeleteSubtitleProviderSpec(), Handler: adapter.deleteSubtitleProvider},
 		connect.Method{Spec: subtitleProvidersServiceTestSubtitleProviderSpec(), Handler: adapter.testSubtitleProvider},
+		connect.Method{Spec: subtitleProvidersServiceGetSubtitleProviderStatsSpec(), Handler: adapter.getSubtitleProviderStats},
 	)
 }
 
@@ -126,20 +114,16 @@ func (UnimplementedSubtitleProvidersServiceHandler) ListSubtitleProviders(contex
 	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.SubtitleProvidersService.ListSubtitleProviders is not implemented")
 }
 
-func (UnimplementedSubtitleProvidersServiceHandler) CreateSubtitleProvider(context.Context, *v1.CreateSubtitleProviderRequest) (*v1.CreateSubtitleProviderResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.SubtitleProvidersService.CreateSubtitleProvider is not implemented")
-}
-
 func (UnimplementedSubtitleProvidersServiceHandler) UpdateSubtitleProvider(context.Context, *v1.UpdateSubtitleProviderRequest) (*v1.UpdateSubtitleProviderResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.SubtitleProvidersService.UpdateSubtitleProvider is not implemented")
 }
 
-func (UnimplementedSubtitleProvidersServiceHandler) DeleteSubtitleProvider(context.Context, *v1.DeleteSubtitleProviderRequest) (*v1.DeleteSubtitleProviderResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.SubtitleProvidersService.DeleteSubtitleProvider is not implemented")
-}
-
 func (UnimplementedSubtitleProvidersServiceHandler) TestSubtitleProvider(context.Context, *v1.TestSubtitleProviderRequest) (*v1.TestSubtitleProviderResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.SubtitleProvidersService.TestSubtitleProvider is not implemented")
+}
+
+func (UnimplementedSubtitleProvidersServiceHandler) GetSubtitleProviderStats(context.Context, *v1.GetSubtitleProviderStatsRequest) (*v1.GetSubtitleProviderStatsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.SubtitleProvidersService.GetSubtitleProviderStats is not implemented")
 }
 
 type subtitleProvidersServiceClient struct {
@@ -154,14 +138,6 @@ func (c *subtitleProvidersServiceClient) ListSubtitleProviders(ctx context.Conte
 	return &res, nil
 }
 
-func (c *subtitleProvidersServiceClient) CreateSubtitleProvider(ctx context.Context, req *v1.CreateSubtitleProviderRequest) (*v1.CreateSubtitleProviderResponse, error) {
-	var res v1.CreateSubtitleProviderResponse
-	if err := c.client.CallUnary(ctx, subtitleProvidersServiceCreateSubtitleProviderSpec(), req, &res); err != nil {
-		return nil, err
-	}
-	return &res, nil
-}
-
 func (c *subtitleProvidersServiceClient) UpdateSubtitleProvider(ctx context.Context, req *v1.UpdateSubtitleProviderRequest) (*v1.UpdateSubtitleProviderResponse, error) {
 	var res v1.UpdateSubtitleProviderResponse
 	if err := c.client.CallUnary(ctx, subtitleProvidersServiceUpdateSubtitleProviderSpec(), req, &res); err != nil {
@@ -170,17 +146,17 @@ func (c *subtitleProvidersServiceClient) UpdateSubtitleProvider(ctx context.Cont
 	return &res, nil
 }
 
-func (c *subtitleProvidersServiceClient) DeleteSubtitleProvider(ctx context.Context, req *v1.DeleteSubtitleProviderRequest) (*v1.DeleteSubtitleProviderResponse, error) {
-	var res v1.DeleteSubtitleProviderResponse
-	if err := c.client.CallUnary(ctx, subtitleProvidersServiceDeleteSubtitleProviderSpec(), req, &res); err != nil {
+func (c *subtitleProvidersServiceClient) TestSubtitleProvider(ctx context.Context, req *v1.TestSubtitleProviderRequest) (*v1.TestSubtitleProviderResponse, error) {
+	var res v1.TestSubtitleProviderResponse
+	if err := c.client.CallUnary(ctx, subtitleProvidersServiceTestSubtitleProviderSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *subtitleProvidersServiceClient) TestSubtitleProvider(ctx context.Context, req *v1.TestSubtitleProviderRequest) (*v1.TestSubtitleProviderResponse, error) {
-	var res v1.TestSubtitleProviderResponse
-	if err := c.client.CallUnary(ctx, subtitleProvidersServiceTestSubtitleProviderSpec(), req, &res); err != nil {
+func (c *subtitleProvidersServiceClient) GetSubtitleProviderStats(ctx context.Context, req *v1.GetSubtitleProviderStatsRequest) (*v1.GetSubtitleProviderStatsResponse, error) {
+	var res v1.GetSubtitleProviderStatsResponse
+	if err := c.client.CallUnary(ctx, subtitleProvidersServiceGetSubtitleProviderStatsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -202,18 +178,6 @@ func (h subtitleProvidersServiceHandler) listSubtitleProviders(ctx context.Conte
 	return stream.Send(res)
 }
 
-func (h subtitleProvidersServiceHandler) createSubtitleProvider(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.CreateSubtitleProviderRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.CreateSubtitleProvider(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
 func (h subtitleProvidersServiceHandler) updateSubtitleProvider(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.UpdateSubtitleProviderRequest
 	if err := stream.Receive(&req); err != nil {
@@ -226,24 +190,24 @@ func (h subtitleProvidersServiceHandler) updateSubtitleProvider(ctx context.Cont
 	return stream.Send(res)
 }
 
-func (h subtitleProvidersServiceHandler) deleteSubtitleProvider(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.DeleteSubtitleProviderRequest
-	if err := stream.Receive(&req); err != nil {
-		return err
-	}
-	res, err := h.svc.DeleteSubtitleProvider(ctx, &req)
-	if err != nil {
-		return err
-	}
-	return stream.Send(res)
-}
-
 func (h subtitleProvidersServiceHandler) testSubtitleProvider(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
 	var req v1.TestSubtitleProviderRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
 	res, err := h.svc.TestSubtitleProvider(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h subtitleProvidersServiceHandler) getSubtitleProviderStats(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetSubtitleProviderStatsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetSubtitleProviderStats(ctx, &req)
 	if err != nil {
 		return err
 	}

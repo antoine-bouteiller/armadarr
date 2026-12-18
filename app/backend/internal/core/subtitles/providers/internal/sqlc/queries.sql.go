@@ -10,62 +10,6 @@ import (
 	"time"
 )
 
-const accountStats = `-- name: AccountStats :many
-SELECT a.id AS provider_id, w.days::integer AS days, count(c.id) AS calls,
-  count(c.id) FILTER (WHERE c.kind = 'automatic_search') AS automatic_searches,
-  count(c.id) FILTER (WHERE c.kind = 'interactive_search') AS interactive_searches,
-  count(c.id) FILTER (WHERE c.kind = 'download') AS downloads,
-  count(c.id) FILTER (WHERE c.kind = 'auth') AS auth,
-  count(c.id) FILTER (WHERE c.kind = 'test') AS tests,
-  count(c.failure) AS failures
-FROM subtitle_providers a CROSS JOIN (VALUES (1), (7), (30), (90)) AS w(days)
-LEFT JOIN subtitle_provider_calls c ON c.subtitle_provider_id = a.id
-  AND c.occurred_at BETWEEN $1::timestamptz - w.days * interval '24 hours' AND $1
-GROUP BY a.id, w.days ORDER BY a.id, w.days
-`
-
-type AccountStatsRow struct {
-	ProviderID          int32
-	Days                int32
-	Calls               int64
-	AutomaticSearches   int64
-	InteractiveSearches int64
-	Downloads           int64
-	Auth                int64
-	Tests               int64
-	Failures            int64
-}
-
-func (q *Queries) AccountStats(ctx context.Context, asOf time.Time) ([]AccountStatsRow, error) {
-	rows, err := q.db.Query(ctx, accountStats, asOf)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []AccountStatsRow
-	for rows.Next() {
-		var i AccountStatsRow
-		if err := rows.Scan(
-			&i.ProviderID,
-			&i.Days,
-			&i.Calls,
-			&i.AutomaticSearches,
-			&i.InteractiveSearches,
-			&i.Downloads,
-			&i.Auth,
-			&i.Tests,
-			&i.Failures,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const blockedSubtitles = `-- name: BlockedSubtitles :many
 SELECT b.provider::text AS provider, b.provider_subtitle_id FROM subtitle_blocklist b
 JOIN ROWS FROM (unnest($1::text[]), unnest($2::text[])) AS wanted(kind, id)
@@ -102,20 +46,8 @@ func (q *Queries) BlockedSubtitles(ctx context.Context, arg BlockedSubtitlesPara
 	return items, nil
 }
 
-const deleteAccount = `-- name: DeleteAccount :execrows
-DELETE FROM subtitle_providers WHERE id=$1
-`
-
-func (q *Queries) DeleteAccount(ctx context.Context, id int32) (int64, error) {
-	result, err := q.db.Exec(ctx, deleteAccount, id)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
-}
-
 const getAccount = `-- name: GetAccount :one
-SELECT id, name, kind, enabled, priority, settings, secrets FROM subtitle_providers WHERE id=$1
+SELECT id, name, kind, enabled, settings, secrets FROM subtitle_providers WHERE id=$1
 `
 
 func (q *Queries) GetAccount(ctx context.Context, id int32) (SubtitleProvider, error) {
@@ -126,42 +58,66 @@ func (q *Queries) GetAccount(ctx context.Context, id int32) (SubtitleProvider, e
 		&i.Name,
 		&i.Kind,
 		&i.Enabled,
-		&i.Priority,
 		&i.Settings,
 		&i.Secrets,
 	)
 	return i, err
 }
 
-const insertAccount = `-- name: InsertAccount :one
-INSERT INTO subtitle_providers (kind, name, enabled, priority, settings)
-VALUES ($1, $2, $3, $4, $5) RETURNING id
+const getProviderStats = `-- name: GetProviderStats :many
+SELECT a.id AS provider_id,
+  count(*) FILTER (WHERE c.kind IN ('automatic_search', 'interactive_search')) AS searches,
+  count(*) FILTER (WHERE c.kind = 'download') AS downloads,
+  count(c.failure) AS failures,
+  coalesce(avg(c.elapsed_ms) FILTER (WHERE c.failure IS NULL), 0)::double precision AS mean_ms
+FROM subtitle_providers a LEFT JOIN subtitle_provider_calls c ON c.subtitle_provider_id = a.id
+  AND c.occurred_at BETWEEN greatest($1::timestamptz, $2::timestamptz) AND $3::timestamptz
+GROUP BY a.id ORDER BY a.id
 `
 
-type InsertAccountParams struct {
-	Kind     SubtitleProviderKind
-	Name     string
-	Enabled  bool
-	Priority int32
-	Settings string
+type GetProviderStatsParams struct {
+	Since  time.Time
+	Cutoff time.Time
+	AsOf   time.Time
 }
 
-func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) (int32, error) {
-	row := q.db.QueryRow(ctx, insertAccount,
-		arg.Kind,
-		arg.Name,
-		arg.Enabled,
-		arg.Priority,
-		arg.Settings,
-	)
-	var id int32
-	err := row.Scan(&id)
-	return id, err
+type GetProviderStatsRow struct {
+	ProviderID int32
+	Searches   int64
+	Downloads  int64
+	Failures   int64
+	MeanMs     float64
+}
+
+func (q *Queries) GetProviderStats(ctx context.Context, arg GetProviderStatsParams) ([]GetProviderStatsRow, error) {
+	rows, err := q.db.Query(ctx, getProviderStats, arg.Since, arg.Cutoff, arg.AsOf)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetProviderStatsRow
+	for rows.Next() {
+		var i GetProviderStatsRow
+		if err := rows.Scan(
+			&i.ProviderID,
+			&i.Searches,
+			&i.Downloads,
+			&i.Failures,
+			&i.MeanMs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAccounts = `-- name: ListAccounts :many
-SELECT id, kind::text AS kind, name, enabled, priority, settings, (secrets IS NOT NULL)::boolean AS has_credentials
-FROM subtitle_providers ORDER BY priority, id
+SELECT id, kind::text AS kind, name, enabled, settings, (secrets IS NOT NULL)::boolean AS has_credentials
+FROM subtitle_providers
 `
 
 type ListAccountsRow struct {
@@ -169,7 +125,6 @@ type ListAccountsRow struct {
 	Kind           string
 	Name           string
 	Enabled        bool
-	Priority       int32
 	Settings       string
 	HasCredentials bool
 }
@@ -188,7 +143,6 @@ func (q *Queries) ListAccounts(ctx context.Context) ([]ListAccountsRow, error) {
 			&i.Kind,
 			&i.Name,
 			&i.Enabled,
-			&i.Priority,
 			&i.Settings,
 			&i.HasCredentials,
 		); err != nil {
@@ -203,7 +157,7 @@ func (q *Queries) ListAccounts(ctx context.Context) ([]ListAccountsRow, error) {
 }
 
 const lockAccount = `-- name: LockAccount :one
-SELECT id, name, kind, enabled, priority, settings, secrets FROM subtitle_providers WHERE id=$1 FOR UPDATE
+SELECT id, name, kind, enabled, settings, secrets FROM subtitle_providers WHERE id=$1 FOR UPDATE
 `
 
 func (q *Queries) LockAccount(ctx context.Context, id int32) (SubtitleProvider, error) {
@@ -214,7 +168,6 @@ func (q *Queries) LockAccount(ctx context.Context, id int32) (SubtitleProvider, 
 		&i.Name,
 		&i.Kind,
 		&i.Enabled,
-		&i.Priority,
 		&i.Settings,
 		&i.Secrets,
 	)
@@ -227,20 +180,6 @@ DELETE FROM subtitle_provider_calls WHERE occurred_at < $1::timestamptz
 
 func (q *Queries) PruneCalls(ctx context.Context, cutoff time.Time) error {
 	_, err := q.db.Exec(ctx, pruneCalls, cutoff)
-	return err
-}
-
-const setAccountSecrets = `-- name: SetAccountSecrets :exec
-UPDATE subtitle_providers SET secrets=$1::text WHERE id=$2
-`
-
-type SetAccountSecretsParams struct {
-	Secrets string
-	ID      int32
-}
-
-func (q *Queries) SetAccountSecrets(ctx context.Context, arg SetAccountSecretsParams) error {
-	_, err := q.db.Exec(ctx, setAccountSecrets, arg.Secrets, arg.ID)
 	return err
 }
 
@@ -261,14 +200,12 @@ func (q *Queries) SubtitleBlocked(ctx context.Context, arg SubtitleBlockedParams
 }
 
 const updateAccount = `-- name: UpdateAccount :exec
-UPDATE subtitle_providers SET name=$1, enabled=$2, priority=$3, settings=$4, secrets=$5
-WHERE id=$6
+UPDATE subtitle_providers SET enabled=$1, settings=$2, secrets=$3
+WHERE id=$4
 `
 
 type UpdateAccountParams struct {
-	Name     string
 	Enabled  bool
-	Priority int32
 	Settings string
 	Secrets  *string
 	ID       int32
@@ -276,9 +213,7 @@ type UpdateAccountParams struct {
 
 func (q *Queries) UpdateAccount(ctx context.Context, arg UpdateAccountParams) error {
 	_, err := q.db.Exec(ctx, updateAccount,
-		arg.Name,
 		arg.Enabled,
-		arg.Priority,
 		arg.Settings,
 		arg.Secrets,
 		arg.ID,

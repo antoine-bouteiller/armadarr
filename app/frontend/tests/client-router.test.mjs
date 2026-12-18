@@ -37,15 +37,25 @@ const setup = async (context, width, { locale = 'en-US', surface = 1, overrides 
   page.setDefaultTimeout(10_000)
   const calls = []
   const responses = {
+    GetIndexerStats: {},
     GetLibraryOverview: {},
     GetPlacement: { defaults: { qualityProfileId: 1, rootFolderId: 1 } },
     GetSession: { surface },
+    GetSubtitleProviderStats: {},
     GetTitle: { title: { kind: 1, name: 'Movie 37', tmdbId: 37 } },
+    GetTranslationSettings: {},
     ListDiscover: {},
+    ListIndexers: { indexers: [{ id: 2, name: 'Knaben' }] },
     ListIssues: {},
     ListMyRequests: {},
     ListPersonTitles: { name: person.name, titles: movies },
     ListRequests: {},
+    ListSubtitleProviders: {
+      providers: [
+        { id: 1, kind: 1, name: 'OpenSubtitles.com' },
+        { id: 2, kind: 2, name: 'Subvault' },
+      ],
+    },
     SearchGlobal: { rows: [...movies, person] },
   }
   await page.route('**/api/**', async (route) => {
@@ -90,6 +100,24 @@ for (const [surface, name, expected] of [
     }
   })
 }
+
+void test('the old Indexers page preserves the query and opens the Indexers settings area', async (context) => {
+  const { page } = await setup(context, 1280, { surface: 2 })
+  await page.goto(`${base}/indexers?focus=2&keep=a%20b`)
+  await url(page, '/settings/indexers?focus=2&keep=a%20b')
+  const settings = page.getByRole('navigation', { exact: true, name: 'Settings' })
+  const area = settings.getByRole('link', { name: 'Indexers' })
+  await area.and(settings.locator('[aria-current="page"]')).waitFor()
+  await focus(page.getByRole('listitem', { name: 'Knaben' }))
+})
+
+void test('subtitle settings focus the linked provider above the translation section', async (context) => {
+  const { page } = await setup(context, 1280, { surface: 2 })
+  await page.goto(`${base}/settings/subtitles?focus=2`)
+  await focus(page.getByRole('listitem', { name: 'Subvault' }))
+  const headings = page.getByRole('heading', { name: /^(?:Subtitle providers|Translation)$/ })
+  assert.deepEqual(await headings.allTextContents(), ['Subtitle providers', 'Translation'])
+})
 
 void test('the public root redirects before any private Home data is read', async (context) => {
   const { calls, page } = await setup(context, 390)

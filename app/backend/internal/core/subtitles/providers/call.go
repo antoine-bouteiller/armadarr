@@ -114,6 +114,10 @@ func (p *Providers) call(ctx context.Context, id int32, req callRequest) (callRe
 		if !saved.Settings.UseHash {
 			req.query.MovieHash = ""
 		}
+	case testCall:
+		if saved.Kind == OpenSubtitlesCom && !saved.HasCredentials {
+			return result, ErrPrecondition
+		}
 	case downloadCall:
 		if !saved.Enabled || req.candidate.Kind != saved.Kind || req.candidate.ID == "" {
 			return result, nil
@@ -165,7 +169,9 @@ func (p *Providers) call(ctx context.Context, id int32, req callRequest) (callRe
 	}
 	if attempted {
 		if state.quotaUntil.Before(quotaUntil) {
+			p.mu.Lock()
 			state.quotaUntil = quotaUntil
+			p.mu.Unlock()
 		}
 		recordErr := p.record(ctx, saved.ID, auth, callRecord{
 			kind: req.kind, started: started, elapsed: elapsed, failure: result.Failure, count: count,

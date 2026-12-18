@@ -8,7 +8,6 @@ import History from '@/components/ui/data-display/icons/history.svelte'
 import Home from '@/components/ui/data-display/icons/home.svelte'
 import type { IconProps } from '@/components/ui/data-display/icons/icon-types'
 import Inbox from '@/components/ui/data-display/icons/inbox.svelte'
-import Radar from '@/components/ui/data-display/icons/radar.svelte'
 import Sliders from '@/components/ui/data-display/icons/sliders.svelte'
 import Sparkles from '@/components/ui/data-display/icons/sparkles.svelte'
 import Tv from '@/components/ui/data-display/icons/tv.svelte'
@@ -84,13 +83,6 @@ export const navGroups: readonly { items: readonly NavItem[]; label?: string }[]
         icon: Captions,
         get label() {
           return m.nav_subtitles()
-        },
-      },
-      {
-        href: '/indexers',
-        icon: Radar,
-        get label() {
-          return m.nav_indexers()
         },
       },
       {

@@ -23,7 +23,7 @@ func TestOnlyOperationContextCanSendRequestsAndFailedOpenIsMisconfigured(t *test
 		return nil, request(t.Context(), client, "illegal-open-request")
 	}}
 	domain := New(store, []Driver{driver}, Clients{Direct: client})
-	account := createAccount(t, domain, OpenSubtitlesCom, "Broken", 1, false)
+	account := enableAccount(t, domain, OpenSubtitlesCom, false)
 	got, err := domain.Candidates(t.Context(), movieWant)
 	must(t, err)
 	if sent != 0 || len(got) != 0 || len(callResults(t, pool, account.ID)) != 0 {
@@ -32,9 +32,10 @@ func TestOnlyOperationContextCanSendRequestsAndFailedOpenIsMisconfigured(t *test
 	if issues := issueList(t, pool); len(issues) != 1 || issues[0].Reason != "subtitle_provider_misconfigured" {
 		t.Fatalf("failed session open issue = %+v", issues)
 	}
-	must(t, domain.Delete(t.Context(), account.ID))
+	_, err = domain.Update(t.Context(), account.ID, Change{Enabled: new(false)})
+	must(t, err)
 	if len(issueList(t, pool)) != 0 {
-		t.Fatal("removal did not clear the misconfiguration issue")
+		t.Fatal("disabling did not clear the misconfiguration issue")
 	}
 }
 
@@ -55,7 +56,7 @@ func TestDriverClientPacesHopsWithinOneLogicalCall(t *testing.T) {
 		}}, nil
 	}}
 	domain := New(store, []Driver{driver}, Clients{Solving: client})
-	account := createAccount(t, domain, Gestdown, "Shows", 1, false)
+	account := enableAccount(t, domain, Gestdown, false)
 	got, err := domain.Candidates(t.Context(), Query{MediaKind: Episode, TVDBID: 42, Episode: 1, Language: "en"})
 	must(t, err)
 	if len(got) != 1 || len(stamps) != 2 || stamps[1].Sub(stamps[0]) < spacing-5*time.Millisecond {
@@ -90,7 +91,7 @@ func TestCancellationDuringRequestPacingDoesNotSpendAnAttempt(t *testing.T) {
 		}, nil
 	}}
 	domain := New(store, []Driver{driver}, Clients{Direct: client})
-	account := createAccount(t, domain, OpenSubtitlesCom, "Movies", 1, false)
+	account := enableAccount(t, domain, OpenSubtitlesCom, false)
 	candidates, err := domain.Candidates(ctx, movieWant)
 	must(t, err)
 	if len(candidates) != 1 {
@@ -154,7 +155,7 @@ func TestCancellationAfterFirstRequestRecordsCallButDoesNotChangeHealth(t *testi
 		}, nil
 	}}
 	domain := New(store, []Driver{driver}, Clients{Direct: client})
-	account := createAccount(t, domain, OpenSubtitlesCom, "Movies", 1, false)
+	account := enableAccount(t, domain, OpenSubtitlesCom, false)
 	_, err := domain.Test(ctx, account.ID)
 	must(t, err)
 	done := make(chan error, 1)

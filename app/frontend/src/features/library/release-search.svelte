@@ -218,7 +218,7 @@
             ? m.library_indexer_searching()
             : failure === IndexerFailure.UNSPECIFIED
               ? m.library_indexer_answered()
-              : (failureLabel(failure) ?? m.indexers_failure_invalid_response())}
+              : (failureLabel(failure) ?? m.sources_failure_invalid_response())}
         </small>
       </li>
     {/each}

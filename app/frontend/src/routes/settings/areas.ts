@@ -14,6 +14,12 @@ export const settingsAreas: readonly [SettingsArea, ...SettingsArea[]] = [
     },
   },
   {
+    href: '/settings/indexers',
+    get label() {
+      return m.nav_indexers()
+    },
+  },
+  {
     href: '/settings/profiles',
     get label() {
       return m.nav_settings_profiles()
