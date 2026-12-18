@@ -224,10 +224,27 @@
     })
     const third = await advanced(canvas)
     await expect(third.getByRole('checkbox', { name: /Match by file hash/ })).not.toBeChecked()
-    await userEvent.click(third.getByRole('checkbox', { name: /Remove saved credentials/ }))
+    await expect(third.getByRole('checkbox', { name: /Anonymous/ })).not.toBeChecked()
+    await userEvent.click(third.getByRole('checkbox', { name: /Anonymous/ }))
+    await expect(third.queryByLabelText('Username')).toBeNull()
+    await expect(third.queryByLabelText('Password')).toBeNull()
     await userEvent.click(third.getByRole('button', { name: 'Save' }))
+    await expect(await third.findByText('To use the provider anonymously, enter the API key.')).toBeVisible()
+    await userEvent.type(third.getByLabelText('API key'), 'fixture-anonymous-key')
+    await userEvent.click(third.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+    await expect(credentials.update.mock.lastCall?.[0]).toMatchObject({
+      credentialChange: { case: 'credentials', value: { apiKey: 'fixture-anonymous-key', password: '', username: '' } },
+    })
+    await expect(enabled).toBeChecked()
+
+    const fourth = await advanced(canvas)
+    await expect(fourth.getByRole('checkbox', { name: /Anonymous/ })).toBeChecked()
+    await expect(fourth.queryByRole('checkbox', { name: /credentials/ })).toBeNull()
+    await userEvent.click(fourth.getByRole('button', { name: 'Clear credentials' }))
     await waitFor(() => expect(enabled).toBeDisabled())
     await expect(enabled).not.toBeChecked()
+    await expect(canvas.queryByRole('dialog')).toBeNull()
     await expect(credentials.update.mock.lastCall?.[0]).toMatchObject({ credentialChange: { case: 'clearCredentials' } })
   }}
 >

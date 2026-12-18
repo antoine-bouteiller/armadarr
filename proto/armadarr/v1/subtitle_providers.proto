@@ -45,7 +45,7 @@ message SubtitleProvider {
   SubtitleProviderSettings settings = 9;
   google.protobuf.Timestamp backoff_until = 10;
   google.protobuf.Timestamp quota_until = 11;
-  string username = 12; // empty without credentials or when they no longer open
+  string username = 12; // empty without credentials, when anonymous, or when they no longer open
 }
 
 message SubtitleProviderCredentials {
@@ -67,7 +67,7 @@ message UpdateSubtitleProviderRequest {
   optional bool enabled = 4;
   SubtitleProviderSettings settings = 7;
   oneof credential_change {
-    SubtitleProviderCredentials credentials = 6; // OpenSubtitles.com only
+    SubtitleProviderCredentials credentials = 6; // OpenSubtitles.com only; username and password both empty when anonymous
     google.protobuf.Empty clear_credentials = 8;
   }
 }

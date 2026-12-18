@@ -196,7 +196,7 @@ as one update. Return `InvalidArgument` with an `ErrorDetail` (`docs/localizatio
 `[CT-4]`) and save nothing for negative priorities, duplicate enabled priorities, or an enabled
 Gemini with a blank key or model after trimming whitespace. `/settings/subtitles` shows a section from
 `app/frontend/src/features/subtitle-translation` under the provider accounts
-(`docs/subtitles/providers.spec.md` `[KD-8.1]`). Each row has a priority. Only Gemini has a
+(`docs/subtitles/providers.spec.md` `[KD-8.2]`). Each row has a priority. Only Gemini has a
 model and a write-only key field.
 
 ## Acceptance

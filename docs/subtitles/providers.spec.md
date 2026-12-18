@@ -54,7 +54,8 @@ rows, candidate ranking and health. It returns a ranked list to
 | ~~`[KD-7]` Byparr~~         | ~~Use the configured Byparr client for Subvault.~~                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `[KD-7.1]` Transport        | Only Subvault accepts a separate HTTP client. The server uses direct HTTPS for both providers. OpenSubtitles.com never uses Byparr (`docs/indexers/byparr.spec.md` `[KD-1.1]`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ~~`[KD-8]` Screen~~         | ~~`/settings/subtitles` lists operator-added accounts with priority and fixed 1-, 7-, 30- and 90-day call counts.~~                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `[KD-8.1]` Screen           | `/settings/subtitles` shows both built-in providers with the indexer controls (`docs/indexers/indexers.spec.md` `[KD-12.1]`): an Enable switch, Test with its elapsed time, backoff, quota and issue status, and searches, downloads, failures and mean response for a selected 1-, 7-, 30- or 90-day period. Advanced edits the OpenSubtitles.com credentials and movie hash. Nothing can be added or removed. Below the providers, the page renders the translation section owned by `docs/subtitles/translation.spec.md` `[CT-4]`.                                                                                                                                                                         |
+| ~~`[KD-8.1]` Screen~~       | ~~Advanced edited the OpenSubtitles.com username, password and API key together, and a checkbox removed them on Save.~~                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `[KD-8.2]` Screen           | `/settings/subtitles` shows both built-in providers with the indexer controls (`docs/indexers/indexers.spec.md` `[KD-12.1]`): an Enable switch, Test with its elapsed time, backoff, quota and issue status, and searches, downloads, failures and mean response for a selected 1-, 7-, 30- or 90-day period. Advanced edits the movie hash and the OpenSubtitles.com API key, with either a username and password or an Anonymous switch that hides them. A Clear button beside Cancel and Save removes the saved credentials immediately. Nothing can be added or removed. Below the providers, the page renders the translation section owned by `docs/subtitles/translation.spec.md` `[CT-4]`.            |
 | `[KD-9]` Built-ins          | One row per driver kind, seeded disabled as `OpenSubtitles.com` and `Subvault`. Kind and name are read-only and driver priority is fixed. Like YggReborn (`docs/indexers/indexers.spec.md` `[CT-6.1]`), OpenSubtitles.com is enabled or tested only with saved credentials. The rest of this spec calls each row an account. Several accounts of one driver, and the quota they would pool, are not supported.                                                                                                                                                                                                                                                                                                |
 
 ## Outcome
@@ -63,7 +64,7 @@ rows, candidate ranking and health. It returns a ranked list to
   account that found the selected file. — demonstrated by `[VC-1]`, `[VC-2]` and `[VC-3.2]`
 - `[SO-2]` The operator configures, tests and inspects the two built-in providers with the same
   controls as indexers, without their secrets coming back to the browser. Quota and individual
-  bad uploads do not raise account health issues. — demonstrated by `[VC-4]`, `[VC-5.2]`,
+  bad uploads do not raise account health issues. — demonstrated by `[VC-4]`, `[VC-5.3]`,
   `[VC-6.1]` and `[VC-7]`
 
 ## Contracts
@@ -165,18 +166,20 @@ underscore or hyphen, comparing the entire group including internal hyphens. Rea
 source and stated resolution with `ParseEpisodeQuality`, never a resolution inferred from its
 source. Do not parse `version` as an episode title or award points for `qualities`.
 
-### [CT-2.2] Settings, secrets and API
+### [CT-2.3] Settings, secrets and API
 
 ~~`[CT-2]` Operators created and deleted accounts with a name and a priority from 1 to 50.~~
 
 ~~`[CT-2.1]` No response returned any credential, including the OpenSubtitles.com username.~~
 
+~~`[CT-2.2]` OpenSubtitles.com credentials needed an API key, a username and a password.~~
+
 Kind: api · Anchor: `app/backend/internal/core/subtitles/providers/store.go#Change`, `proto/armadarr/v1/subtitle_providers.proto#SubtitleProvidersService`, `app/backend/internal/database/migrations/00026_subtitle_provider_builtins.sql`
 
-| Kind               | Name                | `settings`           | `secrets` (sealed, aad `subtitle_providers.secrets:<id>`) |
-| ------------------ | ------------------- | -------------------- | --------------------------------------------------------- |
-| `opensubtitlescom` | `OpenSubtitles.com` | `{"use_hash": true}` | `{"api_key":"…","username":"…","password":"…"}`           |
-| `gestdown`         | `Subvault`          | `{}`                 | none                                                      |
+| Kind               | Name                | `settings`           | `secrets` (sealed, aad `subtitle_providers.secrets:<id>`)                                   |
+| ------------------ | ------------------- | -------------------- | ------------------------------------------------------------------------------------------- |
+| `opensubtitlescom` | `OpenSubtitles.com` | `{"use_hash": true}` | `{"api_key":"…","username":"…","password":"…"}`, username and password empty when anonymous |
+| `gestdown`         | `Subvault`          | `{}`                 | none                                                                                        |
 
 ```proto
 // proto/armadarr/v1/subtitle_providers.proto
@@ -196,7 +199,7 @@ message SubtitleProvider {
   SubtitleProviderSettings settings = 9; // oneof { OpenSubtitlesComSettings{use_hash} }
   google.protobuf.Timestamp backoff_until = 10;
   google.protobuf.Timestamp quota_until = 11;
-  string username = 12; // empty without credentials or when they no longer open
+  string username = 12; // empty without credentials, when anonymous, or when they no longer open
 }
 
 message UpdateSubtitleProviderRequest {
@@ -204,13 +207,13 @@ message UpdateSubtitleProviderRequest {
   optional bool enabled = 4;
   SubtitleProviderSettings settings = 7;
   oneof credential_change {
-    SubtitleProviderCredentials credentials = 6; // api_key, username, password
+    SubtitleProviderCredentials credentials = 6; // api_key, and username and password unless anonymous
     google.protobuf.Empty clear_credentials = 8;
   }
 }
 
 message TestSubtitleProviderResponse {
-  SubtitleProviderFailure failure = 3; // UNSPECIFIED: success; the [CT-3] categories otherwise
+  SubtitleProviderFailure failure = 3; // UNSPECIFIED: success; the [CT-3.1] categories otherwise
   google.protobuf.Duration elapsed = 4; // absent when no request was made
 }
 
@@ -230,7 +233,9 @@ are write-only. Responses return only the username, unsealed from the stored cre
 the dialog shows which account is saved.
 
 An update changes only the supplied fields. A supplied settings case must match the kind.
-Credentials apply only to OpenSubtitles.com and need all three values nonblank. Saving them does
+Credentials apply only to OpenSubtitles.com and need a nonblank API key. The username and
+password are both nonblank, or both blank for an anonymous account, which is saved with both
+empty. The dialog treats saved credentials with an empty username as anonymous. Saving them does
 not enable the account. Clearing them disables it in the same transaction. Enabling or testing
 OpenSubtitles.com without credentials returns `FailedPrecondition`. Test bypasses enabled state,
 backoff and quota deadlines. It uses the saved account and records a `test`
@@ -246,7 +251,9 @@ their call records and active `subtitles.providers` issues, applies the names ab
 OpenSubtitles.com without credentials, seeds a missing kind disabled with the settings above, and
 drops `priority`. A kept row keeps its ID, so its sealed credentials still open.
 
-### [CT-3] Provider exchanges
+### [CT-3.1] Provider exchanges
+
+~~`[CT-3]` Test always logged in, so OpenSubtitles.com needed an account.~~
 
 Kind: boundary · Anchor: `app/backend/internal/integrations/opensubtitlescom/search.go#Search`, `app/backend/internal/integrations/gestdown/gestdown.go#SearchEpisode`
 
@@ -265,6 +272,10 @@ OpenSubtitles.com search accepts the application `Api-Key` and a non-default `Us
 without a user login. Check returned `feature_details` before ranking: require the queried ID
 and, for an episode, both coordinates. For a movie queried by TMDB ID alone, also require a
 known matching year. A matching TMDB ID alone can return unrelated films (`[C-1]`).
+
+An anonymous account never logs in. Its Test checks only the application key with
+`GET /api/v1/infos/formats` and requires a `data` object. Its downloads send no bearer token and
+never set a quota deadline.
 
 For account operations authenticate via `POST /api/v1/login` with `username` and `password`.
 Test checks the saved credentials with a fresh login and `GET /api/v1/infos/user` on the
@@ -400,21 +411,25 @@ A disabled account's test records the network attempt without backoff or issues.
   account that cannot open reports misconfiguration without network I/O. — demonstrates `[SO-2]`
 - ~~`[VC-5]` On `/settings/subtitles`, the operator adds accounts and reads fixed 1-, 7-, 30- and 90-day call counts.~~
 - ~~`[VC-5.1]` Saving credentials reported only `has_credentials`, and no reply contained the username.~~
-- `[VC-5.2]` A fresh installation lists OpenSubtitles.com then Subvault, both disabled, and
+- ~~`[VC-5.2]` Credentials needed a username and password, and a checkbox cleared them on Save.~~
+- `[VC-5.3]` A fresh installation lists OpenSubtitles.com then Subvault, both disabled, and
   offers no Add or Delete. Enabling or testing OpenSubtitles.com without credentials returns
   `FailedPrecondition`. Saving credentials keeps it disabled, and the list reports
   `has_credentials` and the username. Enable it and Test: expect a fresh login with the saved
   credentials, then `infos/user` with the returned token, never a download. A refused login stops
-  before `infos/user`. Changing `use_hash` keeps the credentials. Clearing them disables the
-  account and empties the username. Credentials that no longer open list `has_credentials` with
-  an empty username. Seed a successful search 12 hours old, a successful download 2 days old, a
+  before `infos/user`. Saving only an API key with blank username and password lists
+  `has_credentials` with an empty username, and Test sends one `infos/formats` request with the
+  key and no login. A username without a password is `InvalidArgument`. Changing `use_hash` keeps
+  the credentials. Clearing them disables the account and empties the username. Credentials that
+  no longer open list `has_credentials` with an empty username. Seed a successful search 12 hours old, a successful download 2 days old, a
   failed auth 8 days old and a successful search 31 days old. Stats for 1, 7, 30 and 90 days
   report searches 1, 1, 1, 2, downloads 0, 1, 1, 1 and failures 0, 0, 1, 1. Days 14 returns
   `InvalidArgument`. Add a row older than 90 days and prune: only that row disappears. The
   `/settings/subtitles` story switches the shown figures with the period, shows the Test result
   with its elapsed time, and shows backoff, quota and issue status. The advanced dialog prefills
-  the saved username and leaves the API key and password empty. `?focus=<id>` focuses that
-  provider. No list, stats or test reply contains the API key, password or tokens. — demonstrates
+  the saved username and leaves the API key and password empty. Turning on Anonymous hides the
+  username and password and saves only the API key, and reopening shows Anonymous on. Clear in
+  the footer removes the credentials without Save. `?focus=<id>` focuses that provider. No list, stats or test reply contains the API key, password or tokens. — demonstrates
   `[SO-2]`
 - ~~`[VC-6]` A challenged Subvault lookup reaches the configured Byparr instance.~~
 - `[VC-6.1]` Supply separate transports in the harness. Only Subvault uses the second one.
@@ -456,7 +471,7 @@ A disabled account's test records the network attempt without backoff or issues.
   was 0. These are observations, not defaults. The anonymous counters are not account counters.
   The [published 406 example](https://github.com/opensubtitles/mcp.opensubtitles.com/blob/7ca679fdbf00bf38ac7f4de19795ef8328faaf38/test/unit.test.ts#L101-L103)
   and [download schema](https://github.com/opensubtitles/mcp.opensubtitles.com/blob/7ca679fdbf00bf38ac7f4de19795ef8328faaf38/src/tools/download-subtitle.ts#L44-L49)
-  inform the quota rules in `[CT-3]`. Account download and reset tests use fixture transports.
+  inform the quota rules in `[CT-3.1]`. Account download and reset tests use fixture transports.
   On the deployment, check signed delivery, the last allowance, the refusal and the first
   successful download at or after the reset. For specials, confirm a known positive result
   reports season zero and the requested episode.

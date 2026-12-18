@@ -99,7 +99,7 @@ export type SubtitleProvider = Message<"armadarr.v1.SubtitleProvider"> & {
   quotaUntil?: Timestamp | undefined;
 
   /**
-   * empty without credentials or when they no longer open
+   * empty without credentials, when anonymous, or when they no longer open
    *
    * @generated from field: string username = 12;
    */
@@ -194,7 +194,7 @@ export type UpdateSubtitleProviderRequest = Message<"armadarr.v1.UpdateSubtitleP
    */
   credentialChange: {
     /**
-     * OpenSubtitles.com only
+     * OpenSubtitles.com only; username and password both empty when anonymous
      *
      * @generated from field: armadarr.v1.SubtitleProviderCredentials credentials = 6;
      */

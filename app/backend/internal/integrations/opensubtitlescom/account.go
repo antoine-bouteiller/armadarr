@@ -39,8 +39,19 @@ func (c *Client) login(ctx context.Context, withAuth func(context.Context, func(
 }
 
 // Test checks saved account credentials without downloading. withAuth marks each actual login
-// separately for the caller. A login token lives only for this Test.
+// separately for the caller. A login token lives only for this Test. Without an account, it
+// checks only the application key.
 func (c *Client) Test(ctx context.Context, withAuth func(context.Context, func(context.Context) error) error) error {
+	if c.creds.Username == "" {
+		var formats struct {
+			Data *struct{} `json:"data"`
+		}
+		_, err := c.api(ctx, "infos/formats", nil, "", &formats)
+		if err == nil && formats.Data == nil {
+			return &indexerhttp.Error{Failure: indexerhttp.InvalidResponse}
+		}
+		return err
+	}
 	for refreshed := false; ; refreshed = true {
 		session, err := c.login(ctx, withAuth)
 		if err != nil {

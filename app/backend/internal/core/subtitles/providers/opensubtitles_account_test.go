@@ -89,6 +89,33 @@ func TestOpenSubtitlesSavedTestUsesFreshLoginAndRecordsRefresh(t *testing.T) {
 	}
 }
 
+func TestOpenSubtitlesAnonymousTestChecksOnlyTheAPIKey(t *testing.T) {
+	store, _, _ := openStore(t)
+	var requests []string
+	client := &http.Client{Transport: fixtureTransport(func(req *http.Request) (*http.Response, error) {
+		requests = append(requests, req.URL.String())
+		if req.Method != http.MethodGet || req.Header.Get("Api-Key") != "dummy-key" || req.Header.Get("Authorization") != "" {
+			t.Error("anonymous test did not use only the application identity")
+		}
+		if len(requests) == 1 {
+			return openSubtitlesResponse(req, 200, `{"data":{"output_formats":["srt"]}}`), nil
+		}
+		return openSubtitlesResponse(req, 403, `{"message":"dummy-key"}`), nil
+	})}
+	domain := New(store, []Driver{OpenSubtitlesDriver{}}, Clients{Direct: client})
+	account := updateAccount(t, domain, OpenSubtitlesCom, Change{Credentials: &Credentials{APIKey: "dummy-key"}})
+	for index, failure := range []Failure{"", Unauthorized} {
+		outcome, err := domain.Test(t.Context(), account.ID)
+		must(t, err)
+		if !outcome.Attempted || outcome.Failure != failure {
+			t.Fatalf("test %d outcome = %+v, want %q", index, outcome, failure)
+		}
+	}
+	if !slices.Equal(requests, []string{openSubtitlesAPI + "infos/formats", openSubtitlesAPI + "infos/formats"}) {
+		t.Fatalf("test hops = %v", requests)
+	}
+}
+
 func TestOpenSubtitlesDownloadTokenStaysInItsSessionAndTestIsFresh(t *testing.T) {
 	tokens := []string{"dummy-first-account", "dummy-second-account", "dummy-test"}
 	var logins int

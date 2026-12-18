@@ -254,7 +254,7 @@ type SubtitleProvider struct {
 	Settings       *SubtitleProviderSettings `protobuf:"bytes,9,opt,name=settings,proto3" json:"settings,omitempty"`
 	BackoffUntil   *timestamppb.Timestamp    `protobuf:"bytes,10,opt,name=backoff_until,json=backoffUntil,proto3" json:"backoff_until,omitempty"`
 	QuotaUntil     *timestamppb.Timestamp    `protobuf:"bytes,11,opt,name=quota_until,json=quotaUntil,proto3" json:"quota_until,omitempty"`
-	Username       string                    `protobuf:"bytes,12,opt,name=username,proto3" json:"username,omitempty"` // empty without credentials or when they no longer open
+	Username       string                    `protobuf:"bytes,12,opt,name=username,proto3" json:"username,omitempty"` // empty without credentials, when anonymous, or when they no longer open
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -587,7 +587,7 @@ type isUpdateSubtitleProviderRequest_CredentialChange interface {
 }
 
 type UpdateSubtitleProviderRequest_Credentials struct {
-	Credentials *SubtitleProviderCredentials `protobuf:"bytes,6,opt,name=credentials,proto3,oneof"` // OpenSubtitles.com only
+	Credentials *SubtitleProviderCredentials `protobuf:"bytes,6,opt,name=credentials,proto3,oneof"` // OpenSubtitles.com only; username and password both empty when anonymous
 }
 
 type UpdateSubtitleProviderRequest_ClearCredentials struct {

@@ -35,6 +35,7 @@ type Settings struct {
 }
 
 // Credentials are OpenSubtitles.com credentials. Only the username is ever read back.
+// An anonymous account has an API key without a username or password.
 type Credentials struct {
 	APIKey   string `json:"api_key"`
 	Username string `json:"username"`
@@ -172,8 +173,10 @@ func (a *account) apply(change Change) error {
 		return fmt.Errorf("%w: credentials are for OpenSubtitles.com only", ErrInvalid)
 	}
 	if creds := change.Credentials; creds != nil {
-		if change.ClearCredentials || strings.TrimSpace(creds.APIKey) == "" || strings.TrimSpace(creds.Username) == "" || strings.TrimSpace(creds.Password) == "" {
-			return fmt.Errorf("%w: supply all OpenSubtitles.com credentials or clear them, not both", ErrInvalid)
+		anonymous := strings.TrimSpace(creds.Username) == "" && strings.TrimSpace(creds.Password) == ""
+		if change.ClearCredentials || strings.TrimSpace(creds.APIKey) == "" ||
+			(!anonymous && (strings.TrimSpace(creds.Username) == "" || strings.TrimSpace(creds.Password) == "")) {
+			return fmt.Errorf("%w: supply an API key with both or neither of username and password, or clear them", ErrInvalid)
 		}
 		a.HasCredentials = true
 	}
@@ -189,7 +192,11 @@ func (a *account) apply(change Change) error {
 func secretsAAD(id int32) string { return "subtitle_providers.secrets:" + strconv.Itoa(int(id)) }
 
 func (s *Store) seal(id int32, credentials *Credentials) string {
-	plaintext, _ := json.Marshal(credentials) //nolint:gosec // sealed immediately
+	sealed := *credentials
+	if strings.TrimSpace(sealed.Username) == "" {
+		sealed.Username, sealed.Password = "", ""
+	}
+	plaintext, _ := json.Marshal(sealed) //nolint:gosec // sealed immediately
 	return s.cipher.Seal(plaintext, secretsAAD(id))
 }
 

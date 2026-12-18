@@ -99,6 +99,29 @@ func TestAccountCredentialsAreSealedAndRetainedOnEdit(t *testing.T) {
 	}
 }
 
+func TestAnonymousAccountNeedsOnlyAnAPIKey(t *testing.T) {
+	store, _, _ := openStore(t)
+	ctx := t.Context()
+	domain := New(store, nil, Clients{})
+	account := updateAccount(t, domain, OpenSubtitlesCom, Change{Credentials: &Credentials{APIKey: "fixture-key", Username: " ", Password: " "}})
+	if !account.HasCredentials || account.Username != "" {
+		t.Fatalf("anonymous account = %+v, want credentials without a username", account)
+	}
+	enabled, err := domain.Update(ctx, account.ID, Change{Enabled: new(true)})
+	if err != nil || !enabled.Enabled {
+		t.Fatalf("enable anonymous account = %+v, %v", enabled, err)
+	}
+	for _, credentials := range []Credentials{
+		{Username: "fixture-login", Password: "fixture-password"},
+		{APIKey: "fixture-key", Username: "fixture-login"},
+		{APIKey: "fixture-key", Password: "fixture-password"},
+	} {
+		if _, err := domain.Update(ctx, account.ID, Change{Credentials: &credentials}); !errors.Is(err, ErrInvalid) {
+			t.Fatalf("incomplete credentials %+v accepted: %v", credentials, err)
+		}
+	}
+}
+
 func TestStatsClampRetentionAndPruneOnlyOlderRows(t *testing.T) {
 	store, pool, _ := openStore(t)
 	ctx := t.Context()
