@@ -162,41 +162,43 @@
       </EmptyState>
     </Panel>
   {:else}
-    <ul class="panel list">
-      {#each visible as issue (issue.id)}
-        {@const marked = String(issue.id) === target}
-        {@const action = issue.dismissedAt === undefined ? downloadIssue(issue) : undefined}
-        <li aria-current={marked ? 'location' : undefined} class={['item', { marked }]} {@attach (row) => scrollTo(row, marked)}>
-          <IssueDisplay error={rowFailure?.id === issue.id ? rowFailure.message : undefined} here="/issues" {issue} variant="row">
-            {#snippet actions()}
-              {#if action !== undefined}
-                <Button
-                  disabled={busy}
-                  onclick={() => {
-                    staleDecision = false
-                    downloadAction = action
-                  }}
-                  size="sm"
-                >
-                  {action.kind === 'ambiguous_download' ? m.issues_confirm_coverage() : m.issues_resolve_removal()}
-                </Button>
-              {/if}
-              {#if matching !== undefined && isMatchable(issue)}
-                <Button disabled={busy} onclick={() => (matched = issue)} size="sm">{m.issues_match_folder()}</Button>
-              {/if}
-              {#if files !== undefined && isDeletableFile(issue)}
-                <Button disabled={busy} onclick={() => (deleting = issue)} size="sm">{m.issues_delete_file()}</Button>
-              {/if}
-              {#if issue.dismissedAt === undefined}
-                <Button disabled={busy} onclick={() => dismiss(issue)} size="sm">{m.issues_dismiss()}</Button>
-              {:else}
-                <Button disabled={busy} onclick={() => restore(issue)} size="sm">{m.issues_restore()}</Button>
-              {/if}
-            {/snippet}
-          </IssueDisplay>
-        </li>
-      {/each}
-    </ul>
+    <Panel>
+      <ul>
+        {#each visible as issue (issue.id)}
+          {@const marked = String(issue.id) === target}
+          {@const action = issue.dismissedAt === undefined ? downloadIssue(issue) : undefined}
+          <li aria-current={marked ? 'location' : undefined} class={['item', { marked }]} {@attach (row) => scrollTo(row, marked)}>
+            <IssueDisplay error={rowFailure?.id === issue.id ? rowFailure.message : undefined} here="/issues" {issue} variant="row">
+              {#snippet actions()}
+                {#if action !== undefined}
+                  <Button
+                    disabled={busy}
+                    onclick={() => {
+                      staleDecision = false
+                      downloadAction = action
+                    }}
+                    size="sm"
+                  >
+                    {action.kind === 'ambiguous_download' ? m.issues_confirm_coverage() : m.issues_resolve_removal()}
+                  </Button>
+                {/if}
+                {#if matching !== undefined && isMatchable(issue)}
+                  <Button disabled={busy} onclick={() => (matched = issue)} size="sm">{m.issues_match_folder()}</Button>
+                {/if}
+                {#if files !== undefined && isDeletableFile(issue)}
+                  <Button disabled={busy} onclick={() => (deleting = issue)} size="sm">{m.issues_delete_file()}</Button>
+                {/if}
+                {#if issue.dismissedAt === undefined}
+                  <Button disabled={busy} onclick={() => dismiss(issue)} size="sm">{m.issues_dismiss()}</Button>
+                {:else}
+                  <Button disabled={busy} onclick={() => restore(issue)} size="sm">{m.issues_restore()}</Button>
+                {/if}
+              {/snippet}
+            </IssueDisplay>
+          </li>
+        {/each}
+      </ul>
+    </Panel>
   {/if}
 </div>
 

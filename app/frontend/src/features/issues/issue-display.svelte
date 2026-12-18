@@ -6,6 +6,7 @@
   import Alert from '@/components/ui/data-display/icons/alert.svelte'
   import ChevronRight from '@/components/ui/data-display/icons/chevron-right.svelte'
   import Tag from '@/components/ui/data-display/tag/tag.svelte'
+  import TruncatedText from '@/components/ui/data-display/truncated-text/truncated-text.svelte'
   import ErrorText from '@/components/ui/feedback/error-text/error-text.svelte'
   import type { Issue } from '@/gen/armadarr/v1/issues_pb'
   import { m } from '@/lib/paraglide/messages'
@@ -50,7 +51,7 @@
           <b class:multiline={issue.source === 'downloads.activity' && isPendingRemoval(issue.reason)}>{issueMessage(issue)}</b>
           {#if dismissed}<Tag>{m.issues_dismissed()}</Tag>{/if}
         </p>
-        <p class="subject">{issue.subject}</p>
+        <p class="subject"><TruncatedText text={issue.subject} /></p>
         <p class="meta">{sourceLabel(issue.source)}{issue.firstSeenAt ? ` · ${ago(timestampDate(issue.firstSeenAt))}` : ''}</p>
         {#if error !== undefined}<ErrorText>{error}</ErrorText>{/if}
       </div>
