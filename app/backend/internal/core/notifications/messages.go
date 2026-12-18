@@ -19,7 +19,8 @@ import (
 
 var englishCatalogue = sync.OnceValue(func() catalogue { return mustCatalogue(frontend.EnglishMessages()) })
 
-func issueMessage(issue tasks.StoredIssue, now time.Time) string {
+// issueMessage names the issue's title when it concerns one, and its subject otherwise.
+func issueMessage(issue tasks.StoredIssue, title string, now time.Time) string {
 	var message strings.Builder
 	if issue.NotifiedAt == nil {
 		message.WriteString("⚠️ ")
@@ -43,7 +44,10 @@ func issueMessage(issue tasks.StoredIssue, now time.Time) string {
 	if !ok {
 		text, _ = english.text("issue_unknown", nil)
 	}
-	fmt.Fprintf(&message, "%s · %s\n%s", label, text, issue.Subject)
+	if title == "" {
+		title = issue.Subject
+	}
+	fmt.Fprintf(&message, "%s · %s\n%s", label, text, title)
 	return truncateMessage(message.String())
 }
 

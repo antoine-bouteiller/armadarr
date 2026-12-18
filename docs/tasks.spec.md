@@ -6,6 +6,7 @@ date: 2026-12-08
 module:
   - app/backend/cmd/armadarr
   - app/backend/internal/core/tasks
+  - app/backend/internal/core/titlelabel
   - app/backend/internal/services/tasks
   - app/backend/internal/services/issues
   - app/backend/internal/services/internal/issuewire
@@ -85,6 +86,7 @@ operator can see current problems without following logs or notifications.
 | `[KD-14]` Issue display           | One component in `app/frontend/src/features/issues` renders an issue wherever a screen shows one: its message, its fix link (`[KD-15]`), and View issue, which opens `/issues#<id>`. A note on the object an issue concerns shows it even when dismissed.                                                                                                                                                                                                                                            | The operator recognizes a problem the same way on every screen and reaches both its fix and its row on Issues.                                                                                                                                                                                                                                                          |
 | `[KD-15]` Fix links               | The client derives an issue's fix link from its source, reason and scope with one map in `app/frontend/src/features/issues` (`[CT-5]`). An issue without an entry has no fix link, and a screen leaves out a link to itself.                                                                                                                                                                                                                                                                         | Routes are a client concern: no column or proto field stores them, and moving a route needs no migration.                                                                                                                                                                                                                                                               |
 | `[KD-16]` One source of truth     | A screen showing a problem a source reports reads it from the issue store, through `ListIssues` or a task's `failure`, which is its `run` issue. No source keeps another copy of the problem for a screen.                                                                                                                                                                                                                                                                                           | A problem shows, changes and clears at the same time on every screen.                                                                                                                                                                                                                                                                                                   |
+| `[KD-17]` Issue titles            | `ListIssues` sets `Issue.title` to the movie or series an issue concerns, with its episodes, resolved from the subject path when the issues are read (`[CT-6]`). A screen and the notifier show it in place of the subject. Other RPCs that carry an issue leave it empty.                                                                                                                                                                                                                           | A path or file name is harder to read than the title it belongs to. Resolving on read keeps the issue key and reconciliation unchanged, and follows a renamed title.                                                                                                                                                                                                    |
 
 ## Outcome
 
@@ -108,6 +110,8 @@ operator can see current problems without following logs or notifications.
 - `[SO-7]` Every screen showing an issue renders it the same way, from the issue store, with View
   issue and, when the client maps its source, a link to where it is fixed. — demonstrated by
   `[VC-6]`
+- `[SO-8]` The Issues list names the movie or series an issue's path belongs to, with the episodes
+  of a media file, instead of the path. — demonstrated by `[VC-9]`, `[VC-10]`
 
 ## Contracts
 
@@ -344,6 +348,7 @@ message Issue {
   optional google.protobuf.Timestamp dismissed_at = 7;
   string scope = 8;
   map<string, string> params = 9;
+  string title = 10; // `[CT-6]`, set by ListIssues only
 }
 
 message ListIssuesResponse {
@@ -389,14 +394,14 @@ The client labels each job, and shows a name it has no label for as is.
 
 `/issues`:
 
-| Element        | Behavior                                                                                                                                                       |
-| -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| List           | One row per issue (`[KD-14]`), newest first, with its subject, source label and age since first seen. Uses the source name if no label is defined.             |
-| Target         | Opening `/issues#<id>` marks that issue's row and scrolls to it. It turns on Show dismissed if the issue is already dismissed. An id not listed marks nothing. |
-| Dismiss        | Each row's Dismiss sends `DismissIssue` and removes the row from the default list. With Show dismissed on, the row is marked dismissed.                        |
-| Show dismissed | A toggle lists dismissed issues too, marked as dismissed, each with Restore, which sends `RestoreIssue`.                                                       |
-| Empty          | Without issues, the screen says nothing needs attention.                                                                                                       |
-| Failure        | A `NotFound` on Dismiss or Restore reloads the list. Another failure keeps the row and shows the Connect error.                                                |
+| Element        | Behavior                                                                                                                                                                                |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| List           | One row per issue (`[KD-14]`), newest first, with its title, or its subject without one (`[CT-6]`), source label and age since first seen. Uses the source name if no label is defined. |
+| Target         | Opening `/issues#<id>` marks that issue's row and scrolls to it. It turns on Show dismissed if the issue is already dismissed. An id not listed marks nothing.                          |
+| Dismiss        | Each row's Dismiss sends `DismissIssue` and removes the row from the default list. With Show dismissed on, the row is marked dismissed.                                                 |
+| Show dismissed | A toggle lists dismissed issues too, marked as dismissed, each with Restore, which sends `RestoreIssue`.                                                                                |
+| Empty          | Without issues, the screen says nothing needs attention.                                                                                                                                |
+| Failure        | A `NotFound` on Dismiss or Restore reloads the list. Another failure keeps the row and shows the Connect error.                                                                         |
 
 Fix links (`[KD-15]`). The spec owning a source adds its rows here:
 
@@ -410,6 +415,22 @@ Fix links (`[KD-15]`). The spec owning a source adds its rows here:
 
 `docs/mockups/index.html` shows the Tasks area, the Issues screen and its navigation entry, and
 issues on the screens of their objects, before the client lands.
+
+### [CT-6] Issue titles
+
+Kind: invariant · Anchor: `app/backend/internal/core/titlelabel/titlelabel.go#Resolver.Issues`
+
+```text
+title(issue)    = the movie or series whose path is the subject or a parent folder of it
+episodes(issue) = episodes of the media file whose path is the subject
+label           = Title (Year) S01E01–E02, S02E01        # year left out when unknown
+```
+
+- An issue whose subject is not a path inside a title folder has an empty `title`, such as a root
+  folder, an unmatched folder, a client, an indexer or a file in a download.
+- A subtitle issue names only the title: its subject is the sidecar path, not a media file.
+- The episode list uses the notifier's ranges (`docs/notifications.spec.md` `[CT-4.1]`).
+- The row shows the title in the text font and the subject in the monospace font.
 
 ## Acceptance
 
@@ -466,6 +487,14 @@ issues on the screens of their objects, before the client lands.
   job's issue. A fresh store lists both sources' issues and the reporter writes no `task_runs`
   rows. Reconciling the reporter's scope empty removes only its own issue. A reconcile of `run`
   through the reporter returns an error and writes nothing. — demonstrates `[SO-3]`
+
+- `[VC-9]` On a migrated test database with a movie and a series whose one file holds S01E02 and
+  S01E03, `Resolver.Issues` names the movie for its folder and for a file inside it, the series for
+  a subtitle sidecar, and `S01E02–E03` for the media file's path. It returns nothing for a
+  non-path subject, a root folder, or a sibling folder whose name starts with the movie's. —
+  demonstrates `[SO-8]`
+- `[VC-10]` Client story: of two `missing_subtitle` issues, the one with a title shows the title and
+  not its path, and the one without shows its path. — demonstrates `[SO-8]`
 
 ## Caveats
 

@@ -8,6 +8,7 @@ import (
 	"connectrpc.com/connect/v2"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/titlelabel"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1/armadarrv1connect"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/rpcerror"
@@ -15,10 +16,15 @@ import (
 )
 
 // Service handles the issue RPCs.
-type Service struct{ store *tasks.Store }
+type Service struct {
+	store  *tasks.Store
+	titles titlelabel.Resolver
+}
 
 // New builds the service for an issue store.
-func New(store *tasks.Store) *Service { return &Service{store: store} }
+func New(store *tasks.Store, titles titlelabel.Resolver) *Service {
+	return &Service{store: store, titles: titles}
+}
 
 // Register mounts the issue RPCs on server.
 func (s *Service) Register(server *connect.Server) {
@@ -31,9 +37,19 @@ func (s *Service) ListIssues(ctx context.Context, req *pb.ListIssuesRequest) (*p
 	if err != nil {
 		return nil, connect.NewError(connect.CodeInternal, "could not list issues")
 	}
+	ids := make([]int32, len(listed))
+	for i, issue := range listed {
+		ids[i] = issue.ID
+	}
+	titles, err := s.titles.Issues(ctx, ids)
+	if err != nil {
+		return nil, connect.NewError(connect.CodeInternal, "could not list issues")
+	}
 	result := &pb.ListIssuesResponse{Issues: make([]*pb.Issue, 0, len(listed))}
 	for _, issue := range listed {
-		result.Issues = append(result.Issues, issuewire.Encode(&issue))
+		encoded := issuewire.Encode(&issue)
+		encoded.Title = titles[issue.ID]
+		result.Issues = append(result.Issues, encoded)
 	}
 	return result, nil
 }

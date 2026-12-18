@@ -41,9 +41,10 @@
     scope?: string
     source: string
     subject: string
+    title?: string
   }
 
-  const issueFixture = ({ dismissed = false, id, minutes, params, reason = 'other', scope = 'run', source, subject }: IssueFields) =>
+  const issueFixture = ({ dismissed = false, id, minutes, params, reason = 'other', scope = 'run', source, subject, title }: IssueFields) =>
     create(IssueSchema, {
       dismissedAt: dismissed ? minutesAgo(1) : undefined,
       firstSeenAt: minutesAgo(minutes),
@@ -53,6 +54,7 @@
       scope,
       source,
       subject,
+      title,
     })
 
   const unreachableText = 'Seedbox is unreachable: dial tcp 10.0.0.12:8080: connection refused'
@@ -483,6 +485,7 @@
         scope: 'series/7',
         source: 'subtitles.search',
         subject: id === 81 ? '/tv/episode.mkv' : '/tv/other.mkv',
+        title: id === 81 ? undefined : 'Severance (2022)',
       })
     ),
   })
@@ -497,13 +500,16 @@
 </Story>
 
 <Story
-  name="Missing subtitles name the language and open the corresponding video"
+  name="Missing subtitles name the title and language and open the corresponding video"
   asChild
   beforeEach={() => missingSubtitles.reset()}
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    await canvas.findByText('/tv/other.mkv')
-    const second = rowOf(canvas, '/tv/other.mkv')
+    await canvas.findByText('Severance (2022)')
+    // A title replaces the path. An issue without one keeps its path.
+    await expect(canvas.queryByText('/tv/other.mkv')).toBeNull()
+    await expect(canvas.getByText('/tv/episode.mkv')).toBeVisible()
+    const second = rowOf(canvas, 'Severance (2022)')
     await expect(second.getByText('No English subtitle found for this video.')).toBeVisible()
     await expect(second.getByText(/^Subtitle search ·/)).toBeVisible()
     await expect(second.getByRole('link', { name: 'Open file' })).toHaveAttribute('href', '/tv/600?media=82')

@@ -25,6 +25,9 @@ message Issue {
   string scope = 8;
   // Raw values the client words the issue with.
   map<string, string> params = 9;
+  // The movie or series the issue concerns, as `Title (Year)` with its episodes. Empty when it
+  // concerns none, and outside ListIssues.
+  string title = 10;
 }
 
 message ListIssuesRequest {

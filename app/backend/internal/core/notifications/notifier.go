@@ -12,10 +12,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/titlelabel"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/telegram"
 )
 
 type notifier struct {
+	titles titlelabel.Resolver
 	issues *tasks.Store
 	store  *store
 	client *telegram.Client
@@ -23,7 +25,7 @@ type notifier struct {
 
 // Run polls until ctx is canceled. A nil client disables delivery.
 func Run(ctx context.Context, pool *pgxpool.Pool, client *telegram.Client) {
-	n := notifier{tasks.NewStore(pool), newStore(pool), client}
+	n := notifier{titlelabel.NewResolver(pool), tasks.NewStore(pool), newStore(pool), client}
 	tick := time.NewTicker(30 * time.Second)
 	defer tick.Stop()
 	for ctx.Err() == nil {
@@ -108,7 +110,11 @@ func (n notifier) poll(ctx context.Context) error {
 		if !open || !due(issue, now) {
 			continue
 		}
-		if ok, err := send(issueMessage(issue, now)); !ok {
+		titles, err := n.titles.Issues(ctx, []int32{issue.ID})
+		if err != nil {
+			return err
+		}
+		if ok, err := send(issueMessage(issue, titles[issue.ID], now)); !ok {
 			return err
 		}
 		if err := n.issues.MarkNotified(ctx, issue.ID, issue.FirstSeenAt); err != nil {

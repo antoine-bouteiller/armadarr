@@ -32,7 +32,10 @@ type Issue struct {
 	DismissedAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=dismissed_at,json=dismissedAt,proto3,oneof" json:"dismissed_at,omitempty"`
 	Scope       string                 `protobuf:"bytes,8,opt,name=scope,proto3" json:"scope,omitempty"`
 	// Raw values the client words the issue with.
-	Params        map[string]string `protobuf:"bytes,9,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Params map[string]string `protobuf:"bytes,9,rep,name=params,proto3" json:"params,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// The movie or series the issue concerns, as `Title (Year)` with its episodes. Empty when it
+	// concerns none, and outside ListIssues.
+	Title         string `protobuf:"bytes,10,opt,name=title,proto3" json:"title,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -121,6 +124,13 @@ func (x *Issue) GetParams() map[string]string {
 		return x.Params
 	}
 	return nil
+}
+
+func (x *Issue) GetTitle() string {
+	if x != nil {
+		return x.Title
+	}
+	return ""
 }
 
 type ListIssuesRequest struct {
@@ -375,7 +385,7 @@ var File_armadarr_v1_issues_proto protoreflect.FileDescriptor
 
 const file_armadarr_v1_issues_proto_rawDesc = "" +
 	"\n" +
-	"\x18armadarr/v1/issues.proto\x12\varmadarr.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8e\x03\n" +
+	"\x18armadarr/v1/issues.proto\x12\varmadarr.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa4\x03\n" +
 	"\x05Issue\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x16\n" +
 	"\x06source\x18\x02 \x01(\tR\x06source\x12\x18\n" +
@@ -384,7 +394,9 @@ const file_armadarr_v1_issues_proto_rawDesc = "" +
 	"\rfirst_seen_at\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\vfirstSeenAt\x12B\n" +
 	"\fdismissed_at\x18\a \x01(\v2\x1a.google.protobuf.TimestampH\x00R\vdismissedAt\x88\x01\x01\x12\x14\n" +
 	"\x05scope\x18\b \x01(\tR\x05scope\x126\n" +
-	"\x06params\x18\t \x03(\v2\x1e.armadarr.v1.Issue.ParamsEntryR\x06params\x1a9\n" +
+	"\x06params\x18\t \x03(\v2\x1e.armadarr.v1.Issue.ParamsEntryR\x06params\x12\x14\n" +
+	"\x05title\x18\n" +
+	" \x01(\tR\x05title\x1a9\n" +
 	"\vParamsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\x0f\n" +

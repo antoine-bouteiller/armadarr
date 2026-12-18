@@ -97,6 +97,15 @@ sql:
         omit_unused_structs: true
   - engine: postgresql
     schema: app/backend/internal/database/migrations
+    queries: app/backend/internal/core/titlelabel/queries.sql
+    gen:
+      go:
+        package: sqlc
+        out: app/backend/internal/core/titlelabel/internal/sqlc
+        sql_package: pgx/v5
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: app/backend/internal/database/migrations
     queries: app/backend/internal/core/notifications/queries.sql
     gen:
       go:

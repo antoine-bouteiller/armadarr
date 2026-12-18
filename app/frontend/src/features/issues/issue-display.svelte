@@ -51,7 +51,7 @@
           <b class:multiline={issue.source === 'downloads.activity' && isPendingRemoval(issue.reason)}>{issueMessage(issue)}</b>
           {#if dismissed}<Tag>{m.issues_dismissed()}</Tag>{/if}
         </p>
-        <p class="subject"><TruncatedText text={issue.subject} /></p>
+        <p class={['subject', { path: !issue.title }]}><TruncatedText text={issue.title || issue.subject} /></p>
         <p class="meta">{sourceLabel(issue.source)}{issue.firstSeenAt ? ` · ${ago(timestampDate(issue.firstSeenAt))}` : ''}</p>
         {#if error !== undefined}<ErrorText>{error}</ErrorText>{/if}
       </div>
@@ -163,6 +163,9 @@
 
   .subject {
     color: var(--text-muted);
+  }
+
+  .path {
     font-family: var(--font-mono);
   }
 

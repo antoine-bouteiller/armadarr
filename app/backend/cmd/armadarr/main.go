@@ -42,6 +42,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/providers"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/system"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/titlelabel"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/transcoding"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/users"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
@@ -201,7 +202,7 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		server.HealthService(), sessionService, downloadsService.Register, downloadsService.RegisterActivity,
 		grabbingservice.New(grabber).Register,
 		indexerservice.New(indexerDomain, indexerStore, sources).Register,
-		taskservice.New(manager).Register, issueservice.New(taskStore).Register,
+		taskservice.New(manager).Register, issueservice.New(taskStore, titlelabel.NewResolver(pool)).Register,
 		subtitleservice.New(subtitleDomain).Register, subtitleproviders.New(accounts).Register, subtitletranslation.New(translation).Register,
 		profileservice.New(profileStore, profileSync).Register, libraryservice.New(catalog, grabber).Register,
 		requestservice.New(requestDomain).Register, systemservice.New(system.NewHost()).Register,

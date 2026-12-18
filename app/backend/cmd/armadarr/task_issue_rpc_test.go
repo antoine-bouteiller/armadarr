@@ -11,6 +11,7 @@ import (
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/auth"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/titlelabel"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
 	pb "github.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1"
@@ -40,7 +41,7 @@ func startJob(t *testing.T, runJob func(context.Context, *tasks.Report) error) (
 		Name: "test_job", Schedule: "0 0 * * *",
 		Backoff: func(int) time.Duration { return time.Hour }, Run: runJob,
 	})
-	services := []server.Service{taskservice.New(manager).Register, issueservice.New(store).Register}
+	services := []server.Service{taskservice.New(manager).Register, issueservice.New(store, titlelabel.NewResolver(pool)).Register}
 	httpServer := httptest.NewServer(server.Private(nil, auth.Dev(), services))
 	t.Cleanup(httpServer.Close)
 	ctx, cancel := context.WithCancel(t.Context())
