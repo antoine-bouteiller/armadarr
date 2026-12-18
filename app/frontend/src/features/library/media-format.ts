@@ -21,6 +21,14 @@ const codecs = new Map([
 
 const codecLabel = (codec: string) => codecs.get(codec) ?? codec.toUpperCase()
 
+// Ffprobe reports the demuxer, which reads a whole family of formats.
+const containers = new Map([
+  ['matroska,webm', 'MKV'],
+  ['mov,mp4,m4a,3gp,3g2,mj2', 'MP4'],
+])
+
+export const containerLabel = (container: string) => containers.get(container) ?? container
+
 /** The name of an ISO 639 code in the current locale, or the code itself when it has no name. */
 export const languageName = (code: string) => (code === '' ? m.library_unknown_language() : localeLanguageName(code))
 

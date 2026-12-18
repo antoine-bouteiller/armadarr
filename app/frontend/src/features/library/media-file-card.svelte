@@ -13,7 +13,7 @@
   import { m } from '@/lib/paraglide/messages'
 
   import { formatBytes } from './format'
-  import { embeddedSubtitle, externalSubtitle, languageName, subtitleVerdict, trackFlags, trackText } from './media-format'
+  import { containerLabel, embeddedSubtitle, externalSubtitle, languageName, subtitleVerdict, trackFlags, trackText } from './media-format'
   import ScoreTooltip from './score-tooltip.svelte'
   import SubtitleActions from './subtitle-actions.svelte'
   import { mediaTarget } from './title-id'
@@ -134,7 +134,7 @@
     {#if info !== undefined}
       <div>
         <dt>{m.library_container()}</dt>
-        <dd>{info.container}</dd>
+        <dd>{containerLabel(info.container)}</dd>
       </div>
     {/if}
   </dl>

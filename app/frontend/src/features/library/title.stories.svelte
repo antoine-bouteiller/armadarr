@@ -482,7 +482,7 @@
     await expect(media.getByRole('tooltip')).toHaveTextContent(/^Dolby Vision \+2000\s*Remux \+1250$/)
     await expect(media.getByText('FraMeSToR')).toBeVisible()
     await expect(media.getByText('IMAX')).toBeVisible()
-    await expect(media.getByText('matroska,webm')).toBeVisible()
+    await expect(media.getByText('MKV')).toBeVisible()
 
     // Tracks from the stored snapshot.
     await expect(media.getByText('HEVC · 3840×2160 · 10-bit · Dolby Vision profile 8 · HDR10+')).toBeVisible()
