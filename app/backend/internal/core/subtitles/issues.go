@@ -20,19 +20,24 @@ type issueChange struct {
 	generation      *library.FileIdentity
 }
 
-func (s *Service) scopeIssues(ctx context.Context, scope string) (map[string]tasks.StoredIssue, error) {
+type issueKey struct {
+	source  tasks.IssueSource
+	subject string
+}
+
+func (s *Service) scopeIssues(ctx context.Context, scope string) (map[issueKey]tasks.StoredIssue, error) {
 	rows, err := s.pool.Query(ctx, `SELECT id,source,subject,reason,params,first_seen_at FROM issues WHERE scope=$1 AND source IN ('subtitles.search','subtitles.check')`, scope)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	issues := make(map[string]tasks.StoredIssue)
+	issues := make(map[issueKey]tasks.StoredIssue)
 	for rows.Next() {
 		var issue tasks.StoredIssue
 		if err := rows.Scan(&issue.ID, &issue.Source, &issue.Subject, &issue.Reason, &issue.Params, &issue.FirstSeenAt); err != nil {
 			return nil, err
 		}
-		issues[issue.Subject] = issue
+		issues[issueKey{issue.Source, issue.Subject}] = issue
 	}
 	return issues, rows.Err()
 }
@@ -52,25 +57,30 @@ func (s *Service) reconcile(ctx context.Context, state titleState, change issueC
 		params := func(language string) map[string]string {
 			return map[string]string{"tmdb_id": decimal(state.title.TMDBID), "media_file_id": decimal(file.ID), "language": language}
 		}
-		old, found := previous[file.Path]
-		if file.Snapshot == nil && found {
-			missing = append(missing, old.Issue)
+		if file.Snapshot == nil {
+			for _, old := range previous {
+				if old.Source == searchSource && old.Reason == "missing_subtitle" && old.Params["media_file_id"] == decimal(file.ID) {
+					missing = append(missing, old.Issue)
+				}
+			}
 		}
 		for _, want := range item.missing {
 			if want.Forced {
 				continue
 			}
+			subject := sidecarPath(file.Path, want)
+			old := previous[issueKey{searchSource, subject}]
 			values := params(want.Language)
-			alert := old.Params["language"] == want.Language && old.Params["alert"] == "true"
+			alert := old.Params["media_file_id"] == values["media_file_id"] && old.Params["language"] == want.Language && old.Params["alert"] == "true"
 			values["alert"] = strconv.FormatBool(alert)
-			missing = append(missing, tasks.Issue{Subject: file.Path, Reason: "missing_subtitle", Params: values})
+			missing = append(missing, tasks.Issue{Subject: subject, Reason: "missing_subtitle", Params: values})
 		}
 		for _, sub := range file.Subtitles {
 			if sub.Verdict != "inconclusive" {
 				continue
 			}
 			values := params(sub.Language)
-			prior := previous[sub.Path].Params
+			prior := previous[issueKey{checkSource, sub.Path}].Params
 			values["reason"] = ""
 			if prior["media_file_id"] == values["media_file_id"] && prior["language"] == sub.Language {
 				values["reason"] = prior["reason"]

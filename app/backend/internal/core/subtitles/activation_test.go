@@ -64,7 +64,7 @@ func TestIneligibleProviderDoesNotBlockDueAlert(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			suite := newFixture(t)
-			if err := suite.catalog.UpdateLanguages(t.Context(), library.Languages{Native: "de", Foreign: tc.language}); err != nil {
+			if err := suite.catalog.UpdateLanguages(t.Context(), library.Languages{Native: tc.language, Foreign: tc.language}); err != nil {
 				t.Fatal(err)
 			}
 			file := suite.movie(t, 601)
@@ -82,7 +82,7 @@ func TestIneligibleProviderDoesNotBlockDueAlert(t *testing.T) {
 			}
 			suite.runJob(t)
 			issues = suite.stored(t)
-			if len(issues) != 1 || issues[0].ID != first.ID || issues[0].Subject != file.Path || issues[0].Params["alert"] != "true" {
+			if len(issues) != 1 || issues[0].ID != first.ID || issues[0].Subject != sidecarPath(file.Path, Want{Language: tc.language}) || issues[0].Params["alert"] != "true" {
 				t.Fatalf("due alert: %+v", issues)
 			}
 		})

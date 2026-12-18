@@ -95,7 +95,7 @@ func (s *Service) due(ctx context.Context, current observation, want Want) (task
 	err := s.pool.QueryRow(ctx, `SELECT id, first_seen_at FROM issues
  WHERE source='subtitles.search' AND scope=$1 AND subject=$2 AND reason='missing_subtitle'
  AND params->>'language'=$3 AND params->>'media_file_id'=$4 AND params->>'alert'='false'`,
-		current.scope(), current.file.Path, want.Language, decimal(current.file.ID)).Scan(&issue.ID, &issue.FirstSeenAt)
+		current.scope(), sidecarPath(current.file.Path, want), want.Language, decimal(current.file.ID)).Scan(&issue.ID, &issue.FirstSeenAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return issue, false, nil
 	}

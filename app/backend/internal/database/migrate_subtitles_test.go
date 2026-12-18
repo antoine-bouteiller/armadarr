@@ -62,3 +62,28 @@ func TestSubtitlesUpgradePreservesSealedSettingsAndSidecarsWithUnknownIdentity(t
 		t.Fatal("existing sidecar ID, path, size or mtime changed on upgrade")
 	}
 }
+
+func TestMissingSubtitleIssuesMoveToTheirSidecarPathOnUpgrade(t *testing.T) {
+	ctx := t.Context()
+	pool := open(t, dbtest.NewUnmigrated(t))
+	db := stdlib.OpenDB(*pool.Config().ConnConfig)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS("migrations"), goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 24); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO issues (source,scope,subject,reason,params,first_seen_at) VALUES
+		('subtitles.search','movie/1','/movies/1.5/Movie.mkv','missing_subtitle','{"language":"en"}',now()),
+		('subtitles.check','movie/1','/movies/1.5/Movie.en.srt','unverified_subtitle','{"language":"en"}',now())`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if got := scalar[string](t, pool, `SELECT string_agg(subject, ',' ORDER BY id) FROM issues`); got != "/movies/1.5/Movie.en.srt,/movies/1.5/Movie.en.srt" {
+		t.Fatalf("subjects after upgrade = %q", got)
+	}
+}

@@ -126,11 +126,27 @@ func TestScheduledTranslationUsesPassedSourceOnceThenAlerts(t *testing.T) {
 
 func (suite *fixture) missingIssue(t *testing.T, video library.MediaFile) tasks.StoredIssue {
 	t.Helper()
+	var found []tasks.StoredIssue
 	for _, issue := range suite.stored(t) {
-		if issue.Source == searchSource && issue.Subject == video.Path && issue.Reason == "missing_subtitle" {
+		if issue.Source == searchSource && issue.Params["media_file_id"] == decimal(video.ID) && issue.Reason == "missing_subtitle" {
+			found = append(found, issue)
+		}
+	}
+	if len(found) == 1 {
+		return found[0]
+	}
+	t.Fatalf("no missing subtitle issue for %s", video.Path)
+	return tasks.StoredIssue{}
+}
+
+func (suite *fixture) missingIssueFor(t *testing.T, video library.MediaFile, language string) tasks.StoredIssue {
+	t.Helper()
+	subject := sidecarPath(video.Path, Want{Language: language})
+	for _, issue := range suite.stored(t) {
+		if issue.Source == searchSource && issue.Subject == subject && issue.Reason == "missing_subtitle" {
 			return issue
 		}
 	}
-	t.Fatalf("no missing subtitle issue for %s", video.Path)
+	t.Fatalf("no missing %s subtitle issue for %s", language, video.Path)
 	return tasks.StoredIssue{}
 }

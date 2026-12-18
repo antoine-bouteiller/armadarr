@@ -42,16 +42,15 @@ func TestTranslationHistorySurvivesRenameAndRestartButAllowsNewTargetAndVideo(t 
 	source := suite.sidecar(t, video, "fr", "", text)
 	suite.ageMissingWants(t)
 	var targets []string
-	var priorAlertID int32
 	wantTarget := "en"
 	suite.google(t, func(req *http.Request) int {
 		target := req.URL.Query().Get("tl")
 		expectGoogleWeb(t, req, "fr", wantTarget, "Hello")
 		targets = append(targets, target)
 		if target == "de" {
-			issue := suite.missingIssue(t, video)
-			if issue.ID != priorAlertID || issue.Params["language"] != "de" || issue.Params["alert"] != "false" {
-				t.Fatalf("new target did not reset the retained issue: %+v", issue)
+			issue := suite.missingIssueFor(t, video, "de")
+			if issue.Params["alert"] != "false" {
+				t.Fatalf("new target did not start without an alert: %+v", issue)
 			}
 		}
 		return http.StatusOK
@@ -87,17 +86,18 @@ func TestTranslationHistorySurvivesRenameAndRestartButAllowsNewTargetAndVideo(t 
 	if !slices.Equal(targets, []string{"en"}) || alert.Params["alert"] != "true" {
 		t.Fatalf("renamed video retried a prior successful target: requests %v, issue %+v", targets, alert)
 	}
-	priorAlertID = alert.ID
 
 	if err := suite.catalog.UpdateLanguages(ctx, library.Languages{Native: "en", Foreign: "de"}); err != nil {
 		t.Fatal(err)
 	}
 	wantTarget = "de"
+	suite.ageMissingWants(t)
 	suite.runJob(t)
 	if !slices.Equal(targets, []string{"en", "de"}) {
 		t.Fatalf("the same video did not translate a new target: %v", targets)
 	}
-	suite.count(t, `issues`, 0)
+	suite.count(t, `issues WHERE params->>'language'='en' AND params->>'alert'='true'`, 1)
+	suite.count(t, `issues`, 1)
 
 	suite.exec(t, `DELETE FROM media_files WHERE id=$1`, video.ID)
 	info = writeFile(t, video.Path, "replacement video")

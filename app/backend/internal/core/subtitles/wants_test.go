@@ -20,7 +20,7 @@ func TestWantedExpiresOnlyNativeForcedAtSevenDays(t *testing.T) {
 	}{
 		{"fr", expiry.Add(-time.Second), []Want{{Language: "fr", Forced: true}}},
 		{"fr", expiry, nil},
-		{"ja", expiry, []Want{{Language: "en"}}},
+		{"ja", expiry, []Want{{Language: "en"}, {Language: "fr"}}},
 	} {
 		if got := Wanted(languages, tc.original, added, tc.at); !slices.Equal(got, tc.expected) {
 			t.Errorf("%s at %s: wants %v, expected %v", tc.original, tc.at, got, tc.expected)
@@ -46,5 +46,12 @@ func TestMissingUsesLanguageAndForcedStateOnlyForUsableSubtitles(t *testing.T) {
 		if got := Missing(wants, tc.snapshot, tc.files); !slices.Equal(got, tc.expected) {
 			t.Errorf("%s: missing %v, expected %v", tc.name, got, tc.expected)
 		}
+	}
+}
+
+func TestWantedAsksForeignTitlesForOneFullSubtitleWhenLanguagesMatch(t *testing.T) {
+	now := time.Date(2026, 3, 26, 10, 0, 0, 0, time.UTC)
+	if got := Wanted(library.Languages{Native: "en", Foreign: "en"}, "ja", now, now); !slices.Equal(got, []Want{{Language: "en"}}) {
+		t.Errorf("wants %v, expected [{en false}]", got)
 	}
 }

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -126,7 +127,7 @@ func TestScheduledMissingPreservesUndecidedAndRetiresOrphans(t *testing.T) {
 	video := suite.movie(t, 600)
 	suite.runJob(t)
 	issues := suite.stored(t)
-	if len(issues) != 1 || issues[0].Subject != video.Path || issues[0].Params["tmdb_id"] != "600" || issues[0].Params["language"] != "en" || issues[0].Params["alert"] != "false" {
+	if len(issues) != 1 || issues[0].Subject != sidecarPath(video.Path, Want{Language: "en"}) || issues[0].Params["tmdb_id"] != "600" || issues[0].Params["language"] != "en" || issues[0].Params["alert"] != "false" {
 		t.Fatalf("missing: %+v", issues)
 	}
 	first := issues[0]
@@ -142,4 +143,36 @@ func TestScheduledMissingPreservesUndecidedAndRetiresOrphans(t *testing.T) {
 	if issues = suite.stored(t); len(issues) != 1 || issues[0].Scope != "run" {
 		t.Fatalf("after interrupted removal: %+v", issues)
 	}
+}
+
+func TestForeignVideoReportsEachMissingFullSubtitleSeparately(t *testing.T) {
+	suite := newFixture(t)
+	if err := suite.catalog.UpdateLanguages(t.Context(), library.Languages{Native: "fr", Foreign: "en"}); err != nil {
+		t.Fatal(err)
+	}
+	video := suite.movie(t, 600)
+	suite.runJob(t)
+	subjects := func() []string {
+		var got []string
+		for _, issue := range suite.stored(t) {
+			if issue.Source == searchSource && issue.Params["language"] != "" && issue.Subject == sidecarPath(video.Path, Want{Language: issue.Params["language"]}) {
+				got = append(got, issue.Params["language"])
+			}
+		}
+		slices.Sort(got)
+		return got
+	}
+	if got := subjects(); !slices.Equal(got, []string{"en", "fr"}) {
+		t.Fatalf("missing languages = %v; want [en fr]: %+v", got, suite.stored(t))
+	}
+	french := suite.missingIssueFor(t, video, "fr")
+	suite.sidecar(t, video, "en", "inconclusive", text)
+	suite.runJob(t)
+	if got := subjects(); !slices.Equal(got, []string{"fr"}) {
+		t.Fatalf("missing languages after en = %v; want [fr]", got)
+	}
+	if after := suite.missingIssueFor(t, video, "fr"); after.ID != french.ID || !after.FirstSeenAt.Equal(french.FirstSeenAt) {
+		t.Fatalf("fr issue changed: %+v -> %+v", french, after)
+	}
+	suite.count(t, `issues WHERE source='subtitles.check' AND reason='unverified_subtitle'`, 1)
 }

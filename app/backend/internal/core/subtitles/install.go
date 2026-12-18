@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -38,11 +37,7 @@ func (s *Service) install(ctx context.Context, before observation, want Want, pi
 	if len(pick.result.SRT) == 0 {
 		return library.SubtitleFile{}, errors.New("cannot install an empty subtitle")
 	}
-	path := strings.TrimSuffix(before.file.Path, filepath.Ext(before.file.Path)) + "." + want.Language
-	if want.Forced {
-		path += ".forced"
-	}
-	path += ".srt"
+	path := sidecarPath(before.file.Path, want)
 	candidate := pick.candidate
 	row := library.SubtitleFile{
 		Path: path, Format: "subrip", Language: want.Language, Forced: want.Forced,

@@ -59,7 +59,7 @@ func (s *Service) ListMissingSubtitles(ctx context.Context, _ *pb.ListMissingSub
 		}
 		response.Files = append(response.Files, &pb.MissingSubtitle{
 			Kind: kind, TmdbId: file.TMDBID, MediaFileId: file.MediaFileID, Title: file.Title,
-			Language: file.Language, SeasonNumber: file.SeasonNumber, EpisodeNumber: file.EpisodeNumber,
+			Languages: file.Languages, SeasonNumber: file.SeasonNumber, EpisodeNumber: file.EpisodeNumber,
 		})
 	}
 	return response, nil

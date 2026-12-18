@@ -83,7 +83,7 @@ Reassemble with the stripped source's cue numbers and intervals. Require the sam
 Kind: invariant · Anchor: `app/backend/internal/core/subtitles/translation.go#fallback`
 
 Only the `subtitles.search` job enters this table, after provider exhaustion without a publication
-attempt. Match the still-missing full want to the current issue by title scope, video path and
+attempt. Match the still-missing full want to the current issue by title scope, awaited sidecar path and
 target language. Require `alert == "false"` and `now >= first_seen_at + 72h`
 (`docs/subtitles/subtitles.spec.md` `[KD-5]`, `[CT-4]`). Evaluate top to bottom.
 

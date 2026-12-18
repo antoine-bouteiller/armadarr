@@ -61,7 +61,8 @@
     void issues.listIssues({}, { signal }).then(({ issues: listed }) => {
       const active = listed.filter((issue) => !issue.dismissedAt)
       const individual = active.filter((issue) => issue.reason !== 'missing_subtitle')
-      missingSubtitles = active.length - individual.length
+      const videos = active.filter((issue) => issue.reason === 'missing_subtitle').map(({ params, scope }) => `${scope}/${params['media_file_id']}`)
+      missingSubtitles = new Set(videos).size
       open = individual.toSorted((first, second) => time(second.firstSeenAt) - time(first.firstSeenAt))
     }, failed(m.issues_list_failed()))
     void requests.listRequests({}, { signal }).then(({ requests: listed }) => {

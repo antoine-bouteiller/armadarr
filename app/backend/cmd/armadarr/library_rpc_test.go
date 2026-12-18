@@ -207,7 +207,7 @@ func TestLibraryRPCReadsScanSnapshotsAndSharesTheMissingFolderIssue(t *testing.T
 		last := waitForLibraryTask(t, app.done, tasks, "subtitles.search", time.Time{})
 		last = runLibraryTask(t, app.done, tasks, "subtitles.search", last)
 		missing, err := subtitles.ListMissingSubtitles(ctx, &pb.ListMissingSubtitlesRequest{})
-		if err != nil || len(missing.GetFiles()) != 1 || missing.GetFiles()[0].GetMediaFileId() != file.GetId() || missing.GetFiles()[0].GetLanguage() != "en" {
+		if err != nil || len(missing.GetFiles()) != 1 || missing.GetFiles()[0].GetMediaFileId() != file.GetId() || !slices.Equal(missing.GetFiles()[0].GetLanguages(), []string{"en"}) {
 			t.Fatalf("missing subtitles: %v, %v", missing, err)
 		}
 		result, err := subtitles.SearchSubtitles(ctx, &pb.SearchSubtitlesRequest{MediaFileId: file.GetId()})

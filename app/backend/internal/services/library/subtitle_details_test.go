@@ -3,6 +3,7 @@ package library
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -75,19 +76,18 @@ func (fixture subtitleDetailFixture) movie(override *string, addedAt time.Time, 
 func TestGetMovieComputesMissingSubtitleWants(t *testing.T) {
 	const week = 7 * 24 * time.Hour
 	for _, tc := range []struct {
-		name         string
-		override     *string
-		age          time.Duration
-		snapshot     string
-		verdict      string
-		wantLanguage string
-		wantForced   bool
+		name     string
+		override *string
+		age      time.Duration
+		snapshot string
+		verdict  string
+		want     []string
 	}{
-		{name: "native before cutoff", override: new("fr"), age: week - time.Second, snapshot: `{}`, wantLanguage: "fr", wantForced: true},
+		{name: "native before cutoff", override: new("fr"), age: week - time.Second, snapshot: `{}`, want: []string{"fr forced"}},
 		{name: "native at cutoff", override: new("fr"), age: week, snapshot: `{}`},
-		{name: "embedded full", snapshot: `{"tracks":[{"kind":"subtitle","language":"eng"}]}`},
-		{name: "invalid sidecar", snapshot: `{}`, verdict: "invalid", wantLanguage: "en"},
-		{name: "inconclusive sidecar", snapshot: `{}`, verdict: "inconclusive"},
+		{name: "embedded full", snapshot: `{"tracks":[{"kind":"subtitle","language":"eng"}]}`, want: []string{"fr"}},
+		{name: "invalid sidecar", snapshot: `{}`, verdict: "invalid", want: []string{"en", "fr"}},
+		{name: "inconclusive sidecar", snapshot: `{}`, verdict: "inconclusive", want: []string{"fr"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fixture := startSubtitleDetails(t)
@@ -104,13 +104,16 @@ func TestGetMovieComputesMissingSubtitleWants(t *testing.T) {
 			if card.GetId() != file {
 				t.Fatalf("movie card = %v, want file %d", card, file)
 			}
-			wants := card.GetMissingSubtitles()
-			if tc.wantLanguage == "" {
-				if len(wants) != 0 {
-					t.Fatalf("missing wants = %v, want none", wants)
+			var wants []string
+			for _, want := range card.GetMissingSubtitles() {
+				if want.GetForced() {
+					wants = append(wants, want.GetLanguage()+" forced")
+				} else {
+					wants = append(wants, want.GetLanguage())
 				}
-			} else if len(wants) != 1 || wants[0].GetLanguage() != tc.wantLanguage || wants[0].GetForced() != tc.wantForced {
-				t.Fatalf("missing wants = %v, want %s (forced=%v)", wants, tc.wantLanguage, tc.wantForced)
+			}
+			if !slices.Equal(wants, tc.want) {
+				t.Fatalf("missing wants = %v, want %v", wants, tc.want)
 			}
 		})
 	}
@@ -143,8 +146,8 @@ func TestGetSeriesListsMissingWantsOnlyForSinglyLinkedFiles(t *testing.T) {
 	if wants := cards[0].GetMissingSubtitles(); len(wants) != 0 {
 		t.Errorf("shared file missing wants = %v, want none", wants)
 	}
-	if wants := cards[1].GetMissingSubtitles(); len(wants) != 1 || wants[0].GetLanguage() != "en" || wants[0].GetForced() {
-		t.Errorf("singly linked file missing wants = %v, want full English", wants)
+	if wants := cards[1].GetMissingSubtitles(); len(wants) != 2 || wants[0].GetLanguage() != "en" || wants[1].GetLanguage() != "fr" || wants[0].GetForced() || wants[1].GetForced() {
+		t.Errorf("singly linked file missing wants = %v, want full English and French", wants)
 	}
 }
 

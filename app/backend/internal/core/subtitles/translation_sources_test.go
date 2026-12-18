@@ -132,6 +132,9 @@ func TestTranslationRanksEligibleSources(t *testing.T) {
 			var requests []string
 			suite.google(t, func(req *http.Request) int {
 				query := req.URL.Query()
+				if query.Get("tl") != "en" {
+					return http.StatusOK
+				}
 				requests = append(requests, query.Get("sl")+":"+query.Get("tl")+":"+query.Get("q"))
 				return http.StatusOK
 			})
@@ -139,7 +142,7 @@ func TestTranslationRanksEligibleSources(t *testing.T) {
 			if want := []string{tc.preferred.language + ":en:Preferred"}; !slices.Equal(requests, want) {
 				t.Fatalf("translation requests = %q; want %q", requests, want)
 			}
-			suite.count(t, "history WHERE event='subtitle_translated'", 1)
+			suite.count(t, "history WHERE event='subtitle_translated' AND data::jsonb->>'language'='en'", 1)
 		})
 	}
 }

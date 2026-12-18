@@ -69,13 +69,13 @@ func client(d domainStub) armadarrv1connect.SubtitlesServiceClient {
 
 func TestListMissingSubtitlesReturnsMovieAndEpisodeCardIdentifiers(t *testing.T) {
 	api := client(domainStub{missing: []core.MissingFile{
-		{Kind: library.MediaMovie, TMDBID: 503, MediaFileID: 8, Title: "Movie", Language: "fr"},
-		{Kind: library.MediaSeries, TMDBID: 600, MediaFileID: 91, Title: "Series", Language: "en", SeasonNumber: 2, EpisodeNumber: 3},
+		{Kind: library.MediaMovie, TMDBID: 503, MediaFileID: 8, Title: "Movie", Languages: []string{"en", "fr"}},
+		{Kind: library.MediaSeries, TMDBID: 600, MediaFileID: 91, Title: "Series", Languages: []string{"en"}, SeasonNumber: 2, EpisodeNumber: 3},
 	}})
 	got, err := api.ListMissingSubtitles(t.Context(), &pb.ListMissingSubtitlesRequest{})
 	want := &pb.ListMissingSubtitlesResponse{Files: []*pb.MissingSubtitle{
-		{Kind: pb.LibraryMediaKind_LIBRARY_MEDIA_KIND_MOVIE, TmdbId: 503, MediaFileId: 8, Title: "Movie", Language: "fr"},
-		{Kind: pb.LibraryMediaKind_LIBRARY_MEDIA_KIND_SERIES, TmdbId: 600, MediaFileId: 91, Title: "Series", Language: "en", SeasonNumber: 2, EpisodeNumber: 3},
+		{Kind: pb.LibraryMediaKind_LIBRARY_MEDIA_KIND_MOVIE, TmdbId: 503, MediaFileId: 8, Title: "Movie", Languages: []string{"en", "fr"}},
+		{Kind: pb.LibraryMediaKind_LIBRARY_MEDIA_KIND_SERIES, TmdbId: 600, MediaFileId: 91, Title: "Series", Languages: []string{"en"}, SeasonNumber: 2, EpisodeNumber: 3},
 	}}
 	if err != nil || !proto.Equal(got, want) {
 		t.Fatalf("list missing = %v, %v; want %v", got, err, want)

@@ -26,9 +26,9 @@
     createRouterTransport(({ service }) => {
       service(IssueService, {
         listIssues: () => ({
-          issues: [81, 82, 83].map((id) => ({
+          issues: [81, 82, 83, 84].map((id) => ({
             id,
-            params: { language: 'en', media_file_id: String(id), tmdb_id: '600' },
+            params: { language: id === 84 ? 'fr' : 'en', media_file_id: String(id === 84 ? 81 : id), tmdb_id: '600' },
             reason: id === 83 ? 'unverified_subtitle' : 'missing_subtitle',
             scope: 'series/7',
             source: id === 83 ? 'subtitles.check' : 'subtitles.search',

@@ -101,7 +101,7 @@ func TestSeriesActionsPreserveDismissedSiblingAndSkipSharedFile(t *testing.T) {
 	suite.exec(t, `UPDATE issues SET first_seen_at=now()-interval '73 hours',dismissed_at=now(),notified_at=now()`)
 	suite.runJob(t)
 	issues := suite.stored(t)
-	if len(issues) != 1 || issues[0].Subject != files[0].Path || issues[0].Params["alert"] != "true" {
+	if len(issues) != 1 || issues[0].Subject != sidecarPath(files[0].Path, Want{Language: "en"}) || issues[0].Params["alert"] != "true" {
 		t.Fatalf("first episode: %+v", issues)
 	}
 	sibling := issues[0]

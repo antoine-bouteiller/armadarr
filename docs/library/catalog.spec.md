@@ -448,11 +448,11 @@ This is the `library.languages` setting (`docs/database_schema.spec.md` `[CT-3]`
 setting reads as `{"native": "en", "foreign": "en"}`, which keeps the metadata Armadarr stored
 before the setting existed. `native` and `foreign` may be equal.
 
-| Concern   | Native title (effective original language = `native`)                              | Foreign title                | Owner                                      |
-| --------- | ---------------------------------------------------------------------------------- | ---------------------------- | ------------------------------------------ |
-| Audio     | the original language                                                              | the original language        | `docs/grabbing.spec.md` `[KD-4]`           |
-| Subtitles | a forced subtitle in `native`, wanted until the file is 7 days old, never an issue | a full subtitle in `foreign` | `docs/database_schema.spec.md` `[KD-17]`   |
-| Metadata  | in `native`                                                                        | in `foreign`                 | `docs/library/metadata.spec.md` `[KD-3.2]` |
+| Concern   | Native title (effective original language = `native`)                              | Foreign title                                                             | Owner                                      |
+| --------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------ |
+| Audio     | the original language                                                              | the original language                                                     | `docs/grabbing.spec.md` `[KD-4]`           |
+| Subtitles | a forced subtitle in `native`, wanted until the file is 7 days old, never an issue | ~~a full subtitle in `foreign`~~ full subtitles in `foreign` and `native` | `docs/database_schema.spec.md` `[KD-17]`   |
+| Metadata  | in `native`                                                                        | in `foreign`                                                              | `docs/library/metadata.spec.md` `[KD-3.2]` |
 
 Both values are metadata languages, the codes the providers are asked in:
 

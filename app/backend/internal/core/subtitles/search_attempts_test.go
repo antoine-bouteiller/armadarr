@@ -66,7 +66,7 @@ func TestRejectingSearchFallbackAllowsNextRankedPass(t *testing.T) {
 		t.Fatalf("rejected sidecar's repaired bytes must stay on disk, read error %v", err)
 	}
 	suite.count(t, `subtitle_files WHERE verdict='invalid' AND provider_subtitle_id='first'`, 1)
-	if issues := suite.stored(t); len(issues) != 1 || issues[0].Reason != "missing_subtitle" || issues[0].Subject != file.Path {
+	if issues := suite.stored(t); len(issues) != 1 || issues[0].Reason != "missing_subtitle" || issues[0].Subject != sidecarPath(file.Path, Want{Language: "en"}) {
 		t.Fatalf("reject should reopen the missing want: %+v", issues)
 	}
 
@@ -113,7 +113,7 @@ func TestSearchCountsQuotaDiscoveryButNotSkippedDownloads(t *testing.T) {
 	suite.count(t, `history WHERE event='subtitle_blocklisted'`, 2)
 	suite.count(t, `history WHERE event='subtitle_downloaded'`, 0)
 	suite.count(t, `subtitle_files`, 0)
-	if issues := suite.stored(t); len(issues) != 1 || issues[0].Reason != "missing_subtitle" || issues[0].Subject != file.Path || issues[0].Params["alert"] != "false" {
+	if issues := suite.stored(t); len(issues) != 1 || issues[0].Reason != "missing_subtitle" || issues[0].Subject != sidecarPath(file.Path, Want{Language: "en"}) || issues[0].Params["alert"] != "false" {
 		t.Fatalf("missing subtitle should remain open without alert: %+v", issues)
 	}
 }

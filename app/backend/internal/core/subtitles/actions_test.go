@@ -121,7 +121,7 @@ func TestReviewRequiresDisplayedGenerationAndRejectsProviderOnce(t *testing.T) {
 	suite.count(t, `subtitle_files WHERE verdict='invalid'`, 1)
 	suite.count(t, `subtitle_blocklist WHERE provider_subtitle_id='123' AND title='Film.en.srt'`, 1)
 	suite.count(t, `history WHERE event='subtitle_blocklisted' AND data::jsonb->>'reason'='rejected'`, 1)
-	if issues := suite.stored(t); len(issues) != 1 || issues[0].Subject != file.Path || issues[0].Reason != "missing_subtitle" {
+	if issues := suite.stored(t); len(issues) != 1 || issues[0].Subject != sidecarPath(file.Path, Want{Language: "en"}) || issues[0].Reason != "missing_subtitle" {
 		t.Fatalf("missing: %+v", issues)
 	}
 }

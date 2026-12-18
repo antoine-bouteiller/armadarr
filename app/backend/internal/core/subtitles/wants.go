@@ -1,6 +1,8 @@
 package subtitles
 
 import (
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
@@ -14,14 +16,26 @@ type Want struct {
 }
 
 // Wanted computes a video's wants from its title's effective original language.
-func Wanted(l library.Languages, originalLanguage string, fileAddedAt, now time.Time) []Want {
-	if originalLanguage != l.Native {
-		return []Want{{Language: l.Foreign}}
+func Wanted(languages library.Languages, originalLanguage string, fileAddedAt, now time.Time) []Want {
+	if originalLanguage != languages.Native {
+		if languages.Foreign == languages.Native {
+			return []Want{{Language: languages.Foreign}}
+		}
+		return []Want{{Language: languages.Foreign}, {Language: languages.Native}}
 	}
 	if now.Before(fileAddedAt.Add(7 * 24 * time.Hour)) {
-		return []Want{{Language: l.Native, Forced: true}}
+		return []Want{{Language: languages.Native, Forced: true}}
 	}
 	return nil
+}
+
+// sidecarPath is where a subtitle meeting want is written beside videoPath.
+func sidecarPath(videoPath string, want Want) string {
+	path := strings.TrimSuffix(videoPath, filepath.Ext(videoPath)) + "." + want.Language
+	if want.Forced {
+		path += ".forced"
+	}
+	return path + ".srt"
 }
 
 // Missing returns unmet wants, or none while the video has no probe snapshot.

@@ -71,19 +71,18 @@ func TestTranslationCannotPublishAfterTargetChanges(t *testing.T) {
 	video := suite.movie(t, 600)
 	suite.sidecar(t, video, "fr", "", text)
 	suite.ageMissingWants(t)
-	before := suite.missingIssue(t, video)
 	calls := 0
 	suite.google(t, func(req *http.Request) int {
 		calls++
 		if calls == 1 {
 			expectGoogleWeb(t, req, "fr", "en", "Hello")
-			if err := suite.catalog.UpdateLanguages(t.Context(), library.Languages{Native: "en", Foreign: "de"}); err != nil {
+			if err := suite.catalog.UpdateLanguages(t.Context(), library.Languages{Native: "de", Foreign: "de"}); err != nil {
 				t.Fatal(err)
 			}
 		} else {
 			expectGoogleWeb(t, req, "fr", "de", "Hello")
 			current := suite.missingIssue(t, video)
-			if current.Params["language"] != "de" || current.Params["alert"] != "false" || current.ID != before.ID {
+			if current.Params["language"] != "de" || current.Params["alert"] != "false" {
 				t.Fatalf("changed target issue at retry: %+v", current)
 			}
 		}
@@ -94,6 +93,7 @@ func TestTranslationCannotPublishAfterTargetChanges(t *testing.T) {
 		t.Fatalf("first run requests = %d; want 1", calls)
 	}
 	suite.noTranslation(t, video, "en")
+	suite.ageMissingWants(t)
 	suite.runJob(t)
 	if calls != 2 {
 		t.Fatalf("both runs requests = %d; want 2", calls)

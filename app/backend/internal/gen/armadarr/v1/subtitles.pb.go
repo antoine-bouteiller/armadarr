@@ -27,9 +27,9 @@ type MissingSubtitle struct {
 	TmdbId        int32                  `protobuf:"varint,2,opt,name=tmdb_id,json=tmdbId,proto3" json:"tmdb_id,omitempty"`
 	MediaFileId   int32                  `protobuf:"varint,3,opt,name=media_file_id,json=mediaFileId,proto3" json:"media_file_id,omitempty"`
 	Title         string                 `protobuf:"bytes,4,opt,name=title,proto3" json:"title,omitempty"`
-	Language      string                 `protobuf:"bytes,5,opt,name=language,proto3" json:"language,omitempty"`
 	SeasonNumber  int32                  `protobuf:"varint,6,opt,name=season_number,json=seasonNumber,proto3" json:"season_number,omitempty"`
 	EpisodeNumber int32                  `protobuf:"varint,7,opt,name=episode_number,json=episodeNumber,proto3" json:"episode_number,omitempty"`
+	Languages     []string               `protobuf:"bytes,8,rep,name=languages,proto3" json:"languages,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -92,13 +92,6 @@ func (x *MissingSubtitle) GetTitle() string {
 	return ""
 }
 
-func (x *MissingSubtitle) GetLanguage() string {
-	if x != nil {
-		return x.Language
-	}
-	return ""
-}
-
 func (x *MissingSubtitle) GetSeasonNumber() int32 {
 	if x != nil {
 		return x.SeasonNumber
@@ -111,6 +104,13 @@ func (x *MissingSubtitle) GetEpisodeNumber() int32 {
 		return x.EpisodeNumber
 	}
 	return 0
+}
+
+func (x *MissingSubtitle) GetLanguages() []string {
+	if x != nil {
+		return x.Languages
+	}
+	return nil
 }
 
 type ListMissingSubtitlesRequest struct {
@@ -565,15 +565,15 @@ var File_armadarr_v1_subtitles_proto protoreflect.FileDescriptor
 
 const file_armadarr_v1_subtitles_proto_rawDesc = "" +
 	"\n" +
-	"\x1barmadarr/v1/subtitles.proto\x12\varmadarr.v1\x1a\x19armadarr/v1/library.proto\"\xff\x01\n" +
+	"\x1barmadarr/v1/subtitles.proto\x12\varmadarr.v1\x1a\x19armadarr/v1/library.proto\"\x91\x02\n" +
 	"\x0fMissingSubtitle\x121\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1d.armadarr.v1.LibraryMediaKindR\x04kind\x12\x17\n" +
 	"\atmdb_id\x18\x02 \x01(\x05R\x06tmdbId\x12\"\n" +
 	"\rmedia_file_id\x18\x03 \x01(\x05R\vmediaFileId\x12\x14\n" +
-	"\x05title\x18\x04 \x01(\tR\x05title\x12\x1a\n" +
-	"\blanguage\x18\x05 \x01(\tR\blanguage\x12#\n" +
+	"\x05title\x18\x04 \x01(\tR\x05title\x12#\n" +
 	"\rseason_number\x18\x06 \x01(\x05R\fseasonNumber\x12%\n" +
-	"\x0eepisode_number\x18\a \x01(\x05R\repisodeNumber\"\x1d\n" +
+	"\x0eepisode_number\x18\a \x01(\x05R\repisodeNumber\x12\x1c\n" +
+	"\tlanguages\x18\b \x03(\tR\tlanguagesJ\x04\b\x05\x10\x06R\blanguage\"\x1d\n" +
 	"\x1bListMissingSubtitlesRequest\"R\n" +
 	"\x1cListMissingSubtitlesResponse\x122\n" +
 	"\x05files\x18\x01 \x03(\v2\x1c.armadarr.v1.MissingSubtitleR\x05files\"<\n" +
