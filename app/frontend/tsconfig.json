@@ -14,5 +14,6 @@
       "@storybook-helpers/*": ["./.storybook/*"]
     }
   },
-  "include": ["src", ".storybook", "vite.config.ts"]
+  "include": ["src", ".storybook", "vite.config.ts"],
+  "contentMappers": [{ "package": "@sveltejs/ts-content-mapper", "include": ["src/**/*", ".storybook/**/*"], "extensions": [".svelte"] }]
 }
