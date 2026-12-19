@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
-	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/ffprobe"
 )
 
 // Want identifies a full or forced subtitle in one language.
@@ -15,7 +14,8 @@ type Want struct {
 	Forced   bool
 }
 
-// Wanted computes a video's wants from its title's effective original language.
+// Wanted computes a video's wants from its title's effective original language. Keep full wants in
+// sync with ListMissing in queries.sql.
 func Wanted(languages library.Languages, originalLanguage string, fileAddedAt, now time.Time) []Want {
 	if originalLanguage != languages.Native {
 		if languages.Foreign == languages.Native {
@@ -29,8 +29,7 @@ func Wanted(languages library.Languages, originalLanguage string, fileAddedAt, n
 	return nil
 }
 
-// sidecarPath is where a subtitle meeting want is written beside videoPath. Keep in sync with
-// ListMissing in queries.sql.
+// sidecarPath is where a subtitle meeting want is written beside videoPath.
 func sidecarPath(videoPath string, want Want) string {
 	path := strings.TrimSuffix(videoPath, filepath.Ext(videoPath)) + "." + want.Language
 	if want.Forced {
@@ -39,19 +38,16 @@ func sidecarPath(videoPath string, want Want) string {
 	return path + ".srt"
 }
 
-// Missing returns unmet wants, or none while the video has no probe snapshot.
-func Missing(wants []Want, snapshot *ffprobe.Snapshot, files []library.SubtitleFile) []Want {
-	if snapshot == nil || len(wants) == 0 {
-		return nil
-	}
+// Ready reports whether file can miss subtitles: it is probed and transcoding has decided it, so
+// its embedded tracks are gone or final. Keep in sync with ListMissing in queries.sql.
+func Ready(file *library.MediaFile) bool { return file.Snapshot != nil && !file.TranscodePending }
+
+// Missing returns the wants no sidecar meets. Embedded tracks never meet a want: transcoding
+// extracts or drops them. Keep the sidecar match in sync with ListMissing in queries.sql.
+func Missing(wants []Want, files []library.SubtitleFile) []Want {
 	var missing []Want
 nextWant:
 	for _, want := range wants {
-		for _, track := range snapshot.Tracks {
-			if track.Kind == "subtitle" && track.Forced == want.Forced && library.NormalizeLanguage(track.Language) == want.Language {
-				continue nextWant
-			}
-		}
 		for _, file := range files {
 			if file.Verdict != "invalid" && file.Language == want.Language && file.Forced == want.Forced {
 				continue nextWant

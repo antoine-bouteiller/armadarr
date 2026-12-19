@@ -1024,6 +1024,7 @@
   "library_subtitles": "Subtitles",
   "library_title_unreadable": "The title could not be read.",
   "library_track_info_unavailable": "Track information unavailable.",
+  "library_transcode_pending": "Waiting for transcoding",
   "library_unknown_language": "Unknown language",
   "library_unknown_quality": "Unknown quality",
   "library_unknown_value": "unknown",

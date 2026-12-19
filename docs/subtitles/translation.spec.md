@@ -1,6 +1,6 @@
 ---
 title: Subtitle Translation
-status: implemented
+status: amended
 author: Antoine Bouteiller
 date: 2026-12-14
 module:
@@ -28,13 +28,13 @@ and target language.
 
 ## Design
 
-| Decision            | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ~~`[KD-1]` Source~~ | ~~Select a non-forced SubRip sidecar of the same video in another language. Exclude `invalid`, `inconclusive`, unreadable and unparseable files, and files with no cues after stripping. Among the eligible files, sort by `passed` ahead of `NULL`, native language first within each verdict, shorter path first, then lexical path. Do not use embedded tracks.~~                                                                                                              |
-| `[KD-1.1]` Source   | Select an eligible non-forced SubRip sidecar of the same video in a language other than the target, using the ranking below. Exclude embedded tracks, `invalid` or `inconclusive` rows, unreadable or unparseable files, and files with no cues after stripping. The configured native language adds no preference.                                                                                                                                                               |
-| `[KD-2]` Output     | The caller strips each source once under `docs/subtitles/subtitles.spec.md` `[KD-9]` and passes the selected stripped bytes to `File`. Translate only the surviving cue text. Publish under the umbrella file contract with origin `translated`, verdict `NULL` and no provider identity. Do not run the timing checker on the result.                                                                                                                                            |
-| `[KD-3]` Once       | A committed `subtitle_translated` event keys success by `(media_file_id, target language)`, with JSON data such as `{"media_file_id":42,"language":"en","source_path":"/media/X.fr.srt"}`. Publish the file, row and event together (`docs/subtitles/subtitles.spec.md` `[CT-3]`). Under the catalog lock, recheck that no success exists and that the source is still the same file, with the bytes read and an eligible row. A failed or stale attempt does not record success. |
-| `[KD-4]` Engines    | Google Translate web (unofficial and keyless) and the Gemini Developer API. The operator sets both priorities and the Gemini model and key on `/settings/subtitles` (`[CT-4]`). Advance to the other engine only for quota, rate limit or an explicit Google web traffic challenge.                                                                                                                                                                                               |
+| Decision            | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~~`[KD-1]` Source~~ | ~~Select a non-forced SubRip sidecar of the same video in another language. Exclude `invalid`, `inconclusive`, unreadable and unparseable files, and files with no cues after stripping. Among the eligible files, sort by `passed` ahead of `NULL`, native language first within each verdict, shorter path first, then lexical path. Do not use embedded tracks.~~                                                                                                                |
+| `[KD-1.1]` Source   | Select an eligible non-forced SubRip sidecar of the same video in a language other than the target, using the ranking below. Exclude embedded tracks, `invalid` or `inconclusive` rows, unreadable or unparseable files, and files with no cues after stripping. The configured native language adds no preference.                                                                                                                                                                 |
+| `[KD-2]` Output     | The caller strips each source once under `docs/subtitles/subtitles.spec.md` `[KD-9]` and passes the selected stripped bytes to `File`. Translate only the surviving cue text. Publish under the umbrella file contract with origin `translated`, verdict `NULL` and no provider identity. Do not run the timing checker on the result.                                                                                                                                              |
+| `[KD-3]` Once       | A committed `subtitle_translated` event keys success by `(media_file_id, target language)`, with JSON data such as `{"media_file_id":42,"language":"en","source_path":"/media/X.fr.srt"}`. Publish the file, row and event together (`docs/subtitles/subtitles.spec.md` `[CT-3.2]`). Under the catalog lock, recheck that no success exists and that the source is still the same file, with the bytes read and an eligible row. A failed or stale attempt does not record success. |
+| `[KD-4]` Engines    | Google Translate web (unofficial and keyless) and the Gemini Developer API. The operator sets both priorities and the Gemini model and key on `/settings/subtitles` (`[CT-4]`). Advance to the other engine only for quota, rate limit or an explicit Google web traffic challenge.                                                                                                                                                                                                 |
 
 Source ranking in `[KD-1.1]` (apply each row only when earlier rows tie):
 
@@ -51,14 +51,16 @@ Source ranking in `[KD-1.1]` (apply each row only when earlier rows tie):
   and line structure of the stripped source. A stale source cannot publish.~~
 - `[SO-1.1]` Fallback uses the highest-ranked eligible sidecar of the same video without a native
   language preference. Its result preserves the stripped source's timing and line structure. A
-  stale source cannot publish. — demonstrated by `[VC-1]`, `[VC-2.1]`
-- `[SO-2]` The job attempts translation for at most three wants per run. It leaves failed
-  and deferred wants eligible for retry without setting their alert flag. — demonstrated by `[VC-3]`
+  stale source cannot publish. — demonstrated by `[VC-1]`, `[VC-2.2]`
+- ~~`[SO-2]` Failed and deferred wants kept their issues unalerted.~~
+- `[SO-2.1]` The job attempts translation for at most three wants per run. Failed and deferred
+  wants open no issue and can be retried next run. — demonstrated by `[VC-3.1]`
 - `[SO-3]` Translation starts with the first enabled engine not limited this run. Only a limit
   permits failover. All of a subtitle's text comes from one engine. — demonstrated by `[VC-4]`, `[VC-5]`
-- `[SO-4]` The operator enables and orders engines on `/settings/subtitles`, and the next run
+- ~~`[SO-4]` With no engine enabled, a due want with a source enabled its issue's alert.~~
+- `[SO-4.1]` The operator enables and orders engines on `/settings/subtitles`, and the next run
   uses them without a restart. The Gemini key never returns to the browser. With no engine enabled,
-  a due want with a source alerts instead of waiting. — demonstrated by `[VC-3]`, `[VC-6]`
+  fallback opens an issue for a due want. — demonstrated by `[VC-3.1]`, `[VC-6]`
 
 ## Contracts
 
@@ -78,32 +80,43 @@ Do not send cue numbers, timestamps or paths. Reject malformed or empty input be
 Reassemble with the stripped source's cue numbers and intervals. Require the same line count
 **per cue**, no CR and no blank lines. Reparse the entire output. Any error returns no artifact.
 
-### [CT-2] Search fallback
+~~`[CT-2]` Fallback required an unalerted issue at least 72 hours old and could enable its alert.~~
+
+~~`[CT-2.1]` Fallback did not check whether transcoding was pending.~~
+
+### [CT-2.2] Search fallback
 
 Kind: invariant · Anchor: `app/backend/internal/core/subtitles/translation.go#fallback`
 
 Only the `subtitles.search` job enters this table, after provider exhaustion without a publication
-attempt. Match the still-missing full want to the current issue by title scope, awaited sidecar path and
-target language. Require `alert == "false"` and `now >= first_seen_at + 72h`
-(`docs/subtitles/subtitles.spec.md` `[KD-5]`, `[CT-4]`). Evaluate top to bottom.
+attempt. Require a subtitle-ready video and a still-missing full want (`docs/subtitles/subtitles.spec.md`
+`[CT-2.2]`), no open issue for it (including dismissed rows), and
+`now >= media_files.added_at + 72h` (`docs/subtitles/subtitles.spec.md` `[KD-5.1]`, `[CT-4.3]`).
+An open issue on a ready video does not stop provider search, but its want does not re-enter
+fallback. Evaluate top to bottom.
 
-| Condition                                                                             | Result                                                                                                                                                                                             |
-| ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A committed success exists for this media ID and target, or no eligible source exists | Set `alert: "true"` without using budget.                                                                                                                                                          |
-| Settings could not be read, opened or validated                                       | Keep `alert: "false"`. Log once per run. Do not treat a configuration error as disabled.                                                                                                           |
-| No engine enabled, including an absent setting                                        | Set `alert: "true"` without using budget.                                                                                                                                                          |
-| Three wants already attempted this run                                                | Defer with `alert: "false"`.                                                                                                                                                                       |
-| Otherwise                                                                             | Charge one want before calling `File`. A limit, error, stale result or failed publication writes no success. Leave a still-current issue unalerted for retry. On commit, reconcile the issue away. |
+| Condition                                                                             | Result                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A committed success exists for this media ID and target, or no eligible source exists | Open the issue without charging an attempt, even if settings are unreadable or the budget is spent.                                                                                        |
+| Settings could not be read, opened or validated                                       | Open no issue. Log once per run. Do not treat a configuration error as disabled.                                                                                                           |
+| No engine enabled, including an absent setting                                        | Open the issue without charging an attempt.                                                                                                                                                |
+| Three wants already attempted this run                                                | Defer without opening an issue.                                                                                                                                                            |
+| Otherwise                                                                             | Charge one want before calling `File`. A limit, error, stale result or failed publication writes no success and opens no issue. Success publishes and reconciles without opening an issue. |
 
-An alerted want stays in provider search but does not re-enter fallback. The budget belongs to
+A still-missing want deferred or failed here can be retried next run. The budget belongs to
 the job, not the title, account or engine. A chain restart on another engine costs no extra want.
 
-Before alerting or publishing under the catalog lock, recheck the issue ID, first-seen time,
-target, age, flag and missing want. Recheck the qualifying condition for an alert, using the
-run's engine snapshot. For publication, recheck `[KD-3]` against the **original**, unstripped
-source bytes, file identity and eligible catalog row. A stale result cannot set an alert,
-consume the success allowance or close a newer issue. A catalog read failure proves neither
-absence of history nor absence of a source.
+Before opening an issue or publishing under the catalog lock, recheck the current video,
+subtitle readiness, missing want, absence of an open issue, file age and committed success for
+this media ID and target. To open, confirm translation is still impossible: if there is neither a prior success
+nor a disabled engine configuration in the run's snapshot, recheck that no eligible source
+has appeared. Open by writing that one issue under the same lock, with a new `first_seen_at`.
+A row left at the same subject for another video is replaced as a new problem, which clears
+its dismissal and notification. Later reconciliations keep the issue
+(`docs/subtitles/subtitles.spec.md` `[CT-4.3]`).
+For publication, recheck `[KD-3]` against the **original**, unstripped source bytes, file
+identity and eligible catalog row. A catalog read failure proves neither absence of history nor
+absence of a source.
 
 ### [CT-3] Engine configuration and failover
 
@@ -219,7 +232,8 @@ model and a write-only key field.
   mtime, mark the unchanged source `invalid`, or resolve and reopen the missing issue. None
   publishes or writes success history. Add a valid source between a no-source decision and
   its alert recheck. The issue stays unalerted.~~
-- `[VC-2.1]` Run due fallback with native `fr`, target `en`, and metadata original `ja`. In each
+- ~~`[VC-2.1]` The ranking scenarios used the old issue-identity and alert recheck gates.~~
+- `[VC-2.2]` Run due fallback with native `fr`, target `en`, and metadata original `ja`. In each
   pair, give the sources distinct cue text and assert the mocked engine receives the winning cue
   and its language, with `en` still the target:
   - A longer `passed` German source of origin `translated` beats an unchecked Japanese source.
@@ -233,24 +247,29 @@ model and a write-only key field.
     earlier native French path of origin `extracted` beats a later Italian path of origin
     `external`; neither gets a language or provenance preference.
 
-  The eligibility and stale-source gates are unchanged: `TestDueTranslationAlertsWithOnlyIneligibleSources`,
-  `TestTranslationCannotPublishAfterItsSourceOrIssueChanges`, and
-  `TestTranslationAlertRecheckSeesNewEligibleSource` in `app/backend/internal/core/subtitles`
-  cover no-source alerts, source and issue changes during translation, and the alert recheck.
+  When all alternatives are ineligible, expect an issue and no engine call. Pause an eligible
+  translation during the engine request. Separately replace its source, change only an annotation
+  and restore mtime, mark the source invalid, or open an issue for the want. No attempt publishes
+  or records success or opens an issue. Add an eligible source between the no-source decision
+  and the locked recheck: no issue opens; the next run can translate.
   — demonstrates `[SO-1.1]`
 
-- `[VC-3]` Give a run five due wants across five titles. On the first want let one engine hit
-  a limit and the next fail once. The run attempts three distinct wants and writes two success
-  events. The failed and deferred wants keep `alert: "false"`. The next run attempts all three
-  remaining wants. A publication rollback leaves no output or success event and remains
-  eligible on the next run. With no engine enabled, four due wants with a source all get
-  `alert: "true"` in one run and no engine is called. With all enabled engines limited, they keep
-  `alert: "false"`. Repeat with an unreadable setting. Expect no translation request, one
-  diagnostic and four unalerted issues. With a prior `en` success on video 42, restart and
-  change its path without changing the ID. A due `en` want alerts without an engine call.
-  A due `de` want on 42 and an `en` want on a replacement video 43 at the same path can
-  each translate. Assert the exact ID, target and source path in each committed event.
-  — demonstrates `[SO-2]`, `[SO-4]`
+- ~~`[VC-3]` The scenarios asserted alert flags on existing issues for failure, deferral and
+  fallback without translation.~~
+- `[VC-3.1]` Give a run five due wants across five titles, each with an eligible source and no
+  prior success. On the first want let one engine hit a limit and the next fail once. The run
+  attempts three distinct wants and writes two success events. It opens no issues. The next run
+  attempts all three remaining wants. A publication rollback leaves no output, success event or
+  issue and remains eligible on the next run. With no engine enabled, four due wants with a
+  source all get an issue in one run and no engine is called. With all enabled engines limited,
+  no issue opens. With unreadable settings, expect no requests, one diagnostic and no issues
+  for those four wants. In separate runs, place a want with no eligible source and a want with
+  a prior success after the third translation attempt, or run both with unreadable settings.
+  Both open issues without an engine call in either case.
+  With a prior `en` success on video 42, restart and change its path without changing the ID.
+  A due `en` want opens an issue without an engine call. A due `de` want on 42 and an `en` want
+  on a replacement video 43 at the same path can each translate. Assert the exact ID, target
+  and source path in each committed event. — demonstrates `[SO-2.1]`, `[SO-4.1]`
 - `[VC-4]` Replay Gemini 429 followed by a successful Google web translation. The next want goes
   directly to Google web. A new run tries Gemini again. Reverse the priorities and let Google
   web translate the first cue and hit its limit on the second. Gemini receives both original
@@ -275,7 +294,7 @@ model and a write-only key field.
   the key. Return 429 and assert Gemini still receives the saved key. Duplicate priorities,
   whitespace-only required fields or clearing an enabled Gemini key return `InvalidArgument`
   without changing the key or priorities. Disable Gemini and explicitly clear the key:
-  `gemini_api_key_set` is false. The screen omits an untouched key. — demonstrates `[SO-4]`
+  `gemini_api_key_set` is false. The screen omits an untouched key. — demonstrates `[SO-4.1]`
 
 ## Caveats
 

@@ -41,6 +41,10 @@ func (s *Service) scopeIssues(ctx context.Context, scope string) (map[issueKey]t
 
 func decimal(id int32) string { return strconv.FormatInt(int64(id), 10) }
 
+func issueParams(tmdbID, mediaID int32, language string) map[string]string {
+	return map[string]string{"tmdb_id": decimal(tmdbID), "media_file_id": decimal(mediaID), "language": language}
+}
+
 // Rebuild both whole scopes, including dismissed siblings, under the catalog lock.
 func (s *Service) reconcile(ctx context.Context, state titleState, change issueChange) error {
 	scope := state.scope()
@@ -51,10 +55,8 @@ func (s *Service) reconcile(ctx context.Context, state titleState, change issueC
 	var missing, unverified []tasks.Issue
 	for _, item := range state.videos {
 		file := item.file
-		params := func(language string) map[string]string {
-			return map[string]string{"tmdb_id": decimal(state.title.TMDBID), "media_file_id": decimal(file.ID), "language": language}
-		}
-		if file.Snapshot == nil {
+		params := func(language string) map[string]string { return issueParams(state.title.TMDBID, file.ID, language) }
+		if !Ready(file) {
 			for _, old := range previous {
 				if old.Source == searchSource && old.Reason == "missing_subtitle" && old.Params["media_file_id"] == decimal(file.ID) {
 					missing = append(missing, old.Issue)
@@ -68,8 +70,10 @@ func (s *Service) reconcile(ctx context.Context, state titleState, change issueC
 			subject := sidecarPath(file.Path, want)
 			old := previous[issueKey{searchSource, subject}]
 			values := params(want.Language)
-			alert := old.Params["media_file_id"] == values["media_file_id"] && old.Params["language"] == want.Language && old.Params["alert"] == "true"
-			values["alert"] = strconv.FormatBool(alert)
+			// Only the job opens a missing issue. Reconcile keeps it while the same file still misses it.
+			if old.Params["media_file_id"] != values["media_file_id"] || old.Params["language"] != want.Language {
+				continue
+			}
 			missing = append(missing, tasks.Issue{Subject: subject, Reason: "missing_subtitle", Params: values})
 		}
 		for _, sub := range file.Subtitles {

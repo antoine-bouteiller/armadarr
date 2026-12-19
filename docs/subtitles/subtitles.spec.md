@@ -44,27 +44,31 @@ related:
 Bazarr downloads subtitles today, and Autoscan's subtitle scan checks them against the video's
 speech, repairs drift, blocklists bad downloads and translates what no provider has. Armadarr
 replaces both. The shared contracts are which subtitles a file wants
-(`docs/database_schema.spec.md` `[KD-17]`), the tables (`[CT-9]`), history events (`[CT-8]`),
-and the `/subtitles` screen and file-card actions (`docs/library/catalog.spec.md` `[CT-4.2]`).
+(`docs/database_schema.spec.md` `[KD-17.1]`), the tables (`[CT-9]`), history events (`[CT-8]`),
+and the `/subtitles` screen and file-card actions (`docs/library/catalog.spec.md` `[CT-4.2]`, `[CT-4.3]`).
 This umbrella owns the wanted list, search job, issues, publication and screens. Its leaves own
 provider access, checks and translation.
 
-- `[G-1]` Compute each library file's wanted subtitles from its title's languages, and report each
-  missing full subtitle as an issue that clears when one arrives.
+- ~~`[G-1]` Report each missing full subtitle as an issue.~~
+- `[G-1.1]` Compute each library file's wanted subtitles from its title's languages and report
+  actionable missing full subtitles as issues that clear when the want is met.
 - `[G-2]` Search the configured providers for each missing wanted subtitle, write the best match
   beside the video, and never download a blocklisted subtitle again.
 - `[G-3]` Check every provider subtitle before it is written. Repair a constant offset or a linear
   drift. Never write an invalid provider subtitle, and blocklist it. Let the operator check any
   library file, and treat one found invalid as missing.
-- `[G-4]` When a full subtitle has been missing for 3 days, translate it once from another
-  subtitle of the same video. Alert only when no translation is possible.
+- ~~`[G-4]` Wait until a full subtitle has been missing for 3 days before translating or alerting.~~
+- `[G-4.1]` Once the video is 72 hours old, translate a missing full subtitle once from another
+  subtitle of the same video. Open an issue only when translation is not possible.
 - `[G-5]` Show missing subtitles on `/subtitles`. From a file card, let the operator search for a
   missing subtitle, request a check and delete a subtitle file. Configure providers, with their health figures,
   and translation engines on one settings screen.
 - `[G-6]` Strip hearing-impaired annotations from every full SubRip subtitle Armadarr writes:
   provider downloads, translations and the subtitles a torrent brings.
-- `[NG-1]` Embedded subtitle tracks. They meet a want but are never checked, extracted or
-  rewritten here. Transcoding extracts them (`docs/transcoding.spec.md`).
+- ~~`[NG-1]` Embedded subtitle tracks. They meet a want but are never checked, extracted or
+  rewritten here. Transcoding extracts them (`docs/transcoding.spec.md`).~~
+- `[NG-1.1]` Checking, extracting or rewriting embedded tracks. They never meet subtitle
+  wants. Transcoding owns extraction (`docs/transcoding.spec.md`).
 - `[NG-2]` Scheduled re-checks of trusted subtitles (`docs/database_schema.spec.md` `[KD-22]`).
 - `[NG-3]` An interactive search that lists provider candidates for the operator to pick. Search
   on a file card runs the automatic choice for that file.
@@ -86,7 +90,7 @@ provider access, checks and translation.
 - `[PI-2]` Armadarr owns subtitle files. Downloads, repairs, translations and deletions are writes
   by the subtitles domain under the library lock, each recorded in `history`.
 - `[PI-3]` Weak timing evidence alone never drops or blocklists a subtitle. An inconclusive
-  result goes to the operator. A check error is not a verdict (`[CT-3]`).
+  result goes to the operator. A check error is not a verdict (`[CT-3.2]`).
 - `[PI-4]` A successful translation is never repeated for the same video ID and language.
   A recorded blocklist key applies across accounts of its driver (`[CT-1]`).
 - `[PI-5]` A failing provider never fails a run. The run keeps what the other providers found.
@@ -100,41 +104,50 @@ provider access, checks and translation.
 | `docs/subtitles/checks.spec.md`      | `app/backend/internal/core/subtitles/check`, `app/backend/internal/core/transcoding/srt.go`, `app/backend/internal/integrations/ffmpeg`, `app/backend/internal/integrations/ffprobe`, `app/backend/internal/integrations/vad`, `flake.nix`, `README.md`                                                                                            |
 | `docs/subtitles/translation.spec.md` | `app/backend/internal/core/subtitles/translate`, `app/backend/internal/core/settings`, `app/backend/internal/services/subtitletranslation`, `proto/armadarr/v1/subtitle_translation.proto`, `app/frontend/src/features/subtitle-translation`                                                                                                       |
 
-| Decision                 | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `[KD-1]` Jobs            | `subtitles.search` uses `0 5 * * *` in server local time (`docs/tasks.spec.md` `[KD-2.1]`, including first run and retries). It reconciles wants, searches providers and runs translation fallback. Provider checks and Validate run inline, not as jobs (`docs/subtitles/checks.spec.md` `[KD-1]`).                                                                                                                                                                         |
-| `[KD-2]` Want met        | An embedded track or a `subtitle_files` row matching both language and forced flag meets the want unless the row is `invalid`. A full want accepts either hearing-impaired flag.                                                                                                                                                                                                                                                                                             |
-| `[KD-3]` Candidates      | Search tries ranked candidates in order with a budget of three download attempts per want. It writes the first `passed` candidate or falls back as specified in `[CT-3]`.                                                                                                                                                                                                                                                                                                    |
-| `[KD-4]` Invalid outcome | Never write an invalid provider candidate. Insert its `(provider, provider_subtitle_id)` into `subtitle_blocklist`, with its release name as `title`, and record `subtitle_blocklisted` in the same transaction, once per insertion. Validate or Reject stores `invalid` on an existing row and applies the same blocklist rule to provider rows, with the sidecar's file name as `title`. The file stays until a write replaces it at that path or the operator deletes it. |
-| `[KD-5]` Missing wait    | A full want starts with `alert: "false"`. On a `subtitles.search` run at least 72 hours after `first_seen_at`, try providers first, then apply the fallback in `docs/subtitles/translation.spec.md` `[CT-2]`. Only that fallback can change the issue to `alert: "true"`.                                                                                                                                                                                                    |
-| `[KD-6]` File names      | Downloaded and translated files use `<video stem>.<language>[.forced].srt` without `.sdh`. An occupied destination is replaceable only when an `invalid` row of the same video owns that exact path and the regular file matches the identity stored with that verdict (`[CT-1]`). Check before planning the backup, then give the journal the full observed `library.FileIdentity` to check again at backup time. An invalid file at another path is left alone.            |
-| ~~`[KD-7]` Screens~~     | ~~`/subtitles` listed one row per missing full want.~~                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `[KD-7.1]` Screens       | `/subtitles` lists each file with an open missing full want once, naming all its missing languages, and links to the movie or expanded episode card. The card offers Search for missing wants, Validate and Delete for subtitle files, and Accept and Reject for `inconclusive` files. Delete confirms with the full path.                                                                                                                                                   |
-| `[KD-8]` Unverified      | An `inconclusive` row meets its want and raises `unverified_subtitle`. Accept stores `passed`. Reject applies `[KD-4]`. Validate uses the latest result (`docs/subtitles/checks.spec.md` `[CT-2]`). Any new verdict other than `inconclusive` clears the issue.                                                                                                                                                                                                              |
-| `[KD-9]` SDH strip       | Apply `[CT-6]` to a full SubRip provider candidate before checking, to a full SubRip translation source before translation, and to a full SubRip torrent sidecar before its shape check. These paths write full SubRip with `hearing_impaired = false`. Validate repairs timing only and keeps the name and flags. Forced and non-SubRip bytes are not stripped.                                                                                                             |
+| Decision                  | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `[KD-1]` Jobs             | `subtitles.search` uses `0 5 * * *` in server local time (`docs/tasks.spec.md` `[KD-2.1]`, including first run and retries). It reconciles wants, searches providers and runs translation fallback. Provider checks and Validate run inline, not as jobs (`docs/subtitles/checks.spec.md` `[KD-1]`).                                                                                                                                                                         |
+| ~~`[KD-2]` Want met~~     | ~~An embedded track or a `subtitle_files` row matching both language and forced flag meets the want unless the row is `invalid`. A full want accepts either hearing-impaired flag.~~                                                                                                                                                                                                                                                                                         |
+| `[KD-2.1]` Want met       | Only a non-invalid `subtitle_files` row matching both language and forced flag meets a want. A full want accepts either hearing-impaired flag. Only a subtitle-ready video can have missing wants (`[CT-2.2]`).                                                                                                                                                                                                                                                              |
+| `[KD-3]` Candidates       | Search tries ranked candidates in order with a budget of three download attempts per want. It writes the first `passed` candidate or falls back as specified in `[CT-3.2]`.                                                                                                                                                                                                                                                                                                  |
+| `[KD-4]` Invalid outcome  | Never write an invalid provider candidate. Insert its `(provider, provider_subtitle_id)` into `subtitle_blocklist`, with its release name as `title`, and record `subtitle_blocklisted` in the same transaction, once per insertion. Validate or Reject stores `invalid` on an existing row and applies the same blocklist rule to provider rows, with the sidecar's file name as `title`. The file stays until a write replaces it at that path or the operator deletes it. |
+| ~~`[KD-5]` Missing wait~~ | ~~Fallback waited 72 hours from the issue's `first_seen_at` and enabled its alert if translation was impossible.~~                                                                                                                                                                                                                                                                                                                                                           |
+| `[KD-5.1]` Missing wait   | Search providers first at any file age. Only the scheduled job can translate a still-missing full want or open its issue, when the video is at least 72 hours old from `media_files.added_at` and no issue is open. See `docs/subtitles/translation.spec.md` `[CT-2.2]`.                                                                                                                                                                                                     |
+| `[KD-6]` File names       | Downloaded and translated files use `<video stem>.<language>[.forced].srt` without `.sdh`. An occupied destination is replaceable only when an `invalid` row of the same video owns that exact path and the regular file matches the identity stored with that verdict (`[CT-1]`). Check before planning the backup, then give the journal the full observed `library.FileIdentity` to check again at backup time. An invalid file at another path is left alone.            |
+| ~~`[KD-7]` Screens~~      | ~~`/subtitles` listed one row per missing full want.~~                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ~~`[KD-7.1]` Screens~~    | ~~`/subtitles` listed files with open missing-subtitle issues.~~                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `[KD-7.2]` Screens        | `/subtitles` lists each file with missing full wants once, naming all its missing languages, and links to the movie or expanded episode card. The card offers Search for missing wants, Validate and Delete for subtitle files, and Accept and Reject for `inconclusive` files. Delete confirms with the full path.                                                                                                                                                          |
+| `[KD-8]` Unverified       | An `inconclusive` row meets its want and raises `unverified_subtitle`. Accept stores `passed`. Reject applies `[KD-4]`. Validate uses the latest result (`docs/subtitles/checks.spec.md` `[CT-2]`). Any new verdict other than `inconclusive` clears the issue.                                                                                                                                                                                                              |
+| `[KD-9]` SDH strip        | Apply `[CT-6]` to a full SubRip provider candidate before checking, to a full SubRip translation source before translation, and to a full SubRip torrent sidecar before its shape check. These paths write full SubRip with `hearing_impaired = false`. Validate repairs timing only and keeps the name and flags. Forced and non-SubRip bytes are not stripped.                                                                                                             |
 
 ## Outcome
 
-- `[SO-1]` Reconciled missing full wants appear on `/subtitles`, on their file cards and on
-  Issues. They clear after a replacement is committed and reconciled. A missing forced want is
-  shown only on its file card. — demonstrated by `[VC-1]`
+- ~~`[SO-1]` Every missing full want appeared on Issues as well as on `/subtitles` and its card.~~
+- ~~`[SO-1.1]` Missing full wants appear on `/subtitles` and their file cards whether or not they
+  have an issue. Issues and Home's Missing subtitles count reflect actionable wants only. A
+  missing forced want is shown only on its file card. — demonstrated by `[VC-1.2]`~~
+- `[SO-1.2]` Only subtitle-ready videos have missing wants. Their missing full wants appear on
+  `/subtitles` and the file card whether or not they have an issue; missing forced wants appear
+  only on the card. Embedded tracks do not satisfy wants. Issues and Home's Missing subtitles
+  count remain issue-backed. — demonstrated by `[VC-1.3]`
 - `[SO-2]` A passed provider candidate ends search and is published. An invalid candidate is
   blocklisted and search continues within the three-attempt budget. — demonstrated by `[VC-2]`, `docs/subtitles/providers.spec.md`
   `[VC-3]`
 - `[SO-3]` Invalid provider candidates and shape-invalid torrent sidecars never reach the
   library. Validate can expose a missing want without deleting the existing subtitle. A replacement
   at that path publishes only if the destination still matches the invalid row. — demonstrated by
-  `[VC-2]`, `[VC-3]`, `[VC-6]`, `[VC-9]`, `[VC-10]`
-- `[SO-4]` After 72 hours, search can translate a still-missing full subtitle at most once per
-  video and language. Only a fallback with no eligible source, no enabled engine or a prior
-  successful translation enables Telegram reminders. — demonstrated by `[VC-4]` and
-  `docs/subtitles/translation.spec.md` `[VC-3]`
+  `[VC-2]`, `[VC-3.1]`, `[VC-6.1]`, `[VC-9.1]`, `[VC-10]`
+- ~~`[SO-4]` Fallback enabled Telegram reminders after 72 hours from issue creation.~~
+- `[SO-4.1]` At file age 72 hours, the scheduled job can translate a still-missing full subtitle
+  at most once per video and language. When fallback requires user action it opens an issue, which
+  follows the normal reminder schedule from then on. — demonstrated by `[VC-4.2]` and
+  `docs/subtitles/translation.spec.md` `[VC-3.1]`, `docs/notifications.spec.md` `[VC-1.1]`
 - `[SO-5]` From a file card, the operator searches for a missing subtitle, requests a check and
   deletes a subtitle file. A stale confirmation cannot delete its replacement.
-  — demonstrated by `[VC-5]`, `[VC-9]`
+  — demonstrated by `[VC-5]`, `[VC-9.1]`
 - `[SO-6]` When search has neither a pass nor a check error, it keeps the highest-ranked
   inconclusive candidate, if any, using its repaired bytes. Issues and the file card show it for
-  review. — demonstrated by `[VC-7]`
+  review. — demonstrated by `[VC-7.1]`
 - `[SO-7]` Full SubRip files written by search, translation or import omit the annotations matched
   by `[CT-6]` and use no `.sdh` suffix. Forced files are not stripped. — demonstrated by `[VC-8]`
   and `docs/subtitles/translation.spec.md` `[VC-1]`
@@ -175,9 +188,11 @@ A remount can change the device number. Treat a mismatch in **any** field as a f
 `docs/database_schema.spec.md` `[CT-9]`, deleting an account does not remove the key. Deleting
 its owning movie or series cascades the row.
 
-### [CT-2.1] Wants
+### [CT-2.2] Wants
 
 ~~`[CT-2]` A foreign title wanted only `{foreign}`.~~
+
+~~`[CT-2.1]` `Missing` accepted a probe snapshot and matched embedded tracks as well as sidecars.~~
 
 Kind: api · Anchor: `app/backend/internal/core/subtitles/wants.go#Wanted`, `app/backend/internal/core/subtitles/wants.go#Missing`
 
@@ -191,27 +206,31 @@ type Want struct {
 // Wanted returns what a file of a title in originalLanguage wants at now.
 func Wanted(languages library.Languages, originalLanguage string, fileAddedAt, now time.Time) []Want
 
-// Missing returns the wants that no embedded track or subtitle file meets ([KD-2]).
-func Missing(wants []Want, snapshot *ffprobe.Snapshot, files []library.SubtitleFile) []Want
+// Missing returns the wants that no sidecar meets ([KD-2.1]).
+func Missing(wants []Want, files []library.SubtitleFile) []Want
 ```
 
 Use the effective original language from `docs/library/catalog.spec.md` `[CT-10]`. A native
 title wants `{native, Forced}` strictly before `fileAddedAt + 7 × 24h`, then nothing. A foreign
-title wants `{foreign}` then `{native}`, or one want when they are equal. Match embedded subtitle streams by `library.NormalizeLanguage` and
-their `forced` flag. Unknown language tags do not match. `library.SubtitleFile` carries the row's
-verdict so `Missing` can skip `invalid` rows. A missing snapshot is undecided, not a snapshot with zero
-tracks. A series video requires exactly one linked episode (`docs/library/scan.spec.md` `[CT-1.1]`).
+title wants `{foreign}` then `{native}`, or one want when they are equal. A video is
+_subtitle-ready_ when `Snapshot != nil && !TranscodePending`. `readTitle` and the file card's
+`missingSubtitles` call `Missing` only for ready videos. The SQL overview uses the same
+readiness and sidecar match (`[CT-5.2]`). A series video requires exactly one linked episode (`docs/library/scan.spec.md` `[CT-1.1]`).
 Ignore shared rows. Never pick the first episode or search once per link. A shared file card
 shows the sidecars without management actions.
 
-### [CT-3] Search run
+~~`[CT-3]` Locked freshness checks guarded enabling an alert on an existing issue.~~
+
+~~`[CT-3.1]` Search required a probe snapshot but did not wait for transcoding.~~ See `[CT-3.2]`.
+
+### [CT-3.2] Search run
 
 Kind: boundary · Anchor: `app/backend/internal/core/subtitles/subtitles.go#run`, `app/backend/internal/core/subtitles/search.go#search`, `app/backend/internal/core/subtitles/publication.go#publish`
 
 ```text
 for each current title:
-  for each eligible media file with a probe snapshot:
-    for each Missing(Wanted(...)):
+  for each eligible subtitle-ready media file:
+    for each Missing(Wanted(...), files):
       for each ranked candidate, until three downloads have been attempted:
         Download reports not attempted → continue without using the budget
         Download reports attempted    → consume one attempt, continue on error
@@ -223,12 +242,12 @@ for each current title:
                         stop this want
       candidates exhausted or budget spent, no publication attempted:
         kept result   → attempt publication of its returned bytes as inconclusive
-        no result     → job only, full want only: apply docs/subtitles/translation.spec.md [CT-2]
-  reconcile the title from its committed catalog state ([CT-4])
+        no result     → job only, full want only: apply docs/subtitles/translation.spec.md [CT-2.2]
+  reconcile the title from its committed catalog state ([CT-4.3])
 ```
 
-Without a probe snapshot, do not compute wants, search or evaluate fallback. Carry any open
-missing issue for the current path unchanged. Download attempts and provider failures follow
+For a video that is not subtitle-ready, do not compute missing wants, search or evaluate
+fallback. Carry any open missing-subtitle issue for that file unchanged. Download attempts and provider failures follow
 `docs/subtitles/providers.spec.md` `[CT-1]`. A malformed download stops at that boundary. A
 parseable full download stripped to zero cues reaches Shape and is invalid. A local failure to
 read the catalog, rank safely or persist a blocklist entry is not an empty provider result.
@@ -241,13 +260,13 @@ validated video descriptor used for hashing or sampling. `ffprobe.Prober.Duratio
 insufficient for nonzero presentation starts.
 Do not hold the catalog lock during remote calls or sampling. Recheck under the lock:
 
-| Operation              | Must still match                                                                                             |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
-| All mutations          | Registered root, title, media ID and path, full observed video identity and, for series, the episode queried |
-| Search result or alert | Current snapshot and missing `(language, forced)` at commit time, including forced expiry                    |
-| Provider install       | Driver key still absent from the blocklist, destination allowed by `[KD-6]`                                  |
-| Timing verdict         | Effective original language and sampled inputs (`docs/subtitles/checks.spec.md` `[PI-2]`)                    |
-| Translation or alert   | Current issue and fallback guards (`docs/subtitles/translation.spec.md` `[CT-2]`)                            |
+| Operation                      | Must still match                                                                                              |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| All mutations                  | Registered root, title, media ID and path, full observed video identity and, for series, the episode queried  |
+| Search result or issue opening | Current snapshot, subtitle readiness and missing `(language, forced)` at commit time, including forced expiry |
+| Provider install               | Driver key still absent from the blocklist, destination allowed by `[KD-6]`                                   |
+| Timing verdict                 | Effective original language and sampled inputs (`docs/subtitles/checks.spec.md` `[PI-2]`)                     |
+| Translation or issue opening   | Fallback guards (`docs/subtitles/translation.spec.md` `[CT-2.2]`)                                             |
 
 Drop stale results without trying a different candidate or fallback. Only the transaction that
 inserts a blocklist key emits the event, even when two searches race.
@@ -271,50 +290,67 @@ failure or considering another write. The job asks the provider domain to prune 
 Use the owning movie or series and its episode for series files (`docs/database_schema.spec.md`
 `[CT-8]`). Verdict-only changes emit no file event.
 
-### [CT-4.1] Issues
-
 ~~`[CT-4]` A missing subtitle issue used the video path as subject.~~
 
-Kind: schema · Anchor: `app/backend/internal/core/subtitles/issues.go#reconcile`, `app/backend/internal/core/notifications/notifier.go#due`
+~~`[CT-4.1]` Reconciliation created an issue with an `alert` param for every missing full want.
+The overview read those issues, and fallback updated a single issue's alert.~~
 
-| Source             | Scope                         | Subject       | Reason                | String params                                                           |
-| ------------------ | ----------------------------- | ------------- | --------------------- | ----------------------------------------------------------------------- |
-| `subtitles.search` | `movie/<id>` or `series/<id>` | Sidecar path  | `missing_subtitle`    | `tmdb_id`, `media_file_id`, `language`, `alert` (`"false"` or `"true"`) |
-| `subtitles.check`  | `movie/<id>` or `series/<id>` | Subtitle path | `unverified_subtitle` | `tmdb_id`, `media_file_id`, `language`, `reason`                        |
+~~`[CT-4.2]` Reconciliation kept issues for an unprobed video but did not check whether it was pending.~~
+
+### [CT-4.3] Issues
+
+Kind: schema · Anchor: `app/backend/internal/core/subtitles/issues.go#reconcile`, `app/backend/internal/database/migrations/00027_missing_subtitle_issues.sql`
+
+| Source             | Scope                         | Subject       | Reason                | String params                                    |
+| ------------------ | ----------------------------- | ------------- | --------------------- | ------------------------------------------------ |
+| `subtitles.search` | `movie/<id>` or `series/<id>` | Sidecar path  | `missing_subtitle`    | `tmdb_id`, `media_file_id`, `language`           |
+| `subtitles.check`  | `movie/<id>` or `series/<id>` | Subtitle path | `unverified_subtitle` | `tmdb_id`, `media_file_id`, `language`, `reason` |
 
 Scopes use library IDs. Encode IDs as decimal strings. A missing subtitle's sidecar path is the
 `[KD-6]` file name of its want, so one video can hold one issue per missing language.
 The fix link uses the TMDB route and selects the current card by media ID, never by parsing the
 subject path (`docs/library/catalog.spec.md` `[CT-4.2]`).
 
-`subtitles.search` reports only missing full wants. `/subtitles` reads that issue set. Dismissal
-hides an issue from default Issues and notifications, not from reconciliation, provider search
-or fallback (`docs/tasks.spec.md` `[KD-10]`). The card also computes missing forced wants.
-Reconciliation replaces the **entire title scope** for its source even after a one-file action
-(`docs/tasks.spec.md` `[KD-8]`). Reconcile after each
-subtitle mutation from the current catalog state under the catalog lock. Scheduled reconciliation
-also catches changes made by scanning or publication outside this domain. Search admission and
-fallback recheck one video and its issue. Enabling a due alert updates that issue alone. The job
-reconciles searches without an install once per title, not once per episode. Title or root removal
-clears both scopes and fences in-flight work (`docs/tasks.spec.md` `[C-3]`). Season removal drops
-both sources' issues for the videos and sidecars whose rows it deleted. The scheduled run
-also clears both sources' orphaned title scopes, never the manager's `run` scope.
+Reconcile both sources' **entire title scopes** from current catalog state under the catalog
+lock, even after a one-file action (`docs/tasks.spec.md` `[KD-8]`). Read the whole scope,
+including dismissed rows. Only scheduled fallback can add a `missing_subtitle` issue: after
+its locked rechecks, it writes that one row, and later reconciliations keep it by the rules
+below (`docs/subtitles/translation.spec.md` `[CT-2.2]`).
 
-Read the whole scope including dismissed rows under the catalog lock. Reconcile a changed
-language before testing fallback eligibility (`[C-3.1]`). Otherwise preserve `alert` for a retained
-issue of the same `media_file_id` except when fallback enables it (`[KD-5]`). Keep the reason of an unchanged
-unverified issue. A newly written `inconclusive` verdict supplies its checker reason.
-Reconciliation after interruption sends `reason: ""` for an inconclusive row with none recorded,
-because a reason always sends the same params (`docs/localization.spec.md` `[CT-4]`). Each new
-source gets an `issues_source_<source>` label and each reason an `issue_<source>_<reason>`
-message in both locales. Replace dots with underscores. The notifier reads the English entries.
+| Current state of an existing missing-subtitle issue                                              | Reconciliation                                                                       |
+| ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| Its current video has no probe snapshot or is pending transcoding                                | Keep the issue unchanged.                                                            |
+| The full want is still missing at the same subject, with the same `media_file_id` and `language` | Keep the issue, including its ID, `first_seen_at`, dismissal and notification state. |
+| Otherwise                                                                                        | Delete the issue.                                                                    |
 
-Telegram sends `missing_subtitle` only with `alert == "true"`, then uses its existing reminder
-schedule. The pre-send check must use the current row's alert flag, not only its id and
-`first_seen_at` (`docs/notifications.spec.md` `[CT-2]`). Changing params preserves issue identity,
-dismissal and notification state (`docs/tasks.spec.md` `[KD-9]`).
+Job-start, action, manual Search and post-commit reconciliation never add a new
+`missing_subtitle` issue. The job reconciles searches without an install once per title, not
+once per episode. Title or root removal clears both scopes and fences in-flight work
+(`docs/tasks.spec.md` `[C-3]`). Season removal drops both sources' issues for the videos and
+sidecars whose rows it deleted. The scheduled run also clears both sources' orphaned title
+scopes, never the manager's `run` scope.
 
-### [CT-5] Subtitles service
+Keep the reason of an unchanged unverified issue. A newly written `inconclusive` verdict
+supplies its checker reason. Reconciliation after interruption sends `reason: ""` for an
+inconclusive row with none recorded, because a reason always sends the same params
+(`docs/localization.spec.md` `[CT-4]`). Each new source gets an `issues_source_<source>` label
+and each reason an `issue_<source>_<reason>` message in both locales. Replace dots with
+underscores. The notifier reads the English entries.
+
+Dismissal hides an issue from default Issues, Home and notifications, not from reconciliation
+or provider search (`docs/tasks.spec.md` `[KD-10]`). The notifier applies its ordinary schedule
+from `first_seen_at`, now the issue's opening time (`docs/notifications.spec.md` `[CT-2.1]`).
+
+On upgrade, a new migration deletes stored `subtitles.search`/`missing_subtitle` issues whose
+`alert` param is not the string `"true"` (including absent flags). Strip `alert` from the
+remaining ones and preserve their other params and state, so the upgrade does not send the
+held-back issues at once.
+
+~~`[CT-5]` The missing-subtitles listing was backed by issues.~~
+
+~~`[CT-5.1]` The missing-subtitles listing matched both sidecars and embedded tracks.~~
+
+### [CT-5.2] Subtitles service
 
 Kind: api · Anchor: `proto/armadarr/v1/subtitles.proto`, `app/backend/internal/services/subtitles/service.go#Register`
 
@@ -334,8 +370,20 @@ service SubtitlesService {
 ```
 
 Private surface only (`docs/authentication.spec.md` `[CT-1]`). Preserve its public-listener
-allowlist check (`[VC-2]` in that spec). `SearchSubtitles` takes a `media_file_id`. It never runs
-translation or enables an alert. Validate, Review and Delete take a `subtitle_file_id`; each
+allowlist check (`[VC-2]` in that spec). `ListMissingSubtitles` computes current missing full
+(non-forced) wants in one catalog query, with no Go snapshot decoding. It matches only non-invalid
+sidecars, using the same predicate as `Missing` (`[CT-2.2]`), and filters for subtitle-ready files:
+
+```sql
+WHERE f.media_info IS NOT NULL AND NOT f.transcode_pending
+```
+
+Consider each movie file and each series file linked to exactly one episode. Omit files without
+missing full wants. Do not read issues: files with dismissed issues, no issues, or a file age under
+72 hours are eligible. Order by title, season, episode, then media file ID.
+
+`SearchSubtitles` takes a `media_file_id`. It never translates or opens a missing-subtitle issue.
+Validate, Review and Delete take a `subtitle_file_id`; each
 resolves its sidecar and owning video from the catalog, never from a caller-supplied path.
 `CheckSubtitle` checks the current bytes and returns the persisted verdict or an error.
 
@@ -346,7 +394,7 @@ require the displayed generation. Keep all 64 bits across the browser round trip
 nanosecond mtime. Do not convert those fields to JavaScript `number`. Under the catalog lock,
 the current file must still match both the row and that generation. Review also requires the
 row still `inconclusive`. Delete passes the generation to the journal as its backup identity.
-A stale action changes neither bytes, row, history nor issues. See `[CT-4.1]` for `/subtitles` data.
+A stale action changes neither bytes, row, history nor issues.
 
 ### [CT-6] Hearing-impaired strip
 
@@ -377,33 +425,43 @@ removed.
 ## Acceptance
 
 - ~~`[VC-1]` A foreign file wanted only a full `foreign` subtitle.~~
-- `[VC-1.1]` With `{native: fr, foreign: en}` and a fixed clock, assert the file-card wants and the
-  missing-subtitle issue set for these files. Use a Japanese metadata title overridden to French
-  for the first two rows.
+- ~~`[VC-1.1]` Each missing full want produced an issue, which fed the overview.~~
+- ~~`[VC-1.2]` An embedded full `eng` track met `en` on the card and overview. Only a
+  missing snapshot held a file out of subtitle work.~~
+- `[VC-1.3]` With `{native: fr, foreign: en}` and a fixed clock, assert the card and overview
+  results before running the search job. Use subtitle-ready videos unless noted, and a Japanese
+  metadata title overridden to French for the first two rows.
 
-  | Current file                                                  | Missing on card    | `missing_subtitle` issues, all `alert: "false"` |
-  | ------------------------------------------------------------- | ------------------ | ----------------------------------------------- |
-  | Native at 7 days minus 1 second, no forced track              | `fr` forced        | None                                            |
-  | Same file at exactly 7 days                                   | None               | None                                            |
-  | Foreign with embedded full `eng`                              | `fr` full          | `X.fr.srt`                                      |
-  | Foreign with only `X.en.forced.srt`                           | `en` and `fr` full | `X.en.srt` and `X.fr.srt`                       |
-  | Foreign with a hearing-impaired `X.en.sdh.srt` and `X.fr.srt` | None               | None                                            |
-  | Foreign with only an invalid `X.en.srt`                       | `en` and `fr` full | `X.en.srt` and `X.fr.srt`                       |
+  | Current file                                                                     | Missing on card    | Missing on `/subtitles` |
+  | -------------------------------------------------------------------------------- | ------------------ | ----------------------- |
+  | Native at 7 days minus 1 second, no forced sidecar                               | `fr` forced        | None                    |
+  | Same file at exactly 7 days                                                      | None               | None                    |
+  | Foreign with embedded full `eng`, only an invalid `X.en.srt`, age under 72 hours | `en` and `fr` full | `en` and `fr`           |
+  | Foreign with only `X.en.forced.srt` and a dismissed `en` issue                   | `en` and `fr` full | `en` and `fr`           |
+  | Foreign with a hearing-impaired `X.en.sdh.srt` and `X.fr.srt`                    | None               | None                    |
+  | Pending foreign video with a snapshot and no sidecars                            | None               | None                    |
 
+  On the ready video with embedded `eng`, the job still makes an `en` provider query. A valid
+  `X.en.srt` removes `en` from the card, overview and job search. With a movie and a two-episode
+  series, a pgx tracer records exactly one catalog statement for `ListMissingSubtitles`, apart
+  from the language settings read.
   With `{native: en, foreign: en}`, a foreign file with no subtitle wants only `en` full.
-  The overview lists each file with an issue once, with all its missing languages. Add a full
-  `X.en.srt` to the fourth file, scan and rerun. Its `en` issue and card want disappear. Its
-  `X.fr.srt` issue keeps its ID and age. Give the last file an eligible `X.fr.srt`, remove its
-  probe snapshot and run the job 72 hours after first detection. Preserve both issue IDs, ages
-  and `alert: "false"` without calling a provider or translator for them.
+  List movie and episode files once each, in title, season, episode and media-file ID order.
+  Add a full `X.en.srt` to the fourth file and scan. Its `en` want disappears on the card and
+  overview before the job runs; on the next reconcile its `en` issue disappears. If an existing
+  `fr` issue is still current, it keeps its ID and age. In separate runs, remove the snapshot or
+  set pending before reconciliation instead. The file shows no missing wants on the card or
+  overview. The job keeps both existing issues unchanged, adds none, and calls neither a
+  provider nor a translator for that file.
   Give a series library ID `7`, TMDB ID `600` and two missing files. The overview and Issues
-  links for the second file open `/tv/600` with that file expanded. Home shows one Missing
-  subtitles row linking to `/subtitles`, not two individual issues, and counts a video with two
-  missing languages once. Seed a legacy video linked
-  to E02 and E03. Neither the job nor a card search makes a provider request for that file.
-  It contributes no missing issue or translation attempt. — demonstrates `[SO-1]`
+  links for the second file open `/tv/600` with that file expanded. Seed only that video with
+  two non-dismissed missing-subtitle issues: Home shows one Missing subtitles row linking to
+  `/subtitles` and counts one video, ignoring young wants and dismissed issues. A legacy file
+  linked to both E02 and E03 contributes no overview entry, issue, provider request or
+  translation attempt, including on card Search. — demonstrates `[SO-1.2]`
 
-- `[VC-2]` A stub provider and checker produce these traces for a missing `en` want:
+- `[VC-2]` A stub provider and checker produce these traces for a missing `en` want with an
+  existing issue:
 
   | Ranked outcomes                                                                           | Download attempts | File and row                                            |
   | ----------------------------------------------------------------------------------------- | ----------------- | ------------------------------------------------------- |
@@ -423,52 +481,60 @@ removed.
   Search makes no second provider call. — demonstrates `[SO-2]`, `[SO-3]` and
   `docs/subtitles/checks.spec.md` `[SO-1]`
 
-- `[VC-3]` In a series, let a job alert on E01's missing subtitle (72 hours, no source).
-  Validate E02's external `X.en.srt` as invalid. Its bytes remain and both issues are open.
-  Run Search for E02 only. The new bytes and provider row replace the invalid one.
-  The E01 issue keeps its id, `first_seen_at` and
-  `alert: "true"`. Repeat with that sibling dismissed and already notified. Its dismissal and
+- ~~`[VC-3]` Validate opened a missing issue for E02, while E01 kept its alert.~~
+- `[VC-3.1]` In a series, let the job open a missing-subtitle issue for E01 (file age at least
+  72 hours, no provider hit or source). Validate E02's external `X.en.srt` as invalid. Its bytes
+  remain and its card shows the missing want, but E02 has no issue. Run Search for E02 only.
+  The new bytes and provider row replace the invalid one, and E01's issue keeps its ID and
+  `first_seen_at`. Repeat with that sibling dismissed and already notified. Its dismissal and
   notification timestamps survive and Telegram sends nothing for it. Validate the provider row
   as invalid and check its provider key is now blocked. Separately, replace a provider sidecar
   with a different inode of identical size and mtime. Scan before Validate in one run and
-  Validate directly in another. Both store `external` with no provider key. An `invalid` verdict never blocks the old key. Edit an external sidecar after
-  a scan, Validate it as invalid, then scan: the verdict and the missing want persist.
-  — demonstrates `[SO-3]`
+  Validate directly in another. Both store `external` with no provider key. An `invalid` verdict
+  never blocks the old key. Edit an external sidecar after a scan, Validate it as invalid, then
+  scan: the verdict and the missing want persist. — demonstrates `[SO-3]`
 - ~~`[VC-4]` A foreign-language switch kept the alerted issue's ID and reset its alert.~~
-- `[VC-4.1]` At 72 hours minus 1 second from first detection, the job neither translates nor alerts.
-  At 72 hours, a provider hit still wins over a usable source. For a different file with no hit,
-  a successful translation writes a trusted row and clears the issue. Delete only the translated
-  sidecar. The new issue starts with `alert: "false"` even though translation history exists.
-  At 72 hours, Search on the file card neither translates nor enables the alert, and Telegram
-  still sends nothing.
-  At the first scheduled run at or after 72 hours, the translator is not called again and the
-  job sets `alert: "true"`. A due want with no source follows the same
-  alert path, preserving its issue id and `first_seen_at`. Telegram sends each on the next poll
-  and follows its existing reminder schedule. In the queued-send harness, set the stored `alert`
-  of a queued missing-subtitle issue to `"false"` during an earlier send without changing its ID
-  or `first_seen_at`. Telegram neither sends nor marks the queued issue notified. Change only its
-  `language` instead: the queued message names the new language. With native `en`, switch the
-  foreign language from `en` to `de` on an alerted `en` issue whose video has a French source.
-  The `en` issue keeps its id and `alert: "true"`. A new `de` issue starts with
-  `alert: "false"`, and once due the job translates `de` without retrying `en`.
-  — demonstrates `[SO-4]`
+- ~~`[VC-4.1]` Fallback waited 72 hours from first detection, enabled an existing issue's
+  alert and restarted the wait after Delete. The notifier rechecked that flag.~~
+- `[VC-4.2]` At file age 72 hours minus 1 second, the job searches providers but neither
+  translates nor opens an issue. At exactly 72 hours, a provider hit still wins over a usable
+  source. For a different file of that age with no hit, a successful translation writes a trusted
+  row without ever opening an issue. Delete only the translated sidecar. Delete and an empty
+  file-card Search neither translate nor open an issue. On the next scheduled run, an empty
+  provider result opens an issue immediately, with `first_seen_at` at that run, params limited to
+  `tmdb_id`, `media_file_id` and `language`, and no engine call.
+  On a later run that want still goes to providers but skips fallback, even with an eligible
+  source and its issue dismissed. A provider hit clears the issue.
+  With native `en`, switch the foreign language from `en` to `de` on a video older than 72 hours
+  that has an open `en` issue and a French source. The `en` issue keeps its ID; the job can
+  translate the new `de` want immediately after an empty provider search without retrying
+  `en`. In a separate run, make an issued language no longer wanted, or replace its video
+  with a younger file at the same path and a new media ID. Reconcile deletes the old issue
+  without creating a replacement.
+  For an old episode with no eligible source, let a sibling's sidecar become verified during
+  provider search while keeping its unverified issue stored. Opening the episode's issue changes
+  no other row. The end-of-title reconciliation then removes the sibling's stale unverified
+  issue and leaves its separate dismissed missing issue unchanged.
+  — demonstrates `[SO-4.1]`
 - `[VC-5]` In the file-card browser test, clicking Search calls the service for that file and shows
   its returned row. Validate shows the returned verdict. An `inconclusive` row shows Accept and
   Reject. Delete displays the full path and sends no request until confirmed. Use inode
   `9007199254740993` and mtime `1700000000000000001` ns. The request preserves both exactly.
   After success, the card shows the missing want instead of the deleted row. — demonstrates `[SO-5]`
-- `[VC-6]` A completed download of a Japanese movie holds `X.mkv`, `X.en.srt` with 12 cues over a
+- ~~`[VC-6]` The next search reported the shape-invalid subtitle as missing.~~
+- `[VC-6.1]` A completed download of a Japanese movie holds `X.mkv`, `X.en.srt` with 12 cues over a
   2-hour runtime, and `X.de.srt` with a full shape. The import publishes the video and
   `<stem>.de.srt` with verdict `NULL`, does not publish `X.en.srt`, and calls no speech sampler.
-  The video is not held for Retry, and the next search reports `en` missing. — demonstrates
+  The video is not held for Retry, and its file card shows `en` missing. — demonstrates
   `[SO-3]`
-- `[VC-7]` A stub checker returns `inconclusive` for C2 with a drift repair, `inconclusive` for C3
+- ~~`[VC-7]` Rejecting the inconclusive candidate reopened a missing-subtitle issue.~~
+- `[VC-7.1]` Given an open missing-subtitle issue, a stub checker returns `inconclusive` for C2 with a drift repair, `inconclusive` for C3
   and C4 without a fit, and `passed` for C5. A search run downloads C2, C3 and C4, writes C2's
   repaired bytes as `<stem>.en.srt` with verdict `inconclusive`, blocklists nothing, clears the
   `missing_subtitle` issue and reports one `unverified_subtitle` issue naming the subtitle path.
   `ReviewSubtitle` accept stores `passed` and clears it. For a second movie in the same state,
-  reject stores `invalid`, adds C2 to `subtitle_blocklist`, reopens `missing_subtitle`, and the
-  next search writes C5 over the file with verdict `passed`. — demonstrates `[SO-6]`
+  reject stores `invalid`, adds C2 to `subtitle_blocklist` and exposes the missing want without
+  opening an issue. The next search writes C5 over the file with verdict `passed`. — demonstrates `[SO-6]`
 - `[VC-8]` A unit test of `StripHearingImpaired` removes the cue `[DOOR SLAMS]`, the cue
   `<i>[music playing]</i>` and the cue `♪ ♪`. It turns `JOHN: Get down!` into `Get down!` and the
   cue `- (gasps)` / `- Who's there?` into `Who's there?`. It keeps `I (sort of) know` and
@@ -480,7 +546,8 @@ removed.
   holding `[SIGN: Exit]` retains its bytes and inode. With an extracted plain `en` track and a
   torrent `X.en.sdh.srt`, the video and the extracted `<stem>.en.srt` publish without a Retry
   issue. — demonstrates `[SO-7]`
-- `[VC-9]` Start a provider search at file age 7 days minus 1 second for a forced want. Advance
+- ~~`[VC-9]` After a failed publication the missing issue kept its false alert flag.~~
+- `[VC-9.1]` Start a provider search at file age 7 days minus 1 second for a forced want. Advance
   the clock to exactly 7 days before the result returns. Neither a pass nor an invalid result
   writes a file, blocklist key, event or issue.
   Pause Search after checking a candidate. In separate runs, replace the video before
@@ -491,9 +558,9 @@ removed.
   destination for another inode of identical size and mtime. Do this once after Validate but
   before backup planning and once after planning. In both cases the new occupant survives and
   no download history is written. Inject a failed catalog commit after an install over a matching
-  invalid destination, for a want 72 hours old with an eligible translation source. The journal
-  restores the previous bytes and row and no download history remains. The run calls no
-  translator and leaves `alert: "false"`. Confirm Delete, and Accept on an `inconclusive` row,
+  invalid destination for a missing want on a video at least 72 hours old with an eligible translation
+  source. The journal restores the previous bytes and row and no download history remains. The
+  run calls no translator and opens no issue. Confirm Delete, and Accept on an `inconclusive` row,
   from an old card after the sidecar is replaced at the same path with the same row ID, size and
   mtime. Both reject the request and preserve the replacement and its row. For
   a current confirmation, inject a failed delete commit and assert the sidecar is restored and
@@ -511,18 +578,24 @@ removed.
   and install a different inode with the same size and mtime before the stat. The old row must
   not carry the new generation. — demonstrates `[SO-3]`, `[SO-5]`
 
-- `[VC-11]` Start the server with a local detector and fixture HTTP responses. With an enabled
-  account, file-card Search reaches the provider. Age the missing issue past 72 hours and enable
-  Google web. The job searches again and installs the translation after an empty result.
-  Validate on the original sidecar invokes the detector with the configured model.
-  — demonstrates `[SO-1]`, `[SO-4]` and `[SO-5]`
+- ~~`[VC-11]` The server test aged the missing issue past 72 hours.~~
+- `[VC-11.1]` Start the server with a local detector and fixture HTTP responses. With an enabled
+  account, file-card Search reaches the provider. Set the video's `added_at` to more than
+  72 hours ago and enable Google web. The job searches again and installs the translation after
+  an empty result, without opening an issue. Validate on the original sidecar invokes the
+  detector with the configured model. — demonstrates `[SO-4.1]` and `[SO-5]`
+
+- `[VC-12]` Upgrade a database with missing-subtitle issues whose alert flags are `"false"`,
+  absent and `"true"`, plus an unverified-subtitle issue. Only the true-flagged missing issue
+  and the unverified issue survive. The surviving missing issue has no alert key and retains
+  its ID, other params, `first_seen_at`, dismissal and notification timestamps.
 
 ## Caveats
 
-- `[C-1]` Implementation updates the notifier's due and pre-send predicates and amends
-  `docs/notifications.spec.md` `[CT-2]` and `[NG-3]` alongside them. Keep `TestIssueReminderTrace`
-  and `TestQueuedIssueDismissedDuringEarlierSendIsNotSent` passing. Render the message from the
-  same fresh row the gate reads. `[VC-4]` proves the new gate.
+- ~~`[C-1]` The notifier's due and pre-send predicates gated on the subtitle alert flag.~~
+- `[C-1.1]` Keep `TestIssueReminderTrace` and
+  `TestQueuedIssueDismissedDuringEarlierSendIsNotSent` passing. The notifier renders from
+  the fresh row its ordinary due check reads (`docs/notifications.spec.md` `[CT-2.1]`).
 - `[C-2]` Import strips full SubRip bytes and calls Shape after media preparation and before the
   client gate (`docs/importing.spec.md` `[CT-2]`). Measure presentation runtime under
   `docs/subtitles/checks.spec.md` `[CT-1]` on the staged MP4 after a rewrite and the validated
@@ -534,22 +607,23 @@ removed.
   path and resets `alert` to `"false"`. Its age, dismissal and notification state are retained
   (`docs/tasks.spec.md` `[KD-9]`, `TestReconcileReplacesIssueParams`). Translation history is still
   keyed by video ID and target language, not by the issue.~~
-- `[C-3.1]` Each missing full want has its own issue, keyed by the sidecar path it awaits. Changing
-  the foreign language deletes the old language's issue unless that language is still wanted, and
-  opens one for the new language with a new `first_seen_at` and `alert: "false"`. A retained issue
-  keeps `alert` only while its `media_file_id` is unchanged. Translation history is still keyed by
-  video ID and target language, not by the issue.
+- ~~`[C-3.1]` Changing the foreign language opened an unalerted issue for the new language.~~
+- `[C-3.2]` Changing the foreign language deletes an old language's issue if that want no
+  longer applies. It does not open one for the new language or restart the wait. On an older
+  video, adding a language or losing a subtitle goes straight to providers, then translation
+  or issue opening on the next scheduled run (`[KD-5.1]`). Translation history is keyed by video
+  ID and target language, not by the issue.
 - `[C-4]` The following contracts share subtitle behavior.
 
   | Owner                                                  | Required follow-through                                                                                                                    |
   | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-  | `docs/library/library.spec.md` `[NG-4.1]`              | Invalid files do not raise a separate issue.                                                                                               |
+  | `docs/library/library.spec.md` `[NG-4.2]`              | Invalid files do not raise a separate issue.                                                                                               |
   | `docs/library/scan.spec.md` `[CT-3]`                   | Backfill identity and detect changes per `[CT-1]` and `[C-5]`.                                                                             |
   | `docs/importing.spec.md` `[CT-2]`, `[C-9.1]`, `[C-11]` | Apply `[C-2]` and `[C-6]` in staging and store installed identities (`[CT-1]`).                                                            |
-  | `docs/importing.spec.md` `[CT-4]`                      | A deletion has backups but no installs. `[VC-9]` exercises rollback and recovery.                                                          |
+  | `docs/importing.spec.md` `[CT-4]`                      | A deletion has backups but no installs. `[VC-9.1]` exercises rollback and recovery.                                                        |
   | `docs/transcoding.spec.md` `[C-6]`                     | Check catalog identity before backing up an occupied sidecar. Store the extracted file's identity and clear provider identity and verdict. |
   | `docs/tasks.spec.md` `[CT-5]`                          | Add both subtitle fix links.                                                                                                               |
-  | `docs/home.spec.md` `[KD-12]`, `[C-6]`                 | Collapse `missing_subtitle` issues into the Missing subtitles row and drop `[C-6]`.                                                        |
+  | `docs/home.spec.md` `[KD-12]`                          | The Missing subtitles row still counts videos with non-dismissed issues, not every video on `/subtitles`.                                  |
   | `docs/mockups/index.html`                              | Show Accept and Reject before building the card (`docs/styling.spec.md`).                                                                  |
 
 - `[C-5]` On an external identity change (`[CT-1]`), scan resets `verdict` to `NULL`.

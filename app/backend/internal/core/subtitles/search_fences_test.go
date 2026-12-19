@@ -38,7 +38,7 @@ func TestSearchCannotInstallCandidateBlockedWhileChecking(t *testing.T) {
 	suite.count(t, "subtitle_blocklist WHERE provider='opensubtitlescom' AND provider_subtitle_id='123'", 1)
 	suite.count(t, "history WHERE event='subtitle_blocklisted'", 1)
 	suite.count(t, "history WHERE event='subtitle_downloaded'", 0)
-	suite.count(t, "issues WHERE reason='missing_subtitle'", 2)
+	suite.countMissing(t, 2)
 }
 
 func TestSearchCannotReplaceInvalidDestinationOnDifferentDevice(t *testing.T) {
@@ -64,7 +64,7 @@ func TestSearchCannotReplaceInvalidDestinationOnDifferentDevice(t *testing.T) {
 	}
 	suite.count(t, "history", 0)
 	suite.count(t, "file_publications", 0)
-	suite.count(t, "issues WHERE reason='missing_subtitle'", 1)
+	suite.countMissing(t, 1)
 
 	// The same replacement is permitted when the invalid row's device matches.
 	suite.exec(t, `UPDATE subtitle_files SET device=device # 1 WHERE id=$1`, old.ID)
@@ -113,7 +113,7 @@ func TestSearchDiscardsBothVerdictsForReplacedVideo(t *testing.T) {
 			suite.count(t, "subtitle_files", 0)
 			suite.count(t, "history", 0)
 			suite.count(t, "file_publications", 0)
-			suite.count(t, "issues WHERE reason='missing_subtitle'", 1)
+			suite.countMissing(t, 1)
 		})
 	}
 }

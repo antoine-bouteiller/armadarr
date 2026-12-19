@@ -39,9 +39,10 @@ without repeating it on every run.
 - `[NG-1]` Channels other than Telegram, and per-user notifications
   (`docs/database_schema.spec.md` `[NG-4]`).
 - `[NG-2]` Telegram bot commands and dialogs.
-- `[NG-3]` The 3-day hold before alerting about a missing subtitle belongs to the subtitles
-  domain, which enables a `subtitles.search` `missing_subtitle` issue's alert after the hold
-  (`docs/subtitles/subtitles.spec.md` `[KD-5]`). The notifier only reads that flag (`[CT-2]`).
+- ~~`[NG-3]` The subtitles domain enabled an alert flag after the hold, and the notifier read it.~~
+- `[NG-3.1]` The notifier does not decide when a missing subtitle needs action. The subtitles
+  domain opens the issue (`docs/subtitles/subtitles.spec.md` `[KD-5.1]`), and the notifier treats
+  it like any other issue (`[CT-2.1]`).
 - `[NG-4]` A settings page or API for Telegram.
 
 ## Design
@@ -53,7 +54,7 @@ without repeating it on every run.
 | Decision                  | Choice                                                                                                                                                                                                                                                                                                                                                                                              | Rationale                                                                                                                                                                                                                                                                                                                                            |
 | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `[KD-1]` Notifier         | One loop in `app/backend/internal/core/notifications`, started by `main` next to the download queue, polls every 30 s. It is not a task-manager job.                                                                                                                                                                                                                                                | The task manager runs one job at a time (`docs/tasks.spec.md` `[KD-3]`), so a library scan would hold messages back for its whole run.                                                                                                                                                                                                               |
-| `[KD-2]` Issue messages   | The notifier reads `ListIssues` without dismissed issues, reversed so the oldest `first_seen_at` comes first, and sends each due issue (`[CT-2]`), then `MarkNotified`. Reminders reuse `notified_at` as the time of the last message, so no column is added.                                                                                                                                       | The issue store already keys an issue by its problem and restarts it on a reason change (`docs/tasks.spec.md` `[KD-9]`).                                                                                                                                                                                                                             |
+| `[KD-2]` Issue messages   | The notifier reads `ListIssues` without dismissed issues, reversed so the oldest `first_seen_at` comes first, and sends each due issue (`[CT-2.1]`), then `MarkNotified`. Reminders reuse `notified_at` as the time of the last message, so no column is added.                                                                                                                                     | The issue store already keys an issue by its problem and restarts it on a reason change (`docs/tasks.spec.md` `[KD-9]`).                                                                                                                                                                                                                             |
 | `[KD-3]` Grab and import  | `grabbed` and `imported` rows of `history` are the events. A new `history.notified_at` marks the sent ones. Rows of one event, client and `download_id` in one poll make one message. The client is the `client_id` in `data`.                                                                                                                                                                      | A grab of a pack writes one row per episode (`docs/database_schema.spec.md` `[CT-8]`) in one transaction (`app/backend/internal/core/activity/store.go` `addHistory`), so a poll reads all of them or none. A `download_id` is unique only within its client. A cursor on `history.id` could skip a row whose transaction commits after a later one. |
 | `[KD-4]` Unconfigured     | Without a configuration, the notifier marks pending grab and import rows without sending them, and leaves issues unmarked.                                                                                                                                                                                                                                                                          | Configuring Telegram later sends the current problems, not a backlog of past downloads.                                                                                                                                                                                                                                                              |
 | ~~`[KD-5]` Wording~~      | ~~Messages are English text built on the server from stored fields: an issue's source, reason, subject and params, and a history row's titles and `data`. They never reuse the client's issue sentences.~~                                                                                                                                                                                          | ~~Server text stays English (`docs/localization.spec.md` `[NG-4]`). The client's sentences live in the Paraglide catalog, which the server does not load.~~                                                                                                                                                                                          |
@@ -64,9 +65,9 @@ without repeating it on every run.
 ## Outcome
 
 - `[SO-1]` The configured chat receives one message per new issue, per grabbed download and per
-  imported download, once the event is stored. — demonstrated by `[VC-1]`, `[VC-2]`
+  imported download, once the event is stored. — demonstrated by `[VC-1.1]`, `[VC-2]`
 - `[SO-2]` An issue still open and not dismissed is reminded 3 and 7 days after it was first seen,
-  then every 7 days. A dismissed issue sends nothing. — demonstrated by `[VC-1]`
+  then every 7 days. A dismissed issue sends nothing. — demonstrated by `[VC-1.1]`
 - `[SO-3]` The operator configures Telegram through `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`,
   and the token never appears in an issue, a log or an error. — demonstrated by `[VC-2]`, `[VC-3]`
 - `[SO-4]` A Telegram outage delays messages without losing them, and a refused configuration
@@ -111,7 +112,9 @@ flowchart TD
 - `[KD-4]` applies to the rows pending when an unconfigured poll runs. A row written before
   configuration but first read after it is sent.
 
-### [CT-2] Reminder schedule
+~~`[CT-2]` Missing-subtitle issues were due only after their `alert` param became `"true"`.~~
+
+### [CT-2.1] Reminder schedule
 
 Kind: invariant · Anchor: `app/backend/internal/core/notifications/notifier.go` `due`
 
@@ -120,14 +123,8 @@ points(issue) = first_seen_at + {0, 3 d, 7 d, 14 d, 21 d, …}     # every 7 day
 latest(issue) = the last point ≤ now
 
 due(issue) := dismissed_at IS NULL
-            ∧ ¬(source = subtitles.search ∧ reason = missing_subtitle ∧ params.alert ≠ "true")
             ∧ (notified_at IS NULL ∨ notified_at < latest(issue))
 ```
-
-- A `missing_subtitle` issue is never due until its `alert` param is `"true"`. It then follows
-  the same schedule from its original `first_seen_at`, so a hold longer than 3 days sends the
-  first message at the next poll and later points as usual (`docs/subtitles/subtitles.spec.md`
-  `[CT-4]`).
 
 - Several points missed while Armadarr was down or the issue was dismissed send one message, at
   the next poll. Restoring a dismissed issue past a missed point sends one reminder.
@@ -136,7 +133,7 @@ due(issue) := dismissed_at IS NULL
 - An issue deleted and reported again is a new issue (`docs/tasks.spec.md` `[C-2]`).
 - Before starting a queued issue's send, reread the row and check that the same `first_seen_at`
   is still open and undismissed, then evaluate `due` and render the message from that fresh row,
-  so a params change such as `alert` or `language` during an earlier send applies. `MarkNotified`
+  so a params change such as `language` during an earlier send applies. `MarkNotified`
   matches `first_seen_at`, so a reason change during a send leaves the new problem due
   (`docs/tasks.spec.md` `[CT-3.1]`).
 
@@ -222,7 +219,8 @@ parameter that `docs/localization.spec.md` `[CT-4]` otherwise passes unchanged.
 
 ## Acceptance
 
-- `[VC-1]` Under `testing/synctest`, with a migrated test database whose pool connections are
+- ~~`[VC-1]` The reminder trace did not cover missing-subtitle issues without an alert flag.~~
+- `[VC-1.1]` Under `testing/synctest`, with a migrated test database whose pool connections are
   opened before the bubble (`app/backend/internal/core/rss/sync_test.go` `newPool`) and a stub
   Telegram behind an in-process `http.RoundTripper`, each issue below is reported at day 0 and
   stays open. A real listener would not do: a goroutine waiting on the network is not durably
@@ -231,15 +229,16 @@ parameter that `docs/localization.spec.md` `[CT-4]` otherwise passes unchanged.
   new reason's day 4 send a first message. The others send a reminder whose `<n>` is the day minus
   the reason's first day. — demonstrates `[SO-1]`, `[SO-2]`
 
-  | Issue                                 | Messages on day                        |
-  | ------------------------------------- | -------------------------------------- |
-  | Untouched                             | 0, 3, 7, 14, 21                        |
-  | Dismissed at day 1, restored at day 9 | 0, 9, 14                               |
-  | Notifier stopped from day 2 to day 10 | 0, 10, 14                              |
-  | Reason changed at day 4               | 0, 3, then 4, 7, 11 for the new reason |
-  | Dismissed at day 1, never restored    | 0                                      |
+  | Issue                                       | Messages on day                        |
+  | ------------------------------------------- | -------------------------------------- |
+  | Untouched                                   | 0, 3, 7, 14, 21                        |
+  | `missing_subtitle` without an `alert` param | 0, 3, 7, 14, 21                        |
+  | Dismissed at day 1, restored at day 9       | 0, 9, 14                               |
+  | Notifier stopped from day 2 to day 10       | 0, 10, 14                              |
+  | Reason changed at day 4                     | 0, 3, then 4, 7, 11 for the new reason |
+  | Dismissed at day 1, never restored          | 0                                      |
 
-- `[VC-2]` Under the setup of `[VC-1]`, with a running notifier:
+- `[VC-2]` Under the setup of `[VC-1.1]`, with a running notifier:
   - A grab of `Show.S01E02E03` sends one message naming `S01E02–E03`. Its two import rows,
     written before one poll, send one message. A grab of S01E01, S01E02, S01E04 and S02E01 names
     `S01E01–E02, S01E04, S02E01`.
@@ -261,13 +260,13 @@ parameter that `docs/localization.spec.md` `[CT-4]` otherwise passes unchanged.
 - `[VC-3]` `config.Load` with both variables set returns them, reading the token from
   `TELEGRAM_BOT_TOKEN_FILE` when that is set. With both unset it returns no Telegram
   configuration. With one set and the other unset or blank, it fails naming the missing variable.
-  Under the setup of `[VC-1]`, with the stub echoing the token in a refusal's `description` and in
+  Under the setup of `[VC-1.1]`, with the stub echoing the token in a refusal's `description` and in
   a redirect `Location`, neither the `telegram_refused` issue nor the captured logs contain the
   token. — demonstrates `[SO-3]`
 - `[VC-4]` Client story over a router transport: the Issues list words `telegram_refused` issues
   with their source label in `en` and `fr`, not with `issue_unknown`. — demonstrates `[SO-4]`
 
-- `[VC-5]` Under the setup of `[VC-1]`, grabs carrying `size_bytes` 4200000000 and `score` 1250,
+- `[VC-5]` Under the setup of `[VC-1.1]`, grabs carrying `size_bytes` 4200000000 and `score` 1250,
   and two import rows whose episodes share one 1.5 GB file, send `Quality`, `Size: 4.2 GB`,
   `Score: 1250` and `Indexer` lines without the release name, and the import names `Size: 1.5 GB`.
   A grab without `size_bytes` or `score` leaves those lines out. An issue with a title names it on

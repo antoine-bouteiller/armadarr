@@ -2,11 +2,11 @@ package subtitles
 
 import (
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"testing"
-	"time"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/settings"
@@ -75,7 +75,7 @@ func (suite *fixture) movie(t *testing.T, tmdb int32) library.MediaFile {
 	movieID := suite.insert(t, `INSERT INTO movies(tmdb_id,title,clean_title,overview,original_language,metadata_language,path,minimum_availability,quality_profile_id,added_at,year) VALUES ($1,'Film','film','','ja','en',$2,'released',$3,now(),2004)`, tmdb, dir, suite.profile)
 	path := filepath.Join(dir, "Film.mkv")
 	info := writeFile(t, path, "video")
-	id := suite.insert(t, `INSERT INTO media_files(movie_id,path,size_bytes,modified_at,quality,quality_revision,media_info,added_at) VALUES ($1,$2,$3,$4,'Unknown',1,'{}',now())`, movieID, path, info.Size(), info.ModTime())
+	id := suite.insert(t, `INSERT INTO media_files(movie_id,path,size_bytes,modified_at,quality,quality_revision,media_info,added_at,transcode_pending) VALUES ($1,$2,$3,$4,'Unknown',1,'{}',now(),false)`, movieID, path, info.Size(), info.ModTime())
 	return library.MediaFile{ID: id, Path: path}
 }
 
@@ -127,16 +127,16 @@ func TestReconciliationDoesNotReuseAReasonFromAnotherVideo(t *testing.T) {
 func TestScheduledMissingPreservesUndecidedAndRetiresOrphans(t *testing.T) {
 	suite := newFixture(t)
 	video := suite.movie(t, 600)
+	suite.ageMissingWants(t)
 	suite.runJob(t)
 	issues := suite.stored(t)
-	if len(issues) != 1 || issues[0].Subject != sidecarPath(video.Path, Want{Language: "en"}) || issues[0].Params["tmdb_id"] != "600" || issues[0].Params["language"] != "en" || issues[0].Params["alert"] != "false" {
+	if len(issues) != 1 || issues[0].Subject != sidecarPath(video.Path, Want{Language: "en"}) || !maps.Equal(issues[0].Params, map[string]string{"tmdb_id": "600", "media_file_id": decimal(video.ID), "language": "en"}) {
 		t.Fatalf("missing: %+v", issues)
 	}
 	first := issues[0]
 	suite.exec(t, `UPDATE media_files SET media_info=NULL`)
-	suite.now = func() time.Time { return first.FirstSeenAt.Add(72 * time.Hour) }
 	suite.runJob(t)
-	if issues = suite.stored(t); len(issues) != 1 || issues[0].ID != first.ID || !issues[0].FirstSeenAt.Equal(first.FirstSeenAt) || issues[0].Params["alert"] != "false" {
+	if issues = suite.stored(t); len(issues) != 1 || issues[0].ID != first.ID || !issues[0].FirstSeenAt.Equal(first.FirstSeenAt) {
 		t.Fatalf("undecided: %+v", issues)
 	}
 	suite.exec(t, `DELETE FROM movies`)
@@ -153,6 +153,7 @@ func TestForeignVideoReportsEachMissingFullSubtitleSeparately(t *testing.T) {
 		t.Fatal(err)
 	}
 	video := suite.movie(t, 600)
+	suite.ageMissingWants(t)
 	suite.runJob(t)
 	subjects := func() []string {
 		var got []string
@@ -177,4 +178,25 @@ func TestForeignVideoReportsEachMissingFullSubtitleSeparately(t *testing.T) {
 		t.Fatalf("fr issue changed: %+v -> %+v", french, after)
 	}
 	suite.count(t, `issues WHERE source='subtitles.check' AND reason='unverified_subtitle'`, 1)
+}
+
+func TestPendingTranscodeHoldsSearchAndKeepsTheOpenIssue(t *testing.T) {
+	suite := newFixture(t)
+	video := suite.movie(t, 600)
+	suite.ageMissingWants(t)
+	suite.runJob(t)
+	opened := suite.missingIssue(t, video)
+	suite.exec(t, `UPDATE media_files SET transcode_pending=true WHERE id=$1`, video.ID)
+	stub := suite.configure(t, "hit")
+	suite.runJob(t)
+	if _, err := suite.Search(t.Context(), video.ID); err != nil {
+		t.Fatal(err)
+	}
+	if len(stub.queries) != 0 {
+		t.Fatalf("pending file queried providers: %+v", stub.queries)
+	}
+	if issue := suite.missingIssue(t, video); issue.ID != opened.ID || !issue.FirstSeenAt.Equal(opened.FirstSeenAt) {
+		t.Fatalf("pending file changed its issue: %+v -> %+v", opened, issue)
+	}
+	suite.countMissing(t, 0)
 }

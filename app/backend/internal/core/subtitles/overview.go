@@ -4,6 +4,7 @@ import (
 	"context"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/internal/sqlc"
 )
 
 // MissingFile identifies the current file card for a missing full subtitle.
@@ -15,9 +16,13 @@ type MissingFile struct {
 	Languages                   []string
 }
 
-// ListMissing includes dismissed issues until their wants are resolved.
+// ListMissing returns every ready file with missing full wants, with or without an issue.
 func (s *Service) ListMissing(ctx context.Context) ([]MissingFile, error) {
-	rows, err := s.queries.ListMissing(ctx)
+	languages, err := s.catalog.Languages(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.queries.ListMissing(ctx, sqlc.ListMissingParams{ForeignLanguage: languages.Foreign, NativeLanguage: languages.Native})
 	if err != nil {
 		return nil, err
 	}

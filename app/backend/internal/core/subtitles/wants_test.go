@@ -28,23 +28,37 @@ func TestWantedExpiresOnlyNativeForcedAtSevenDays(t *testing.T) {
 	}
 }
 
-func TestMissingUsesLanguageAndForcedStateOnlyForUsableSubtitles(t *testing.T) {
+func TestMissingUsesLanguageAndForcedStateOnlyForUsableSidecars(t *testing.T) {
 	full, forced := Want{Language: "en"}, Want{Language: "fr", Forced: true}
 	wants := []Want{full, forced}
 	for _, tc := range []struct {
 		name     string
-		snapshot *ffprobe.Snapshot
 		files    []library.SubtitleFile
 		expected []Want
 	}{
-		{"unprobed", nil, nil, nil},
-		{"wrong tracks", &ffprobe.Snapshot{Tracks: []ffprobe.Track{{Kind: "audio", Language: "eng"}, {Kind: "subtitle", Language: "und"}, {Kind: "subtitle", Language: "fra"}}}, []library.SubtitleFile{{Language: "en", Forced: true}}, wants},
-		{"embedded", &ffprobe.Snapshot{Tracks: []ffprobe.Track{{Kind: "subtitle", Language: "eng"}, {Kind: "subtitle", Language: "fre", Forced: true}}}, nil, nil},
-		{"hearing impaired", &ffprobe.Snapshot{}, []library.SubtitleFile{{Language: "en", HearingImpaired: true}}, []Want{forced}},
-		{"invalid and inconclusive", &ffprobe.Snapshot{}, []library.SubtitleFile{{Language: "en", Verdict: "invalid"}, {Language: "fr", Forced: true, Verdict: "inconclusive"}}, []Want{full}},
+		{"none", nil, wants},
+		{"wrong forced state", []library.SubtitleFile{{Language: "en", Forced: true}}, wants},
+		{"hearing impaired", []library.SubtitleFile{{Language: "en", HearingImpaired: true}}, []Want{forced}},
+		{"invalid and inconclusive", []library.SubtitleFile{{Language: "en", Verdict: "invalid"}, {Language: "fr", Forced: true, Verdict: "inconclusive"}}, []Want{full}},
 	} {
-		if got := Missing(wants, tc.snapshot, tc.files); !slices.Equal(got, tc.expected) {
+		if got := Missing(wants, tc.files); !slices.Equal(got, tc.expected) {
 			t.Errorf("%s: missing %v, expected %v", tc.name, got, tc.expected)
+		}
+	}
+}
+
+func TestOnlyProbedFilesDecidedByTranscodingAreReady(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		file  library.MediaFile
+		ready bool
+	}{
+		{"unprobed", library.MediaFile{}, false},
+		{"pending", library.MediaFile{Snapshot: &ffprobe.Snapshot{}, TranscodePending: true}, false},
+		{"decided", library.MediaFile{Snapshot: &ffprobe.Snapshot{}}, true},
+	} {
+		if got := Ready(&tc.file); got != tc.ready {
+			t.Errorf("%s: ready %v, expected %v", tc.name, got, tc.ready)
 		}
 	}
 }

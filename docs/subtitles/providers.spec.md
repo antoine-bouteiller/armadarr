@@ -31,7 +31,7 @@ related:
 Armadarr searches OpenSubtitles.com and Subvault (formerly Gestdown) through compiled drivers.
 Each driver has one built-in row, configured the same way as an indexer. This leaf owns those
 rows, candidate ranking and health. It returns a ranked list to
-`docs/subtitles/subtitles.spec.md` `[CT-3]`, which decides which subtitle to publish. Keep
+`docs/subtitles/subtitles.spec.md` `[CT-3.1]`, which decides which subtitle to publish. Keep
 `gestdown` as the driver kind in `docs/database_schema.spec.md` `[KD-18]`; the screen says Subvault.
 
 ## Design

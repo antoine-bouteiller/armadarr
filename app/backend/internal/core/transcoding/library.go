@@ -43,6 +43,9 @@ func (s *LibraryJob) discover(ctx context.Context, report *tasks.Report) error {
 		if err == nil {
 			plan, err = Select(filepath.Ext(candidate.Path), snap, candidate.Original, candidate.Languages)
 		}
+		if recordErr := s.catalog.RecordTranscodeDecision(ctx, candidate, err == nil && plan.Rewrite); recordErr != nil {
+			return recordErr
+		}
 		if err == nil && plan.Rewrite {
 			if err := s.enqueue(candidate); err != nil {
 				return err

@@ -53,15 +53,15 @@ func TestRunChargesStaleTranslationsAndKeepsEngineSnapshot(t *testing.T) {
 		t.Fatalf("run requests: %v", requests)
 	}
 	suite.count(t, `history WHERE event='subtitle_translated'`, 2)
-	suite.count(t, `issues WHERE params->>'alert'='false'`, 3)
+	suite.count(t, `issues`, 0)
 	suite.runJob(t)
-	suite.count(t, `issues WHERE params->>'alert'='true'`, 3)
+	suite.count(t, `issues`, 3)
 	if len(requests) != 3 {
 		t.Fatalf("disabled engines were used: %v", requests)
 	}
 }
 
-func TestScheduledTranslationUsesPassedSourceOnceThenAlerts(t *testing.T) {
+func TestScheduledTranslationUsesPassedSourceOnceThenOpensIssue(t *testing.T) {
 	suite := newFixture(t)
 	ctx := t.Context()
 	if err := suite.catalog.UpdateLanguages(ctx, library.Languages{Native: "fr", Foreign: "en"}); err != nil {
@@ -77,10 +77,10 @@ func TestScheduledTranslationUsesPassedSourceOnceThenAlerts(t *testing.T) {
 		return 200
 	})
 	suite.runJob(t)
-	due := suite.stored(t)[0].FirstSeenAt.Add(72 * time.Hour)
+	due := suite.addedAt(t, file).Add(72 * time.Hour)
 	suite.now = func() time.Time { return due.Add(-time.Second) }
 	suite.runJob(t)
-	if len(lines) != 0 || suite.stored(t)[0].Params["alert"] != "false" {
+	if len(lines) != 0 || len(suite.stored(t)) != 0 {
 		t.Fatal("ran before due")
 	}
 	suite.now = func() time.Time { return due }
@@ -106,22 +106,24 @@ func TestScheduledTranslationUsesPassedSourceOnceThenAlerts(t *testing.T) {
 	if err := suite.Delete(ctx, id, library.IdentifyFile(info)); err != nil {
 		t.Fatal(err)
 	}
-	reopened := suite.missingIssue(t, file)
-	if reopened.Params["alert"] != "false" {
-		t.Fatalf("deleted translation did not start an unalerted issue: %+v", reopened)
-	}
-	due = reopened.FirstSeenAt.Add(72 * time.Hour)
+	suite.count(t, `issues`, 0)
 	if _, err := suite.Search(ctx, file.ID); err != nil {
 		t.Fatal(err)
 	}
-	if suite.stored(t)[0].Params["alert"] != "false" {
-		t.Fatal("manual search alerted")
-	}
+	suite.count(t, `issues`, 0)
 	suite.runJob(t)
-	alert := suite.stored(t)[0]
-	if len(lines) != 1 || alert.Params["alert"] != "true" || alert.ID != reopened.ID || !alert.FirstSeenAt.Equal(reopened.FirstSeenAt) {
-		t.Fatalf("repeated translation: %v, issue: %+v", lines, alert)
+	if issue := suite.missingIssue(t, file); len(lines) != 1 || issue.Params["language"] != "en" {
+		t.Fatalf("repeated translation: %v, issue: %+v", lines, issue)
 	}
+}
+
+func (suite *fixture) addedAt(t *testing.T, video library.MediaFile) time.Time {
+	t.Helper()
+	var added time.Time
+	if err := suite.pool.QueryRow(t.Context(), `SELECT added_at FROM media_files WHERE id=$1`, video.ID).Scan(&added); err != nil {
+		t.Fatal(err)
+	}
+	return added
 }
 
 func (suite *fixture) missingIssue(t *testing.T, video library.MediaFile) tasks.StoredIssue {

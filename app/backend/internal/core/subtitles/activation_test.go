@@ -16,8 +16,8 @@ func TestUnavailableIntegrationsNeverAuthorizeFallback(t *testing.T) {
 	file := suite.movie(t, 601)
 	suite.sidecar(t, file, "fr", "", text)
 	suite.runJob(t)
-	issue := suite.stored(t)[0]
-	suite.now = func() time.Time { return issue.FirstSeenAt.Add(72 * time.Hour) }
+	due := suite.addedAt(t, file).Add(72 * time.Hour)
+	suite.now = func() time.Time { return due }
 	original := http.DefaultTransport
 	t.Cleanup(func() { http.DefaultTransport = original })
 	attempted := false
@@ -32,13 +32,13 @@ func TestUnavailableIntegrationsNeverAuthorizeFallback(t *testing.T) {
 	if attempted {
 		t.Error("an unavailable translation client sent subtitle text")
 	}
-	suite.count(t, `issues WHERE params->>'alert'='false'`, 1)
+	suite.count(t, `issues`, 0)
 	if _, err := suite.settings.Update(t.Context(), settings.TranslationUpdate{}); err != nil {
 		t.Fatal(err)
 	}
 	account := suite.enableProvider(t, providers.OpenSubtitlesCom)
 	suite.runJob(t)
-	suite.count(t, `issues WHERE params->>'alert'='false'`, 1)
+	suite.count(t, `issues`, 0)
 	if _, err := suite.Search(t.Context(), file.ID); !errors.Is(err, providers.ErrUnavailable) {
 		t.Fatalf("eligible search: got %v, want unavailable", err)
 	}
@@ -46,11 +46,11 @@ func TestUnavailableIntegrationsNeverAuthorizeFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	suite.runJob(t)
-	suite.count(t, `issues WHERE params->>'alert'='true'`, 1)
+	suite.count(t, `issues WHERE reason='missing_subtitle'`, 1)
 	suite.count(t, `history`, 0)
 }
 
-func TestIneligibleProviderDoesNotBlockDueAlert(t *testing.T) {
+func TestIneligibleProviderDoesNotBlockDueIssue(t *testing.T) {
 	for _, tc := range []struct {
 		name, language, imdb string
 		year                 int
@@ -67,18 +67,15 @@ func TestIneligibleProviderDoesNotBlockDueAlert(t *testing.T) {
 			file := suite.movie(t, 601)
 			suite.exec(t, `UPDATE movies SET year=NULLIF($1,0), imdb_id=NULLIF($2,'') WHERE tmdb_id=601`, tc.year, tc.imdb)
 			suite.runJob(t)
-			issues := suite.stored(t)
-			if len(issues) != 1 || issues[0].Params["language"] != tc.language || issues[0].Params["alert"] != "false" {
-				t.Fatalf("initial missing subtitle: %+v", issues)
-			}
-			first := issues[0]
-			suite.now = func() time.Time { return first.FirstSeenAt.Add(72 * time.Hour) }
+			suite.count(t, `issues`, 0)
+			due := suite.addedAt(t, file).Add(72 * time.Hour)
+			suite.now = func() time.Time { return due }
 
 			suite.enableProvider(t, providers.OpenSubtitlesCom)
 			suite.runJob(t)
-			issues = suite.stored(t)
-			if len(issues) != 1 || issues[0].ID != first.ID || issues[0].Subject != sidecarPath(file.Path, Want{Language: tc.language}) || issues[0].Params["alert"] != "true" {
-				t.Fatalf("due alert: %+v", issues)
+			issues := suite.stored(t)
+			if len(issues) != 1 || issues[0].Subject != sidecarPath(file.Path, Want{Language: tc.language}) || issues[0].Params["language"] != tc.language {
+				t.Fatalf("due issue: %+v", issues)
 			}
 		})
 	}

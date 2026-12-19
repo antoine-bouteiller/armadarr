@@ -132,21 +132,30 @@ func (q *Queries) InstallSubtitle(ctx context.Context, arg InstallSubtitleParams
 }
 
 const listMissing = `-- name: ListMissing :many
-SELECT CASE WHEN m.id IS NULL THEN 'series' ELSE 'movie' END::text AS kind,
-  coalesce(m.tmdb_id, s.tmdb_id)::integer AS tmdb_id, f.id AS media_file_id, coalesce(m.title, s.title)::text AS title,
-  coalesce(e.season_number, 0)::integer AS season_number, coalesce(e.episode_number, 0)::integer AS episode_number,
-  array_agg(i.params->>'language' ORDER BY i.params->>'language')::text[] AS languages
-FROM issues i JOIN media_files f ON f.id::text=i.params->>'media_file_id'
-  AND i.subject=regexp_replace(f.path, '\.[^./]*$', '')||'.'||(i.params->>'language')||'.srt'
-LEFT JOIN movies m ON m.id=f.movie_id
-LEFT JOIN series s ON s.id=f.series_id
-LEFT JOIN episodes e ON e.media_file_id=f.id AND e.series_id=s.id
-WHERE i.source='subtitles.search' AND i.reason='missing_subtitle'
-  AND (i.scope='movie/'||m.id OR (i.scope='series/'||s.id AND e.id IS NOT NULL
-    AND NOT EXISTS (SELECT FROM episodes other WHERE other.media_file_id=f.id AND other.id<>e.id)))
-GROUP BY 1, 2, 3, 4, 5, 6
-ORDER BY 4, 5, 6, 3
+SELECT kind, tmdb_id, media_file_id, title, season_number, episode_number, languages FROM (
+  SELECT CASE WHEN m.id IS NULL THEN 'series' ELSE 'movie' END::text AS kind,
+    coalesce(m.tmdb_id, s.tmdb_id)::integer AS tmdb_id, f.id AS media_file_id, coalesce(m.title, s.title)::text AS title,
+    coalesce(e.season_number, 0)::integer AS season_number, coalesce(e.episode_number, 0)::integer AS episode_number,
+    ARRAY(SELECT DISTINCT want FROM unnest(ARRAY[$1::text, $2::text]) want
+      WHERE NOT EXISTS (SELECT FROM subtitle_files sf WHERE sf.media_file_id=f.id AND sf.language::text=want
+        AND NOT sf.forced AND sf.verdict IS DISTINCT FROM 'invalid')
+      ORDER BY want)::text[] AS languages
+  FROM media_files f
+  LEFT JOIN movies m ON m.id=f.movie_id
+  LEFT JOIN series s ON s.id=f.series_id
+  LEFT JOIN episodes e ON e.media_file_id=f.id AND e.series_id=s.id
+  WHERE f.media_info IS NOT NULL AND NOT f.transcode_pending
+    AND coalesce(m.original_language_override, m.original_language, s.original_language_override, s.original_language)::text <> $2::text
+    AND (m.id IS NOT NULL OR (e.id IS NOT NULL AND NOT EXISTS (SELECT FROM episodes other WHERE other.media_file_id=f.id AND other.id<>e.id)))
+) files
+WHERE cardinality(languages) > 0
+ORDER BY title, season_number, episode_number, media_file_id
 `
+
+type ListMissingParams struct {
+	ForeignLanguage string
+	NativeLanguage  string
+}
 
 type ListMissingRow struct {
 	Kind          string
@@ -158,9 +167,9 @@ type ListMissingRow struct {
 	Languages     []string
 }
 
-// The subject expression must stay in sync with sidecarPath.
-func (q *Queries) ListMissing(ctx context.Context) ([]ListMissingRow, error) {
-	rows, err := q.db.Query(ctx, listMissing)
+// Full wants, their sidecar matches and readiness must stay in sync with Wanted, Missing and Ready.
+func (q *Queries) ListMissing(ctx context.Context, arg ListMissingParams) ([]ListMissingRow, error) {
+	rows, err := q.db.Query(ctx, listMissing, arg.ForeignLanguage, arg.NativeLanguage)
 	if err != nil {
 		return nil, err
 	}
@@ -216,29 +225,6 @@ func (q *Queries) ListTitles(ctx context.Context) ([]ListTitlesRow, error) {
 	return items, nil
 }
 
-const markTranslationAlert = `-- name: MarkTranslationAlert :exec
-UPDATE issues SET params=jsonb_set(params, '{alert}', '"true"')
-WHERE id=$1 AND first_seen_at=$2 AND params->>'language'=$3::text
-  AND params->>'media_file_id'=$4::text AND params->>'alert'='false'
-`
-
-type MarkTranslationAlertParams struct {
-	ID          int32
-	FirstSeenAt time.Time
-	Language    string
-	MediaFileID string
-}
-
-func (q *Queries) MarkTranslationAlert(ctx context.Context, arg MarkTranslationAlertParams) error {
-	_, err := q.db.Exec(ctx, markTranslationAlert,
-		arg.ID,
-		arg.FirstSeenAt,
-		arg.Language,
-		arg.MediaFileID,
-	)
-	return err
-}
-
 const mediaOwner = `-- name: MediaOwner :one
 SELECT CASE WHEN movie_id IS NOT NULL THEN 'movie' ELSE 'series' END::text AS kind,coalesce(movie_id,series_id)::integer AS owner_id,id AS media_file_id
 FROM media_files WHERE id=coalesce(nullif($1::integer,0),(SELECT media_file_id FROM subtitle_files WHERE id=$2::integer))
@@ -260,6 +246,50 @@ func (q *Queries) MediaOwner(ctx context.Context, arg MediaOwnerParams) (MediaOw
 	var i MediaOwnerRow
 	err := row.Scan(&i.Kind, &i.OwnerID, &i.MediaFileID)
 	return i, err
+}
+
+const missingIssueOpen = `-- name: MissingIssueOpen :one
+SELECT EXISTS(SELECT FROM issues
+WHERE source='subtitles.search' AND scope=$1 AND subject=$2 AND reason='missing_subtitle'
+  AND params->>'language'=$3::text AND params->>'media_file_id'=$4::text)
+`
+
+type MissingIssueOpenParams struct {
+	Scope       string
+	Subject     string
+	Language    string
+	MediaFileID string
+}
+
+func (q *Queries) MissingIssueOpen(ctx context.Context, arg MissingIssueOpenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, missingIssueOpen,
+		arg.Scope,
+		arg.Subject,
+		arg.Language,
+		arg.MediaFileID,
+	)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const openMissingIssue = `-- name: OpenMissingIssue :exec
+INSERT INTO issues(source,scope,subject,reason,params,first_seen_at)
+VALUES ('subtitles.search',$1,$2,'missing_subtitle',$3,now())
+ON CONFLICT (source,scope,subject) DO UPDATE SET reason=excluded.reason,params=excluded.params,
+  first_seen_at=excluded.first_seen_at,dismissed_at=NULL,notified_at=NULL
+`
+
+type OpenMissingIssueParams struct {
+	Scope   string
+	Subject string
+	Params  map[string]string
+}
+
+// A row left for another file is a new problem.
+func (q *Queries) OpenMissingIssue(ctx context.Context, arg OpenMissingIssueParams) error {
+	_, err := q.db.Exec(ctx, openMissingIssue, arg.Scope, arg.Subject, arg.Params)
+	return err
 }
 
 const orphanScopes = `-- name: OrphanScopes :many
@@ -342,36 +372,6 @@ func (q *Queries) SubtitleBlocked(ctx context.Context, arg SubtitleBlockedParams
 	var exists bool
 	err := row.Scan(&exists)
 	return exists, err
-}
-
-const translationIssue = `-- name: TranslationIssue :one
-SELECT id, first_seen_at FROM issues
-WHERE source='subtitles.search' AND scope=$1 AND subject=$2 AND reason='missing_subtitle'
-  AND params->>'language'=$3::text AND params->>'media_file_id'=$4::text AND params->>'alert'='false'
-`
-
-type TranslationIssueParams struct {
-	Scope       string
-	Subject     string
-	Language    string
-	MediaFileID string
-}
-
-type TranslationIssueRow struct {
-	ID          int32
-	FirstSeenAt time.Time
-}
-
-func (q *Queries) TranslationIssue(ctx context.Context, arg TranslationIssueParams) (TranslationIssueRow, error) {
-	row := q.db.QueryRow(ctx, translationIssue,
-		arg.Scope,
-		arg.Subject,
-		arg.Language,
-		arg.MediaFileID,
-	)
-	var i TranslationIssueRow
-	err := row.Scan(&i.ID, &i.FirstSeenAt)
-	return i, err
 }
 
 const updateSubtitleVerdict = `-- name: UpdateSubtitleVerdict :execrows

@@ -27,20 +27,22 @@ it, and extract selected subtitles. The download stays intact for seeding or ret
 library files need the same rules, but the library scan has already inspected their streams.
 
 - `[G-1]` Give the importer either an unchanged conforming file or validated outputs it may publish.
-- `[G-2]` Normalize existing library files in a separate daily task. Use the probe data already in the database to decide what needs work.
+- ~~`[G-2]` Normalize existing library files in a separate daily task. Use the probe data already in the database to decide what needs work.~~
+- `[G-2.1]` Normalize existing library files in a separate daily task. Use the probe data already in the database to decide what needs work, and record whether transcoding is pending.
 - `[NG-1]` This does not require Autoscan's arr webhooks, Telegram command, Plex traversal, rename calls or passed-path registry. Subtitle quality checks are not part of transcoding.
 
 ## Design
 
 - `[PI-1]` Decide from the actual streams, not the extension alone, the release name or a previous file at the same path.
 - `[KD-1]` Follow the [Autoscan implementation at `49ad6f7`](https://github.com/antoine-bouteiller/autoscan/tree/49ad6f7d12d3bce9a369f56c0437ae2bcd411011/src/features/transcoding/services): copy video, select audio, extract subtitles, validate output. Use the title's original language and Armadarr's configured native and foreign languages (`docs/library/catalog.spec.md` `[CT-10]`), not hard-coded French and English. Intentional differences from Autoscan: an unlabelled track must still meet its codec tier, so an unlabelled AAC beats an earlier unlabelled DTS; subtitles are classified by title **and** probe disposition; an input with no eligible video fails; the container, not only the extension, decides `unchanged`; every selected audio track gets an explicit language tag; commentary is excluded; `mov_text` subtitles are extracted like SubRip and ASS.
-- `[KD-2]` Run one FFmpeg job at a time and coalesce duplicate submissions with the same source identity and language rules. Compute the verdict from a normalized probe snapshot. A download has no catalog row yet; probe it without inserting one. For a library file, a missing snapshot means undecided, never passed (`docs/database_schema.spec.md` `[KD-21]`).
+- `[KD-2]` Run one FFmpeg job at a time and coalesce duplicate submissions with the same source identity and language rules. Compute the verdict from a normalized probe snapshot. A download has no catalog row yet; probe it without inserting one. For a library file, a missing snapshot means undecided, never passed (`docs/database_schema.spec.md` `[KD-21.1]`).
 
 ## Outcome
 
 - `[SO-1]` Conforming MP4s need no rewrite. Other eligible inputs produce a probed MP4 and selected SRT sidecars without re-encoding the video. — demonstrated by `[VC-1]`, `[VC-2]`
 - `[SO-2]` Failed preparation leaves the download available for retry and hands nothing to the importer for publication. — demonstrated by `[VC-3]`, `[VC-6]`
-- `[SO-3]` The daily task finds nonconforming library files without running `ffprobe` across the library. Successful normalization keeps the catalog file's identity. — demonstrated by `[VC-4]`, `[VC-5]`
+- ~~`[SO-3]` The daily task finds nonconforming library files without running `ffprobe` across the library. Successful normalization keeps the catalog file's identity. — demonstrated by `[VC-4]`, `[VC-5]`~~
+- `[SO-3.1]` The daily task finds nonconforming library files and records whether transcoding is pending without running `ffprobe` across the library. Successful normalization clears pending and keeps the catalog file's identity. — demonstrated by `[VC-4.1]`, `[VC-5]`
 - `[SO-4]` A failed library rewrite is one issue until a rewrite succeeds or its catalog row is gone. — demonstrated by `[VC-7]`
 
 ## Contracts
@@ -83,7 +85,7 @@ restart      → rediscover downloads from queue snapshot, library candidates on
 
 Output validation: the probed MP4 has exactly the planned video and audio tracks, in plan order, with the planned codecs and normalized languages, and its duration is within 1 s of the source's. A missing duration on either side fails. Every planned SRT exists, parses and has at least one cue. Anything else fails preparation.
 
-Imports use `docs/importing.spec.md` `[CT-2]`. Library rewrites use `[CT-3]`. Both leave filesystem recovery to `docs/importing.spec.md` `[CT-4]`.
+Imports use `docs/importing.spec.md` `[CT-2]`. Library rewrites use `[CT-3.1]`. Both leave filesystem recovery to `docs/importing.spec.md` `[CT-4]`.
 
 ### [CT-2] Stream selection and FFmpeg mapping
 
@@ -150,7 +152,9 @@ output   H.264 (copy) | a:0 Japanese AAC | a:1 German AC-3 (copy) | separate Ger
 
 `-map` addresses **input** indices; codec and language options address **output** ordinals. `Track.Index` is the absolute input index because `integrations/ffprobe` keeps it while dropping attachment and data streams. Resolve `ffmpeg` on PATH at startup, as `cmd/armadarr` does for `ffprobe`. `integrations/ffmpeg` and `integrations/ffprobe` bind the validated descriptor to stdin, rewind it before each pass, and read it as input `fd:` with the input option `-protocol_whitelist fd`, so a demuxer cannot open any other path. `integrations/ffprobe` moves from `-protocol_whitelist file -i /dev/stdin` to the same form. Outputs are named after the input and keep the `file` protocol. FFmpeg disables keyboard interaction for that input name. Exit zero alone does not validate the stages.
 
-### [CT-3] Daily library task
+~~`[CT-3]` Daily discovery queued rewrites without storing a transcode decision.~~
+
+### [CT-3.1] Daily library task
 
 Kind: boundary · Anchor: `app/backend/internal/core/transcoding/library.go#discover`, `app/backend/internal/core/library/transcode_publish.go#FinishTranscode`
 
@@ -164,7 +168,7 @@ ALTER TYPE issue_reason ADD VALUE IF NOT EXISTS 'transcode_failed';
 manager.Register(tasks.Job{Name: "transcoding.library", Schedule: "30 4 * * *", Run: s.discover})
 ```
 
-Discovery query (no episode join, no input probes, no transcode-results table):
+Discovery query (no episode join or input probes; include already decided files):
 
 ```sql
 SELECT f.id, f.path, f.size_bytes, f.modified_at, f.media_info,
@@ -181,41 +185,48 @@ Discovery `lstat`s each row's path beneath its root to capture the expected iden
 
 Issues use source `transcoding.library`, scope the decimal `media_files.id`, subject the file path and reason `transcode_failed` (`docs/tasks.spec.md` `[KD-7]`). Discovery writes through its run's `Report`. The worker writes through a `Reporter` bound to the same source, under the catalog lock, and only while the row exists.
 
-| Per visited file                        | Discovery                                    | Worker outcome                               |
-| --------------------------------------- | -------------------------------------------- | -------------------------------------------- |
-| `Select` fails                          | reconcile the scope to that one issue        | —                                            |
-| `Rewrite` is false                      | reconcile the scope empty                    | —                                            |
-| `Rewrite` is true                       | enqueue only; leave the scope to the worker  | success: reconcile empty. Failure: one issue |
-| Stored scope whose row no longer exists | `Handle.Clear` the scope at the end of a run | —                                            |
-| Row skipped: `NULL` snapshot or changed | leave the scope untouched                    | —                                            |
+Under the catalog lock, discovery rechecks the row (`checkTranscodeRow`) and file identity as
+in `ReconcileTranscodeDecision`. It stores `transcode_pending` only if the value changes.
+
+| Per visited file                                 | Pending after discovery | Discovery issue and queue action             | Worker outcome                               |
+| ------------------------------------------------ | ----------------------- | -------------------------------------------- | -------------------------------------------- |
+| `Select` fails                                   | `false`                 | reconcile the scope to that one issue        | —                                            |
+| `plan.Rewrite` is false                          | `false`                 | reconcile the scope empty                    | —                                            |
+| `plan.Rewrite` is true                           | `true`                  | enqueue; leave the scope to the worker       | success: reconcile empty; failure: one issue |
+| Stored scope whose row no longer exists          | —                       | `Handle.Clear` the scope at the end of a run | —                                            |
+| Row skipped: `NULL` snapshot or changed identity | unchanged               | leave the scope untouched                    | —                                            |
 
 Enqueueing is admission only: discovery opens no file and starts no encode. `NULL` snapshots stay undecided for `library.scan`. The worker checks the selected row, path and stat before using a snapshot. Under the catalog lock it rechecks identity and languages, installs the validated stages via `docs/importing.spec.md` `[CT-4]`, and attaches extracted sidecars in the transaction below. It never writes through a hardlinked inode or records `imported`.
 
 ```sql
 UPDATE media_files
-SET path = $2, size_bytes = $3, modified_at = $4, media_info = $5
+SET path = $2, size_bytes = $3, modified_at = $4, media_info = $5, transcode_pending = false
 WHERE id = $1 AND path = $6 AND size_bytes = $7 AND modified_at = $8
 RETURNING id;
 ```
 
-Require one updated row or roll back. Keeping `id` preserves episode links. The rewrite changes only the extension and never rerenders the stem, so existing sidecar paths stay valid. An extracted sidecar replaces an existing sidecar of the same file at the same name, through the journal's backups. Its `subtitle_files` row is updated in place to origin `extracted`, with its language, flags, size and modification time; once the subtitles migration adds them (`docs/database_schema.spec.md` `[CT-9]`), this write also clears the provider fields and `verdict`. This should not occur: the subtitles feature wants no subtitle that an embedded track already covers (`docs/database_schema.spec.md` `[CT-9]`). Compare stored mtimes at PostgreSQL precision (`docs/library/scan.spec.md` `[C-7]`). The schedule uses server local time (`docs/tasks.spec.md` `[KD-2.1]`).
+`FinishTranscode` and `SaveUnchangedTranscode` both use `UpdateTranscodedFile`. A worker failure
+leaves the flag untouched. Require one updated row or roll back. Keeping `id` preserves episode links. The rewrite changes only the extension and never rerenders the stem, so existing sidecar paths stay valid. An extracted sidecar replaces an existing sidecar of the same file at the same name, through the journal's backups. Its `subtitle_files` row is updated in place to origin `extracted`, with its language, flags, size and modification time; once the subtitles migration adds them (`docs/database_schema.spec.md` `[CT-9]`), this write also clears the provider fields and `verdict`. ~~This should not occur: the subtitles feature wants no subtitle that an embedded track already covers.~~ Subtitle work is held while a rewrite is pending (`docs/subtitles/subtitles.spec.md` `[CT-2.2]`). A rewrite can still replace a sidecar already on disk. Compare stored mtimes at PostgreSQL precision (`docs/library/scan.spec.md` `[C-7]`). The schedule uses server local time (`docs/tasks.spec.md` `[KD-2.1]`).
 
 ## Acceptance
 
 - `[VC-1]` A Japanese MKV contains H.264, an MJPEG video stream (a cover), Japanese DTS, an AAC track titled `German Commentary` (`ger`), German AC-3 tagged `de`, Italian AAC, English AAC and Italian ASS. With `native=de` and `foreign=it`, the staged MP4 has the same H.264 packet payloads, then Japanese AAC, German AC-3 and Italian AAC in that order, tagged `jpn`, `ger` and `ita`. The cover, commentary and English audio are absent. The Italian subtitles are a separate SRT whose cue text and timestamps match the source's. The source remains byte-identical. In another run, a stream the snapshot drops precedes the selected audio, and the MP4 holds the same tracks. — demonstrates `[SO-1]`
 - `[VC-2]` A native German title with German AAC tagged `ger` and no subtitles in an MP4 returns `unchanged` without starting FFmpeg. The same video and audio in MKV with a forced German SubRip track and a full Italian track yield only the German forced sidecar. Matroska bytes named `.mp4` are rewritten. A Japanese title with `native=foreign=de`, Japanese AAC, German AC-3, a full German SDH SubRip track and a full German SubRip track yields one German dub and one non-SDH full German sidecar. A Japanese title with Japanese DTS before an unlabelled AAC copies the AAC, tagged `jpn`, and drops the DTS. An extracted SRT just below 3 cues per minute is named forced; one at exactly 3 cues per minute and 15 % screen time is not. — demonstrates `[SO-1]`
 - `[VC-3]` Have FFmpeg exit successfully, in separate runs, with output containing video but no audio, with output holding only the first 10 s, with the planned audio tracks swapped, with an audio language tag missing, with an extra audio track, and with an empty planned SRT. Each preparation fails, returns no publishable files, and leaves the source unchanged. A subsequent submission can retry it. — demonstrates `[SO-2]`
-- `[VC-4]` Run the daily task with a conforming MP4, a file with no snapshot, and a nonconforming MKV shared by two episodes. Only the MKV enters the worker, once. Discovery invokes `ffprobe` zero times. Right after the commit, before any scan, the MP4 has replaced the MKV, its file ID, both episode links and its sidecars are unchanged, and its row holds the output's size, modification time and snapshot. A library scan then leaves that row unchanged. No `imported` event is written. A second daily run, with no scan in between, queues nothing. — demonstrates `[SO-3]`
-- `[VC-5]` In separate runs, after discovery but before dequeue, while the worker is staging output, and between the worker's last identity check and the backup rename, replace the selected MKV at the same path with a different file of the same size and modification time. The worker does not install against the new file or save the stale snapshot, the new file stays at the path, and the row keeps its path, size, time and snapshot. — demonstrates `[SO-3]`
+- ~~`[VC-4]` Run the daily task with a conforming MP4, a file with no snapshot, and a nonconforming MKV shared by two episodes. Only the MKV enters the worker, once. Discovery invokes `ffprobe` zero times. Right after the commit, before any scan, the MP4 has replaced the MKV, its file ID, both episode links and its sidecars are unchanged, and its row holds the output's size, modification time and snapshot. A library scan then leaves that row unchanged. No `imported` event is written. A second daily run, with no scan in between, queues nothing. — demonstrates `[SO-3]`~~
+- `[VC-4.1]` Run the daily task with a conforming MP4, a file with no snapshot, a file whose `Select` fails, and a nonconforming MKV shared by two episodes. Start all four pending. Discovery invokes `ffprobe` zero times. It clears pending for the conforming MP4 and the `Select` failure and leaves it set for the unprobed file and the MKV. Only the MKV enters the worker, once. Right after the commit, before any scan, the MP4 has replaced the MKV, its file ID, both episode links and its sidecars are unchanged, and its row holds the output's size, modification time and snapshot with pending cleared. A library scan then leaves that row unchanged. No `imported` event is written. A second daily run, with no scan or rule change in between, queues nothing and updates no file rows. Change the language rules so discovery finds a rewrite on a previously decided file; discovery sets pending again. — demonstrates `[SO-3.1]`
+- `[VC-5]` In separate runs, after discovery but before dequeue, while the worker is staging output, and between the worker's last identity check and the backup rename, replace the selected MKV at the same path with a different file of the same size and modification time. The worker does not install against the new file or save the stale snapshot, the new file stays at the path, and the row keeps its path, size, time and snapshot. — demonstrates `[SO-3.1]`
 - `[VC-6]` Submit the same nonconforming file twice while its worker is active, then interrupt FFmpeg after it creates a partial MP4. Only one preparation starts. Neither submission publishes the partial file. Rediscovering the unchanged source after restart can complete preparation. In another run the first preparation finishes: the duplicate receives its outcome without a second FFmpeg run and installs nothing, and the file is installed once. In a third run the install after a successful preparation fails; the next submission prepares and installs it. — demonstrates `[SO-2]`
 - `[VC-7]` Library rewrites of A, B and C fail, so each has one `transcode_failed` issue. A second discovery run requeues A and keeps its issue until the worker succeeds, which clears it. Delete B; after the next scan and discovery run, B has no issue. C's snapshot becomes `NULL` after a failed probe; after the next discovery run, C's issue remains. A file whose `Select` fails has one issue after discovery, and a conforming file has none. — demonstrates `[SO-4]`
 
 ## Caveats
 
-- `[C-1]` `docs/library/scan.spec.md` `[CT-2]` stores stream metadata but not duration. Duration is not needed to decide whether the file needs work. `integrations/ffprobe` gains a read of `format=duration`, which `Prepare` calls on the source and output of every rewrite for output validation and SRT classification; `Snapshot` and `media_info` do not gain the field. Do not add a persisted pass flag.
+- ~~`[C-1]` `docs/library/scan.spec.md` `[CT-2]` stores stream metadata but not duration. Duration is not needed to decide whether the file needs work. `integrations/ffprobe` gains a read of `format=duration`, which `Prepare` calls on the source and output of every rewrite for output validation and SRT classification; `Snapshot` and `media_info` do not gain the field. Do not add a persisted pass flag.~~
+- `[C-1.1]` `docs/library/scan.spec.md` `[CT-2]` stores stream metadata but not duration. Duration is not needed to decide whether the file needs work. `integrations/ffprobe` gains a read of `format=duration`, which `Prepare` calls on the source and output of every rewrite for output validation and SRT classification; `Snapshot` and `media_info` do not gain the field. The persisted pending flag records the last decision; it does not replace stream selection.
 - `[C-2]` One worker serves imports and library rewrites in arrival order. A completed download queued behind a daily backlog waits for that backlog to finish.
 - `[C-3]` Output validation compares container durations. An input whose dropped streams run more than 1 s past every selected stream fails preparation and stays one `transcode_failed` issue.
 - `[C-4]` With FFmpeg 9.0.2, `-protocol_whitelist fd -i fd:` reads a seekable MP4 whose `moov` follows its media, refuses an `ffconcat` input's nested open, and leaves the output on the `file` protocol. Without explicit `-metadata:s:a:N language=…`, copying an MKV track tagged `de` into MP4 drops its language. Both were observed in a local run; `[VC-1]` and `[VC-3]` keep them true.
 - `[C-5]` A library rewrite keeps the stem, so a name rendered from MediaInfo tokens before the rewrite, such as `DTS`, stays stale. Imports render from the prepared output (`docs/importing.spec.md` `[CT-5]`).
-- `[C-6]` An occupied extraction destination is replaceable only if a sidecar row for that video owns the path and the regular file matches its stored identity (`docs/subtitles/subtitles.spec.md` `[CT-1]`). The journal rechecks the full observed identity before backup. The `[CT-3]` update records the installed sidecar's identity and clears `provider`, `provider_subtitle_id` and `verdict`.
-- `[C-7]` A rewrite drops every embedded subtitle track; the selected text tracks survive as extracted sidecars. Image-based tracks such as PGS cannot become SRT, so a subtitle want they met (`docs/database_schema.spec.md` `[KD-17]`) reads as missing after the rewrite and goes to the subtitles job.
+- `[C-6]` An occupied extraction destination is replaceable only if a sidecar row for that video owns the path and the regular file matches its stored identity (`docs/subtitles/subtitles.spec.md` `[CT-1]`). The journal rechecks the full observed identity before backup. The `[CT-3.1]` update records the installed sidecar's identity and clears `provider`, `provider_subtitle_id` and `verdict`.
+- ~~`[C-7]` A rewrite drops every embedded subtitle track; the selected text tracks survive as extracted sidecars. Image-based tracks such as PGS cannot become SRT, so a subtitle want they met (`docs/database_schema.spec.md` `[KD-17]`) reads as missing after the rewrite and goes to the subtitles job.~~
+- `[C-7.1]` A rewrite drops every embedded subtitle track; the selected text tracks survive as extracted sidecars. Embedded tracks, including image-based tracks such as PGS, never meet a want, even in a file that needs no rewrite (`docs/subtitles/subtitles.spec.md` `[KD-2.1]`).

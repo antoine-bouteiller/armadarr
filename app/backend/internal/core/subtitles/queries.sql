@@ -24,21 +24,25 @@ SELECT CASE WHEN movie_id IS NOT NULL THEN 'movie' ELSE 'series' END::text AS ki
 FROM media_files WHERE id=coalesce(nullif(sqlc.arg(media_file_id)::integer,0),(SELECT media_file_id FROM subtitle_files WHERE id=sqlc.arg(subtitle_file_id)::integer));
 
 -- name: ListMissing :many
--- The subject expression must stay in sync with sidecarPath.
-SELECT CASE WHEN m.id IS NULL THEN 'series' ELSE 'movie' END::text AS kind,
-  coalesce(m.tmdb_id, s.tmdb_id)::integer AS tmdb_id, f.id AS media_file_id, coalesce(m.title, s.title)::text AS title,
-  coalesce(e.season_number, 0)::integer AS season_number, coalesce(e.episode_number, 0)::integer AS episode_number,
-  array_agg(i.params->>'language' ORDER BY i.params->>'language')::text[] AS languages
-FROM issues i JOIN media_files f ON f.id::text=i.params->>'media_file_id'
-  AND i.subject=regexp_replace(f.path, '\.[^./]*$', '')||'.'||(i.params->>'language')||'.srt'
-LEFT JOIN movies m ON m.id=f.movie_id
-LEFT JOIN series s ON s.id=f.series_id
-LEFT JOIN episodes e ON e.media_file_id=f.id AND e.series_id=s.id
-WHERE i.source='subtitles.search' AND i.reason='missing_subtitle'
-  AND (i.scope='movie/'||m.id OR (i.scope='series/'||s.id AND e.id IS NOT NULL
-    AND NOT EXISTS (SELECT FROM episodes other WHERE other.media_file_id=f.id AND other.id<>e.id)))
-GROUP BY 1, 2, 3, 4, 5, 6
-ORDER BY 4, 5, 6, 3;
+-- Full wants, their sidecar matches and readiness must stay in sync with Wanted, Missing and Ready.
+SELECT * FROM (
+  SELECT CASE WHEN m.id IS NULL THEN 'series' ELSE 'movie' END::text AS kind,
+    coalesce(m.tmdb_id, s.tmdb_id)::integer AS tmdb_id, f.id AS media_file_id, coalesce(m.title, s.title)::text AS title,
+    coalesce(e.season_number, 0)::integer AS season_number, coalesce(e.episode_number, 0)::integer AS episode_number,
+    ARRAY(SELECT DISTINCT want FROM unnest(ARRAY[sqlc.arg(foreign_language)::text, sqlc.arg(native_language)::text]) want
+      WHERE NOT EXISTS (SELECT FROM subtitle_files sf WHERE sf.media_file_id=f.id AND sf.language::text=want
+        AND NOT sf.forced AND sf.verdict IS DISTINCT FROM 'invalid')
+      ORDER BY want)::text[] AS languages
+  FROM media_files f
+  LEFT JOIN movies m ON m.id=f.movie_id
+  LEFT JOIN series s ON s.id=f.series_id
+  LEFT JOIN episodes e ON e.media_file_id=f.id AND e.series_id=s.id
+  WHERE f.media_info IS NOT NULL AND NOT f.transcode_pending
+    AND coalesce(m.original_language_override, m.original_language, s.original_language_override, s.original_language)::text <> sqlc.arg(native_language)::text
+    AND (m.id IS NOT NULL OR (e.id IS NOT NULL AND NOT EXISTS (SELECT FROM episodes other WHERE other.media_file_id=f.id AND other.id<>e.id)))
+) files
+WHERE cardinality(languages) > 0
+ORDER BY title, season_number, episode_number, media_file_id;
 
 -- name: DeleteSubtitle :execrows
 DELETE FROM subtitle_files WHERE id=sqlc.arg(id) AND media_file_id=sqlc.arg(media_file_id);
@@ -61,15 +65,17 @@ WHERE id=sqlc.arg(id) AND media_file_id=sqlc.arg(media_file_id);
 -- name: ListTitles :many
 SELECT 'movie'::text AS kind,id FROM movies UNION ALL SELECT 'series',id FROM series ORDER BY kind,id;
 
--- name: TranslationIssue :one
-SELECT id, first_seen_at FROM issues
+-- name: MissingIssueOpen :one
+SELECT EXISTS(SELECT FROM issues
 WHERE source='subtitles.search' AND scope=sqlc.arg(scope) AND subject=sqlc.arg(subject) AND reason='missing_subtitle'
-  AND params->>'language'=sqlc.arg(language)::text AND params->>'media_file_id'=sqlc.arg(media_file_id)::text AND params->>'alert'='false';
+  AND params->>'language'=sqlc.arg(language)::text AND params->>'media_file_id'=sqlc.arg(media_file_id)::text);
+
+-- name: OpenMissingIssue :exec
+-- A row left for another file is a new problem.
+INSERT INTO issues(source,scope,subject,reason,params,first_seen_at)
+VALUES ('subtitles.search',sqlc.arg(scope),sqlc.arg(subject),'missing_subtitle',sqlc.arg(params),now())
+ON CONFLICT (source,scope,subject) DO UPDATE SET reason=excluded.reason,params=excluded.params,
+  first_seen_at=excluded.first_seen_at,dismissed_at=NULL,notified_at=NULL;
 
 -- name: WasTranslated :one
 SELECT EXISTS(SELECT FROM history WHERE event='subtitle_translated' AND data::jsonb @> jsonb_build_object('media_file_id',sqlc.arg(media_file_id)::int,'language',sqlc.arg(language)::text));
-
--- name: MarkTranslationAlert :exec
-UPDATE issues SET params=jsonb_set(params, '{alert}', '"true"')
-WHERE id=sqlc.arg(id) AND first_seen_at=sqlc.arg(first_seen_at) AND params->>'language'=sqlc.arg(language)::text
-  AND params->>'media_file_id'=sqlc.arg(media_file_id)::text AND params->>'alert'='false';

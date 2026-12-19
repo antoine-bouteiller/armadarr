@@ -230,7 +230,9 @@ poster.jpg                            → unexpected_file
 - `GetMovie` and `GetSeries` return each file's subtitle files with path, language, flags and
   origin. Title pages list them with the file's tracks (`docs/library/catalog.spec.md` `[CT-4.2]`).
 
-### [CT-4] Scanned file columns
+~~`[CT-4]` Scan inserts did not record whether transcoding was pending.~~
+
+### [CT-4.1] Scanned file columns
 
 Kind: schema · Anchor: `app/backend/internal/core/library/scan_store.go#reconcileScanFiles`
 
@@ -238,6 +240,7 @@ Kind: schema · Anchor: `app/backend/internal/core/library/scan_store.go#reconci
 | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `media_files.quality`, `quality_revision`, `release_group`, `edition` | the release parser's result. If `ParseMovie` returns no match and did not time out, use `Unknown`, revision `1`, and `NULL` for group and edition. |
 | `media_files.scene_name`                                              | `NULL`: a scanned file has no known release name                                                                                                   |
+| `media_files.transcode_pending`                                       | `true` by default on insert (`docs/database_schema.spec.md` `[CT-5.1]`); probing does not change it                                                |
 | `media_files.media_info`                                              | the probe snapshot in `[CT-2]`; `NULL` until a probe succeeds                                                                                      |
 
 ### [CT-5] Match an existing folder

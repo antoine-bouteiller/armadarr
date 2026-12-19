@@ -156,5 +156,5 @@ func TestConcurrentSearchesBlockSameDriverKeyOnce(t *testing.T) {
 	suite.count(t, "subtitle_blocklist WHERE provider='opensubtitlescom' AND provider_subtitle_id='shared' AND title='Release shared'", 1)
 	suite.count(t, `history WHERE event='subtitle_blocklisted' AND data::jsonb->>'reason'='truncated'`, 1)
 	suite.count(t, "history", 1)
-	suite.count(t, "issues WHERE reason='missing_subtitle'", 2)
+	suite.countMissing(t, 2)
 }

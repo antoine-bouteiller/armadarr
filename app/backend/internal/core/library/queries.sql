@@ -328,10 +328,10 @@ WHERE f.id = sqlc.arg(file_id) AND (f.movie_id = sqlc.arg(movie_id)::integer OR 
 
 -- name: InsertImportedFile :one
 INSERT INTO media_files (movie_id, series_id, path, size_bytes, modified_at, quality, quality_revision,
-  edition, release_group, scene_name, media_info, added_at)
+  edition, release_group, scene_name, media_info, added_at, transcode_pending)
 VALUES (nullif(sqlc.arg(movie_id)::integer, 0), nullif(sqlc.arg(series_id)::integer, 0), sqlc.arg(path),
   sqlc.arg(size_bytes), sqlc.arg(modified_at), sqlc.arg(quality), sqlc.arg(quality_revision),
-  sqlc.narg(edition), sqlc.narg(release_group), sqlc.narg(scene_name), sqlc.arg(media_info)::text, now())
+  sqlc.narg(edition), sqlc.narg(release_group), sqlc.narg(scene_name), sqlc.arg(media_info)::text, now(), false)
 RETURNING id;
 
 -- name: AttachImportedEpisodeFile :execrows
@@ -424,12 +424,16 @@ ON CONFLICT (path) DO UPDATE SET language = EXCLUDED.language, forced = EXCLUDED
   provider = NULL, provider_subtitle_id = NULL, verdict = NULL
 WHERE subtitle_files.media_file_id = EXCLUDED.media_file_id;
 
+-- name: SetTranscodePending :exec
+UPDATE media_files SET transcode_pending = sqlc.arg(pending)
+WHERE id = sqlc.arg(file_id) AND transcode_pending <> sqlc.arg(pending);
+
 -- name: ReadTranscodeSubtitle :one
 SELECT media_file_id, size_bytes, modified_at, device, inode FROM subtitle_files WHERE path = sqlc.arg(path);
 
 -- name: UpdateTranscodedFile :one
 UPDATE media_files SET path = sqlc.arg(path), size_bytes = sqlc.arg(size_bytes), modified_at = sqlc.arg(modified_at),
-  media_info = sqlc.arg(media_info)::text
+  media_info = sqlc.arg(media_info)::text, transcode_pending = false
 WHERE id = sqlc.arg(file_id) AND path = sqlc.arg(old_path) AND size_bytes = sqlc.arg(old_size_bytes)
   AND modified_at = sqlc.arg(old_modified_at)
 RETURNING id;

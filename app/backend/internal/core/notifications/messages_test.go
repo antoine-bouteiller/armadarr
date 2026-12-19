@@ -49,7 +49,7 @@ func TestIssueMessage(t *testing.T) {
 		},
 		{
 			name:  "missing subtitle names the language",
-			issue: tasks.StoredIssue{Source: "subtitles.search", Issue: tasks.Issue{Subject: "/movies/Movie/Movie.mkv", Reason: "missing_subtitle", Params: map[string]string{"language": "fr", "alert": "true"}}},
+			issue: tasks.StoredIssue{Source: "subtitles.search", Issue: tasks.Issue{Subject: "/movies/Movie/Movie.mkv", Reason: "missing_subtitle", Params: map[string]string{"language": "fr"}}},
 			want:  "⚠️ Subtitle search · No fr subtitle found for this video.\n/movies/Movie/Movie.mkv",
 		},
 		{

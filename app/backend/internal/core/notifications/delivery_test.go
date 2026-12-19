@@ -242,62 +242,12 @@ func TestInterruptedRefusalClearKeepsAcceptedGrabRetriable(t *testing.T) {
 	})
 }
 
-func reportMissingSubtitle(t *testing.T, pool *pgxpool.Pool, language, alert string) {
+func reportMissingSubtitle(t *testing.T, pool *pgxpool.Pool, language string) {
 	t.Helper()
 	must(t, tasks.NewStore(pool).Reporter("subtitles.search").Reconcile(t.Context(), "movie/1", []tasks.Issue{{
 		Subject: "/movies/Movie/Movie.mkv", Reason: "missing_subtitle",
-		Params: map[string]string{"tmdb_id": "1", "media_file_id": "1", "language": language, "alert": alert},
+		Params: map[string]string{"tmdb_id": "1", "media_file_id": "1", "language": language},
 	}}))
-}
-
-func TestMissingSubtitleIsSentOnlyOnceAlertIsEnabled(t *testing.T) {
-	const day = 24 * time.Hour
-	pool := newPool(t)
-	synctest.Test(t, func(t *testing.T) {
-		reportMissingSubtitle(t, pool, "fr", "false")
-		chat := new(chat)
-		defer start(t, pool, chat.client())()
-		advance(4 * day)
-		if len(chat.attempts) != 0 {
-			t.Fatalf("sent %q before the alert", chat.texts())
-		}
-		reportMissingSubtitle(t, pool, "fr", "true")
-		advance(30 * time.Second)
-		advance(30 * time.Second)
-		advance(3 * day)
-		want := []string{
-			"⚠️ Subtitle search · No fr subtitle found for this video.\n/movies/Movie/Movie.mkv",
-			"⏰ Still open after 7 days · Subtitle search · No fr subtitle found for this video.\n/movies/Movie/Movie.mkv",
-		}
-		if !slices.Equal(chat.texts(), want) {
-			t.Fatalf("sent %q, want %q", chat.texts(), want)
-		}
-	})
-}
-
-func TestQueuedMissingSubtitleWithAlertDisabledDuringEarlierSendIsNotSent(t *testing.T) {
-	pool := newPool(t)
-	synctest.Test(t, func(t *testing.T) {
-		must(t, tasks.NewStore(pool).Reporter("downloads.poller").Reconcile(t.Context(), "1", []tasks.Issue{{Subject: "first", Reason: "client_unreachable"}}))
-		time.Sleep(time.Minute)
-		reportMissingSubtitle(t, pool, "fr", "true")
-		chat := new(chat)
-		release := make(chan struct{})
-		chat.respond = func(_ *http.Request) *http.Response { <-release; return reply(200, `{"ok":true}`) }
-		stop := start(t, pool, chat.client())
-		reportMissingSubtitle(t, pool, "fr", "false")
-		close(release)
-		defer stop()
-		synctest.Wait()
-		if want := []string{"⚠️ Download clients ·  is unreachable: \nfirst"}; !slices.Equal(chat.texts(), want) {
-			t.Fatalf("sent %q, want %q", chat.texts(), want)
-		}
-		for _, issue := range issuesIn(t, pool) {
-			if issue.Source == "subtitles.search" && issue.NotifiedAt != nil {
-				t.Fatal("marked the silenced issue as delivered")
-			}
-		}
-	})
 }
 
 func TestQueuedMissingSubtitleIsRenderedFromItsCurrentParams(t *testing.T) {
@@ -305,12 +255,12 @@ func TestQueuedMissingSubtitleIsRenderedFromItsCurrentParams(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		must(t, tasks.NewStore(pool).Reporter("downloads.poller").Reconcile(t.Context(), "1", []tasks.Issue{{Subject: "first", Reason: "client_unreachable"}}))
 		time.Sleep(time.Minute)
-		reportMissingSubtitle(t, pool, "fr", "true")
+		reportMissingSubtitle(t, pool, "fr")
 		chat := new(chat)
 		release := make(chan struct{})
 		chat.respond = func(_ *http.Request) *http.Response { <-release; return reply(200, `{"ok":true}`) }
 		stop := start(t, pool, chat.client())
-		reportMissingSubtitle(t, pool, "es", "true")
+		reportMissingSubtitle(t, pool, "es")
 		close(release)
 		defer stop()
 		synctest.Wait()

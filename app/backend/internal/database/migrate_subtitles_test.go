@@ -80,11 +80,65 @@ func TestMissingSubtitleIssuesMoveToTheirSidecarPathOnUpgrade(t *testing.T) {
 		('subtitles.check','movie/1','/movies/1.5/Movie.en.srt','unverified_subtitle','{"language":"en"}',now())`); err != nil {
 		t.Fatal(err)
 	}
-	if err := database.Migrate(ctx, pool); err != nil {
+	if _, err := provider.UpTo(ctx, 25); err != nil {
 		t.Fatal(err)
 	}
 	if got := scalar[string](t, pool, `SELECT string_agg(subject, ',' ORDER BY id) FROM issues`); got != "/movies/1.5/Movie.en.srt,/movies/1.5/Movie.en.srt" {
 		t.Fatalf("subjects after upgrade = %q", got)
+	}
+}
+
+func TestHeldBackMissingSubtitleIssuesAreDroppedOnUpgrade(t *testing.T) {
+	ctx := t.Context()
+	pool := open(t, dbtest.NewUnmigrated(t))
+	db := stdlib.OpenDB(*pool.Config().ConnConfig)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS("migrations"), goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 26); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO issues (source,scope,subject,reason,params,first_seen_at) VALUES
+		('subtitles.search','movie/1','/movies/1/Movie.en.srt','missing_subtitle','{"language":"en","alert":"false"}',now()),
+		('subtitles.search','movie/1','/movies/1/Movie.fr.srt','missing_subtitle','{"language":"fr","alert":"true"}',now()),
+		('subtitles.check','movie/1','/movies/1/Movie.de.srt','unverified_subtitle','{"language":"de"}',now())`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if got := scalar[string](t, pool, `SELECT string_agg(subject || ' ' || params::text, ',' ORDER BY id) FROM issues`); got != `/movies/1/Movie.fr.srt {"language": "fr"},/movies/1/Movie.de.srt {"language": "de"}` {
+		t.Fatalf("issues after upgrade = %q", got)
+	}
+}
+
+func TestExistingFilesAwaitTranscodingAfterUpgrade(t *testing.T) {
+	ctx := t.Context()
+	pool := open(t, dbtest.NewUnmigrated(t))
+	db := stdlib.OpenDB(*pool.Config().ConnConfig)
+	defer db.Close()
+	provider, err := goose.NewProvider(goose.DialectPostgres, db, os.DirFS("migrations"), goose.WithDisableGlobalRegistry(true))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.UpTo(ctx, 27); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO quality_profiles (media_kind,name,upgrade_allowed,items,cutoff,min_format_score,cutoff_format_score,min_upgrade_format_score,trash_id)
+		VALUES ('movie','HD',true,'[]','DVD',0,0,0,'hd');
+		INSERT INTO movies (tmdb_id,title,clean_title,overview,original_language,metadata_language,path,minimum_availability,quality_profile_id,added_at)
+		VALUES (1,'Movie','movie','','ja','en','/movies/Movie','released',1,now());
+		INSERT INTO media_files (movie_id,path,size_bytes,modified_at,quality,quality_revision,media_info,added_at)
+		VALUES (1,'/movies/Movie/Movie.mkv',1,now(),'Unknown',1,'{}',now())`); err != nil {
+		t.Fatal(err)
+	}
+	if err := database.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	if !scalar[bool](t, pool, `SELECT transcode_pending FROM media_files`) {
+		t.Fatal("an existing file was decided before discovery ran")
 	}
 }
 

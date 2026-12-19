@@ -263,10 +263,10 @@ func (q *Queries) InsertEpisode(ctx context.Context, arg InsertEpisodeParams) er
 
 const insertImportedFile = `-- name: InsertImportedFile :one
 INSERT INTO media_files (movie_id, series_id, path, size_bytes, modified_at, quality, quality_revision,
-  edition, release_group, scene_name, media_info, added_at)
+  edition, release_group, scene_name, media_info, added_at, transcode_pending)
 VALUES (nullif($1::integer, 0), nullif($2::integer, 0), $3,
   $4, $5, $6, $7,
-  $8, $9, $10, $11::text, now())
+  $8, $9, $10, $11::text, now(), false)
 RETURNING id
 `
 
@@ -607,7 +607,7 @@ func (q *Queries) ListCatalogEpisodes(ctx context.Context, seriesID int32) ([]Ep
 }
 
 const listCatalogFiles = `-- name: ListCatalogFiles :many
-SELECT id, movie_id, series_id, path, size_bytes, modified_at, quality, quality_revision, release_group, edition, scene_name, media_info, added_at FROM media_files
+SELECT id, movie_id, series_id, path, size_bytes, modified_at, quality, quality_revision, release_group, edition, scene_name, media_info, added_at, transcode_pending FROM media_files
 WHERE movie_id = $1 OR series_id = $2 OR id = $3
 ORDER BY path
 `
@@ -641,6 +641,7 @@ func (q *Queries) ListCatalogFiles(ctx context.Context, arg ListCatalogFilesPara
 			&i.SceneName,
 			&i.MediaInfo,
 			&i.AddedAt,
+			&i.TranscodePending,
 		); err != nil {
 			return nil, err
 		}
@@ -1983,6 +1984,21 @@ func (q *Queries) SetSelectedSeasons(ctx context.Context, arg SetSelectedSeasons
 	return err
 }
 
+const setTranscodePending = `-- name: SetTranscodePending :exec
+UPDATE media_files SET transcode_pending = $1
+WHERE id = $2 AND transcode_pending <> $1
+`
+
+type SetTranscodePendingParams struct {
+	Pending bool
+	FileID  int32
+}
+
+func (q *Queries) SetTranscodePending(ctx context.Context, arg SetTranscodePendingParams) error {
+	_, err := q.db.Exec(ctx, setTranscodePending, arg.Pending, arg.FileID)
+	return err
+}
+
 const supportedLanguage = `-- name: SupportedLanguage :one
 SELECT $1::text = ANY(enum_range(NULL::language)::text[])
 `
@@ -2242,7 +2258,7 @@ func (q *Queries) UpdateSeriesMetadata(ctx context.Context, arg UpdateSeriesMeta
 
 const updateTranscodedFile = `-- name: UpdateTranscodedFile :one
 UPDATE media_files SET path = $1, size_bytes = $2, modified_at = $3,
-  media_info = $4::text
+  media_info = $4::text, transcode_pending = false
 WHERE id = $5 AND path = $6 AND size_bytes = $7
   AND modified_at = $8
 RETURNING id

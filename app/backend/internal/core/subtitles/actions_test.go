@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -121,8 +122,27 @@ func TestReviewRequiresDisplayedGenerationAndRejectsProviderOnce(t *testing.T) {
 	suite.count(t, `subtitle_files WHERE verdict='invalid'`, 1)
 	suite.count(t, `subtitle_blocklist WHERE provider_subtitle_id='123' AND title='Film.en.srt'`, 1)
 	suite.count(t, `history WHERE event='subtitle_blocklisted' AND data::jsonb->>'reason'='rejected'`, 1)
-	if issues := suite.stored(t); len(issues) != 1 || issues[0].Subject != sidecarPath(file.Path, Want{Language: "en"}) || issues[0].Reason != "missing_subtitle" {
-		t.Fatalf("missing: %+v", issues)
+	suite.count(t, "issues", 0)
+	suite.assertMissing(t, file, "en")
+}
+
+func (suite *fixture) countMissing(t *testing.T, want int) {
+	t.Helper()
+	missing, err := suite.ListMissing(t.Context())
+	got := 0
+	for _, file := range missing {
+		got += len(file.Languages)
+	}
+	if err != nil || got != want {
+		t.Fatalf("missing wants = %d, %v; want %d", got, err, want)
+	}
+}
+
+func (suite *fixture) assertMissing(t *testing.T, file library.MediaFile, languages ...string) {
+	t.Helper()
+	missing, err := suite.ListMissing(t.Context())
+	if err != nil || len(missing) != 1 || missing[0].MediaFileID != file.ID || !slices.Equal(missing[0].Languages, languages) {
+		t.Fatalf("missing: %+v %v", missing, err)
 	}
 }
 
@@ -173,7 +193,6 @@ func TestDeleteRestoresOnCommitFailureAndRejectsOldConfirmation(t *testing.T) {
 	}
 	suite.count(t, `history WHERE event='subtitle_deleted' AND source_title='Film.en.srt'`, 1)
 	suite.count(t, "subtitle_files", 0)
-	if issues := suite.stored(t); len(issues) != 1 || issues[0].Params["alert"] != "false" {
-		t.Fatalf("reopened: %+v", issues)
-	}
+	suite.count(t, "issues", 0)
+	suite.assertMissing(t, file, "en")
 }

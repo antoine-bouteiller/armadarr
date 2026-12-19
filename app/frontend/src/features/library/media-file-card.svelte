@@ -160,8 +160,11 @@
 
   <div bind:this={section} tabindex="-1">
     <h3 class="head">{m.library_subtitles()}</h3>
+    {#if file.transcodePending}
+      <p class="none"><Status label={m.library_transcode_pending()} tone="wait" /></p>
+    {/if}
     {#if subtitles.length === 0 && file.missingSubtitles.length === 0}
-      <p class="none">{m.library_no_subtitles()}</p>
+      {#if !file.transcodePending}<p class="none">{m.library_no_subtitles()}</p>{/if}
     {:else}
       <ul class="rows subtitles">
         {#each subtitles as subtitle, index (index)}

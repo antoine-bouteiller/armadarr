@@ -3,8 +3,8 @@ package subtitles
 import (
 	"errors"
 	"net/http"
+	"reflect"
 	"testing"
-	"time"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
@@ -13,26 +13,18 @@ import (
 func TestTranslationCannotPublishAfterItsSourceOrIssueChanges(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
-		change func(*testing.T, *fixture, library.MediaFile, library.SubtitleFile, tasks.StoredIssue)
+		change func(*testing.T, *fixture, library.MediaFile, library.SubtitleFile)
 	}{
-		{"same bytes on a different inode", func(t *testing.T, _ *fixture, _ library.MediaFile, source library.SubtitleFile, _ tasks.StoredIssue) {
+		{"same bytes on a different inode", func(t *testing.T, _ *fixture, _ library.MediaFile, source library.SubtitleFile) {
 			replace(t, source.Path, text, source.Generation.MTimeNS)
 		}},
-		{"unchanged source marked invalid", func(t *testing.T, suite *fixture, _ library.MediaFile, source library.SubtitleFile, _ tasks.StoredIssue) {
+		{"unchanged source marked invalid", func(t *testing.T, suite *fixture, _ library.MediaFile, source library.SubtitleFile) {
 			suite.exec(t, `UPDATE subtitle_files SET verdict='invalid' WHERE id=$1`, source.ID)
 		}},
-		{"issue resolved and reopened at the same age", func(t *testing.T, suite *fixture, video library.MediaFile, _ library.SubtitleFile, issue tasks.StoredIssue) {
-			reporter := suite.issues.Reporter(searchSource)
-			if err := reporter.Reconcile(t.Context(), issue.Scope, nil); err != nil {
-				t.Fatal(err)
-			}
-			if err := reporter.Reconcile(t.Context(), issue.Scope, []tasks.Issue{issue.Issue}); err != nil {
-				t.Fatal(err)
-			}
-			suite.exec(t, `UPDATE issues SET first_seen_at=$1 WHERE subject=$2`, issue.FirstSeenAt, video.Path)
-		}},
-		{"first seen changes without changing issue ID", func(t *testing.T, suite *fixture, _ library.MediaFile, _ library.SubtitleFile, issue tasks.StoredIssue) {
-			suite.exec(t, `UPDATE issues SET first_seen_at=$1 WHERE id=$2`, issue.FirstSeenAt.Add(-time.Hour), issue.ID)
+		{"issue opened for the want", func(t *testing.T, suite *fixture, video library.MediaFile, _ library.SubtitleFile) {
+			suite.exec(t, `INSERT INTO issues(source,scope,subject,reason,params,first_seen_at)
+ SELECT 'subtitles.search','movie/'||movie_id,$1,'missing_subtitle',jsonb_build_object('language','en','media_file_id',id::text,'tmdb_id','600'),now() FROM media_files WHERE id=$2`,
+				sidecarPath(video.Path, Want{Language: "en"}), video.ID)
 		}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -40,8 +32,7 @@ func TestTranslationCannotPublishAfterItsSourceOrIssueChanges(t *testing.T) {
 			video := suite.movie(t, 600)
 			source := suite.sidecar(t, video, "fr", "passed", text)
 			suite.ageMissingWants(t)
-			before := suite.missingIssue(t, video)
-			var changed tasks.StoredIssue
+			var changed []tasks.StoredIssue
 			requests := 0
 			suite.google(t, func(req *http.Request) int {
 				requests++
@@ -49,8 +40,8 @@ func TestTranslationCannotPublishAfterItsSourceOrIssueChanges(t *testing.T) {
 					t.Fatal("unexpected request after changing translation inputs")
 				}
 				expectGoogleWeb(t, req, "fr", "en", "Hello")
-				tc.change(t, suite, video, source, before)
-				changed = suite.missingIssue(t, video)
+				tc.change(t, suite, video, source)
+				changed = suite.stored(t)
 				return http.StatusOK
 			})
 			suite.runJob(t)
@@ -58,9 +49,8 @@ func TestTranslationCannotPublishAfterItsSourceOrIssueChanges(t *testing.T) {
 				t.Fatalf("requests = %d; want 1", requests)
 			}
 			suite.noTranslation(t, video, "en")
-			after := suite.missingIssue(t, video)
-			if after.ID != changed.ID || !after.FirstSeenAt.Equal(changed.FirstSeenAt) || after.Params["alert"] != "false" {
-				t.Fatalf("stale translation changed the current issue: changed %+v; after %+v", changed, after)
+			if after := suite.stored(t); !reflect.DeepEqual(after, changed) {
+				t.Fatalf("stale translation changed issues: changed %+v; after %+v", changed, after)
 			}
 		})
 	}
@@ -81,10 +71,7 @@ func TestTranslationCannotPublishAfterTargetChanges(t *testing.T) {
 			}
 		} else {
 			expectGoogleWeb(t, req, "fr", "de", "Hello")
-			current := suite.missingIssue(t, video)
-			if current.Params["language"] != "de" || current.Params["alert"] != "false" {
-				t.Fatalf("changed target issue at retry: %+v", current)
-			}
+			suite.count(t, "issues", 0)
 		}
 		return http.StatusOK
 	})
@@ -106,7 +93,6 @@ func TestTranslationAlertRecheckSeesNewEligibleSource(t *testing.T) {
 	suite := newFixture(t)
 	video := suite.movie(t, 600)
 	suite.ageMissingWants(t)
-	issue := suite.missingIssue(t, video)
 	ctx := t.Context()
 	var before observation
 	if err := suite.catalog.WithSubtitleLock(ctx, func() error {
@@ -133,10 +119,8 @@ func TestTranslationAlertRecheckSeesNewEligibleSource(t *testing.T) {
 	}
 	// Insert a sidecar between a no-source decision and its locked recheck.
 	suite.sidecar(t, video, "fr", "", text)
-	if err := suite.enableAlert(ctx, before, Want{Language: "en"}, issue, false); err != nil && !errors.Is(err, library.ErrFailedPrecondition) {
+	if err := suite.openIssue(ctx, before, Want{Language: "en"}, false); err != nil && !errors.Is(err, library.ErrFailedPrecondition) {
 		t.Fatal(err)
 	}
-	if got := suite.missingIssue(t, video); got.ID != issue.ID || got.Params["alert"] != "false" || !got.FirstSeenAt.Equal(issue.FirstSeenAt) {
-		t.Fatalf("stale no-source decision changed the issue: %+v", got)
-	}
+	suite.count(t, `issues`, 0)
 }

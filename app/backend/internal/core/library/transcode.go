@@ -137,6 +137,24 @@ func (l *Library) OpenTranscodeSource(ctx context.Context, candidate TranscodeFi
 	return source, nil
 }
 
+// RecordTranscodeDecision stores whether discovery still expects a rewrite of the
+// observed file. An obsolete observation writes nothing.
+func (l *Library) RecordTranscodeDecision(ctx context.Context, candidate TranscodeFile, pending bool) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if err := l.checkTranscodeRow(ctx, candidate); err != nil {
+		if errors.Is(err, ErrFailedPrecondition) {
+			return nil
+		}
+		return err
+	}
+	info, err := candidate.stat()
+	if err != nil || IdentifyFile(info) != candidate.Identity {
+		return nil
+	}
+	return l.store.queries.SetTranscodePending(ctx, sqlc.SetTranscodePendingParams{FileID: candidate.ID, Pending: pending})
+}
+
 // ReconcileTranscodeDecision serializes a discovery decision with the scanner
 // and publisher. Never clear/report a scope based on an obsolete observation.
 func (l *Library) ReconcileTranscodeDecision(ctx context.Context, candidate TranscodeFile, reconcile func() error) error {

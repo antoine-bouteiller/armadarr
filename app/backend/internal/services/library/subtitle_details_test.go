@@ -68,8 +68,8 @@ func (fixture subtitleDetailFixture) movie(override *string, addedAt time.Time, 
 		(tmdb_id,title,clean_title,overview,original_language,original_language_override,metadata_language,path,minimum_availability,quality_profile_id,added_at)
 		VALUES (1,'Movie','movie','','ja',$1,'en','/movies/Movie','released',$2,$3) RETURNING id`,
 		override, fixture.profile("movie"), fixture.now.AddDate(-1, 0, 0))
-	file = fixture.insertID(`INSERT INTO media_files (movie_id,path,size_bytes,modified_at,quality,quality_revision,added_at,media_info)
-		VALUES ($1,'/movies/Movie/Movie.mkv',1,$2,'WEBDL-1080p',1,$3,$4) RETURNING id`, movie, fixture.now, addedAt, snapshot)
+	file = fixture.insertID(`INSERT INTO media_files (movie_id,path,size_bytes,modified_at,quality,quality_revision,added_at,media_info,transcode_pending)
+		VALUES ($1,'/movies/Movie/Movie.mkv',1,$2,'WEBDL-1080p',1,$3,$4,false) RETURNING id`, movie, fixture.now, addedAt, snapshot)
 	return movie, file
 }
 
@@ -81,17 +81,22 @@ func TestGetMovieComputesMissingSubtitleWants(t *testing.T) {
 		age      time.Duration
 		snapshot string
 		verdict  string
+		pending  bool
 		want     []string
 	}{
 		{name: "native before cutoff", override: new("fr"), age: week - time.Second, snapshot: `{}`, want: []string{"fr forced"}},
 		{name: "native at cutoff", override: new("fr"), age: week, snapshot: `{}`},
-		{name: "embedded full", snapshot: `{"tracks":[{"kind":"subtitle","language":"eng"}]}`, want: []string{"fr"}},
+		{name: "embedded full", snapshot: `{"tracks":[{"kind":"subtitle","language":"eng"}]}`, want: []string{"en", "fr"}},
+		{name: "pending transcoding", snapshot: `{}`, pending: true},
 		{name: "invalid sidecar", snapshot: `{}`, verdict: "invalid", want: []string{"en", "fr"}},
 		{name: "inconclusive sidecar", snapshot: `{}`, verdict: "inconclusive", want: []string{"fr"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fixture := startSubtitleDetails(t)
 			movie, file := fixture.movie(tc.override, fixture.now.Add(-tc.age), tc.snapshot)
+			if tc.pending {
+				fixture.exec(`UPDATE media_files SET transcode_pending=true WHERE id=$1`, file)
+			}
 			if tc.verdict != "" {
 				fixture.exec(`INSERT INTO subtitle_files (media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at,verdict)
 					VALUES ($1,'/movies/Movie/Movie.en.srt','en',false,false,'external',1,$2,$2,$3)`, file, fixture.now, tc.verdict)
@@ -101,7 +106,7 @@ func TestGetMovieComputesMissingSubtitleWants(t *testing.T) {
 				t.Fatal(err)
 			}
 			card := result.GetMovie().GetFile()
-			if card.GetId() != file {
+			if card.GetId() != file || card.GetTranscodePending() != tc.pending {
 				t.Fatalf("movie card = %v, want file %d", card, file)
 			}
 			var wants []string
@@ -127,8 +132,8 @@ func TestGetSeriesListsMissingWantsOnlyForSinglyLinkedFiles(t *testing.T) {
 		fixture.profile("series"), fixture.now)
 	fixture.exec(`INSERT INTO seasons (series_id,season_number,selected) VALUES ($1,1,true),($1,2,false)`, series)
 	addFile := func(path string) int32 {
-		return fixture.insertID(`INSERT INTO media_files (series_id,path,size_bytes,modified_at,quality,quality_revision,added_at,media_info)
-			VALUES ($1,$2,1,$3,'WEBDL-1080p',1,$3,'{}') RETURNING id`, series, path, fixture.now)
+		return fixture.insertID(`INSERT INTO media_files (series_id,path,size_bytes,modified_at,quality,quality_revision,added_at,media_info,transcode_pending)
+			VALUES ($1,$2,1,$3,'WEBDL-1080p',1,$3,'{}',false) RETURNING id`, series, path, fixture.now)
 	}
 	shared := addFile("/series/Series/shared.mkv")
 	single := addFile("/series/Series/single.mkv")

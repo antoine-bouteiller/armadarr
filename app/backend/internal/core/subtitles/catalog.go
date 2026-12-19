@@ -96,8 +96,8 @@ func (s *Service) readTitle(ctx context.Context, id titleID, mediaID int32) (tit
 		if file.SceneName != nil {
 			item.query.SceneName = *file.SceneName
 		}
-		if file.Snapshot != nil {
-			item.missing = Missing(Wanted(languages, state.title.OriginalLanguage, file.AddedAt, now), file.Snapshot, file.Subtitles)
+		if Ready(file) {
+			item.missing = Missing(Wanted(languages, state.title.OriginalLanguage, file.AddedAt, now), file.Subtitles)
 		}
 	}
 	return state, nil

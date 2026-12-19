@@ -3,18 +3,14 @@ package subtitles
 import (
 	"cmp"
 	"context"
-	"errors"
 	"log/slog"
 	"slices"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/check"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/translate"
-	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/transcoding"
 )
 
@@ -41,7 +37,6 @@ func (s *Service) translationRun(ctx context.Context) *translationRun {
 }
 
 type translation struct {
-	issue    tasks.StoredIssue
 	source   track
 	stripped []byte
 }
@@ -88,19 +83,16 @@ func (o observation) selectSource(target string) (track, []byte) {
 	return track{}, nil
 }
 
-func (s *Service) due(ctx context.Context, current observation, want Want) (tasks.StoredIssue, bool, error) {
-	var issue tasks.StoredIssue
-	if !slices.Contains(current.missing, want) {
-		return issue, false, nil
+// due reports whether the job may translate want or open its issue: the want is still missing,
+// has no open issue, and its video is at least 72 hours old.
+func (s *Service) due(ctx context.Context, current observation, want Want) (bool, error) {
+	if !slices.Contains(current.missing, want) || s.now().Before(current.file.AddedAt.Add(72*time.Hour)) {
+		return false, nil
 	}
-	row, err := s.queries.TranslationIssue(ctx, sqlc.TranslationIssueParams{
+	open, err := s.queries.MissingIssueOpen(ctx, sqlc.MissingIssueOpenParams{
 		Scope: current.scope(), Subject: sidecarPath(current.file.Path, want), Language: want.Language, MediaFileID: decimal(current.file.ID),
 	})
-	if errors.Is(err, pgx.ErrNoRows) {
-		return issue, false, nil
-	}
-	issue.ID, issue.FirstSeenAt = row.ID, row.FirstSeenAt
-	return issue, err == nil && !s.now().Before(issue.FirstSeenAt.Add(72*time.Hour)), err
+	return err == nil && !open, err
 }
 
 func (s *Service) translated(ctx context.Context, id int32, language string) (bool, error) {
@@ -109,12 +101,13 @@ func (s *Service) translated(ctx context.Context, id int32, language string) (bo
 
 func (s *Service) fallback(ctx context.Context, before observation, want Want, run *translationRun) (*choice, error) {
 	var attempt translation
+	eligible := false
 	err := s.catalog.WithSubtitleLock(ctx, func() error {
 		current, err := s.current(ctx, before, false)
 		if err != nil {
 			return err
 		}
-		issue, eligible, err := s.due(ctx, current, want)
+		eligible, err = s.due(ctx, current, want)
 		if err != nil || !eligible {
 			return err
 		}
@@ -122,17 +115,16 @@ func (s *Service) fallback(ctx context.Context, before observation, want Want, r
 		if err != nil {
 			return err
 		}
-		attempt.issue = issue
 		if !success && !run.disabled {
 			attempt.source, attempt.stripped = current.selectSource(want.Language)
 		}
 		return nil
 	})
-	if err != nil || attempt.issue.ID == 0 {
+	if err != nil || !eligible {
 		return nil, err
 	}
 	if attempt.stripped == nil || run.disabled {
-		return nil, s.enableAlert(ctx, before, want, attempt.issue, run.disabled)
+		return nil, s.openIssue(ctx, before, want, run.disabled)
 	}
 	if run.chain == nil || run.attempts >= 3 {
 		return nil, nil
@@ -148,24 +140,24 @@ func (s *Service) fallback(ctx context.Context, before observation, want Want, r
 	return &choice{result: check.Result{SRT: body}, translation: &attempt}, nil
 }
 
-func (s *Service) recheckDue(ctx context.Context, current observation, want Want, original tasks.StoredIssue) (bool, error) {
-	issue, eligible, err := s.due(ctx, current, want)
+func (s *Service) recheckDue(ctx context.Context, current observation, want Want) (bool, error) {
+	eligible, err := s.due(ctx, current, want)
 	if err != nil {
 		return false, err
 	}
-	if !eligible || issue.ID != original.ID || !issue.FirstSeenAt.Equal(original.FirstSeenAt) {
+	if !eligible {
 		return false, errStale
 	}
 	return s.translated(ctx, current.file.ID, want.Language)
 }
 
-func (s *Service) enableAlert(ctx context.Context, before observation, want Want, issue tasks.StoredIssue, disabled bool) error {
+func (s *Service) openIssue(ctx context.Context, before observation, want Want, disabled bool) error {
 	return s.catalog.WithSubtitleLock(ctx, func() error {
 		current, err := s.current(ctx, before, false)
 		if err != nil {
 			return err
 		}
-		success, err := s.recheckDue(ctx, current, want, issue)
+		success, err := s.recheckDue(ctx, current, want)
 		if err != nil {
 			return err
 		}
@@ -174,15 +166,14 @@ func (s *Service) enableAlert(ctx context.Context, before observation, want Want
 				return errStale
 			}
 		}
-		// Only this issue changed. The job reconciles both full scopes after the title.
-		return s.queries.MarkTranslationAlert(ctx, sqlc.MarkTranslationAlertParams{
-			ID: issue.ID, FirstSeenAt: issue.FirstSeenAt, Language: want.Language, MediaFileID: decimal(current.file.ID),
+		return s.queries.OpenMissingIssue(ctx, sqlc.OpenMissingIssueParams{
+			Scope: current.scope(), Subject: sidecarPath(current.file.Path, want), Params: issueParams(current.title.TMDBID, current.file.ID, want.Language),
 		})
 	})
 }
 
 func (s *Service) recheckTranslation(ctx context.Context, current observation, want Want, attempt *translation) error {
-	success, err := s.recheckDue(ctx, current, want, attempt.issue)
+	success, err := s.recheckDue(ctx, current, want)
 	if err != nil {
 		return err
 	}

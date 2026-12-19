@@ -31,7 +31,7 @@ func (suite *fixture) seriesFiles(t *testing.T, count int32) (int32, []library.M
 	for number := int32(1); number <= count; number++ {
 		path := filepath.Join(dir, "E0"+decimal(number)+".mkv")
 		info := writeFile(t, path, "video")
-		id := suite.insert(t, `INSERT INTO media_files(series_id,path,size_bytes,modified_at,quality,quality_revision,media_info,added_at) VALUES($1,$2,$3,$4,'Unknown',1,'{}',now())`, show, path, info.Size(), info.ModTime())
+		id := suite.insert(t, `INSERT INTO media_files(series_id,path,size_bytes,modified_at,quality,quality_revision,media_info,added_at,transcode_pending) VALUES($1,$2,$3,$4,'Unknown',1,'{}',now(),false)`, show, path, info.Size(), info.ModTime())
 		suite.exec(t, `INSERT INTO episodes(series_id,season_number,episode_number,tvdb_id,title,overview,media_file_id) VALUES($1,1,$2,$2,'Ep','',$3)`, show, number, id)
 		files = append(files, library.MediaFile{ID: id, Path: path})
 	}
@@ -70,7 +70,7 @@ func TestScheduledSearchReadsScaleWithEpisodeCount(t *testing.T) {
 		if err := service.run(t.Context(), nil); err != nil {
 			t.Fatal(err)
 		}
-		suite.count(t, `issues WHERE reason='missing_subtitle' AND params->>'alert'='true'`, int(count))
+		suite.count(t, `issues WHERE reason='missing_subtitle'`, int(count))
 		return counter.rows.Load()
 	}
 	// Doubling a season must not reread every sibling for each missing file.
@@ -98,15 +98,16 @@ func TestSeriesActionsPreserveDismissedSiblingAndSkipSharedFile(t *testing.T) {
 	if len(stub.queries) != 1 || stub.queries[0].Episode != 1 || stub.queries[0].Interactive {
 		t.Fatalf("shared file queried: %+v", stub.queries)
 	}
-	suite.exec(t, `UPDATE issues SET first_seen_at=now()-interval '73 hours',dismissed_at=now(),notified_at=now()`)
+	suite.exec(t, `UPDATE media_files SET added_at=now()-interval '73 hours'`)
 	suite.runJob(t)
+	suite.exec(t, `UPDATE issues SET dismissed_at=now(),notified_at=now()`)
 	issues := suite.stored(t)
-	if len(issues) != 1 || issues[0].Subject != sidecarPath(files[0].Path, Want{Language: "en"}) || issues[0].Params["alert"] != "true" {
+	if len(issues) != 1 || issues[0].Subject != sidecarPath(files[0].Path, Want{Language: "en"}) {
 		t.Fatalf("first episode: %+v", issues)
 	}
 	sibling := issues[0]
 	result, err := suite.Check(ctx, sub.ID)
-	if err != nil || result.Verdict != "invalid" || len(suite.stored(t)) != 2 {
+	if err != nil || result.Verdict != "invalid" || len(suite.stored(t)) != 1 {
 		t.Fatalf("validate: %s, %v", result.Verdict, err)
 	}
 	suite.count(t, `subtitle_files WHERE origin='external' AND provider IS NULL AND verdict='invalid'`, 1)
@@ -123,7 +124,7 @@ func TestSeriesActionsPreserveDismissedSiblingAndSkipSharedFile(t *testing.T) {
 	}
 	suite.count(t, `history h JOIN episodes e ON e.id=h.episode_id WHERE e.episode_number=2 AND h.event='subtitle_downloaded' AND h.series_id=e.series_id`, 1)
 	issues = suite.stored(t)
-	if len(issues) != 1 || issues[0].ID != sibling.ID || !issues[0].FirstSeenAt.Equal(sibling.FirstSeenAt) || issues[0].Params["alert"] != "true" || issues[0].DismissedAt == nil || issues[0].NotifiedAt == nil || !issues[0].DismissedAt.Equal(*sibling.DismissedAt) || !issues[0].NotifiedAt.Equal(*sibling.NotifiedAt) {
+	if len(issues) != 1 || issues[0].ID != sibling.ID || !issues[0].FirstSeenAt.Equal(sibling.FirstSeenAt) || issues[0].DismissedAt == nil || issues[0].NotifiedAt == nil || !issues[0].DismissedAt.Equal(*sibling.DismissedAt) || !issues[0].NotifiedAt.Equal(*sibling.NotifiedAt) {
 		t.Fatalf("changed sibling: %+v", issues)
 	}
 }

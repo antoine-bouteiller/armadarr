@@ -90,6 +90,15 @@ func (f *libraryFixture) add(t *testing.T, path string, snapshot *ffprobe.Snapsh
 	return f.id(t, `INSERT INTO media_files(series_id,path,size_bytes,modified_at,quality,quality_revision,added_at,media_info) VALUES($1,$2,$3,$4,'Unknown',1,now(),$5) RETURNING id`, f.series, path, info.Size(), info.ModTime().Truncate(time.Microsecond), raw)
 }
 
+func (f *libraryFixture) pending(t *testing.T, id int32) bool {
+	t.Helper()
+	var pending bool
+	if err := f.pool.QueryRow(t.Context(), `SELECT transcode_pending FROM media_files WHERE id=$1`, id).Scan(&pending); err != nil {
+		t.Fatal(err)
+	}
+	return pending
+}
+
 func libraryRun(t *testing.T, store *tasks.Store, register func(*tasks.Manager), name tasks.TaskName) {
 	t.Helper()
 	manager := tasks.NewManager(store)
@@ -168,6 +177,36 @@ func TestDiscoveryReconcilesOnlyDecidedFileScopes(t *testing.T) {
 	issues := fixture.issues(t)
 	if len(issues) != 3 || issues[fmt.Sprint(ids[1])].Params["error"] == "earlier" || issues[fmt.Sprint(ids[1])].Reason != "transcode_failed" || issues[fmt.Sprint(ids[2])].Params["error"] != "earlier" || issues[fmt.Sprint(ids[4])].Params["error"] != "earlier" {
 		t.Fatalf("issues after discovery: %+v", issues)
+	}
+	// A Select error is final; an unprobed or changed observation stays undecided.
+	for i, want := range map[int]bool{0: false, 1: false, 2: true, 4: true} {
+		if got := fixture.pending(t, ids[i]); got != want {
+			t.Errorf("file %d pending = %v; want %v", i+1, got, want)
+		}
+	}
+}
+
+func TestDiscoveryMarksADecidedFilePendingWhenLanguagesRequireARewrite(t *testing.T) {
+	fixture := newLibraryFixture(t)
+	path := filepath.Join(fixture.dir, "S01E01.mp4")
+	write(t, path, "catalog observation")
+	id := fixture.add(t, path, &ffprobe.Snapshot{Container: "mov,mp4,m4a,3gp,3g2,mj2", Tracks: []ffprobe.Track{
+		{Kind: "video", Codec: "h264"}, {Kind: "audio", Codec: "aac", Language: "eng", Index: 1}, {Kind: "subtitle", Codec: "mov_text", Language: "fre", Index: 2},
+	}})
+	worker := NewWorker(t.Context())
+	defer worker.Close()
+	// The fixture bytes are not media, so the queued rewrite fails and leaves the file pending.
+	job := NewLibraryJob(fixture.catalog, fixture.store, worker, preparer(t, executable(t, "ffmpeg")))
+	libraryRun(t, fixture.store, job.Register, libraryTask)
+	if fixture.pending(t, id) {
+		t.Fatal("a conforming file stayed pending")
+	}
+	if err := fixture.catalog.UpdateLanguages(t.Context(), library.Languages{Native: "fr", Foreign: "en"}); err != nil {
+		t.Fatal(err)
+	}
+	libraryRun(t, fixture.store, job.Register, libraryTask)
+	if !fixture.pending(t, id) {
+		t.Fatal("a file with a French track to extract was not pending")
 	}
 }
 
@@ -336,6 +375,9 @@ func TestDailyNormalizationPreservesCatalogAcrossScan(t *testing.T) {
 		}
 	}
 	check()
+	if fixture.pending(t, id) {
+		t.Fatal("published rewrite left the file pending")
+	}
 	n := logCount(t, probeLog)
 	daily()
 	libraryBarrier(t, worker)()
@@ -387,6 +429,9 @@ func TestLibraryReportsWorkerSourceStatFailure(t *testing.T) {
 	issue := issues[fileScope(id)]
 	if len(issues) != 1 || issue.Subject != path || issue.Reason != "transcode_failed" || issue.Params["error"] != statErr.Error() {
 		t.Fatalf("worker fstat failure did not reconcile file scope: %+v", issues)
+	}
+	if !fixture.pending(t, id) {
+		t.Fatal("a failed rewrite decided the file")
 	}
 }
 

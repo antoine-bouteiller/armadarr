@@ -46,10 +46,6 @@ func due(issue tasks.StoredIssue, now time.Time) bool {
 	if issue.Source == "notifications.telegram" || issue.DismissedAt != nil {
 		return false
 	}
-	// A missing subtitle is silent until the subtitles domain enables its alert.
-	if issue.Source == "subtitles.search" && issue.Reason == "missing_subtitle" && issue.Params["alert"] != "true" {
-		return false
-	}
 	if issue.NotifiedAt == nil {
 		return true
 	}

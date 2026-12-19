@@ -1024,6 +1024,7 @@
   "library_subtitles": "Sous-titres",
   "library_title_unreadable": "Le titre n’a pas pu être lu.",
   "library_track_info_unavailable": "Informations sur les pistes indisponibles.",
+  "library_transcode_pending": "En attente de transcodage",
   "library_unknown_language": "Langue inconnue",
   "library_unknown_quality": "Qualité inconnue",
   "library_unknown_value": "inconnu",

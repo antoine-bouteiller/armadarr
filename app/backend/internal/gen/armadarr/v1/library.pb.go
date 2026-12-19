@@ -1211,6 +1211,8 @@ type LibraryMediaFile struct {
 	// The formats that make up format_score. Empty when format_score is unset.
 	MatchedFormats   []*LibraryMatchedFormat `protobuf:"bytes,11,rep,name=matched_formats,json=matchedFormats,proto3" json:"matched_formats,omitempty"`
 	MissingSubtitles []*SubtitleWant         `protobuf:"bytes,12,rep,name=missing_subtitles,json=missingSubtitles,proto3" json:"missing_subtitles,omitempty"`
+	// True until transcoding has decided this file. missing_subtitles is empty while true.
+	TranscodePending bool `protobuf:"varint,13,opt,name=transcode_pending,json=transcodePending,proto3" json:"transcode_pending,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -1327,6 +1329,13 @@ func (x *LibraryMediaFile) GetMissingSubtitles() []*SubtitleWant {
 		return x.MissingSubtitles
 	}
 	return nil
+}
+
+func (x *LibraryMediaFile) GetTranscodePending() bool {
+	if x != nil {
+		return x.TranscodePending
+	}
+	return false
 }
 
 type LibraryMatchedFormat struct {
@@ -4348,7 +4357,7 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\baired_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\aairedAt\x12\x18\n" +
 	"\amissing\x18\x05 \x01(\bR\amissing\x12\x17\n" +
 	"\afile_id\x18\x06 \x01(\x05R\x06fileId\x12\x0e\n" +
-	"\x02id\x18\a \x01(\x05R\x02id\"\xaa\x04\n" +
+	"\x02id\x18\a \x01(\x05R\x02id\"\xd7\x04\n" +
 	"\x10LibraryMediaFile\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\x05R\x02id\x12\x12\n" +
 	"\x04path\x18\x02 \x01(\tR\x04path\x12\x1d\n" +
@@ -4364,7 +4373,8 @@ const file_armadarr_v1_library_proto_rawDesc = "" +
 	"\fformat_score\x18\n" +
 	" \x01(\x03H\x00R\vformatScore\x88\x01\x01\x12J\n" +
 	"\x0fmatched_formats\x18\v \x03(\v2!.armadarr.v1.LibraryMatchedFormatR\x0ematchedFormats\x12F\n" +
-	"\x11missing_subtitles\x18\f \x03(\v2\x19.armadarr.v1.SubtitleWantR\x10missingSubtitlesB\x0f\n" +
+	"\x11missing_subtitles\x18\f \x03(\v2\x19.armadarr.v1.SubtitleWantR\x10missingSubtitles\x12+\n" +
+	"\x11transcode_pending\x18\r \x01(\bR\x10transcodePendingB\x0f\n" +
 	"\r_format_score\"@\n" +
 	"\x14LibraryMatchedFormat\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x14\n" +

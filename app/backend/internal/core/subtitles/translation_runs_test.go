@@ -55,14 +55,8 @@ func TestTranslationBudgetCountsFailedFailoverOnceAndRetriesDeferredWants(t *tes
 		t.Fatalf("first run made %d requests; want 4 across 3 wants", calls)
 	}
 	suite.count(t, `history WHERE event='subtitle_translated'`, 2)
-	for _, video := range []library.MediaFile{videos[0], videos[3], videos[4]} {
-		if issue := suite.missingIssue(t, video); issue.Params["alert"] != "false" {
-			t.Fatalf("failed or deferred want was alerted: %+v", issue)
-		}
-	}
-	if issues := suite.stored(t); len(issues) != 3 {
-		t.Fatalf("issues after first run: %+v", issues)
-	}
+	suite.count(t, `issues`, 0)
+	suite.countMissing(t, 3)
 
 	firstRun = false
 	suite.runJob(t)
@@ -78,7 +72,6 @@ func TestTranslationRollsBackPublicationAndCanRetry(t *testing.T) {
 	video := suite.movie(t, 600)
 	suite.sidecar(t, video, "fr", "", text)
 	suite.ageMissingWants(t)
-	before := suite.missingIssue(t, video)
 	calls := 0
 	suite.google(t, func(req *http.Request) int {
 		calls++
@@ -91,9 +84,7 @@ func TestTranslationRollsBackPublicationAndCanRetry(t *testing.T) {
 		t.Fatalf("requests after failed commit = %d; want 1", calls)
 	}
 	suite.noTranslation(t, video, "en")
-	if after := suite.missingIssue(t, video); after.ID != before.ID || after.Params["alert"] != "false" || !after.FirstSeenAt.Equal(before.FirstSeenAt) {
-		t.Fatalf("failed commit changed the issue: %+v", after)
-	}
+	suite.count(t, `issues`, 0)
 
 	suite.exec(t, `ALTER TABLE history DROP CONSTRAINT reject_install`)
 	suite.runJob(t)
@@ -105,7 +96,7 @@ func TestTranslationRollsBackPublicationAndCanRetry(t *testing.T) {
 	suite.count(t, `issues`, 0)
 }
 
-func TestTranslationAlertsOnlyWhenSettingsAreDisabledNotLimitedOrUnreadable(t *testing.T) {
+func TestTranslationOpensIssuesOnlyWhenSettingsAreDisabledNotLimitedOrUnreadable(t *testing.T) {
 	suite := newFixture(t)
 	for title := int32(1); title <= 4; title++ {
 		suite.sidecar(t, suite.movie(t, title), "fr", "", text)
@@ -123,7 +114,7 @@ func TestTranslationAlertsOnlyWhenSettingsAreDisabledNotLimitedOrUnreadable(t *t
 	if !slices.Equal(requests, want) {
 		t.Fatalf("limited engine requests = %v; want %v", requests, want)
 	}
-	suite.count(t, `issues WHERE params->>'alert'='false'`, 4)
+	suite.count(t, `issues`, 0)
 
 	// The envelope prefix passes the database's shape check but cannot be opened.
 	suite.exec(t, `UPDATE settings SET value=$1 WHERE key='subtitles.translation'`, "v1:invalid envelope "+key)
@@ -137,11 +128,11 @@ func TestTranslationAlertsOnlyWhenSettingsAreDisabledNotLimitedOrUnreadable(t *t
 	if strings.Count(logs.String(), "subtitle translation settings unavailable") != 1 || strings.Contains(logs.String(), key) {
 		t.Fatal("expected exactly one settings diagnostic without the secret")
 	}
-	suite.count(t, `issues WHERE params->>'alert'='false'`, 4)
+	suite.count(t, `issues`, 0)
 
 	suite.exec(t, `DELETE FROM settings WHERE key='subtitles.translation'`)
 	suite.runJob(t)
-	suite.count(t, `issues WHERE params->>'alert'='true'`, 4)
+	suite.count(t, `issues WHERE reason='missing_subtitle'`, 4)
 	if !slices.Equal(requests, want) {
 		t.Fatalf("unreadable or disabled configuration sent requests: %v", requests[len(want):])
 	}

@@ -75,6 +75,8 @@ the same lock so their observations do not undo an administrative change.
 - `[SO-6]` The operator corrects a title's original language on its page. Its audio, subtitles
   and metadata follow the correction, and refresh keeps it until the operator returns the title
   to TMDB's language. — demonstrated by `[VC-10]`
+- `[SO-7]` A pending file's card shows why there are no missing subtitles yet and still lists
+  its existing tracks and sidecars. — demonstrated by `[VC-11]`
 
 ## Contracts
 
@@ -277,9 +279,24 @@ flags. Rows identify whether the subtitle is embedded or external and show the o
 external file where applicable. The card does not show subtitle filenames. The episode card uses
 a contrasting background to distinguish it from the surrounding season panel.
 
-When the subtitles feature lands, this card shows missing subtitles and hosts per-file management,
-including deletion of subtitle files and quick actions. The Delete confirmation shows the file's
-full path. The subtitles spec owns those actions.
+#### [CT-4.3] File card subtitles
+
+Kind: api · Anchor: `proto/armadarr/v1/library.proto`, `app/backend/internal/services/library/wire.go#encodeFile`, `app/frontend/src/features/library/media-file-card.svelte`
+
+~~The card shows missing subtitles without a transcoding wait status.~~
+
+```proto
+// LibraryMediaFile (fields 1–12 unchanged)
+bool transcode_pending = 13;
+```
+
+`GetMovie` and `GetSeries` encode the file's pending flag. While it is true, `missing_subtitles`
+is empty and the Subtitles section shows `<Status tone="wait">` with “Waiting for transcoding”
+(“En attente de transcodage” in French) above any embedded tracks and sidecars. It shows neither
+“No subtitles.” nor Search, and still lists those subtitles with their existing actions. Otherwise,
+the card shows missing subtitles for subtitle-ready files (`docs/subtitles/subtitles.spec.md`
+`[CT-2.2]`). The Delete confirmation shows the file's full path. The subtitles spec owns the actions.
+
 The separate `/subtitles` screen is a read-only overview of missing subtitles with links to the
 relevant movie or expanded episode card.
 
@@ -451,7 +468,7 @@ before the setting existed. `native` and `foreign` may be equal.
 | Concern   | Native title (effective original language = `native`)                              | Foreign title                                                             | Owner                                      |
 | --------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------ |
 | Audio     | the original language                                                              | the original language                                                     | `docs/grabbing.spec.md` `[KD-4]`           |
-| Subtitles | a forced subtitle in `native`, wanted until the file is 7 days old, never an issue | ~~a full subtitle in `foreign`~~ full subtitles in `foreign` and `native` | `docs/database_schema.spec.md` `[KD-17]`   |
+| Subtitles | a forced subtitle in `native`, wanted until the file is 7 days old, never an issue | ~~a full subtitle in `foreign`~~ full subtitles in `foreign` and `native` | `docs/database_schema.spec.md` `[KD-17.1]` |
 | Metadata  | in `native`                                                                        | in `foreign`                                                              | `docs/library/metadata.spec.md` `[KD-3.2]` |
 
 Both values are metadata languages, the codes the providers are asked in:
@@ -573,6 +590,11 @@ the rule (`docs/library/metadata.spec.md` `[CT-3.1]`).
   stores and validates the override the same way, and the grabbing catalog reads it. In a client
   story, the follow TMDB option names TMDB's language, and choosing Spanish on a movie page sends
   `UpdateMovie` with `es` and shows Spanish in the header. — demonstrates `[SO-6]`
+
+- `[VC-11]` A pending file with one embedded track and no sidecar shows “Waiting for transcoding”
+  and the embedded row, but neither “No subtitles.” nor Search. A decided file without tracks
+  or missing wants shows the usual “No subtitles.” message. `GetMovie` returns `transcode_pending = true` on a
+  scan insert and `false` after discovery decides it. — demonstrates `[SO-7]`
 
 ## Caveats
 

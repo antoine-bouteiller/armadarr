@@ -221,7 +221,7 @@ func TestSearchFencesReplacedVideoAndRemovedTitleDuringDownload(t *testing.T) {
 	suite.runJob(t)
 	suite.count(t, "history", 0)
 	suite.count(t, "subtitle_files", 0)
-	suite.count(t, "issues WHERE source='subtitles.search'", 1)
+	suite.countMissing(t, 1)
 	var id int32
 	if err := suite.pool.QueryRow(t.Context(), "SELECT movie_id FROM media_files WHERE id=$1", file.ID).Scan(&id); err != nil {
 		t.Fatal(err)
@@ -245,7 +245,7 @@ func TestFailedReplacementNeverFallsThroughToTranslation(t *testing.T) {
 	sub := suite.sidecar(t, file, "en", "invalid", text)
 	suite.sidecar(t, file, "fr", "", text)
 	suite.runJob(t)
-	suite.exec(t, "UPDATE issues SET first_seen_at=now()-interval '73 hours'")
+	suite.exec(t, "UPDATE media_files SET added_at=now()-interval '73 hours'")
 	var translations int
 	suite.google(t, func(*http.Request) int { translations++; return 200 })
 	stub := suite.configure(t, "new")
@@ -265,7 +265,7 @@ func TestFailedReplacementNeverFallsThroughToTranslation(t *testing.T) {
 	suite.count(t, "history", 0)
 	suite.count(t, "file_publications", 0)
 	suite.count(t, "subtitle_files WHERE verdict='invalid'", 1)
-	suite.count(t, "issues WHERE params->>'alert'='false'", 1)
+	suite.count(t, "issues", 0)
 }
 
 func TestScheduledSearchInstallsForcedSubtitleWithoutStripping(t *testing.T) {

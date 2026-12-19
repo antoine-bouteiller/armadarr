@@ -17,8 +17,8 @@ func TestDueSearchPublishesProviderHitBeforeUsingTranslation(t *testing.T) {
 	_, good, _ := suite.timedVideo(t, video)
 	suite.sidecar(t, video, "fr", "", text)
 	suite.runJob(t)
-	issue := suite.missingIssue(t, video)
-	suite.now = func() time.Time { return issue.FirstSeenAt.Add(72 * time.Hour) }
+	due := suite.addedAt(t, video).Add(72 * time.Hour)
+	suite.now = func() time.Time { return due }
 	stub := suite.configure(t, "hit")
 	stub.bodies["hit"] = good
 	suite.google(t, func(*http.Request) int {
@@ -48,10 +48,7 @@ func TestTranslationHistorySurvivesRenameAndRestartButAllowsNewTargetAndVideo(t 
 		expectGoogleWeb(t, req, "fr", wantTarget, "Hello")
 		targets = append(targets, target)
 		if target == "de" {
-			issue := suite.missingIssueFor(t, video, "de")
-			if issue.Params["alert"] != "false" {
-				t.Fatalf("new target did not start without an alert: %+v", issue)
-			}
+			suite.count(t, `issues WHERE params->>'language'='de'`, 0)
 		}
 		return http.StatusOK
 	})
@@ -82,9 +79,9 @@ func TestTranslationHistorySurvivesRenameAndRestartButAllowsNewTargetAndVideo(t 
 	suite.Service = New(suite.pool, library.New(library.NewStore(suite.pool), library.Dependencies{}), suite.providers, suite.settings, suite.client, nil)
 	suite.ageMissingWants(t)
 	suite.runJob(t)
-	alert := suite.missingIssue(t, video)
-	if !slices.Equal(targets, []string{"en"}) || alert.Params["alert"] != "true" {
-		t.Fatalf("renamed video retried a prior successful target: requests %v, issue %+v", targets, alert)
+	issue := suite.missingIssue(t, video)
+	if !slices.Equal(targets, []string{"en"}) || issue.Subject != sidecarPath(video.Path, Want{Language: "en"}) {
+		t.Fatalf("renamed video retried a prior successful target: requests %v, issue %+v", targets, issue)
 	}
 
 	if err := suite.catalog.UpdateLanguages(ctx, library.Languages{Native: "en", Foreign: "de"}); err != nil {
@@ -96,13 +93,13 @@ func TestTranslationHistorySurvivesRenameAndRestartButAllowsNewTargetAndVideo(t 
 	if !slices.Equal(targets, []string{"en", "de"}) {
 		t.Fatalf("the same video did not translate a new target: %v", targets)
 	}
-	suite.count(t, `issues WHERE params->>'language'='en' AND params->>'alert'='true'`, 1)
+	suite.count(t, `issues WHERE params->>'language'='en'`, 1)
 	suite.count(t, `issues`, 1)
 
 	suite.exec(t, `DELETE FROM media_files WHERE id=$1`, video.ID)
 	info = writeFile(t, video.Path, "replacement video")
-	replacement := library.MediaFile{Path: video.Path, ID: suite.insert(t, `INSERT INTO media_files(movie_id,path,size_bytes,modified_at,quality,quality_revision,media_info,added_at)
-		SELECT id,$1,$2,$3,'Unknown',1,'{}',now() FROM movies WHERE tmdb_id=600`, video.Path, info.Size(), info.ModTime())}
+	replacement := library.MediaFile{Path: video.Path, ID: suite.insert(t, `INSERT INTO media_files(movie_id,path,size_bytes,modified_at,quality,quality_revision,media_info,added_at,transcode_pending)
+		SELECT id,$1,$2,$3,'Unknown',1,'{}',now(),false FROM movies WHERE tmdb_id=600`, video.Path, info.Size(), info.ModTime())}
 	suite.sidecar(t, replacement, "fr", "", text)
 	if err := suite.catalog.UpdateLanguages(ctx, library.Languages{Native: "en", Foreign: "en"}); err != nil {
 		t.Fatal(err)

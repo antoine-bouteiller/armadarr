@@ -831,19 +831,20 @@ type Issue struct {
 }
 
 type MediaFile struct {
-	ID              int32
-	MovieID         *int32
-	SeriesID        *int32
-	Path            string
-	SizeBytes       int64
-	ModifiedAt      pgtype.Timestamptz
-	Quality         Quality
-	QualityRevision int32
-	ReleaseGroup    *string
-	Edition         *string
-	SceneName       *string
-	MediaInfo       *string
-	AddedAt         pgtype.Timestamptz
+	ID               int32
+	MovieID          *int32
+	SeriesID         *int32
+	Path             string
+	SizeBytes        int64
+	ModifiedAt       pgtype.Timestamptz
+	Quality          Quality
+	QualityRevision  int32
+	ReleaseGroup     *string
+	Edition          *string
+	SceneName        *string
+	MediaInfo        *string
+	AddedAt          pgtype.Timestamptz
+	TranscodePending bool
 }
 
 type Movie struct {

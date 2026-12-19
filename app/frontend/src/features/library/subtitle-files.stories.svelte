@@ -8,7 +8,7 @@
   import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
   import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
-  import { LibrarySubtitleFileSchema, SubtitleWantSchema } from '@/gen/armadarr/v1/library_pb'
+  import { LibrarySubtitleFileSchema, MediaSnapshotSchema, SubtitleWantSchema } from '@/gen/armadarr/v1/library_pb'
   import { SubtitlesService } from '@/gen/armadarr/v1/subtitles_pb'
   import type { CheckSubtitleRequest, DeleteSubtitleRequest, ReviewSubtitleRequest, SearchSubtitlesRequest } from '@/gen/armadarr/v1/subtitles_pb'
 
@@ -173,6 +173,46 @@
     await userEvent.click(media.getByRole('button', { name: 'Actions for English subtitle file' }))
     await expect(media.getByRole('button', { name: 'Delete' })).toBeDisabled()
     await expect(media.getByRole('button', { name: 'Validate' })).toBeEnabled()
+  }}
+>
+  {@render card()}
+</Story>
+
+<Story
+  name="A file waiting for transcoding lists its embedded track without missing subtitles"
+  asChild
+  beforeEach={() => {
+    missing.reset()
+    const file = currentFile()
+    file.transcodePending = true
+    file.missingSubtitles = []
+    file.mediaInfo = create(MediaSnapshotSchema, {
+      container: 'matroska,webm',
+      tracks: [{ codec: 'subrip', index: 2, kind: 'subtitle', language: 'eng' }],
+    })
+  }}
+  play={async ({ canvasElement }) => {
+    const media = within(await within(canvasElement).findByRole('region', { name: 'Media' }))
+    await expect(media.getByText('Waiting for transcoding')).toBeVisible()
+    await expect(media.getByText('Embedded')).toBeVisible()
+    await expect(media.queryByText('No subtitles.')).toBeNull()
+    await expect(media.queryByRole('button', { name: /Search for/ })).toBeNull()
+  }}
+>
+  {@render card()}
+</Story>
+
+<Story
+  name="A transcoded file without subtitles or wants"
+  asChild
+  beforeEach={() => {
+    missing.reset()
+    currentFile().missingSubtitles = []
+  }}
+  play={async ({ canvasElement }) => {
+    const media = within(await within(canvasElement).findByRole('region', { name: 'Media' }))
+    await expect(media.getByText('No subtitles.')).toBeVisible()
+    await expect(media.queryByText('Waiting for transcoding')).toBeNull()
   }}
 >
   {@render card()}

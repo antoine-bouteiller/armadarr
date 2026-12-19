@@ -55,11 +55,12 @@ the release names on indexers use it, and the two databases number some series d
   them. The subtitles feature reports wanted subtitles that are missing and files
   that fail subtitle validation as distinct issues. A missing subtitle keeps its notification
   delay (`docs/database_schema.spec.md` `[C-3]`).~~
-- `[NG-4.1]` Subtitles, language sync and Plex. The subtitles and language sync specs own them,
+- ~~`[NG-4.1]` A missing full subtitle raised an issue with a notification delay.~~
+- `[NG-4.2]` Subtitles, language sync and Plex. The subtitles and language sync specs own them,
   and read the title languages rule from the library (`docs/library/catalog.spec.md` `[CT-10]`).
-  A missing full subtitle raises an issue. An invalid sidecar does not meet a want or raise a
-  separate issue. An inconclusive sidecar needs review. A missing subtitle keeps its notification delay
-  (`docs/database_schema.spec.md` `[C-3]`).
+  Only an actionable missing full subtitle raises an issue (`docs/subtitles/subtitles.spec.md`
+  `[KD-5.1]`). An invalid sidecar does not meet a want or raise a separate issue. An inconclusive
+  sidecar needs review.
 - `[NG-5]` Library events and transcoding. Armadarr's import triggers transcoding. The step that
   fails reports one issue and keeps the source available for retry. A playable file already in
   the library is not Missing because its transcode failed. Transcoding also removes unwanted

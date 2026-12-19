@@ -212,6 +212,8 @@ message LibraryMediaFile {
   // The formats that make up format_score. Empty when format_score is unset.
   repeated LibraryMatchedFormat matched_formats = 11;
   repeated SubtitleWant missing_subtitles = 12;
+  // True until transcoding has decided this file. missing_subtitles is empty while true.
+  bool transcode_pending = 13;
 }
 
 message LibraryMatchedFormat {

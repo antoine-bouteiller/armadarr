@@ -117,12 +117,12 @@ func encodeSeries(series core.Series, scores map[int32]evaluation.Score, missing
 }
 
 func missingSubtitles(file *core.MediaFile, languages core.Languages, originalLanguage string, now time.Time) []*pb.SubtitleWant {
-	if file == nil {
+	if file == nil || !subtitles.Ready(file) {
 		return nil
 	}
 	wants := subtitles.Wanted(languages, originalLanguage, file.AddedAt, now)
 	var missing []*pb.SubtitleWant
-	for _, want := range subtitles.Missing(wants, file.Snapshot, file.Subtitles) {
+	for _, want := range subtitles.Missing(wants, file.Subtitles) {
 		missing = append(missing, &pb.SubtitleWant{Language: want.Language, Forced: want.Forced})
 	}
 	return missing
@@ -135,7 +135,7 @@ func encodeFile(file *core.MediaFile, scores map[int32]evaluation.Score, missing
 	result := &pb.LibraryMediaFile{
 		Id: file.ID, Path: file.Path, SizeBytes: file.SizeBytes, Quality: file.Quality, QualityRevision: file.QualityRevision,
 		ReleaseGroup: valueOrZero(file.ReleaseGroup), Edition: valueOrZero(file.Edition), MediaInfo: encodeSnapshot(file.Snapshot),
-		MissingSubtitles: missing,
+		MissingSubtitles: missing, TranscodePending: file.TranscodePending,
 	}
 	if score, ok := scores[file.ID]; ok {
 		result.FormatScore = &score.Value

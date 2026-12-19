@@ -495,7 +495,7 @@ func TestPublishNormalizedSubtitlesAndFailedCreditRollback(t *testing.T) {
 	}
 	movie, err := fixture.catalog.GetMovie(t.Context(), 1)
 	pubCheck(t, err)
-	if movie.File == nil || movie.File.Path != old || movie.File.Snapshot == nil || movie.File.Snapshot.Tracks[1].Codec != "aac" || len(movie.File.Subtitles) != 2 {
+	if movie.File == nil || movie.File.Path != old || movie.File.Snapshot == nil || movie.File.Snapshot.Tracks[1].Codec != "aac" || len(movie.File.Subtitles) != 2 || movie.File.TranscodePending {
 		t.Fatalf("finished movie = %+v", movie.File)
 	}
 	entries, err := os.ReadDir(fixture.titlePath)

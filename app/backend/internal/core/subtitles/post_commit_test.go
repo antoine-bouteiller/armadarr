@@ -94,9 +94,8 @@ func TestDeleteReconcilesAfterJournalCommitCancelsRequest(t *testing.T) {
 	if err != nil {
 		t.Errorf("committed delete returned an error: %v", err)
 	}
-	if issues := suite.stored(t); len(issues) != 1 || issues[0].Source != searchSource || issues[0].Subject != sidecarPath(file.Path, Want{Language: "en"}) || issues[0].Params["alert"] != "false" {
-		t.Fatalf("after committed delete: %+v", issues)
-	}
+	suite.count(t, "issues", 0)
+	suite.assertMissing(t, file, "en")
 }
 
 func TestCommittedReviewLogsIssueRefreshFailureWithoutFailing(t *testing.T) {

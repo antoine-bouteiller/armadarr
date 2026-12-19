@@ -81,7 +81,7 @@ func expectGoogleWeb(t *testing.T, req *http.Request, source, target, cue string
 func (suite *fixture) ageMissingWants(t *testing.T) {
 	t.Helper()
 	suite.runJob(t)
-	suite.exec(t, `UPDATE issues SET first_seen_at=now()-interval '73 hours' WHERE source='subtitles.search'`)
+	suite.exec(t, `UPDATE media_files SET added_at=now()-interval '73 hours'`)
 }
 
 func TestTranslationUsesSavedEngineOrderAndModelFromNextRun(t *testing.T) {

@@ -103,7 +103,9 @@ type MediaFile struct {
 	Edition         *string
 	SceneName       *string
 	Snapshot        *ffprobe.Snapshot
-	Subtitles       []SubtitleFile
+	// TranscodePending is true until transcoding has decided the file.
+	TranscodePending bool
+	Subtitles        []SubtitleFile
 }
 
 // SubtitleFile describes a catalogued sidecar. Embedded tracks are in Snapshot.

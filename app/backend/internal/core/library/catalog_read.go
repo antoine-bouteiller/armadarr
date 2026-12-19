@@ -240,6 +240,7 @@ func readMediaFiles(ctx context.Context, queries *sqlc.Queries, filter sqlc.List
 			ID: row.ID, Path: row.Path, SizeBytes: row.SizeBytes, ModifiedAt: row.ModifiedAt.Time, AddedAt: row.AddedAt.Time,
 			Quality:         string(row.Quality),
 			QualityRevision: row.QualityRevision, ReleaseGroup: row.ReleaseGroup, Edition: row.Edition, SceneName: row.SceneName,
+			TranscodePending: row.TranscodePending,
 		}
 		if row.MediaInfo != nil {
 			if err := json.Unmarshal([]byte(*row.MediaInfo), &file.Snapshot); err != nil {

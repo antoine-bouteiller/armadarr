@@ -147,7 +147,7 @@ func TestTranslationRanksEligibleSources(t *testing.T) {
 	}
 }
 
-func TestDueTranslationAlertsWithOnlyIneligibleSources(t *testing.T) {
+func TestDueTranslationOpensIssueWithOnlyIneligibleSources(t *testing.T) {
 	suite := newFixture(t)
 	video := suite.movie(t, 1)
 	suite.sidecar(t, video, "fr", "invalid", text)
@@ -168,15 +168,14 @@ func TestDueTranslationAlertsWithOnlyIneligibleSources(t *testing.T) {
 	suite.sidecar(t, other, "en", "", text) // This video's own want is already met.
 
 	suite.ageMissingWants(t)
-	before := suite.missingIssue(t, video)
+	suite.count(t, "issues WHERE reason='missing_subtitle'", 0)
 	suite.google(t, func(*http.Request) int {
 		t.Fatal("an ineligible source reached the translation engine")
 		return http.StatusOK
 	})
 	suite.runJob(t)
-	after := suite.missingIssue(t, video)
-	if after.Params["alert"] != "true" || after.ID != before.ID || !after.FirstSeenAt.Equal(before.FirstSeenAt) {
-		t.Fatalf("no-source alert changed issue identity: before %+v; after %+v", before, after)
+	if issue := suite.missingIssue(t, video); issue.Subject != sidecarPath(video.Path, Want{Language: "en"}) {
+		t.Fatalf("no-source issue: %+v", issue)
 	}
 	suite.noTranslation(t, video, "en")
 }

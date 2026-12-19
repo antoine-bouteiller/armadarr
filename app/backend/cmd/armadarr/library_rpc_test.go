@@ -150,7 +150,8 @@ func TestLibraryRPCReadsScanSnapshotsAndSharesTheMissingFolderIssue(t *testing.T
 	}
 
 	guide := newGuideStub(t, guideArchive(t, "library", selectionGuideFiles()))
-	app := startWithEnv(t, dbtest.New(t), guide.download, map[string]string{"TMDB_API_URL": tmdb.URL})
+	db := dbtest.New(t)
+	app := startWithEnv(t, db, guide.download, map[string]string{"TMDB_API_URL": tmdb.URL})
 	waitHealthy(t, app.health, app.done)
 	client := profileClient(app)
 	profileSync := armadarrv1connect.NewProfileSyncServiceClient(client)
@@ -200,6 +201,18 @@ func TestLibraryRPCReadsScanSnapshotsAndSharesTheMissingFolderIssue(t *testing.T
 			t.Fatal(err)
 		}
 		file := detail.GetMovie().GetFile()
+		if !file.GetTranscodePending() || len(file.GetMissingSubtitles()) != 0 {
+			t.Fatalf("scanned file before transcoding: %v", file)
+		}
+		// Stands in for the transcoding discovery, which needs FFmpeg.
+		pool, err := database.Open(ctx, db)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer pool.Close()
+		if _, err := pool.Exec(ctx, `UPDATE media_files SET transcode_pending=false WHERE id=$1`, file.GetId()); err != nil {
+			t.Fatal(err)
+		}
 		english := file.GetSubtitleFiles()[0]
 		if _, err := subtitles.DeleteSubtitle(ctx, &pb.DeleteSubtitleRequest{SubtitleFileId: english.GetId(), Generation: english.GetGeneration()}); err != nil {
 			t.Fatal(err)
@@ -347,8 +360,8 @@ printf ']\n'
  VALUES('movie','Movies',false,'[]','',0,0,0,'movies') RETURNING id)
  INSERT INTO movies(tmdb_id,title,clean_title,year,overview,original_language,metadata_language,path,minimum_availability,quality_profile_id,added_at)
  SELECT 600,'Film','film',2020,'','fr','en',$1,'released',id,now() FROM profile`, dir)
-	exec(`INSERT INTO media_files(movie_id,path,size_bytes,modified_at,quality,quality_revision,media_info,added_at)
- VALUES (1,$1,$2,$3,'Unknown',1,'{"tracks":[{"index":1,"kind":"audio","language":"fra"}]}',now())`, video, info.Size(), info.ModTime())
+	exec(`INSERT INTO media_files(movie_id,path,size_bytes,modified_at,quality,quality_revision,media_info,added_at,transcode_pending)
+ VALUES (1,$1,$2,$3,'Unknown',1,'{"tracks":[{"index":1,"kind":"audio","language":"fra"}]}',now(),false)`, video, info.Size(), info.ModTime())
 	exec(`INSERT INTO subtitle_files(media_file_id,path,language,forced,hearing_impaired,origin,size_bytes,modified_at,added_at)
  VALUES(1,$1,'fr',false,false,'external',$2,now(),now())`, source, len(cue+"Bonjour\n"))
 	accounts := armadarrv1connect.NewSubtitleProvidersServiceClient(client)
@@ -372,7 +385,7 @@ printf ']\n'
 	if _, err := settings.UpdateTranslationSettings(ctx, &pb.UpdateTranslationSettingsRequest{GoogleWebPriority: 1}); err != nil {
 		t.Fatal(err)
 	}
-	exec(`UPDATE issues SET first_seen_at=now()-interval '73 hours' WHERE reason='missing_subtitle'`)
+	exec(`UPDATE media_files SET added_at=now()-interval '73 hours'`)
 	runLibraryTask(t, app.done, tasks, "subtitles.search", last)
 	if got := readImportFile(t, filepath.Join(dir, "Film.en.srt")); got != cue+"Hello\n\n" || upstream.searches.Load() != 2 {
 		t.Fatalf("scheduled search: %d requests, translated bytes %q", upstream.searches.Load(), got)
