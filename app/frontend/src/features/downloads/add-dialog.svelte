@@ -15,7 +15,7 @@
   import { connectMessage } from '@/lib/i18n/error-message'
   import { m } from '@/lib/paraglide/messages'
 
-  import { isMagnet } from './magnet'
+  import { isMagnet, normalizeMagnet } from './magnet'
 
   interface Props {
     /** The enabled clients the torrent can go to. */
@@ -76,15 +76,15 @@
     }
   })
 
-  const trimmedMagnet = $derived(magnet.trim())
-  const magnetInvalid = $derived(trimmedMagnet !== '' && !isMagnet(trimmedMagnet))
+  const normalizedMagnet = $derived(normalizeMagnet(magnet))
+  const magnetInvalid = $derived(normalizedMagnet !== '' && !isMagnet(normalizedMagnet))
   const magnetError = $derived.by(() => {
     if (!magnetInvalid) {
       return undefined
     }
-    return /^https?:/i.test(trimmedMagnet) ? m.downloads_magnet_http() : m.downloads_magnet_invalid()
+    return /^https?:/i.test(normalizedMagnet) ? m.downloads_magnet_http() : m.downloads_magnet_invalid()
   })
-  const ready = $derived(clientId !== 0 && (source === 'magnet' ? isMagnet(trimmedMagnet) : file !== null))
+  const ready = $derived(clientId !== 0 && (source === 'magnet' ? isMagnet(normalizedMagnet) : file !== null))
 
   const add = async () => {
     busy = true
@@ -96,7 +96,7 @@
         source:
           source === 'file' && file !== null
             ? { case: 'torrentFile', value: new Uint8Array(await file.arrayBuffer()) }
-            : { case: 'magnetUri', value: trimmedMagnet },
+            : { case: 'magnetUri', value: normalizedMagnet },
       })
       const target = clients.find((client) => client.value === clientId)
       showToast(target === undefined ? m.downloads_added_to_client() : m.downloads_added_to({ client: target.label }))
