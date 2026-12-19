@@ -153,7 +153,7 @@ Kind: boundary · Anchor: null
 | `subtitles`                            | `subtitles`                                | `subtitle_providers`, `subtitle_provider_calls`, `subtitle_blocklist`, sidecar identity, provider and verdict columns, `subtitles.translation`  | types, library, tasks, settings, activity |
 | `users`                                | `users`                                    | `users`                                                                                                                                         | —                                         |
 | `requests`                             | `requests`                                 | `media_requests`, `media_request_seasons`, the `requests.defaults` key                                                                          | types, users, settings                    |
-| `plex`                                 | `plex`                                     | `plex_items` (`[CT-15]`)                                                                                                                        | types, library, tasks                     |
+| `plex`                                 | `plex`                                     | `plex_items`, `plex_parts`, the `plex.link` key (`[CT-15.1]`)                                                                                   | types, library, tasks, settings           |
 | `notifications`                        | `notifications`                            | none: `history.notified_at` and the `notifications.telegram` issue source (`docs/notifications.spec.md` `[CT-3]`)                               | tasks, activity                           |
 
 `download_client_kind` converts the shipped `download_clients.kind` to an enum (`[KD-4]`).
@@ -203,7 +203,7 @@ CREATE TABLE settings (
 | `library.add_defaults`     | library   | per media kind: root folder and quality profile defaults for new titles, including those added from an approved request                    |
 | `library.languages`        | library   | the native and foreign languages of the title languages rule (`docs/library/catalog.spec.md` `[CT-10]`)                                    |
 | `profiles.trash_sync`      | profiles  | per media kind: the TRaSH guide profiles, custom-format groups and quality-definition preset to sync, and the selected `media_naming` keys |
-| `plex.link`                | plex      | `{"auth_token", "client_identifier", "linked_at"}`, Autoscan's single `plex_tokens` row                                                    |
+| `plex.link`                | plex      | the Plex account, server and user (`docs/plex.spec.md` `[CT-1]`); Autoscan's single `plex_tokens` row                                      |
 | `subtitles.translation`    | subtitles | Sealed engine priorities, model and keys (`docs/subtitles/translation.spec.md` `[CT-4]`)                                                   |
 | `requests.defaults`        | requests  | `{"auto_approve"}` that a new `users` row takes (`docs/requests.spec.md` `[CT-5]`)                                                         |
 
@@ -756,7 +756,9 @@ migration creates both enums and `issue_reason` with `issues` and `task_runs`
 (`docs/tasks.spec.md` `[CT-2]`). Only the task manager writes a `task_runs` row. A job's owner
 reads its status through the manager.
 
-### [CT-15] Plex
+~~`[CT-15]` kept one `plex_items` row per title with its applied `metadata_language`.~~
+
+### [CT-15.1] Plex
 
 Kind: schema · Anchor: null
 
@@ -764,16 +766,32 @@ Kind: schema · Anchor: null
 CREATE TABLE plex_items (
   movie_id          integer     UNIQUE REFERENCES movies ON DELETE CASCADE,
   series_id         integer     UNIQUE REFERENCES series ON DELETE CASCADE,
-  rating_key        text,                  -- NULL: no Plex item matched at checked_at
-  metadata_language language,              -- the language applied to the item
-  checked_at        timestamptz NOT NULL,
+  path              text        NOT NULL,  -- title folder at the last scan
+  scanned_at        timestamptz NOT NULL,  -- last scan requested, or found without a covering section
+  checked_at        timestamptz,           -- last lookup; NULL: none since the scan or plex.verify
+  rating_key        text,                  -- NULL: no covering section or Plex item at checked_at
+  language_override language,              -- applied override; NULL: the section default
+  refresh_pending   boolean     NOT NULL DEFAULT false, -- override written, refresh not yet done
   CHECK ((movie_id IS NULL) <> (series_id IS NULL)),
-  CHECK ((rating_key IS NULL) = (metadata_language IS NULL))
+  CHECK (language_override IS NULL OR rating_key IS NOT NULL),
+  CHECK (NOT refresh_pending OR rating_key IS NOT NULL)
+);
+
+CREATE TABLE plex_parts (
+  media_file_id   integer     PRIMARY KEY REFERENCES media_files ON DELETE CASCADE,
+  path            text        NOT NULL,    -- the file as synced
+  size_bytes      bigint      NOT NULL,
+  modified_at     timestamptz NOT NULL,
+  part_id         text,                    -- NULL: no Plex part had the file's path at checked_at
+  audio_language  language,                -- applied audio language
+  native_language language,                -- native language of the applied subtitle rule; NULL: foreign title
+  checked_at      timestamptz NOT NULL,
+  CHECK (part_id IS NOT NULL OR (audio_language IS NULL AND native_language IS NULL))
 );
 ```
 
-A row records what the Plex language sync last applied to a title's Plex item
-(`docs/plex.spec.md` `[KD-2]`).
+The rows record what the Plex sync last applied to a title's item and a file's part
+(`docs/plex.spec.md` `[KD-6]`).
 
 ## Acceptance
 
