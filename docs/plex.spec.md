@@ -1,6 +1,6 @@
 ---
 title: Plex
-status: accepted
+status: implementing
 author: Antoine Bouteiller
 date: 2026-12-19
 module:
@@ -8,10 +8,16 @@ module:
   - app/backend/internal/integrations/plex
   - app/backend/internal/services/plex
   - app/backend/internal/core/library
+  - app/backend/internal/core/settings
+  - app/backend/internal/core/tasks
   - app/backend/internal/database/migrations
   - app/backend/cmd/armadarr
   - proto/armadarr/v1/plex.proto
   - app/frontend/src/features/plex
+  - app/frontend/src/features/issues
+  - app/frontend/src/features/tasks
+  - app/frontend/src/lib/client/api.ts
+  - app/frontend/messages
   - app/frontend/src/routes/settings
 related:
   - docs/library/catalog.spec.md
@@ -106,11 +112,11 @@ flowchart TD
   O -- "write fails" --> X
 ```
 
-| Step   | Pending when                                                                                                                                                                                                                                                                                                           |
-| ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| scan   | no row; the row records another title folder; a file or sidecar added after `scanned_at`; a file whose `plex_parts` row records another path, size or modification time; the row has no key and its lookup is over an hour old; or a file's row has no part id, was checked after `scanned_at` and is over an hour old |
-| lookup | the row has no lookup since `scanned_at`, a refresh owed, or a key and an override other than `[KD-5]`                                                                                                                                                                                                                 |
-| stream | for each file of a keyed title: no `plex_parts` row; a row with a part id whose rule differs from `[CT-6]`; a sidecar added after `checked_at`; or a row without part id checked over an hour ago                                                                                                                      |
+| Step   | Pending when                                                                                                                                                                                                                                                                                                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| scan   | no row; the row records another title folder; a file or sidecar added after `scanned_at`; a file whose `plex_parts` row records another path, size or modification time; the row has no key and its lookup is at least as recent as `scanned_at` but over an hour old; or a file's row has no part id, was checked after `scanned_at` and is over an hour old |
+| lookup | the row has no lookup since `scanned_at`, a refresh owed, or a key and an override other than `[KD-5]`                                                                                                                                                                                                                                                        |
+| stream | for each file of a keyed title: no `plex_parts` row; a row with a part id whose rule differs from `[CT-6]`; a sidecar added after `checked_at`; or a row without part id checked over an hour ago                                                                                                                                                             |
 
 A subtitle download rescans the folder and rechecks the file's streams. A transcode keeps the file's
 row and `added_at` but changes its path or content. The scan step catches it through the recorded
@@ -139,7 +145,7 @@ path, size and modification time, and deletes the row, so the stream step reads 
 
 ### [CT-1] Plex link
 
-Kind: config · Anchor: null
+Kind: config · Anchor: `app/backend/internal/core/settings/plex.go#PlexLink`, `app/backend/internal/core/plex/store.go#save`
 
 ```json
 {
@@ -176,7 +182,7 @@ stateDiagram-v2
 
 ### [CT-2] Plex settings service
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `proto/armadarr/v1/plex.proto#PlexService`, `app/backend/internal/services/plex/plex.go#Register`
 
 ```proto
 // proto/armadarr/v1/plex.proto
@@ -209,7 +215,7 @@ message PlexUser {
   string uuid = 1;
   string title = 2;
   bool owner = 3;
-  bool protected = 4; // SelectPlexTarget needs its PIN
+  bool protected = 4; // SelectPlexTarget may include a PIN
 }
 
 message GetPlexRequest {}
@@ -254,7 +260,7 @@ message UnlinkPlexResponse {}
 
 ### [CT-3] Applied state
 
-Kind: schema · Anchor: null
+Kind: schema · Anchor: `app/backend/internal/database/migrations/00029_plex.sql`
 
 The `plex` migration creates `plex_items` and `plex_parts` (`docs/database_schema.spec.md`
 `[CT-15.1]`), and adds `plex.sync` and `plex.verify` to `task_name` and `issue_source`, and the
@@ -279,7 +285,7 @@ Only the plex domain writes the tables. Deleting a title or file deletes its row
 
 ### [CT-4] Library title list and publication hook
 
-Kind: api · Anchor: null
+Kind: api · Anchor: `app/backend/internal/core/library/catalog.go#ListTitleFiles`, `app/backend/internal/core/library/publication_install.go#finish`
 
 ```go
 // app/backend/internal/core/library
@@ -318,7 +324,7 @@ directly (`docs/database_schema.spec.md` `[PI-1]`).
 
 ### [CT-5] Plex calls
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/integrations/plex/plex.go#Client`, `app/backend/internal/integrations/plex/server.go#ReadItem`, `app/backend/internal/integrations/plex/listing.go#ListItems`
 
 | Call                                                              | Host    | Token                  | Used by                                    |
 | ----------------------------------------------------------------- | ------- | ---------------------- | ------------------------------------------ |
@@ -346,7 +352,7 @@ stubs for plex.tv and the server.
 
 ### [CT-6] Stream rule
 
-Kind: invariant · Anchor: null
+Kind: invariant · Anchor: `app/backend/internal/core/plex/streams.go#selections`
 
 | Title                                  | Audio                                           | Subtitles                                                 |
 | -------------------------------------- | ----------------------------------------------- | --------------------------------------------------------- |
@@ -363,7 +369,7 @@ kept here because Armadarr wants it for a native title (`docs/library/catalog.sp
 
 ### [CT-7] Issues
 
-Kind: boundary · Anchor: null
+Kind: boundary · Anchor: `app/backend/internal/core/plex/sync.go#reconcile`, `app/backend/internal/core/plex/streams.go#syncFile`
 
 | Reason               | Source                     | Scope                       | Subject   | Raised when                                                                                                         |
 | -------------------- | -------------------------- | --------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------- |
