@@ -204,9 +204,12 @@
 {/snippet}
 
 {#snippet layout(title: TitleView, parts?: LibraryParts)}
+  <div class="top">
+    {#if back !== undefined}<BackLink target={back} />{/if}
+    {@render parts?.settings()}
+  </div>
   <TitleHeader
     certification={title.certification}
-    corner={parts?.settings}
     crew={crewEntries(title.crew)}
     facts={titleFacts(title)}
     bind:heading
@@ -240,7 +243,7 @@
 {/snippet}
 
 <div class="page">
-  {#if back !== undefined}<BackLink target={back} />{/if}
+  {#if back !== undefined && view === undefined}<BackLink target={back} />{/if}
   <TitleState
     {failure}
     keepContent={view !== undefined}
@@ -303,6 +306,18 @@
     grid-template-columns: minmax(0, 1fr);
     gap: var(--s-5);
     min-width: 0;
+  }
+
+  .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s-3);
+  }
+
+  /* The settings button loads after the page, so it must not change the row's height. */
+  .top > :global(.button) {
+    margin-block: -10px;
   }
 
   .body {
