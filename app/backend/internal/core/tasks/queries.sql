@@ -35,6 +35,9 @@ UPDATE issues SET dismissed_at = NULL WHERE id = $1;
 -- name: MarkNotified :exec
 UPDATE issues SET notified_at = $3 WHERE id = $1 AND first_seen_at = $2;
 
+-- name: DeleteSourceIssues :exec
+DELETE FROM issues WHERE source = $1;
+
 -- name: DeleteIssuesOutside :exec
 DELETE FROM issues
 WHERE source = $1 AND scope = $2 AND subject <> ALL(sqlc.arg(subjects)::text[]);

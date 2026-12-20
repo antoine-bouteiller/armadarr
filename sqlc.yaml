@@ -195,3 +195,22 @@ sql:
             go_type:
               type: int
               pointer: true
+  - engine: postgresql
+    schema: app/backend/internal/database/migrations
+    queries: app/backend/internal/core/plex/queries.sql
+    gen:
+      go:
+        package: sqlc
+        out: app/backend/internal/core/plex/internal/sqlc
+        sql_package: pgx/v5
+        emit_pointers_for_null_types: true
+        omit_unused_structs: true
+        overrides:
+          - db_type: timestamptz
+            go_type: time.Time
+          - db_type: timestamptz
+            nullable: true
+            go_type:
+              import: time
+              type: Time
+              pointer: true

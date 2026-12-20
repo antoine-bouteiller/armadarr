@@ -9,6 +9,15 @@ import (
 	"context"
 )
 
+const deletePlexLink = `-- name: DeletePlexLink :exec
+DELETE FROM settings WHERE key = 'plex.link'
+`
+
+func (q *Queries) DeletePlexLink(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, deletePlexLink)
+	return err
+}
+
 const getSetting = `-- name: GetSetting :one
 SELECT value FROM settings WHERE key = $1::text::setting_key
 `
@@ -20,6 +29,15 @@ func (q *Queries) GetSetting(ctx context.Context, key string) (string, error) {
 	return value, err
 }
 
+const lockPlexLink = `-- name: LockPlexLink :exec
+SELECT FROM settings WHERE key = 'plex.link' FOR UPDATE
+`
+
+func (q *Queries) LockPlexLink(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, lockPlexLink)
+	return err
+}
+
 const lockTranslationSetting = `-- name: LockTranslationSetting :exec
 SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
 `
@@ -27,6 +45,15 @@ SELECT pg_advisory_xact_lock(hashtextextended($1::text, 0))
 // Lock the setting rather than the row, which might not exist yet.
 func (q *Queries) LockTranslationSetting(ctx context.Context, aad string) error {
 	_, err := q.db.Exec(ctx, lockTranslationSetting, aad)
+	return err
+}
+
+const sharePlexLink = `-- name: SharePlexLink :exec
+SELECT FROM settings WHERE key = 'plex.link' FOR SHARE
+`
+
+func (q *Queries) SharePlexLink(ctx context.Context) error {
+	_, err := q.db.Exec(ctx, sharePlexLink)
 	return err
 }
 

@@ -28,6 +28,15 @@ func (q *Queries) DeleteIssuesOutside(ctx context.Context, arg DeleteIssuesOutsi
 	return err
 }
 
+const deleteSourceIssues = `-- name: DeleteSourceIssues :exec
+DELETE FROM issues WHERE source = $1
+`
+
+func (q *Queries) DeleteSourceIssues(ctx context.Context, source IssueSource) error {
+	_, err := q.db.Exec(ctx, deleteSourceIssues, source)
+	return err
+}
+
 const dismissIssue = `-- name: DismissIssue :execrows
 UPDATE issues SET dismissed_at = COALESCE(dismissed_at, $2) WHERE id = $1
 `
