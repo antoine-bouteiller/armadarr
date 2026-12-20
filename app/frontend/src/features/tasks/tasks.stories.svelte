@@ -387,12 +387,14 @@
       'Profiles',
       'Library',
       'Subtitles',
+      'Plex',
       'Tasks',
       'Users',
     ])
     await expect(menu.getByRole('link', { name: 'Tasks' })).toHaveAttribute('aria-current', 'page')
     await expect(menu.getByRole('link', { name: 'Tasks' })).toHaveAttribute('href', area)
     await expect(menu.getByRole('link', { name: 'Download clients' })).not.toHaveAttribute('aria-current')
+    await expect(menu.getByRole('link', { name: 'Plex' })).toHaveAttribute('href', '/settings/plex')
     await expect(await canvas.findByRole('region', { name: 'Tasks' })).toBeVisible()
     await canvas.findByText('TRaSH guide sync')
   }}

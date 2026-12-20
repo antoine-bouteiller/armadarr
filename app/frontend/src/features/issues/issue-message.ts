@@ -53,6 +53,13 @@ const translations = {
   issue_library_scan_unmatched_folder: m.issue_library_scan_unmatched_folder,
   issue_library_scan_unsupported_language: m.issue_library_scan_unsupported_language,
   issue_notifications_telegram_telegram_refused: m.issue_notifications_telegram_telegram_refused,
+  issue_plex_sync_plex_audio_missing: m.issue_plex_sync_plex_audio_missing,
+  issue_plex_sync_plex_item_missing: m.issue_plex_sync_plex_item_missing,
+  issue_plex_sync_plex_unreachable: m.issue_plex_sync_plex_unreachable,
+  issue_plex_sync_plex_write_failed: m.issue_plex_sync_plex_write_failed,
+  issue_plex_sync_unexpected_error: m.issue_plex_sync_unexpected_error,
+  issue_plex_verify_plex_unreachable: m.issue_plex_verify_plex_unreachable,
+  issue_plex_verify_unexpected_error: m.issue_plex_verify_unexpected_error,
   issue_profiles_sync_duplicate_custom_format_name: m.issue_profiles_sync_duplicate_custom_format_name,
   issue_profiles_sync_group_not_applicable: m.issue_profiles_sync_group_not_applicable,
   issue_profiles_sync_guide_unavailable: m.issue_profiles_sync_guide_unavailable,
@@ -85,7 +92,7 @@ export const issueMessage = ({ params, reason, source, subject }: IssueText, loc
   // eslint-disable-next-line typescript/no-unsafe-type-assertion -- the key is own; the server sends each reason's params
   const translate = translations[key as keyof typeof translations] as Translation
   const { language } = params
-  if (language && (reason === 'missing_subtitle' || reason === 'unverified_subtitle')) {
+  if (language && (reason === 'missing_subtitle' || reason === 'unverified_subtitle' || reason === 'plex_audio_missing')) {
     const name = locale === undefined ? languageName(language) : (new Intl.DisplayNames([locale], { type: 'language' }).of(language) ?? language)
     return translate({ ...params, language: name, subject }, { locale })
   }

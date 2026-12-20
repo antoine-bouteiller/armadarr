@@ -38,6 +38,12 @@ export const settingsAreas: readonly [SettingsArea, ...SettingsArea[]] = [
     },
   },
   {
+    href: '/settings/plex',
+    get label() {
+      return m.nav_settings_plex()
+    },
+  },
+  {
     href: '/settings/tasks',
     get label() {
       return m.nav_settings_tasks()

@@ -10,6 +10,7 @@
   import Monitor from '@/components/ui/data-display/icons/monitor.svelte'
   import Radar from '@/components/ui/data-display/icons/radar.svelte'
   import Sliders from '@/components/ui/data-display/icons/sliders.svelte'
+  import Tv from '@/components/ui/data-display/icons/tv.svelte'
   import User from '@/components/ui/data-display/icons/user.svelte'
   import PageHeader from '@/components/ui/layout/page-header/page-header.svelte'
   import { m } from '@/lib/paraglide/messages'
@@ -23,6 +24,7 @@
     ['/settings/profiles', Sliders],
     ['/settings/library', Film],
     ['/settings/subtitles', Captions],
+    ['/settings/plex', Tv],
     ['/settings/tasks', Clock],
     ['/settings/users', User],
   ])

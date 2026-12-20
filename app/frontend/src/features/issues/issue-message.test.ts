@@ -21,6 +21,11 @@ test.each(rootCases)('translates $reason in French with its fixed params', ({ re
   expect(issueMessage({ ...root, params, reason }, 'fr')).toBe(expected)
 })
 
+test('substitutes the localized language name for missing Plex audio', () => {
+  const issue = { params: { language: 'de' }, reason: 'plex_audio_missing', source: 'plex.sync', subject: 'plex' }
+  expect(issueMessage(issue, 'fr')).toBe('Plex ne trouve aucune piste audio en allemand.')
+})
+
 test('uses a localized generic sentence for an unknown issue', () => {
   expect(issueMessage({ ...root, params: {}, reason: 'future_reason' }, 'fr')).toBe('Les détails de ce problème sont indisponibles.')
 })
