@@ -35,6 +35,8 @@ func (item *Item) UnmarshalJSON(data []byte) error {
 	type itemFields Item
 	wire := struct {
 		*itemFields
+		// Plex's own "guid" string would otherwise fold onto the "Guid" list.
+		PlexGUID    json.RawMessage `json:"guid"`
 		Preferences struct {
 			Settings []Preference `json:"Setting"`
 		} `json:"Preferences"`

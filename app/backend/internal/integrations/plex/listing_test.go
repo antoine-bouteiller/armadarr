@@ -36,7 +36,7 @@ func TestListItemsStreamsEachPageAndFollowsPlexOffsets(t *testing.T) {
 		switch start {
 		case "0":
 			// A client buffering the array or the page will wait indefinitely for this response.
-			fmt.Fprint(w, `{"MediaContainer":{"Metadata":[{"ratingKey":"32","Guid":[{"id":"tmdb://17"}]},`)
+			fmt.Fprint(w, `{"MediaContainer":{"Metadata":[{"ratingKey":"32","guid":"plex://movie/5d7768","Guid":[{"id":"tmdb://17"}]},`)
 			w.(http.Flusher).Flush()
 			select {
 			case <-firstItem:
