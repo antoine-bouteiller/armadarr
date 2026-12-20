@@ -1,0 +1,72 @@
+syntax = "proto3";
+
+package armadarr.v1;
+
+import "google/protobuf/timestamp.proto";
+
+service PlexService {
+  rpc GetPlex(GetPlexRequest) returns (GetPlexResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc StartPlexLink(StartPlexLinkRequest) returns (StartPlexLinkResponse);
+  rpc CheckPlexLink(CheckPlexLinkRequest) returns (CheckPlexLinkResponse);
+  rpc ListPlexTargets(ListPlexTargetsRequest) returns (ListPlexTargetsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
+  rpc SelectPlexTarget(SelectPlexTargetRequest) returns (SelectPlexTargetResponse);
+  rpc UnlinkPlex(UnlinkPlexRequest) returns (UnlinkPlexResponse);
+}
+
+message PlexLink {
+  bool account_linked = 1;
+  string server_name = 2; // empty until a target is selected
+  string user_title = 3;
+  google.protobuf.Timestamp linked_at = 4;
+}
+
+message PlexServer {
+  string machine_identifier = 1;
+  string name = 2;
+}
+
+message PlexUser {
+  string uuid = 1;
+  string title = 2;
+  bool owner = 3;
+  bool protected = 4; // SelectPlexTarget may include a PIN
+}
+
+message GetPlexRequest {}
+message GetPlexResponse {
+  PlexLink link = 1;
+}
+message StartPlexLinkRequest {}
+message StartPlexLinkResponse {
+  string auth_url = 1;
+  int64 pin_id = 2;
+  google.protobuf.Timestamp expires_at = 3;
+}
+message CheckPlexLinkRequest {
+  int64 pin_id = 1;
+}
+message CheckPlexLinkResponse {
+  bool linked = 1; // false while the PIN has no token
+  PlexLink link = 2;
+}
+message ListPlexTargetsRequest {}
+message ListPlexTargetsResponse {
+  repeated PlexServer servers = 1; // owned servers only
+  repeated PlexUser users = 2; // the account's Plex Home, owner first
+  string selected_server = 3;
+  string selected_user = 4;
+}
+message SelectPlexTargetRequest {
+  string machine_identifier = 1;
+  string user_uuid = 2;
+  string pin = 3; // used once, never stored
+}
+message SelectPlexTargetResponse {
+  PlexLink link = 1;
+}
+message UnlinkPlexRequest {}
+message UnlinkPlexResponse {}
