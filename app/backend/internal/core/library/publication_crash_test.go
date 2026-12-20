@@ -169,19 +169,32 @@ func killPublisher(t *testing.T) {
 }
 
 func TestPublicationResolvesLostCommitAcknowledgement(t *testing.T) {
-	for _, readable := range []bool{true, false} {
-		t.Run(fmt.Sprint("journal-readable=", readable), func(t *testing.T) {
+	for _, scenario := range []struct {
+		name                 string
+		loseAck, loseJournal bool
+		wantCalls            int
+	}{
+		{"journal confirms lost acknowledgement", true, false, 1},
+		{"acknowledged commit with unreadable journal", false, true, 1},
+		{"neither source confirms commit", true, true, 0},
+	} {
+		t.Run(scenario.name, func(t *testing.T) {
 			fixture := newEpisodePublicationFixture(t)
+			calls := 0
+			fixture.lib.published = func() { calls++ }
 			err := fixture.publish(t, "", nativeDisk(), func(transaction pgx.Tx, ctx context.Context) error {
 				if err := transaction.Commit(ctx); err != nil {
 					return err
 				}
-				if !readable {
+				if scenario.loseJournal {
 					exec(t, fixture.lib.store.pool, `ALTER TABLE file_publications RENAME TO offline_journal`)
 				}
-				return io.ErrUnexpectedEOF
+				if scenario.loseAck {
+					return io.ErrUnexpectedEOF
+				}
+				return nil
 			})
-			if !readable {
+			if scenario.loseJournal {
 				if err == nil {
 					t.Fatal("unreadable phase treated as success")
 				}
@@ -193,6 +206,9 @@ func TestPublicationResolvesLostCommitAcknowledgement(t *testing.T) {
 				t.Fatal(err)
 			}
 			fixture.assertRelease(t, true)
+			if calls != scenario.wantCalls {
+				t.Fatalf("hook calls = %d, want %d", calls, scenario.wantCalls)
+			}
 		})
 	}
 }
@@ -316,6 +332,7 @@ func TestPublicationNeverReplacesAnUnplannedDestination(t *testing.T) {
 
 func TestPublicationRollsBackCommitRejectedByPostgres(t *testing.T) {
 	fixture := newPubFixture(t)
+	fixture.lib.published = func() { t.Error("publication hook called after a rolled-back commit") }
 	exec(t, fixture.lib.store.pool, `CREATE TABLE deferred_catalog_write (movie_id integer REFERENCES movies DEFERRABLE INITIALLY DEFERRED)`)
 	err := fixture.operation.Finish(t.Context(), fixture.recheck, func(transaction pgx.Tx) error {
 		if err := fixture.catalog(t, transaction); err != nil {

@@ -29,6 +29,12 @@ func (l Languages) MetadataLanguage(originalLanguage string) string {
 	return l.Foreign
 }
 
+// NativeTMDB returns the TMDB locale for the native language, or empty if unsupported.
+func (l Languages) NativeTMDB() string {
+	language, _ := lookupMetadataLanguage(l.Native)
+	return language.tmdb
+}
+
 type providerLanguage struct{ code, tmdb, tvdb string }
 
 // metadataLanguages are the languages the providers are asked in. TMDB takes one region per

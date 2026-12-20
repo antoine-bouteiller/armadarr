@@ -16,6 +16,13 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
 
+func TestNativeTMDBDoesNotSubstituteForeignForUnsupportedNative(t *testing.T) {
+	languages := Languages{Native: "", Foreign: "en"}
+	if got := languages.NativeTMDB(); got != "" {
+		t.Fatalf("native TMDB locale = %q, want no override", got)
+	}
+}
+
 func TestLanguagesSettingValidatesCodesAndRequestsRefreshOnlyOnChange(t *testing.T) {
 	pool := newPool(t)
 	catalog := refreshCatalog(pool, "", "")

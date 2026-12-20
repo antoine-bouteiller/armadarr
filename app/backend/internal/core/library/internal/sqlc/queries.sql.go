@@ -1319,6 +1319,73 @@ func (q *Queries) ListSeriesSeasons(ctx context.Context, seriesID int32) ([]List
 	return items, nil
 }
 
+const listTitleFiles = `-- name: ListTitleFiles :many
+WITH title_files AS (
+  SELECT 'movie'::media_kind AS kind, m.id, m.tmdb_id, 0::integer AS tvdb_id,
+    COALESCE(m.original_language_override, m.original_language)::text AS original_language, m.path,
+    f.id AS file_id, f.path AS file_path, f.size_bytes, f.modified_at, f.added_at
+  FROM movies m LEFT JOIN media_files f ON f.movie_id = m.id
+  UNION ALL
+  SELECT 'series'::media_kind, s.id, s.tmdb_id, s.tvdb_id,
+    COALESCE(s.original_language_override, s.original_language)::text, s.path,
+    f.id, f.path, f.size_bytes, f.modified_at, f.added_at
+  FROM series s LEFT JOIN media_files f ON f.series_id = s.id
+), sidecars AS (
+  SELECT media_file_id, max(added_at)::timestamptz AS added_at FROM subtitle_files GROUP BY media_file_id
+)
+SELECT t.kind, t.id, t.tmdb_id, t.tvdb_id, t.original_language, t.path, t.file_id, t.file_path, t.size_bytes, t.modified_at, t.added_at, s.added_at AS sidecar_added_at
+FROM title_files t LEFT JOIN sidecars s ON s.media_file_id = t.file_id
+ORDER BY t.kind, t.id, t.file_id
+`
+
+type ListTitleFilesRow struct {
+	Kind             MediaKind
+	ID               int32
+	TmdbID           int32
+	TvdbID           int32
+	OriginalLanguage string
+	Path             string
+	FileID           *int32
+	FilePath         *string
+	SizeBytes        *int64
+	ModifiedAt       pgtype.Timestamptz
+	AddedAt          pgtype.Timestamptz
+	SidecarAddedAt   pgtype.Timestamptz
+}
+
+func (q *Queries) ListTitleFiles(ctx context.Context) ([]ListTitleFilesRow, error) {
+	rows, err := q.db.Query(ctx, listTitleFiles)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListTitleFilesRow
+	for rows.Next() {
+		var i ListTitleFilesRow
+		if err := rows.Scan(
+			&i.Kind,
+			&i.ID,
+			&i.TmdbID,
+			&i.TvdbID,
+			&i.OriginalLanguage,
+			&i.Path,
+			&i.FileID,
+			&i.FilePath,
+			&i.SizeBytes,
+			&i.ModifiedAt,
+			&i.AddedAt,
+			&i.SidecarAddedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listTitleIssues = `-- name: ListTitleIssues :many
 SELECT id, source, scope, subject, reason, first_seen_at, dismissed_at, notified_at, params FROM issues
 WHERE (source = 'library.scan' AND scope <> 'run'

@@ -40,9 +40,15 @@ func (p *Publication) Finish(ctx context.Context, recheck func() (PublicationPla
 }
 
 func (p *Publication) finish(ctx context.Context, recheck func() (PublicationPlan, error), catalog func(pgx.Tx) error, disk publicationDisk, commit func(pgx.Tx, context.Context) error) error {
-	l := p.library
-	l.mu.Lock()
-	defer l.mu.Unlock()
+	catalogue := p.library
+	catalogue.mu.Lock()
+	committed := false
+	defer func() {
+		catalogue.mu.Unlock()
+		if committed && catalogue.published != nil {
+			catalogue.published()
+		}
+	}()
 	if p.stage == nil {
 		return fmt.Errorf("%w: publication no longer staging", ErrFailedPrecondition)
 	}
@@ -51,9 +57,12 @@ func (p *Publication) finish(ctx context.Context, recheck func() (PublicationPla
 	err := p.prepareAndInstall(ctx, recheck, disk)
 	if err == nil {
 		err = p.commitCatalog(ctx, catalog, commit)
+		committed = err == nil
 	}
 	phase, recoveryErr := p.settle(context.WithoutCancel(ctx), disk)
 	if phase == "committed" {
+		// The journal can confirm the commit even if its acknowledgement was lost.
+		committed = true
 		return recoveryErr
 	}
 	return errors.Join(err, recoveryErr)

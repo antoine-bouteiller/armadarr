@@ -43,6 +43,9 @@ type Dependencies struct {
 	TaskStore            *tasks.Store
 	RemoveSeasonReporter *tasks.Reporter
 	Now                  func() time.Time
+	// Published is called once per publication after commit, outside the catalog lock.
+	// It must not block. Nil disables notification.
+	Published func()
 }
 
 // Library coordinates access to the catalog.
@@ -54,6 +57,7 @@ type Library struct {
 	taskStore            *tasks.Store
 	removeSeasonReporter *tasks.Reporter
 	now                  func() time.Time
+	published            func()
 	scanJob              *tasks.Handle
 	refreshJob           *tasks.Handle
 	mu                   sync.Mutex // Shared by catalog mutations, scan reconciliation and metadata refresh.
@@ -73,7 +77,7 @@ func New(store *Store, deps Dependencies) *Library {
 	}
 	return &Library{
 		store: store, metadata: deps.Metadata, episodes: deps.Episodes, prober: deps.Prober,
-		taskStore: deps.TaskStore, removeSeasonReporter: deps.RemoveSeasonReporter, now: deps.Now,
+		taskStore: deps.TaskStore, removeSeasonReporter: deps.RemoveSeasonReporter, now: deps.Now, published: deps.Published,
 	}
 }
 
@@ -155,6 +159,54 @@ func hasAncestor(child string, ancestor fs.FileInfo) bool {
 // ListRootFolders returns the registered roots and their catalogued title counts.
 func (l *Library) ListRootFolders(ctx context.Context) ([]RootFolder, error) {
 	return l.store.listRootFolders(ctx)
+}
+
+// TitleFiles identifies a catalog title and its current media files.
+type TitleFiles struct {
+	Kind             MediaKind
+	ID               int32
+	TMDBID           int32
+	TVDBID           int32  // Zero for a movie.
+	OriginalLanguage string // The operator override, if set, otherwise the provider language.
+	Path             string // Title folder.
+	Files            []TitleFile
+}
+
+// TitleFile is a catalog file's path, size and timestamps.
+type TitleFile struct {
+	ID             int32
+	Path           string
+	SizeBytes      int64
+	ModifiedAt     time.Time
+	AddedAt        time.Time
+	SidecarAddedAt time.Time // Latest sidecar addition, or zero without sidecars.
+}
+
+// ListTitleFiles returns all titles, including those without files.
+func (l *Library) ListTitleFiles(ctx context.Context) ([]TitleFiles, error) {
+	rows, err := l.store.queries.ListTitleFiles(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list title files: %w", err)
+	}
+	var titles []TitleFiles
+	var title *TitleFiles
+	for _, row := range rows {
+		kind := MediaKind(row.Kind)
+		if title == nil || title.Kind != kind || title.ID != row.ID {
+			titles = append(titles, TitleFiles{
+				Kind: kind, ID: row.ID, TMDBID: row.TmdbID, TVDBID: row.TvdbID,
+				OriginalLanguage: row.OriginalLanguage, Path: row.Path,
+			})
+			title = &titles[len(titles)-1]
+		}
+		if row.FileID != nil {
+			title.Files = append(title.Files, TitleFile{
+				ID: *row.FileID, Path: *row.FilePath, SizeBytes: *row.SizeBytes,
+				ModifiedAt: row.ModifiedAt.Time, AddedAt: row.AddedAt.Time, SidecarAddedAt: row.SidecarAddedAt.Time,
+			})
+		}
+	}
+	return titles, nil
 }
 
 // GetAddDefaults separates stored choices from the defaults applied to new titles.
