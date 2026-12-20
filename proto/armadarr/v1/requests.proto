@@ -179,6 +179,8 @@ message TitleView {
   repeated TitleCastMember cast = 21;
   repeated DiscoverTitle recommendations = 22;
   repeated DiscoverTitle similar = 23;
+  // The title's Plex Web page; empty while Plex holds no item for it.
+  string plex_url = 24;
 }
 
 message GetTitleRequest {

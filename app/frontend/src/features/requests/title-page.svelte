@@ -8,6 +8,7 @@
   import Button from '@/components/ui/actions/button/button.svelte'
   import Add from '@/components/ui/data-display/icons/add.svelte'
   import Clock from '@/components/ui/data-display/icons/clock.svelte'
+  import Play from '@/components/ui/data-display/icons/play.svelte'
   import { showToast } from '@/components/ui/feedback/toast/toasts.svelte'
   import { seasonName } from '@/features/library/format'
   import Movie from '@/features/library/movie.svelte'
@@ -223,6 +224,9 @@
   >
     {#snippet actions()}
       {@render requestButton()}
+      {#if title.plexUrl !== ''}
+        <Button external href={title.plexUrl} size="sm"><Play size="sm" />{m.title_open_in_plex()}</Button>
+      {/if}
       {@render parts?.actions()}
     {/snippet}
   </TitleHeader>

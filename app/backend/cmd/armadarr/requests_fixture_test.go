@@ -69,7 +69,7 @@ func newRequestFixtureWithApproval(t *testing.T, tmdbHandler, tvdbHandler http.H
 		adder = catalog
 	}
 	return &requestFixture{
-		t: t, domain: requests.New(pool, catalog, adder, metadata, episodes, onApproved),
+		t: t, domain: requests.New(pool, catalog, adder, metadata, episodes, nil, onApproved),
 		sql: func(query string, args ...any) {
 			t.Helper()
 			if _, err := pool.Exec(t.Context(), query, args...); err != nil {

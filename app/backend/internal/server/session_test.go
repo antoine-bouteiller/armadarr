@@ -30,7 +30,7 @@ func TestSessionLocaleSharesTheRequesterAccount(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	requestDomain := requests.New(pool, nil, nil, nil, nil, nil)
+	requestDomain := requests.New(pool, nil, nil, nil, nil, nil, nil)
 	if err := requestDomain.UpdateDefaults(ctx, requests.Defaults{AutoApprove: true}); err != nil {
 		t.Fatal(err)
 	}

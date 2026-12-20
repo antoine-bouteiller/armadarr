@@ -40,3 +40,7 @@ VALUES ($1,$2,$3,$4,NULLIF(sqlc.arg(part_id)::text,''),NULLIF(sqlc.arg(audio_lan
 ON CONFLICT (media_file_id) DO UPDATE SET path=EXCLUDED.path, size_bytes=EXCLUDED.size_bytes,
   modified_at=EXCLUDED.modified_at, part_id=EXCLUDED.part_id, audio_language=EXCLUDED.audio_language,
   native_language=EXCLUDED.native_language, checked_at=EXCLUDED.checked_at;
+
+-- name: RatingKey :one
+SELECT COALESCE(MAX(rating_key),'')::text FROM plex_items
+WHERE movie_id = NULLIF(sqlc.arg(movie_id)::integer, 0) OR series_id = NULLIF(sqlc.arg(series_id)::integer, 0);

@@ -200,7 +200,7 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	grabber.Register(manager)
 	rss.New(indexerDomain, grabber, manager)
 	approvalSearches := &approvalSearchQueue{wake: make(chan struct{}, 1)}
-	requestDomain := requests.New(pool, catalog, catalog, tmdbClient, episodes, approvalSearches.enqueue)
+	requestDomain := requests.New(pool, catalog, catalog, tmdbClient, episodes, plexDomain.WebURL, approvalSearches.enqueue)
 	sessionService := server.SessionService(users.New(pool), func(ctx context.Context) (bool, error) {
 		defaults, err := requestDomain.Defaults(ctx)
 		return defaults.AutoApprove, err

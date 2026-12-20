@@ -939,8 +939,10 @@ type TitleView struct {
 	Cast            []*TitleCastMember `protobuf:"bytes,21,rep,name=cast,proto3" json:"cast,omitempty"`
 	Recommendations []*DiscoverTitle   `protobuf:"bytes,22,rep,name=recommendations,proto3" json:"recommendations,omitempty"`
 	Similar         []*DiscoverTitle   `protobuf:"bytes,23,rep,name=similar,proto3" json:"similar,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// The title's Plex Web page; empty while Plex holds no item for it.
+	PlexUrl       string `protobuf:"bytes,24,opt,name=plex_url,json=plexUrl,proto3" json:"plex_url,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *TitleView) Reset() {
@@ -1132,6 +1134,13 @@ func (x *TitleView) GetSimilar() []*DiscoverTitle {
 		return x.Similar
 	}
 	return nil
+}
+
+func (x *TitleView) GetPlexUrl() string {
+	if x != nil {
+		return x.PlexUrl
+	}
+	return ""
 }
 
 type GetTitleRequest struct {
@@ -3040,7 +3049,7 @@ const file_armadarr_v1_requests_proto_rawDesc = "" +
 	" \x01(\tR\x06imdbId\x12\x17\n" +
 	"\atvdb_id\x18\v \x01(\x05R\x06tvdbId\x12\x1f\n" +
 	"\vtrailer_key\x18\f \x01(\tR\n" +
-	"trailerKey\"\x89\a\n" +
+	"trailerKey\"\xa4\a\n" +
 	"\tTitleView\x121\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1d.armadarr.v1.LibraryMediaKindR\x04kind\x12\x17\n" +
 	"\atmdb_id\x18\x02 \x01(\x05R\x06tmdbId\x12\x12\n" +
@@ -3067,7 +3076,8 @@ const file_armadarr_v1_requests_proto_rawDesc = "" +
 	"\adetails\x18\x14 \x01(\v2\x19.armadarr.v1.TitleDetailsR\adetails\x120\n" +
 	"\x04cast\x18\x15 \x03(\v2\x1c.armadarr.v1.TitleCastMemberR\x04cast\x12D\n" +
 	"\x0frecommendations\x18\x16 \x03(\v2\x1a.armadarr.v1.DiscoverTitleR\x0frecommendations\x124\n" +
-	"\asimilar\x18\x17 \x03(\v2\x1a.armadarr.v1.DiscoverTitleR\asimilar\"u\n" +
+	"\asimilar\x18\x17 \x03(\v2\x1a.armadarr.v1.DiscoverTitleR\asimilar\x12\x19\n" +
+	"\bplex_url\x18\x18 \x01(\tR\aplexUrl\"u\n" +
 	"\x0fGetTitleRequest\x121\n" +
 	"\x04kind\x18\x01 \x01(\x0e2\x1d.armadarr.v1.LibraryMediaKindR\x04kind\x12\x17\n" +
 	"\atmdb_id\x18\x02 \x01(\x05R\x06tmdbId\x12\x16\n" +

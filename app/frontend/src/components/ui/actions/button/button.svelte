@@ -7,17 +7,24 @@
     size?: 'md' | 'sm' | 'icon'
     variant?: 'default' | 'primary' | 'danger' | 'ghost'
   } & (
-      | { href: string; disabled?: never; onclick?: never; type?: never }
-      | ({ href?: never } & Pick<HTMLButtonAttributes, 'disabled' | 'onclick' | 'type'>)
+      | { href: string; disabled?: never; external?: boolean; onclick?: never; type?: never }
+      | ({ external?: never; href?: never } & Pick<HTMLButtonAttributes, 'disabled' | 'onclick' | 'type'>)
     )
 
-  const { children, href, size = 'md', type = 'button', variant = 'default', ...rest }: ButtonProps = $props()
+  const { children, external = false, href, size = 'md', type = 'button', variant = 'default', ...rest }: ButtonProps = $props()
 </script>
 
 {#if href === undefined}
   <button {...rest} class={['button', size, variant]} {type}>{@render children()}</button>
 {:else}
-  <a aria-label={rest['aria-label']} class={['button', size, variant]} {href} title={rest.title}>{@render children()}</a>
+  <a
+    aria-label={rest['aria-label']}
+    class={['button', size, variant]}
+    {href}
+    rel={external ? 'noreferrer' : undefined}
+    target={external ? '_blank' : undefined}
+    title={rest.title}>{@render children()}</a
+  >
 {/if}
 
 <style>

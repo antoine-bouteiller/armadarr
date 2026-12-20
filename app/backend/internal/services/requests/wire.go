@@ -86,6 +86,7 @@ func encodeTitle(title core.Title) *pb.TitleView {
 		OriginalLanguage: title.OriginalLanguage, Rating: title.Rating, Votes: title.Votes, InLibrary: title.InLibrary,
 		Availability: encodeAvailability(title.Availability), Requested: title.Requested, Tagline: title.Tagline, Overview: title.Overview,
 		Details: encodeDetails(title.Details), Recommendations: encodePosters(title.Recommendations), Similar: encodePosters(title.Similar),
+		PlexUrl: title.PlexURL,
 	}
 	for _, crew := range title.Crew {
 		out.Crew = append(out.Crew, &pb.TitleCrewMember{Name: crew.Name, Jobs: crew.Jobs})

@@ -32,6 +32,7 @@ type Title struct {
 	Cast             []CastMember
 	Recommendations  []Poster
 	Similar          []Poster
+	PlexURL          string
 }
 
 // CrewMember is one credited person together with their relevant jobs.
@@ -120,6 +121,11 @@ func (r *Requests) GetTitle(ctx context.Context, key TitleKey, localeCode string
 	}
 	if catalogued.ID != 0 {
 		applyCatalogMetadata(&page, catalogued, locale, err != nil)
+		if r.plexURL != nil {
+			if page.PlexURL, err = r.plexURL(ctx, key.Kind, catalogued.ID); err != nil {
+				return Title{}, err
+			}
+		}
 	} else {
 		languages, err := r.catalog.Languages(ctx)
 		if err != nil {

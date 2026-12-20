@@ -22,6 +22,9 @@ type Adder interface {
 	Add(context.Context, library.AddRequest) (int32, error)
 }
 
+// PlexURL returns the Plex page of a catalog title, or "" when Plex holds none.
+type PlexURL func(ctx context.Context, kind library.MediaKind, id int32) (string, error)
+
 // Requests implements the request and discovery domain.
 type Requests struct {
 	pool       *pgxpool.Pool
@@ -32,14 +35,15 @@ type Requests struct {
 	adder      Adder
 	tmdb       *tmdb.Client
 	episodes   library.EpisodeSource
+	plexURL    PlexURL
 	locks      titleLocks
 	onApproved func(kind library.MediaKind, libraryID int32, seasons []int32)
 }
 
 // New builds the requests domain on the shared pool.
-// When set, onApproved runs after the decision is committed and must not block.
-func New(pool *pgxpool.Pool, catalog *library.Library, adder Adder, client *tmdb.Client, episodes library.EpisodeSource, onApproved func(kind library.MediaKind, libraryID int32, seasons []int32)) *Requests {
-	return &Requests{pool: pool, queries: sqlc.New(pool), settings: settings.NewStore(pool), users: users.New(pool), catalog: catalog, adder: adder, tmdb: client, episodes: episodes, onApproved: onApproved}
+// When set, onApproved runs after the decision is committed and must not block. A nil plexURL links no title to Plex.
+func New(pool *pgxpool.Pool, catalog *library.Library, adder Adder, client *tmdb.Client, episodes library.EpisodeSource, plexURL PlexURL, onApproved func(kind library.MediaKind, libraryID int32, seasons []int32)) *Requests {
+	return &Requests{pool: pool, queries: sqlc.New(pool), settings: settings.NewStore(pool), users: users.New(pool), catalog: catalog, adder: adder, tmdb: client, episodes: episodes, plexURL: plexURL, onApproved: onApproved}
 }
 
 // Caller holds the verified login and whether the listener admitted them as an admin.

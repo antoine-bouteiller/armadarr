@@ -131,6 +131,23 @@ func (q *Queries) ListParts(ctx context.Context) ([]ListPartsRow, error) {
 	return items, nil
 }
 
+const ratingKey = `-- name: RatingKey :one
+SELECT COALESCE(MAX(rating_key),'')::text FROM plex_items
+WHERE movie_id = NULLIF($1::integer, 0) OR series_id = NULLIF($2::integer, 0)
+`
+
+type RatingKeyParams struct {
+	MovieID  int32
+	SeriesID int32
+}
+
+func (q *Queries) RatingKey(ctx context.Context, arg RatingKeyParams) (string, error) {
+	row := q.db.QueryRow(ctx, ratingKey, arg.MovieID, arg.SeriesID)
+	var column_1 string
+	err := row.Scan(&column_1)
+	return column_1, err
+}
+
 const saveItem = `-- name: SaveItem :exec
 WITH incoming AS (SELECT NULLIF($1::integer, 0) AS movie_id,
               NULLIF($2::integer, 0) AS series_id,
