@@ -33,6 +33,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/indexers/yggreborn"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/notifications"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/plex"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/profiles"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/requests"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/rss"
@@ -49,6 +50,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/byparr"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/ffmpeg"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/ffprobe"
+	plexapi "github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/plex"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/telegram"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/tmdb"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/integrations/trash"
@@ -61,6 +63,7 @@ import (
 	indexerservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/indexers"
 	issueservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/issues"
 	libraryservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/library"
+	plexservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/plex"
 	profileservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/profiles"
 	requestservice "github.com/antoine-bouteiller/armadarr/app/backend/internal/services/requests"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/services/subtitleproviders"
@@ -169,11 +172,15 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 		Prober:               probe,
 		TaskStore:            taskStore,
 		RemoveSeasonReporter: taskStore.Reporter("library.remove_season"),
+		Published:            func() { manager.Request("plex.sync") },
 	})
 	if err := catalog.RecoverPublications(ctx); err != nil {
 		return fmt.Errorf("recover library publications: %w", err)
 	}
 	catalog.RegisterJobs(manager)
+	plexHTTP := &http.Client{Timeout: 30 * time.Second}
+	plexDomain := plex.New(pool, cipher, plexapi.New("https://plex.tv", plexHTTP), plexHTTP)
+	plexDomain.RegisterJobs(manager, catalog)
 	accounts := providers.New(providers.NewStore(pool, cipher), []providers.Driver{providers.OpenSubtitlesDriver{}, providers.GestdownDriver{}},
 		providers.Clients{Direct: http.DefaultClient})
 	translation := settings.NewTranslationStore(pool, cipher)
@@ -200,7 +207,7 @@ func runWithGuide(ctx context.Context, getenv func(string) string, downloadGuide
 	})
 	services := []server.Service{
 		server.HealthService(), sessionService, downloadsService.Register, downloadsService.RegisterActivity,
-		grabbingservice.New(grabber).Register,
+		grabbingservice.New(grabber).Register, plexservice.New(plexDomain).Register,
 		indexerservice.New(indexerDomain, indexerStore, sources).Register,
 		taskservice.New(manager).Register, issueservice.New(taskStore, titlelabel.NewResolver(pool)).Register,
 		subtitleservice.New(subtitleDomain).Register, subtitleproviders.New(accounts).Register, subtitletranslation.New(translation).Register,

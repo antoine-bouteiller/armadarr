@@ -7,6 +7,7 @@ package sqlc
 
 import (
 	"context"
+	"time"
 )
 
 const clearItems = `-- name: ClearItems :exec
@@ -24,5 +25,182 @@ DELETE FROM plex_parts
 
 func (q *Queries) ClearParts(ctx context.Context) error {
 	_, err := q.db.Exec(ctx, clearParts)
+	return err
+}
+
+const deleteParts = `-- name: DeleteParts :exec
+DELETE FROM plex_parts WHERE media_file_id = ANY($1::integer[])
+`
+
+func (q *Queries) DeleteParts(ctx context.Context, ids []int32) error {
+	_, err := q.db.Exec(ctx, deleteParts, ids)
+	return err
+}
+
+const listItems = `-- name: ListItems :many
+SELECT COALESCE(movie_id,0)::integer AS movie_id, COALESCE(series_id,0)::integer AS series_id,
+  path, scanned_at, checked_at, COALESCE(rating_key,'')::text AS rating_key,
+  COALESCE(language_override::text,'')::text AS language_override, refresh_pending
+FROM plex_items
+`
+
+type ListItemsRow struct {
+	MovieID          int32
+	SeriesID         int32
+	Path             string
+	ScannedAt        time.Time
+	CheckedAt        *time.Time
+	RatingKey        string
+	LanguageOverride string
+	RefreshPending   bool
+}
+
+func (q *Queries) ListItems(ctx context.Context) ([]ListItemsRow, error) {
+	rows, err := q.db.Query(ctx, listItems)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListItemsRow
+	for rows.Next() {
+		var i ListItemsRow
+		if err := rows.Scan(
+			&i.MovieID,
+			&i.SeriesID,
+			&i.Path,
+			&i.ScannedAt,
+			&i.CheckedAt,
+			&i.RatingKey,
+			&i.LanguageOverride,
+			&i.RefreshPending,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listParts = `-- name: ListParts :many
+SELECT media_file_id, path, size_bytes, modified_at, COALESCE(part_id,'')::text AS part_id,
+  COALESCE(audio_language::text,'')::text AS audio_language,
+  COALESCE(native_language::text,'')::text AS native_language, checked_at
+FROM plex_parts
+`
+
+type ListPartsRow struct {
+	MediaFileID    int32
+	Path           string
+	SizeBytes      int64
+	ModifiedAt     time.Time
+	PartID         string
+	AudioLanguage  string
+	NativeLanguage string
+	CheckedAt      time.Time
+}
+
+func (q *Queries) ListParts(ctx context.Context) ([]ListPartsRow, error) {
+	rows, err := q.db.Query(ctx, listParts)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPartsRow
+	for rows.Next() {
+		var i ListPartsRow
+		if err := rows.Scan(
+			&i.MediaFileID,
+			&i.Path,
+			&i.SizeBytes,
+			&i.ModifiedAt,
+			&i.PartID,
+			&i.AudioLanguage,
+			&i.NativeLanguage,
+			&i.CheckedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const saveItem = `-- name: SaveItem :exec
+WITH incoming AS (SELECT NULLIF($1::integer, 0) AS movie_id,
+              NULLIF($2::integer, 0) AS series_id,
+              $3::text AS path, $4::timestamptz AS scanned_at,
+              $5::timestamptz AS checked_at, NULLIF($6::text, '') AS rating_key,
+              NULLIF($7::text, '')::language AS language_override,
+              $8::boolean AS refresh_pending), updated AS (
+  UPDATE plex_items p SET path=r.path, scanned_at=r.scanned_at, checked_at=r.checked_at,
+    rating_key=r.rating_key, language_override=r.language_override, refresh_pending=r.refresh_pending
+  FROM incoming r WHERE p.movie_id=r.movie_id OR p.series_id=r.series_id RETURNING 1
+)
+INSERT INTO plex_items (movie_id, series_id, path, scanned_at, checked_at, rating_key, language_override, refresh_pending)
+SELECT movie_id, series_id, path, scanned_at, checked_at, rating_key, language_override, refresh_pending FROM incoming WHERE NOT EXISTS (SELECT FROM updated)
+`
+
+type SaveItemParams struct {
+	MovieID          int32
+	SeriesID         int32
+	Path             string
+	ScannedAt        time.Time
+	CheckedAt        *time.Time
+	RatingKey        string
+	LanguageOverride string
+	RefreshPending   bool
+}
+
+func (q *Queries) SaveItem(ctx context.Context, arg SaveItemParams) error {
+	_, err := q.db.Exec(ctx, saveItem,
+		arg.MovieID,
+		arg.SeriesID,
+		arg.Path,
+		arg.ScannedAt,
+		arg.CheckedAt,
+		arg.RatingKey,
+		arg.LanguageOverride,
+		arg.RefreshPending,
+	)
+	return err
+}
+
+const savePart = `-- name: SavePart :exec
+INSERT INTO plex_parts (media_file_id,path,size_bytes,modified_at,part_id,audio_language,native_language,checked_at)
+VALUES ($1,$2,$3,$4,NULLIF($5::text,''),NULLIF($6::text,'')::language,
+  NULLIF($7::text,'')::language,$8::timestamptz)
+ON CONFLICT (media_file_id) DO UPDATE SET path=EXCLUDED.path, size_bytes=EXCLUDED.size_bytes,
+  modified_at=EXCLUDED.modified_at, part_id=EXCLUDED.part_id, audio_language=EXCLUDED.audio_language,
+  native_language=EXCLUDED.native_language, checked_at=EXCLUDED.checked_at
+`
+
+type SavePartParams struct {
+	MediaFileID    int32
+	Path           string
+	SizeBytes      int64
+	ModifiedAt     time.Time
+	PartID         string
+	AudioLanguage  string
+	NativeLanguage string
+	CheckedAt      time.Time
+}
+
+func (q *Queries) SavePart(ctx context.Context, arg SavePartParams) error {
+	_, err := q.db.Exec(ctx, savePart,
+		arg.MediaFileID,
+		arg.Path,
+		arg.SizeBytes,
+		arg.ModifiedAt,
+		arg.PartID,
+		arg.AudioLanguage,
+		arg.NativeLanguage,
+		arg.CheckedAt,
+	)
 	return err
 }

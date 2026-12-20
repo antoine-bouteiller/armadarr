@@ -23,6 +23,18 @@ func TestStartsPrivateServices(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+	t.Run("plex", func(t *testing.T) {
+		ctx := t.Context()
+		link, err := armadarrv1connect.NewPlexServiceClient(client).GetPlex(ctx, &pb.GetPlexRequest{})
+		if err != nil || link.GetLink().GetAccountLinked() {
+			t.Fatalf("fresh account = %v, %v", link, err)
+		}
+		for _, name := range []string{"plex.sync", "plex.verify"} {
+			if _, err := armadarrv1connect.NewTaskServiceClient(client).RunTask(ctx, &pb.RunTaskRequest{Name: name}); err != nil {
+				t.Error(err)
+			}
+		}
+	})
 	t.Run("subtitles", func(t *testing.T) {
 		ctx := t.Context()
 		if _, err := armadarrv1connect.NewSubtitlesServiceClient(client).ListMissingSubtitles(ctx, &pb.ListMissingSubtitlesRequest{}); err != nil {
