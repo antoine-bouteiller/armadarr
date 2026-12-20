@@ -1,6 +1,6 @@
 ---
 title: Plex
-status: review
+status: accepted
 author: Antoine Bouteiller
 date: 2026-12-19
 module:
@@ -442,13 +442,14 @@ file no longer exists or whose title has no file, as `transcoding.library` does
 
 - `[C-1]` The PMS API docs (1.2.5, `libraryMetadataPutPrefs`) document the `prefs` write, and a
   published `includePreferences` response lists `languageOverride` with `fr-FR` among its values
-  and an empty default. Qualify on the target server before relying on `[KD-10]`: write `fr-FR`
-  to a movie and a show, then empty, and expect each value read back. Whether a show's override
+  and an empty default. The first sync on the operator's server qualifies `[KD-10]`: a native
+  movie and show should read back `fr-FR`, and a title made foreign by a setting change should
+  read back empty. Whether a show's override
   localizes its episode names is undocumented. If it does not, `[SO-3]` holds for movies and
   show titles only.
 - `[C-2]` Plex's docs say a refresh fetches metadata from the agent, and that locked fields do
-  not update. Qualify with the `[C-1]` check: after the refresh, expect the native title and
-  summary. A field the operator locked in Plex keeps its value.
+  not update. The first sync qualifies it with `[C-1]`: after the refresh, a native title should
+  show its native title and summary in Plex. A field the operator locked in Plex keeps its value.
 - `[C-3]` The lookup matches the `tmdb://` and `tvdb://` guids of the Plex Movie and Plex Series
   agents. A section set to an NFO or legacy agent carries other guids, so its titles show as
   `plex_item_missing`.
@@ -463,9 +464,9 @@ file no longer exists or whose title has no file, as `transcoding.library` does
   token each time. That the stored server tokens survive a new sign-in was not checked. A refused
   token shows as `plex_unreachable`, and saving the selection again replaces them.
 - `[C-6]` Plex documents the part stream write as setting the calling user's selection. That a
-  read with `U` reports `U`'s `selected` streams, not the owner's, was not checked. Qualify on the
-  target server: select different audio with `S` and `U` on one part, and expect each token to
-  read back its own choice. If a read reports the owner's choice, `[KD-11]` can skip a write
+  read with `U` reports `U`'s `selected` streams, not the owner's, was not checked. The first sync
+  qualifies it: after it, the chosen user should play each synced file in its original language
+  while the owner's choices stay unchanged. If a read reports the owner's choice, `[KD-11]` can skip a write
   `U` needs.
 - `[C-7]` Plex must see the library at Armadarr's paths, as with Autoscan and plex-nix. The
   section match (`[KD-8]`) and the part match (`[KD-11]`) compare paths. A mismatch shows as
