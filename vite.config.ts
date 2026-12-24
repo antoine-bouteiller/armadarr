@@ -1,9 +1,6 @@
 import { base, fmt, options, parentImportRestriction, staged, vitePlus } from '@antoine-bouteiller/devkit'
 import { defineConfig } from 'vite-plus'
 
-// Type-aware lint loads app/frontend/tsconfig.json, whose Svelte content mapper tsrs-lint only runs with this flag.
-process.env.TSRS_LINT_RUN_EXTERNAL_CODE ??= '1'
-
 // Written by `buf generate`; edit proto/ instead.
 const generated = ['app/frontend/src/gen/**']
 const svelteKit = ['app/frontend/.svelte-kit/**']

@@ -99,6 +99,8 @@
           # Storybook tests drive this Chromium; app/frontend/package.json pins playwright to playwright-driver's version.
           PLAYWRIGHT_BROWSERS_PATH = pkgs.playwright-driver.browsers-chromium;
           PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+          # Type-aware lint loads app/frontend/tsconfig.json, whose Svelte content mapper tsrs-lint only runs with this flag.
+          TSRS_LINT_RUN_EXTERNAL_CODE = "1";
         };
       });
 
