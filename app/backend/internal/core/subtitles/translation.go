@@ -19,7 +19,7 @@ import (
 type translationRun struct {
 	chain    *translate.Chain
 	disabled bool
-	attempts int
+	limited  bool
 }
 
 func (s *Service) translationRun(ctx context.Context) *translationRun {
@@ -124,15 +124,15 @@ func (s *Service) fallback(ctx context.Context, before observation, want Want, r
 	if attempt.stripped == nil || run.disabled {
 		return nil, s.openIssue(ctx, before, want, run.disabled)
 	}
-	if run.chain == nil || run.attempts >= 3 {
+	if run.chain == nil || run.limited {
 		return nil, nil
 	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	run.attempts++
 	body, err := translate.File(ctx, run.chain, attempt.stripped, attempt.source.row.Language, want.Language)
 	if err != nil {
+		run.limited = errors.Is(err, translate.ErrLimit)
 		return nil, err
 	}
 	return &choice{result: check.Result{SRT: body}, translation: &attempt}, nil

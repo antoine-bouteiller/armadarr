@@ -18,15 +18,22 @@ func retry[T any](ctx context.Context, delays []time.Duration, temporary func(*c
 		if !errors.As(err, &failure) || !temporary(failure) || failure.retryAfter > delay {
 			return result, err
 		}
-		timer := time.NewTimer(delay)
-		select {
-		case <-ctx.Done():
-			timer.Stop()
-			return result, ctx.Err()
-		case <-timer.C:
+		if err := sleep(ctx, delay); err != nil {
+			return result, err
 		}
 	}
 	return send()
+}
+
+func sleep(ctx context.Context, delay time.Duration) error {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
 }
 
 func exchange(ctx context.Context, client *http.Client, method, endpoint string, headers http.Header, payload []byte) (int, http.Header, []byte, error) {

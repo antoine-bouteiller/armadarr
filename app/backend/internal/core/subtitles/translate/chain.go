@@ -39,13 +39,14 @@ type builtin struct {
 	run     func(ctx context.Context, client *http.Client, from, to string, texts []string) ([]string, error)
 }
 
-// builtins lists every provider in the order a run tries them.
+// builtins lists every provider in the order a run tries them. One list shares its request pacing.
 func builtins(cfg settings.TranslationConfig) []builtin {
+	pace := &pacer{}
 	return []builtin{
 		{
 			kind: Gemini, name: "Gemini", enabled: cfg.Gemini.Enabled, ready: cfg.Gemini.Ready(),
 			run: func(ctx context.Context, client *http.Client, from, to string, texts []string) ([]string, error) {
-				return gemini(ctx, client, cfg.Gemini.APIKey, cfg.Gemini.Model, from, to, texts)
+				return gemini(ctx, client, pace, cfg.Gemini.APIKey, cfg.Gemini.Model, from, to, texts)
 			},
 		},
 		{kind: GoogleTranslate, name: "Google Translate", enabled: cfg.GoogleTranslate.Enabled, ready: true, run: googleWeb},

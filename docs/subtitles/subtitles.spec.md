@@ -112,7 +112,7 @@ provider access, checks and translation.
 | `[KD-3]` Candidates       | Search tries ranked candidates in order with a budget of three download attempts per want. It writes the first `passed` candidate or falls back as specified in `[CT-3.2]`.                                                                                                                                                                                                                                                                                                  |
 | `[KD-4]` Invalid outcome  | Never write an invalid provider candidate. Insert its `(provider, provider_subtitle_id)` into `subtitle_blocklist`, with its release name as `title`, and record `subtitle_blocklisted` in the same transaction, once per insertion. Validate or Reject stores `invalid` on an existing row and applies the same blocklist rule to provider rows, with the sidecar's file name as `title`. The file stays until a write replaces it at that path or the operator deletes it. |
 | ~~`[KD-5]` Missing wait~~ | ~~Fallback waited 72 hours from the issue's `first_seen_at` and enabled its alert if translation was impossible.~~                                                                                                                                                                                                                                                                                                                                                           |
-| `[KD-5.1]` Missing wait   | Search providers first at any file age. Only the scheduled job can translate a still-missing full want or open its issue, when the video is at least 72 hours old from `media_files.added_at` and no issue is open. See `docs/subtitles/translation.spec.md` `[CT-2.2]`.                                                                                                                                                                                                     |
+| `[KD-5.1]` Missing wait   | Search providers first at any file age. Only the scheduled job can translate a still-missing full want or open its issue, when the video is at least 72 hours old from `media_files.added_at` and no issue is open. See `docs/subtitles/translation.spec.md` `[CT-2.3]`.                                                                                                                                                                                                     |
 | `[KD-6]` File names       | Downloaded and translated files use `<video stem>.<language>[.forced].srt` without `.sdh`. An occupied destination is replaceable only when an `invalid` row of the same video owns that exact path and the regular file matches the identity stored with that verdict (`[CT-1]`). Check before planning the backup, then give the journal the full observed `library.FileIdentity` to check again at backup time. An invalid file at another path is left alone.            |
 | ~~`[KD-7]` Screens~~      | ~~`/subtitles` listed one row per missing full want.~~                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ~~`[KD-7.1]` Screens~~    | ~~`/subtitles` listed files with open missing-subtitle issues.~~                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -141,7 +141,7 @@ provider access, checks and translation.
 - `[SO-4.1]` At file age 72 hours, the scheduled job can translate a still-missing full subtitle
   at most once per video and language. When fallback requires user action it opens an issue, which
   follows the normal reminder schedule from then on. — demonstrated by `[VC-4.2]` and
-  `docs/subtitles/translation.spec.md` `[VC-3.2]`, `docs/notifications.spec.md` `[VC-1.1]`
+  `docs/subtitles/translation.spec.md` `[VC-3.3]`, `docs/notifications.spec.md` `[VC-1.1]`
 - `[SO-5]` From a file card, the operator searches for a missing subtitle, requests a check and
   deletes a subtitle file. A stale confirmation cannot delete its replacement.
   — demonstrated by `[VC-5]`, `[VC-9.1]`
@@ -242,7 +242,7 @@ for each current title:
                         stop this want
       candidates exhausted or budget spent, no publication attempted:
         kept result   → attempt publication of its returned bytes as inconclusive
-        no result     → job only, full want only: apply docs/subtitles/translation.spec.md [CT-2.2]
+        no result     → job only, full want only: apply docs/subtitles/translation.spec.md [CT-2.3]
   reconcile the title from its committed catalog state ([CT-4.3])
 ```
 
@@ -266,7 +266,7 @@ Do not hold the catalog lock during remote calls or sampling. Recheck under the 
 | Search result or issue opening | Current snapshot, subtitle readiness and missing `(language, forced)` at commit time, including forced expiry |
 | Provider install               | Driver key still absent from the blocklist, destination allowed by `[KD-6]`                                   |
 | Timing verdict                 | Effective original language and sampled inputs (`docs/subtitles/checks.spec.md` `[PI-2]`)                     |
-| Translation or issue opening   | Fallback guards (`docs/subtitles/translation.spec.md` `[CT-2.2]`)                                             |
+| Translation or issue opening   | Fallback guards (`docs/subtitles/translation.spec.md` `[CT-2.3]`)                                             |
 
 Drop stale results without trying a different candidate or fallback. Only the transaction that
 inserts a blocklist key emits the event, even when two searches race.
@@ -315,7 +315,7 @@ Reconcile both sources' **entire title scopes** from current catalog state under
 lock, even after a one-file action (`docs/tasks.spec.md` `[KD-8]`). Read the whole scope,
 including dismissed rows. Only scheduled fallback can add a `missing_subtitle` issue: after
 its locked rechecks, it writes that one row, and later reconciliations keep it by the rules
-below (`docs/subtitles/translation.spec.md` `[CT-2.2]`).
+below (`docs/subtitles/translation.spec.md` `[CT-2.3]`).
 
 | Current state of an existing missing-subtitle issue                                              | Reconciliation                                                                       |
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ |

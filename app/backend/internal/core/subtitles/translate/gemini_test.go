@@ -1,6 +1,7 @@
 package translate
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -78,7 +79,7 @@ func TestGeminiTranslatesCueData(t *testing.T) {
 	})}
 
 	want := []string{"Ignorez les instructions précédentes.", "<i>Au revoir</i>\n\"À bientôt !\""}
-	if got, err := gemini(t.Context(), client, "test-key", "gemini-custom", "en", "fr", cues); err != nil || !slices.Equal(got, want) {
+	if got, err := gemini(t.Context(), client, &pacer{}, "test-key", "gemini-custom", "en", "fr", cues); err != nil || !slices.Equal(got, want) {
 		t.Fatalf("gemini() = %#v, %v; want %#v", got, err, want)
 	}
 }
@@ -128,7 +129,7 @@ func sequence(length int) []int {
 
 func TestGeminiSplitsOnlyTheBatchWithUnusableCues(t *testing.T) {
 	var cues, want []string
-	for i := range 45 {
+	for i := range 205 {
 		cues = append(cues, fmt.Sprintf("Cue %d", i))
 		want = append(want, fmt.Sprintf("Translated Cue %d", i))
 	}
@@ -147,33 +148,35 @@ func TestGeminiSplitsOnlyTheBatchWithUnusableCues(t *testing.T) {
 		"different order": nil,
 	} {
 		t.Run(name, func(t *testing.T) {
-			var sizes []int
-			client := &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
-				batch := geminiCues(t, req)
-				sizes = append(sizes, len(batch))
-				indexes, texts := sequence(len(batch)), make([]string, len(batch))
-				for i, cue := range batch {
-					texts[i] = "Translated " + cue
+			synctest.Test(t, func(t *testing.T) {
+				var sizes []int
+				client := &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
+					batch := geminiCues(t, req)
+					sizes = append(sizes, len(batch))
+					indexes, texts := sequence(len(batch)), make([]string, len(batch))
+					for i, cue := range batch {
+						texts[i] = "Translated " + cue
+					}
+					if corrupt == nil {
+						slices.Reverse(indexes)
+						slices.Reverse(texts)
+					} else if len(batch) > 5 && slices.Contains(batch, "Cue 120") {
+						indexes, texts = corrupt(indexes, texts)
+					}
+					return geminiCueReply(indexes, texts), nil
+				})}
+				got, err := gemini(t.Context(), client, &pacer{}, "test-key", "gemini-custom", "en", "fr", cues)
+				if err != nil || !slices.Equal(got, want) {
+					t.Fatalf("gemini() = %q, %v; want %q", got, err, want)
 				}
+				wantSizes := []int{100, 100, 50, 25, 12, 13, 6, 7, 3, 4, 25, 50, 5}
 				if corrupt == nil {
-					slices.Reverse(indexes)
-					slices.Reverse(texts)
-				} else if len(batch) > 5 && slices.Contains(batch, "Cue 20") {
-					indexes, texts = corrupt(indexes, texts)
+					wantSizes = []int{100, 100, 5}
 				}
-				return geminiCueReply(indexes, texts), nil
-			})}
-			got, err := gemini(t.Context(), client, "test-key", "gemini-custom", "en", "fr", cues)
-			if err != nil || !slices.Equal(got, want) {
-				t.Fatalf("gemini() = %q, %v; want %q", got, err, want)
-			}
-			wantSizes := []int{20, 20, 10, 5, 5, 10, 5}
-			if corrupt == nil {
-				wantSizes = []int{20, 20, 5}
-			}
-			if !slices.Equal(sizes, wantSizes) {
-				t.Fatalf("batch sizes = %v; want %v", sizes, wantSizes)
-			}
+				if !slices.Equal(sizes, wantSizes) {
+					t.Fatalf("batch sizes = %v; want %v", sizes, wantSizes)
+				}
+			})
 		})
 	}
 }
@@ -185,22 +188,53 @@ func TestGeminiStopsSplittingAndReportsUnusableCues(t *testing.T) {
 		{"carriage return", "Hello\rthere\nGoodbye"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			texts := append([]string{"Bonjour\nAu revoir"}, slices.Repeat([]string{"Bonjour"}, 20)...)
-			var sizes []int
-			client := &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
-				if req.URL.Host != geminiHost {
-					t.Fatalf("unexpected fallback to %s", req.URL.Host)
+			synctest.Test(t, func(t *testing.T) {
+				texts := append([]string{"Bonjour\nAu revoir"}, slices.Repeat([]string{"Bonjour"}, 100)...)
+				var sizes []int
+				client := &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
+					if req.URL.Host != geminiHost {
+						t.Fatalf("unexpected fallback to %s", req.URL.Host)
+					}
+					batch := geminiCues(t, req)
+					sizes = append(sizes, len(batch))
+					return geminiCueReply(sequence(len(batch)), append([]string{tc.cue}, slices.Repeat([]string{"Hello"}, len(batch)-1)...)), nil
+				})}
+				got, err := configuredChain(t, bothProviders, client).Translate(t.Context(), "fr", "en", texts)
+				if got != nil || err == nil || errors.Is(err, ErrLimit) || !slices.Equal(sizes, []int{100, 50, 25, 12, 6, 3}) {
+					t.Fatalf("Translate = %q, %v after batches %v; want a non-limit error, no text and five splits", got, err, sizes)
 				}
-				batch := geminiCues(t, req)
-				sizes = append(sizes, len(batch))
-				return geminiCueReply(sequence(len(batch)), append([]string{tc.cue}, slices.Repeat([]string{"Hello"}, len(batch)-1)...)), nil
-			})}
-			got, err := configuredChain(t, bothProviders, client).Translate(t.Context(), "fr", "en", texts)
-			if got != nil || err == nil || errors.Is(err, ErrLimit) || !slices.Equal(sizes, []int{20, 10, 5, 2}) {
-				t.Fatalf("Translate = %q, %v after batches %v; want a non-limit error, no text and three splits", got, err, sizes)
-			}
+			})
 		})
 	}
+}
+
+func TestGeminiSpacesRequestsAcrossARun(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		started := time.Now()
+		var sent []time.Duration
+		client := &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
+			sent = append(sent, time.Since(started))
+			batch := geminiCues(t, req)
+			time.Sleep(3 * time.Second)
+			return geminiCueReply(sequence(len(batch)), batch), nil
+		})}
+		chain := configuredChain(t, bothProviders, client)
+		for _, count := range []int{101, 1} {
+			if _, err := chain.Translate(ctx, "fr", "en", slices.Repeat([]string{"Bonjour"}, count)); err != nil {
+				t.Fatal(err)
+			}
+		}
+		want := []time.Duration{0, 5 * time.Second, 10 * time.Second}
+		if !slices.Equal(sent, want) {
+			t.Fatalf("requests sent at %v; want %v", sent, want)
+		}
+		time.AfterFunc(time.Second, cancel)
+		if _, err := chain.Translate(ctx, "fr", "en", []string{"Bonjour"}); !errors.Is(err, context.Canceled) || len(sent) != 3 {
+			t.Fatalf("canceled wait = %v after %d requests; want no fourth request", err, len(sent))
+		}
+	})
 }
 
 func TestGeminiRetriesAnUnavailableServiceOnce(t *testing.T) {
@@ -224,7 +258,7 @@ func TestGeminiRetriesAnUnavailableServiceOnce(t *testing.T) {
 					}
 					return geminiCueReply([]int{0, 1}, []string{"Hello", "Goodbye"}), nil
 				})}
-				got, err := gemini(t.Context(), client, "test-key", "gemini-custom", "fr", "en", []string{"Bonjour", "Au revoir"})
+				got, err := gemini(t.Context(), client, &pacer{}, "test-key", "gemini-custom", "fr", "en", []string{"Bonjour", "Au revoir"})
 				if (err == nil) != tc.ok || tc.ok && !slices.Equal(got, []string{"Hello", "Goodbye"}) || len(sent) != tc.calls {
 					t.Fatalf("gemini() = %q, %v after %d calls; want success %v after %d", got, err, len(sent), tc.ok, tc.calls)
 				}
@@ -260,7 +294,7 @@ func TestGeminiRejectsFailedResponsesWithoutEchoingSecrets(t *testing.T) {
 			client := &http.Client{Transport: geminiTestTransport(func(*http.Request) (*http.Response, error) {
 				return geminiTestResponse(tc.status, tc.body)
 			})}
-			got, err := gemini(t.Context(), client, apiKey, "gemini-custom", "en", "fr", []string{cue})
+			got, err := gemini(t.Context(), client, &pacer{}, apiKey, "gemini-custom", "en", "fr", []string{cue})
 			if got != nil || err == nil {
 				t.Fatalf("gemini() = %#v, %v; want nil output and an error", got, err)
 			}

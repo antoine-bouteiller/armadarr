@@ -12,7 +12,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/settings"
 )
 
-func TestTranslationBudgetCountsFailedFailoverOnceAndRetriesDeferredWants(t *testing.T) {
+func TestTranslationTriesEveryWantAndRetriesFailuresNextRun(t *testing.T) {
 	suite := newFixture(t)
 	videos := make([]library.MediaFile, 5)
 	for index := range videos {
@@ -24,7 +24,6 @@ func TestTranslationBudgetCountsFailedFailoverOnceAndRetriesDeferredWants(t *tes
 	const key = "g-secret"
 	suite.translationSettings(t, settings.TranslationUpdate{GeminiEnabled: new(true), GeminiModel: new("fixture-model"), GeminiAPIKey: new(key), GoogleTranslate: new(true)})
 	calls := 0
-	firstRun := true
 	suite.translationHTTP(func(req *http.Request) *http.Response {
 		calls++
 		switch calls {
@@ -35,16 +34,11 @@ func TestTranslationBudgetCountsFailedFailoverOnceAndRetriesDeferredWants(t *tes
 			expectGoogleWeb(t, req, "fr", "en", "Bonjour 1")
 			// Unusable text fails this want only. The provider stays available to the next ones.
 			return translationReply(http.StatusOK, `<div class="t0"> </div>`)
-		case 3, 4:
-			cue := []string{"Bonjour 2", "Bonjour 3"}[calls-3]
-			expectGoogleWeb(t, req, "fr", "en", cue)
+		case 3, 4, 5, 6:
+			expectGoogleWeb(t, req, "fr", "en", "Bonjour "+decimal(int32(calls-1)))
 			return translationReply(http.StatusOK, `<div class="t0">Translated by Google</div>`)
-		case 5, 6, 7:
-			if firstRun {
-				t.Fatal("first run exceeded the budget of three distinct wants")
-			}
-			cue := []string{"Bonjour 1", "Bonjour 4", "Bonjour 5"}[calls-5]
-			expectGemini(t, req, "fixture-model", key, cue)
+		case 7:
+			expectGemini(t, req, "fixture-model", key, "Bonjour 1")
 			return geminiReply(t, "Translated by Gemini")
 		default:
 			t.Fatalf("unexpected translation request %d", calls)
@@ -52,14 +46,13 @@ func TestTranslationBudgetCountsFailedFailoverOnceAndRetriesDeferredWants(t *tes
 		}
 	})
 	suite.runJob(t)
-	if calls != 4 {
-		t.Fatalf("first run made %d requests; want 4 across 3 wants", calls)
+	if calls != 6 {
+		t.Fatalf("first run made %d requests; want 6 across 5 wants", calls)
 	}
-	suite.count(t, `history WHERE event='subtitle_translated'`, 2)
+	suite.count(t, `history WHERE event='subtitle_translated'`, 4)
 	suite.count(t, `issues`, 0)
-	suite.countMissing(t, 3)
+	suite.countMissing(t, 1)
 
-	firstRun = false
 	suite.useTranslators(suite.translationClient)
 	suite.runJob(t)
 	if calls != 7 {
@@ -113,7 +106,19 @@ func TestTranslationOpensIssuesOnlyWhenSettingsAreDisabledNotLimitedOrUnreadable
 		response.Header = http.Header{"Retry-After": {"3600"}}
 		return response
 	})
-	suite.runJob(t)
+	var logs bytes.Buffer
+	loggedRun := func() {
+		t.Helper()
+		logs.Reset()
+		previous := slog.Default()
+		slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+		defer slog.SetDefault(previous)
+		suite.runJob(t)
+	}
+	loggedRun()
+	if got := strings.Count(logs.String(), "translation engine limit reached"); got != 1 {
+		t.Fatalf("limit logged %d times; want once per run", got)
+	}
 	want := []string{"generativelanguage.googleapis.com", "translate.google.com"}
 	if !slices.Equal(requests, want) {
 		t.Fatalf("limited engine requests = %v; want %v", requests, want)
@@ -122,13 +127,7 @@ func TestTranslationOpensIssuesOnlyWhenSettingsAreDisabledNotLimitedOrUnreadable
 
 	// The envelope prefix passes the database's shape check but cannot be opened.
 	suite.exec(t, `UPDATE settings SET value=$1 WHERE key='subtitles.translation'`, "v1:invalid envelope "+key)
-	var logs bytes.Buffer
-	func() {
-		previous := slog.Default()
-		slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-		defer slog.SetDefault(previous)
-		suite.runJob(t)
-	}()
+	loggedRun()
 	if strings.Count(logs.String(), "subtitle translation settings unavailable") != 1 || strings.Contains(logs.String(), key) {
 		t.Fatal("expected exactly one settings diagnostic without the secret")
 	}

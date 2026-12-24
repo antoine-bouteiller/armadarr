@@ -151,7 +151,7 @@ Kind: boundary · Anchor: null
 | `rss`                                  | `rss`                                      | none: the `rss.sync` job (`docs/indexers/rss.spec.md` `[CT-3]`)                                                                                 | tasks                                     |
 | `activity`                             | `activity`                                 | `history`, `release_blocklist`                                                                                                                  | types, library, indexers                  |
 | `subtitles`                            | `subtitles`                                | `subtitle_providers`, `subtitle_provider_calls`, `subtitle_blocklist`, sidecar identity, provider and verdict columns, `subtitles.translation`  | types, library, tasks, settings, activity |
-| `subtitles`                            | `translation_providers`                    | `translation_provider_calls` and the `subtitles.translation` issue source (`docs/subtitles/translation.spec.md` `[CT-3.2]`)                     | subtitles, tasks                          |
+| `subtitles`                            | `translation_providers`                    | `translation_provider_calls` and the `subtitles.translation` issue source (`docs/subtitles/translation.spec.md` `[CT-3.3]`)                     | subtitles, tasks                          |
 | `users`                                | `users`                                    | `users`                                                                                                                                         | —                                         |
 | `requests`                             | `requests`                                 | `media_requests`, `media_request_seasons`, the `requests.defaults` key                                                                          | types, users, settings                    |
 | `plex`                                 | `plex`                                     | `plex_items`, `plex_parts`, the `plex.link` key (`[CT-15.1]`)                                                                                   | types, library, tasks, settings           |
@@ -839,7 +839,7 @@ The rows record what the Plex sync last applied to a title's item and a file's p
 - `[C-3]` The 72-hour fallback gate and a native title's forced window both use the file's
   `added_at`. Deleting a subtitle or its issue does not reset the file's age or the translation
   allowance. Translation success is keyed by video ID and target language in
-  `subtitle_translated` history (`docs/subtitles/translation.spec.md` `[KD-3]`, `[CT-2.2]`).
+  `subtitle_translated` history (`docs/subtitles/translation.spec.md` `[KD-3]`, `[CT-2.3]`).
 - `[C-4]` `language` holds ISO 639-1 codes, so regional variants such as pt-BR cannot be
   stored. Allowing one adds a value to `language`.
 - `[C-5]` The request surface is exposed outside Tailscale behind Cloudflare Access, and the

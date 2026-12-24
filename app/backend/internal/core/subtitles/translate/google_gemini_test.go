@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/settings"
@@ -98,33 +99,35 @@ func TestGeminiLimitRestartsAllCuesOnGoogle(t *testing.T) {
 		{"Google is also limited", http.StatusTooManyRequests},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			// One cue more than a Gemini batch, so the limit hits after a complete first batch.
-			texts := slices.Repeat([]string{"Bonjour"}, 21)
-			geminiCalls := 0
-			var queries []string
-			client := &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
-				if req.URL.Host == googleHost {
-					queries = append(queries, req.URL.Query().Get("q"))
-					response := chainResponse(tc.googleStatus, `<div class="t0">Google's hello</div>`)
-					response.Header.Set("Retry-After", "3600")
-					return response, nil
+			synctest.Test(t, func(t *testing.T) {
+				// One cue more than a Gemini batch, so the limit hits after a complete first batch.
+				texts := slices.Repeat([]string{"Bonjour"}, 101)
+				geminiCalls := 0
+				var queries []string
+				client := &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
+					if req.URL.Host == googleHost {
+						queries = append(queries, req.URL.Query().Get("q"))
+						response := chainResponse(tc.googleStatus, `<div class="t0">Google's hello</div>`)
+						response.Header.Set("Retry-After", "3600")
+						return response, nil
+					}
+					geminiCalls++
+					if geminiCalls > 1 {
+						return chainResponse(http.StatusTooManyRequests, ""), nil
+					}
+					return geminiCueReply(sequence(100), slices.Repeat([]string{"Gemini's hello"}, 100)), nil
+				})}
+				got, err := configuredChain(t, bothProviders, client).Translate(t.Context(), "fr", "en", texts)
+				if tc.googleStatus == http.StatusTooManyRequests {
+					if got != nil || !errors.Is(err, ErrLimit) || geminiCalls != 2 || len(queries) != 1 {
+						t.Fatalf("limited chain returned %q, %v; want no text and ErrLimit", got, err)
+					}
+					return
 				}
-				geminiCalls++
-				if geminiCalls > 1 {
-					return chainResponse(http.StatusTooManyRequests, ""), nil
+				if err != nil || !slices.Equal(got, slices.Repeat([]string{"Google's hello"}, 101)) || !slices.Equal(queries, texts) {
+					t.Fatalf("Translate = %q, %v; want every original cue translated by Google", got, err)
 				}
-				return geminiCueReply(sequence(20), slices.Repeat([]string{"Gemini's hello"}, 20)), nil
-			})}
-			got, err := configuredChain(t, bothProviders, client).Translate(t.Context(), "fr", "en", texts)
-			if tc.googleStatus == http.StatusTooManyRequests {
-				if got != nil || !errors.Is(err, ErrLimit) || geminiCalls != 2 || len(queries) != 1 {
-					t.Fatalf("limited chain returned %q, %v; want no text and ErrLimit", got, err)
-				}
-				return
-			}
-			if err != nil || !slices.Equal(got, slices.Repeat([]string{"Google's hello"}, 21)) || !slices.Equal(queries, texts) {
-				t.Fatalf("Translate = %q, %v; want every original cue translated by Google", got, err)
-			}
+			})
 		})
 	}
 }

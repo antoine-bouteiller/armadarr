@@ -23,10 +23,10 @@ func (suite *fixture) google(t *testing.T, respond func(*http.Request) int) {
 	})
 }
 
-func TestRunChargesStaleTranslationsAndKeepsEngineSnapshot(t *testing.T) {
+func TestRunContinuesAfterStaleTranslationWithItsEngineSnapshot(t *testing.T) {
 	suite := newFixture(t)
 	var first library.SubtitleFile
-	for id := int32(1); id <= 5; id++ {
+	for id := int32(1); id <= 3; id++ {
 		file := suite.movie(t, id)
 		source := suite.sidecar(t, file, "fr", "", strings.ReplaceAll(text, "Hello", "[wind] Bonjour "+decimal(id)))
 		if id == 1 {
@@ -56,7 +56,7 @@ func TestRunChargesStaleTranslationsAndKeepsEngineSnapshot(t *testing.T) {
 	suite.count(t, `history WHERE event='subtitle_translated'`, 2)
 	suite.count(t, `issues`, 0)
 	suite.runJob(t)
-	suite.count(t, `issues`, 3)
+	suite.count(t, `issues`, 1)
 	if len(requests) != 3 {
 		t.Fatalf("disabled engines were used: %v", requests)
 	}
