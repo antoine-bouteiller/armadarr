@@ -116,7 +116,7 @@ func TestTranslationOpensIssuesOnlyWhenSettingsAreDisabledNotLimitedOrUnreadable
 		suite.runJob(t)
 	}
 	loggedRun()
-	if got := strings.Count(logs.String(), "translation engine limit reached"); got != 1 {
+	if got := strings.Count(logs.String(), "every translation provider is limited or unavailable"); got != 1 {
 		t.Fatalf("limit logged %d times; want once per run", got)
 	}
 	want := []string{"generativelanguage.googleapis.com", "translate.google.com"}

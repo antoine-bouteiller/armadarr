@@ -61,7 +61,7 @@ Source ranking in `[KD-1.1]` (apply each row only when earlier rows tie):
   deferred wants open no issue and can be retried next run. — demonstrated by `[VC-3.3]`
 - ~~`[SO-3]` Translation started with the lowest-priority enabled engine.~~
 - `[SO-3.1]` Translation starts with the first enabled provider that is neither limited this run nor in
-  backoff. All of a subtitle's text comes from one provider. — demonstrated by `[VC-4.2]`, `[VC-5.2]`
+  backoff. All of a subtitle's text comes from one provider. — demonstrated by `[VC-4.3]`, `[VC-5.3]`
 - ~~`[SO-4]` With no engine enabled, a due want with a source enabled its issue's alert.~~
 - ~~`[SO-4.1]` The operator enabled and ordered engines with priorities.~~
 - `[SO-4.2]` The operator enables, tests and inspects each provider separately on `/settings/subtitles`,
@@ -127,13 +127,15 @@ For publication, recheck `[KD-3]` against the **original**, unstripped source by
 identity and eligible catalog row. A catalog read failure proves neither absence of history nor
 absence of a source.
 
-### [CT-3.3] Providers and failover
+### [CT-3.4] Providers and failover
 
 ~~`[CT-3]` Priorities ordered the engines, and priority zero disabled one.~~
 
 ~~`[CT-3.1]` Gemini cues were matched by position, and no failed request was repeated.~~
 
 ~~`[CT-3.2]` Gemini received batches of 20 cues without spacing between requests.~~
+
+~~`[CT-3.3]` A missing reply failed the want after 30 s, and one outage ended the provider's run.~~
 
 Kind: api · Anchor: `app/backend/internal/core/subtitles/translate/chain.go#builtins`, `app/backend/internal/core/subtitles/translate/providers.go#Providers`
 
@@ -159,19 +161,24 @@ start of each run, so a saved change applies at the next run.
 
 ```text
 for provider in Gemini, Google Translate, excluding disabled ones and ones limited earlier in this run:
-  in backoff      → mark limited for this run, try next
+  in backoff when the run starts → mark limited for this run, try next
   translate all cue text for this want
   accepted output → return it
   limit           → discard partial output, mark limited for this run, try next
   other error     → fail the want; do not send its text to another provider
+                    mark limited for this run, except for unusable text, a rejected Google web URL
+                    or a first consecutive outage
 no enabled provider             → return ErrNoEngines
 all enabled providers limited   → return ErrLimit
 ```
 
+An outage is an `unreachable` failure. Any other result of a call resets the count. Log once when a
+provider is marked limited, with its kind and the recorded category, or `backoff`.
+
 The chain is run-local and used sequentially. Any output with the wrong cue count, a blank line or
 a changed line count is a non-limit error. Reject invalid lines, and batches that are still unusable
-after recovery, before a later line or batch can mask the error with a rate limit. The client uses a
-30-second timeout if none is set. Bound each
+after recovery, before a later line or batch can mask the error with a rate limit. If the client
+has no timeout, use 2 minutes per Gemini request and 30 seconds per Google web request. Bound each
 successful response to 2 MiB and a Google web request URL to 8,192 bytes. Exceeding either bound is
 not a limit signal for failover. Do not follow redirects or assume a quota reset time.
 A canceled request must not start a retry or a fallback request. Keep secrets, cue text, request URLs
@@ -182,6 +189,7 @@ Recover only as follows, then report the last failure:
 | Failure                                                          | Recovery                                                                                                          |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Gemini: incomplete candidate, or wrong indexes or line structure | Halve the batch and send each half, at most five levels deep. A limit during recovery advances the chain.         |
+| Gemini: timeout or connection failure                            | Halve the batch in the same way.                                                                                  |
 | Gemini: HTTP 503                                                 | Repeat the request once after 5 s.                                                                                |
 | Google Translate: HTTP 429, HTTP 5xx or a traffic challenge      | Repeat the line up to five times, after 1, 2, 4, 8 and 16 s. Stop if `Retry-After` is longer than the next delay. |
 
@@ -337,30 +345,37 @@ a write-only key field and a button that clears the key immediately.
   and source path in each committed event. — demonstrates `[SO-2.2]`, `[SO-4.2]`
 - ~~`[VC-4]` The scenario reversed the priorities so that Google web ran first.~~
 - ~~`[VC-4.1]` Gemini hit its limit after a first batch of 20 cues.~~
-- `[VC-4.2]` Replay Gemini 429 followed by a successful Google web translation. The next want goes
+- ~~`[VC-4.2]` A single outage ended the provider's run.~~
+- `[VC-4.3]` Replay Gemini 429 followed by a successful Google web translation. The next want goes
   directly to Google web. The next run within 5 minutes also skips Gemini, and a run after that calls
   Gemini again. Let Gemini translate a first batch of 100 cues and hit its limit on the second.
   Google web receives all 101 original cues and supplies every output. If Google web also returns
   429, the chain returns `ErrLimit` without partial text. A second consecutive Gemini limit opens
   one issue with scope `provider/gemini`. The next Gemini success clears it. Two incomplete Gemini
-  candidates in a row are recorded without backoff or an issue. — demonstrates `[SO-3.1]`
+  candidates in a row are recorded without backoff or an issue. In one run, an outage, a success and
+  two outages each send a request, and the next want sends none. After HTTP 403, the next want sends
+  none either. — demonstrates `[SO-3.1]`
 - ~~`[VC-5]` No failure was retried, and a malformed Gemini batch failed the want at once.~~
 - ~~`[VC-5.1]` Recovery split batches of 20 cues three levels deep, without spacing requests.~~
-- `[VC-5.2]` Replay Gemini 404 and 500 separately. Each fails the want without returning text,
+- ~~`[VC-5.2]` Every request had a default timeout of 30 s, and a timeout was not recovered.~~
+- `[VC-5.3]` Replay Gemini 404 and 500 separately. Each fails the want without returning text,
   retrying or contacting Google web. A 503 followed by a valid reply succeeds after 5 s, and a second
   503 fails. Of 205 cues, corrupt every reply of more than five cues that contains cue 120, separately
   with a missing cue, an extra cue, a repeated, unknown or negative index, and an added line. Expect all 205
   translations in order from batches of 100, 100, 50, 25, 12, 13, 6, 7, 3, 4, 25, 50 and 5. Accept a complete reply in reverse order. A cue
   that is always malformed fails after batches of 100, 50, 25, 12, 6 and 3, without a later batch.
   Translate 101 cues, then one more want in the same run, with 3 s replies: the three requests start
-  at 0, 5 and 10 s. Cancel during the next wait: no request follows. Challenge
+  at 0, 5 and 10 s. Cancel during the next wait: no request follows. Leave
+  100 cues unanswered until batches reach 25: after 2 minutes per timeout, all 100 translations return
+  in order from batches of 100, 50, 25, 25, 50, 25 and 25. If nothing answers, the want fails with a
+  timeout after batches of 100, 50, 25, 12, 6 and 3. Challenge
   the second Google line twice: it succeeds after 1 and 2 s without repeating the first line. A
   persistent challenge returns `ErrLimit` after five retries. If cancellation happens during a limited request, no fallback request starts. Replay
   distinct fixtures for each engine's wire contract, with two distinguishable cues and a multi-line
   cue. Assert the output order and reject malformed results without leaking their content.
   For each engine, accept a valid 2 MiB response and reject one extra byte without failover.
   Send a Google URL of 8,192 encoded bytes. At 8,193 send no request. Observe
-  a 30 s timeout by default and keep an explicit 5 s timeout without mutating the caller's
+  the default timeouts of 30 s for Google and 2 minutes for Gemini and keep an explicit 5 s timeout without mutating the caller's
   client. Use transport fixtures in `app/backend/internal/core/subtitles/translate`.
   — demonstrates `[SO-3.1]`
 - ~~`[VC-6]` The scenario enabled and swapped engines by priority.~~
@@ -388,16 +403,16 @@ a write-only key field and a button that clears the key immediately.
   on the first synthetic line. The client did not follow the redirect or send the second line.
   This confirms the challenge branch only. To check ordinary delivery on the deployment
   network, request two distinct lines using the configured `sl` and `tl` codes. Expect both
-  translations in order. On 2026-12-24 the adapter ran from the deployment server with `[CT-3.3]`'s
+  translations in order. On 2026-12-24 the adapter ran from the deployment server with `[CT-3.4]`'s
   retries and browser agents. All six attempts at the first line failed with a limit.
 - `[C-2]` On 2026-12-16 the Go adapter translated 21 synthetic French cues into English with
   `gemini-3.5-flash-lite` using the array-of-strings schema of `[CT-3.1]`. Both batches (20 and 1) returned HTTP
   200 and `STOP`. All 21 results contained the expected English markers in order and preserved
   their line counts, including two two-line cues. This was a separate run after earlier 503s,
   not an inline retry. `gemini-2.5-flash-lite` advertised generation but returned 404.
-  The indexed schema and 100-cue batches of `[CT-3.3]` have only run against transport fixtures. To check it, translate a
-  real subtitle of more than 100 cues. Expect every cue in order and each reply within the 30-second
-  timeout.
+  On 2026-12-24 the deployed 100-cue batches failed on their first subtitle. The call lasted 38 s,
+  consistent with one request reaching the former 30 s timeout. Qualify `[CT-3.4]` by translating a real
+  subtitle of more than 100 cues. Expect every cue in order.
 
   Check [project limits](https://ai.google.dev/gemini-api/docs/rate-limits) and charges before
   enabling Gemini. Repeat the same check for other models or language pairs and on schema

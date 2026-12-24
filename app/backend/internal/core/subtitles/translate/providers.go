@@ -167,7 +167,7 @@ func (p *Providers) Test(ctx context.Context, kind Kind) (Outcome, error) {
 		return Outcome{}, errUnavailable
 	}
 	sample := []string{"Bonjour"}
-	_, outcome, err := p.call(ctx, provider, sqlc.TranslationProviderCallKindTest, boundedClient(p.client), "fr", "en", sample)
+	_, outcome, err := p.call(ctx, provider, sqlc.TranslationProviderCallKindTest, boundedClient(p.client, provider.timeout), "fr", "en", sample)
 	if ctx.Err() != nil {
 		return Outcome{}, ctx.Err()
 	}
@@ -178,7 +178,7 @@ func (p *Providers) Test(ctx context.Context, kind Kind) (Outcome, error) {
 }
 
 // Chain snapshots the enabled providers for one run. Its calls are recorded, and it skips a
-// provider in backoff as if it were limited.
+// provider in backoff at the start of the run as if it were limited.
 func (p *Providers) Chain(ctx context.Context) (*Chain, error) {
 	cfg, err := p.store.Load(ctx)
 	if err != nil {
@@ -186,8 +186,9 @@ func (p *Providers) Chain(ctx context.Context) (*Chain, error) {
 	}
 	providers := builtins(cfg)
 	for i, provider := range providers {
+		skip := p.backedOff(provider.kind)
 		providers[i].run = func(ctx context.Context, client *http.Client, from, to string, texts []string) ([]string, error) {
-			if p.backedOff(provider.kind) {
+			if skip {
 				return nil, ErrLimit
 			}
 			translated, _, err := p.call(ctx, provider, sqlc.TranslationProviderCallKindTranslation, client, from, to, texts)

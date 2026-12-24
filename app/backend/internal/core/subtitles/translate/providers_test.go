@@ -291,3 +291,47 @@ func TestStatsCountTranslationsAndPruneKeepsNinetyDays(t *testing.T) {
 		t.Fatalf("calls after prune = %q; want the 4 within 90 days", calls)
 	}
 }
+
+func TestRunDropsAProviderOnlyAfterTwoConsecutiveOutages(t *testing.T) {
+	suite := newProviders(t)
+	suite.change(t, Gemini, Change{Enabled: new(false)})
+	// A nil response is a transport failure.
+	outage := func(*http.Request) *http.Response { return nil }
+	hello := func(*http.Request) *http.Response {
+		return chainResponse(http.StatusOK, `<div class="t0">Hello</div>`)
+	}
+	rejected := func(*http.Request) *http.Response { return chainResponse(http.StatusForbidden, "") }
+	type step struct {
+		reply     func(*http.Request) *http.Response
+		requested bool
+	}
+	for _, tc := range []struct {
+		name  string
+		steps []step
+	}{
+		{"outages", []step{{outage, true}, {hello, true}, {outage, true}, {outage, true}, {hello, false}}},
+		{"rejected credentials", []step{{rejected, true}, {hello, false}}},
+	} {
+		// Leave the backoff of the previous run.
+		suite.clock = suite.clock.Add(24 * time.Hour)
+		chain, err := suite.Chain(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, step := range tc.steps {
+			suite.hosts, suite.reply = nil, step.reply
+			_, err := chain.Translate(t.Context(), "fr", "en", []string{"Bonjour"})
+			if requested := len(suite.hosts) == 1; requested != step.requested || errors.Is(err, ErrLimit) == step.requested {
+				t.Fatalf("%s: want %d sent %v, %v; want a request: %v", tc.name, i+1, suite.hosts, err, step.requested)
+			}
+		}
+	}
+	chain, err := suite.Chain(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	suite.hosts = nil
+	if _, err := chain.Translate(t.Context(), "fr", "en", []string{"Bonjour"}); !errors.Is(err, ErrLimit) || len(suite.hosts) != 0 {
+		t.Fatalf("a new run during backoff sent %v, %v", suite.hosts, err)
+	}
+}

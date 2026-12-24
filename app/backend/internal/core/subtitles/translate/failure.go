@@ -22,7 +22,7 @@ const (
 )
 
 // ErrLimit means every enabled provider is rate limited or in backoff.
-var ErrLimit = errors.New("translation engine limit reached")
+var ErrLimit = errors.New("every translation provider is limited or unavailable")
 
 // errOversize rejects a cue before any request is sent.
 var errOversize = errors.New("cue line exceeds Google web request size")
@@ -38,6 +38,9 @@ type callError struct {
 
 func (e *callError) Error() string { return e.err.Error() }
 func (e *callError) Unwrap() error { return e.err }
+
+// noReply reports a timeout or a connection failure.
+func (e *callError) noReply() bool { return e.failure == Unreachable && e.status == 0 }
 
 func invalidResponse(message string) error {
 	return &callError{failure: InvalidResponse, err: errors.New(message)}

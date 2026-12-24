@@ -220,11 +220,13 @@ func TestEngineResponseByteLimit(t *testing.T) {
 func TestTranslationRequestTimeoutDefaultsWithoutMutatingClient(t *testing.T) {
 	for _, tc := range []struct {
 		name       string
+		cfg        settings.TranslationConfig
 		configured time.Duration
 		want       time.Duration
 	}{
-		{"default", 0, 30 * time.Second},
-		{"explicit", 5 * time.Second, 5 * time.Second},
+		{"Google default", googleOnly, 0, 30 * time.Second},
+		{"Gemini default", bothProviders, 0, 2 * time.Minute},
+		{"explicit", googleOnly, 5 * time.Second, 5 * time.Second},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
@@ -234,9 +236,12 @@ func TestTranslationRequestTimeoutDefaultsWithoutMutatingClient(t *testing.T) {
 				if remaining := time.Until(deadline); !ok || remaining > tc.want || remaining < tc.want-time.Second {
 					t.Fatalf("request time until deadline = %v; want about %v", remaining, tc.want)
 				}
+				if req.URL.Host == geminiHost {
+					return chainResponse(http.StatusOK, geminiHello), nil
+				}
 				return chainResponse(http.StatusOK, `<div class="t0">Hello</div>`), nil
 			})}
-			chain := configuredChain(t, googleOnly, client)
+			chain := configuredChain(t, tc.cfg, client)
 			if _, err := chain.Translate(t.Context(), "fr", "en", []string{"Bonjour"}); err != nil || calls != 1 {
 				t.Fatalf("Translate returned %v after %d calls; want success after one call", err, calls)
 			}

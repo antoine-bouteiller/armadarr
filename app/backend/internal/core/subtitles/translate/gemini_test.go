@@ -237,6 +237,52 @@ func TestGeminiSpacesRequestsAcrossARun(t *testing.T) {
 	})
 }
 
+func TestGeminiSplitsABatchWithoutAReply(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		answers   int // the largest batch that gets a reply
+		wantSizes []int
+		wantErr   string
+	}{
+		{"smaller batches answer", 25, []int{100, 50, 25, 25, 50, 25, 25}, ""},
+		{"nothing answers", 0, []int{100, 50, 25, 12, 6, 3}, "timed out"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				started := time.Now()
+				var sizes []int
+				var second time.Duration
+				client := &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
+					batch := geminiCues(t, req)
+					sizes = append(sizes, len(batch))
+					if len(sizes) == 2 {
+						second = time.Since(started)
+					}
+					if len(batch) > tc.answers {
+						<-req.Context().Done()
+						return nil, req.Context().Err()
+					}
+					return geminiCueReply(sequence(len(batch)), batch), nil
+				})}
+				texts := make([]string, 100)
+				for i := range texts {
+					texts[i] = fmt.Sprintf("Cue %d", i)
+				}
+				got, err := configuredChain(t, bothProviders, client).Translate(t.Context(), "en", "fr", texts)
+				if tc.wantErr == "" && (err != nil || !slices.Equal(got, texts)) {
+					t.Fatalf("Translate = %q, %v; want every cue in order", got, err)
+				}
+				if tc.wantErr != "" && (got != nil || err == nil || errors.Is(err, ErrLimit) || !strings.Contains(err.Error(), tc.wantErr)) {
+					t.Fatalf("Translate = %q, %v; want an error containing %q", got, err, tc.wantErr)
+				}
+				if !slices.Equal(sizes, tc.wantSizes) || second != 2*time.Minute {
+					t.Fatalf("batches %v, second after %v; want %v after 2m", sizes, second, tc.wantSizes)
+				}
+			})
+		})
+	}
+}
+
 func TestGeminiRetriesAnUnavailableServiceOnce(t *testing.T) {
 	for _, tc := range []struct {
 		name     string

@@ -66,12 +66,12 @@ func gemini(ctx context.Context, client *http.Client, pace *pacer, apiKey, model
 	return translated, nil
 }
 
-// geminiSplit halves a batch whose reply is unusable, at most splits levels deep.
+// geminiSplit halves a batch whose reply is unusable or missing, at most splits levels deep.
 func geminiSplit(ctx context.Context, send func([]string) ([]string, error), texts []string, splits int) ([]string, error) {
 	unavailable := func(failure *callError) bool { return failure.status == http.StatusServiceUnavailable }
 	translated, err := retry(ctx, []time.Duration{5 * time.Second}, unavailable, func() ([]string, error) { return send(texts) })
 	var failure *callError
-	if !errors.As(err, &failure) || !failure.content || splits == 0 || len(texts) == 1 {
+	if !errors.As(err, &failure) || !failure.content && !failure.noReply() || splits == 0 || len(texts) == 1 {
 		return translated, err
 	}
 	half := len(texts) / 2

@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"time"
 )
@@ -44,11 +45,7 @@ func exchange(ctx context.Context, client *http.Client, method, endpoint string,
 	req.Header = headers
 	resp, err := client.Do(req)
 	if err != nil {
-		// Transport errors can include the URL and its subtitle text.
-		if ctx.Err() != nil {
-			return 0, nil, nil, ctx.Err()
-		}
-		return 0, nil, nil, &callError{failure: Unreachable, err: errors.New("translation request failed")}
+		return 0, nil, nil, transportError(ctx, err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode/100 != 2 {
@@ -58,8 +55,24 @@ func exchange(ctx context.Context, client *http.Client, method, endpoint string,
 	}
 	const maxResponseBytes = 2 << 20
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes+1))
-	if err != nil || len(body) > maxResponseBytes {
-		return resp.StatusCode, nil, nil, invalidResponse("could not read bounded translation response")
+	if err != nil {
+		return 0, nil, nil, transportError(ctx, err)
+	}
+	if len(body) > maxResponseBytes {
+		return resp.StatusCode, nil, nil, invalidResponse("translation response is too large")
 	}
 	return resp.StatusCode, resp.Header, body, nil
+}
+
+// transportError hides the cause, which can include the URL and its subtitle text.
+func transportError(ctx context.Context, err error) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	message := "translation connection failed"
+	var network net.Error
+	if errors.As(err, &network) && network.Timeout() {
+		message = "translation request timed out"
+	}
+	return &callError{failure: Unreachable, err: errors.New(message)}
 }

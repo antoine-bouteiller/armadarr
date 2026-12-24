@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -36,6 +37,7 @@ type builtin struct {
 	name    string
 	enabled bool
 	ready   bool // has the credentials it needs
+	timeout time.Duration
 	run     func(ctx context.Context, client *http.Client, from, to string, texts []string) ([]string, error)
 }
 
@@ -44,21 +46,22 @@ func builtins(cfg settings.TranslationConfig) []builtin {
 	pace := &pacer{}
 	return []builtin{
 		{
-			kind: Gemini, name: "Gemini", enabled: cfg.Gemini.Enabled, ready: cfg.Gemini.Ready(),
+			kind: Gemini, name: "Gemini", enabled: cfg.Gemini.Enabled, ready: cfg.Gemini.Ready(), timeout: 2 * time.Minute,
 			run: func(ctx context.Context, client *http.Client, from, to string, texts []string) ([]string, error) {
 				return gemini(ctx, client, pace, cfg.Gemini.APIKey, cfg.Gemini.Model, from, to, texts)
 			},
 		},
-		{kind: GoogleTranslate, name: "Google Translate", enabled: cfg.GoogleTranslate.Enabled, ready: true, run: googleWeb},
+		{kind: GoogleTranslate, name: "Google Translate", enabled: cfg.GoogleTranslate.Enabled, ready: true, timeout: 30 * time.Second, run: googleWeb},
 	}
 }
 
 type backend struct {
 	builtin
 	limited bool
+	outages int // consecutive
 }
 
-// Chain belongs to one translation run. It remembers which providers hit a limit.
+// Chain belongs to one translation run. It remembers which providers to stop using.
 type Chain struct {
 	client   *http.Client
 	backends []backend
@@ -77,15 +80,15 @@ func newChain(providers []builtin, client *http.Client) (*Chain, error) {
 	if client == nil {
 		return nil, errUnavailable
 	}
-	chain.client = boundedClient(client)
+	chain.client = client
 	return chain, nil
 }
 
 // boundedClient copies client, adding a default timeout and refusing redirects.
-func boundedClient(client *http.Client) *http.Client {
+func boundedClient(client *http.Client, timeout time.Duration) *http.Client {
 	bounded := *client
 	if bounded.Timeout <= 0 {
-		bounded.Timeout = 30 * time.Second
+		bounded.Timeout = timeout
 	}
 	bounded.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	return &bounded
@@ -104,12 +107,12 @@ func (c *Chain) Translate(ctx context.Context, source, target string, texts []st
 		if entry.limited {
 			continue
 		}
-		translated, err := entry.run(ctx, c.client, source, target, texts)
+		translated, err := entry.run(ctx, boundedClient(c.client, entry.timeout), source, target, texts)
 		if cause := ctx.Err(); cause != nil {
 			return nil, cause
 		}
+		entry.settle(ctx, err)
 		if errors.Is(err, ErrLimit) {
-			entry.limited = true
 			continue
 		}
 		if err != nil {
@@ -121,6 +124,31 @@ func (c *Chain) Translate(ctx context.Context, source, target string, texts []st
 		return translated, nil
 	}
 	return nil, ErrLimit
+}
+
+// settle stops using a provider for the run when later wants would fail the same way. One outage
+// can be specific to a want, so it takes two in a row.
+func (b *backend) settle(ctx context.Context, err error) {
+	reason := "backoff"
+	var failure *callError
+	switch {
+	case errors.As(err, &failure):
+		reason = string(failure.failure)
+		if failure.content {
+			b.outages = 0
+			return
+		}
+		if failure.failure == Unreachable {
+			if b.outages++; b.outages < 2 {
+				return
+			}
+		}
+	case !errors.Is(err, ErrLimit):
+		b.outages = 0
+		return
+	}
+	b.limited = true
+	slog.WarnContext(ctx, "translation provider skipped for the rest of the run", "provider", b.kind, "reason", reason)
 }
 
 func preservesCues(source, translated []string) bool {
