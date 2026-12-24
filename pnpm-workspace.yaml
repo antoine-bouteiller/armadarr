@@ -8,13 +8,23 @@ overrides:
 
 minimumReleaseAgeExclude:
   - '@antoine-bouteiller/devkit'
+  - '@voidzero-dev/vite-plus-core@8.4.5000'
+  - '@voidzero-dev/vite-plus-darwin-arm64@1.12.0'
+  - '@voidzero-dev/vite-plus-darwin-x64@1.12.0'
+  - '@voidzero-dev/vite-plus-linux-arm64-gnu@1.12.0'
+  - '@voidzero-dev/vite-plus-linux-arm64-musl@1.12.0'
+  - '@voidzero-dev/vite-plus-linux-x64-gnu@1.12.0'
+  - '@voidzero-dev/vite-plus-linux-x64-musl@1.12.0'
+  - '@voidzero-dev/vite-plus-win32-arm64-msvc@1.12.0'
+  - '@voidzero-dev/vite-plus-win32-x64-msvc@1.12.0'
+  - vite-plus@1.12.0
 
 # Its platform binary comes from optionalDependencies; the postinstall only re-checks it.
 allowBuilds:
   esbuild: false
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.4001
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.5000
   vitest: 5.1.2
-  vite-plus: 1.11.1
+  vite-plus: 1.12.0
   '@vitest/browser-playwright': 5.1.2
   typescript: 7.1.2
