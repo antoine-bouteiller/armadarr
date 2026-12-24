@@ -431,6 +431,13 @@ dialog::backdrop { background: var(--scrim); }
 .issue-list p { font: var(--t-footnote); overflow-wrap: anywhere; }
 .issue-list li.target { background: var(--accent-soft); }
 .request-list li, .user-list li { grid-template-columns: 32px minmax(0, 1fr) auto; }
+.pill[aria-current='page'] { background: var(--accent-soft); color: var(--accent-text); }
+.activity-list b a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.activity-list .mono { color: var(--text); }
+.activity-filter { padding: var(--s-3) var(--s-5); border-bottom: 1px solid var(--line); }
+.load-more { display: flex; justify-content: center; padding: var(--s-4) var(--s-5); border-top: 1px solid var(--line); }
+#title-activity-dialog { width: min(720px, calc(100vw - 32px)); max-height: 90dvh; }
+#title-activity-dialog .dlg-head { padding-bottom: var(--s-4); border-bottom: 1px solid var(--line); }
 .request-list b a:hover { text-decoration: underline; text-underline-offset: 3px; }
 .request-list .status { margin-top: var(--s-1); }
 @media (max-width: 640px) { .request-list .issue-actions:not(:empty) { grid-column: 2 / -1; justify-content: flex-start; } }
@@ -1265,8 +1272,27 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
       </section>
     </main>
 
+    <!-- Activity: docs/activity.spec.md -->
+    <main class="view" id="view-activity">
+      <div class="page-head">
+        <div><h1>Activity</h1><p class="lede" id="activity-lede"></p></div>
+        <span class="spacer"></span>
+        <nav class="pills" aria-label="Activity"><a class="pill" href="#activity">History</a><a class="pill" href="#activity/blocklist">Blocklist</a></nav>
+      </div>
+      <section class="panel" aria-labelledby="activity-lede" data-activity="history">
+        <div class="activity-filter"><div class="pills" role="group" aria-label="Show" id="history-filter"></div></div>
+        <ul class="client-list issue-list activity-list" id="history-list" role="list"></ul>
+        <div class="load-more" id="history-more" hidden><button class="btn sm" data-history-more>Load more</button></div>
+        <div class="empty" id="history-empty" hidden><svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><b id="history-empty-title"></b><p id="history-empty-text"></p></div>
+      </section>
+      <section class="panel" aria-labelledby="activity-lede" data-activity="blocklist">
+        <ul class="client-list issue-list activity-list" id="blocklist-list" role="list"></ul>
+        <div class="empty" id="blocklist-empty" hidden><svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><b>Nothing is blocked</b><p>A failed release or a rejected subtitle shows here.</p></div>
+      </section>
+    </main>
+
     <main class="view" id="view-placeholder">
-      <div class="placeholder"><svg class="icon"><use href="#i-sliders"/></svg><h1 id="ph-title"></h1><p>Not mocked yet. Home, Discover, Requests, Movies, Series, Downloads, Indexers, Subtitles, Issues and Settings are.</p></div>
+      <div class="placeholder"><svg class="icon"><use href="#i-sliders"/></svg><h1 id="ph-title"></h1><p>Not mocked yet. Home, Discover, Requests, Movies, Series, Downloads, Indexers, Subtitles, Activity, Issues and Settings are.</p></div>
     </main>
     </div>
   </div>
@@ -1507,6 +1533,14 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
   </form>
 </dialog>
 
+<dialog id="title-activity-dialog" aria-labelledby="title-activity-kind title-activity-target">
+  <div class="dlg-head"><div class="release-heading"><small id="title-activity-kind">Activity</small><h2 id="title-activity-target"></h2></div><button type="button" class="btn ghost icon-only" data-close-activity aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button></div>
+  <div class="release-tools"><div class="pills" role="group" aria-label="Show" id="title-activity-pills"></div></div>
+  <ul class="client-list issue-list activity-list" id="title-activity-list" role="list"></ul>
+  <div class="load-more" id="title-activity-more" hidden><button class="btn sm" data-title-activity-more>Load more</button></div>
+  <div class="empty" id="title-activity-empty" hidden></div>
+</dialog>
+
 <dialog id="release-dialog" aria-labelledby="release-title release-target">
   <div class="dlg-head"><div class="release-heading"><small id="release-title">Interactive search</small><h2 id="release-target"></h2></div><button type="button" class="btn ghost icon-only" data-close-release aria-label="Close" autofocus><svg class="icon" aria-hidden="true"><use href="#i-x"/></svg></button></div>
   <p id="release-error" role="alert" hidden></p>
@@ -1682,7 +1716,10 @@ Object.assign(items.find((it) => it.name.startsWith('Severance.S02E07.')), { tra
 
 const blocklistedReleases = new Set()
 const releaseKey = (titleId, name) => `${titleId}:${hash(name)}`
-function blockMockRelease(titleId, name) { blocklistedReleases.add(releaseKey(titleId, name)) }
+function blockMockRelease(titleId, name) {
+  if (!blocklistedReleases.has(releaseKey(titleId, name))) addReleaseBlock(titleId, name, 'Removed by operator')
+  blocklistedReleases.add(releaseKey(titleId, name))
+}
 function grabRejections(titleId, name, coverage) {
   const reasons = []
   if (blocklistedReleases.has(releaseKey(titleId, name))) reasons.push('This release is blocklisted for this title.')
@@ -1709,6 +1746,7 @@ function submitMockGrab(titleId, name, coverage, size) {
   }
   items.unshift({ id, client: client.id, name, trackedTitleId: titleId, coverage: [...coverage],
     category: t.kind === 'movie' ? client.movieCategory : client.seriesCategory, status: 'queued', progress: 0, size, speed: 0, up: 0, peers: [0, 0, 0, 0], added: 0, message: '' })
+  recordHistory('grabbed', t, coverage, name, { client_name: client.name, quality: qualityOf(name), size_bytes: size }, id)
   render()
   return ''
 }
@@ -1729,7 +1767,7 @@ function drawChart(svg, w, h) {
 }
 
 /* ---------- Routing ---------- */
-const mocked = ['home', 'downloads', 'movies', 'series', 'discover', 'requests', 'indexers', 'subtitles', 'issues', 'settings']
+const mocked = ['home', 'downloads', 'movies', 'series', 'discover', 'requests', 'indexers', 'subtitles', 'activity', 'issues', 'settings']
 const publicPreview = new URLSearchParams(location.search).get('surface') === 'public'
 if (publicPreview) {
   const nav = $$('.nav a').filter((a) => ['#discover', '#requests'].includes(a.hash))
@@ -1765,6 +1803,7 @@ function route() {
   if (page === 'settings/users') renderUsers()
   if (page === 'requests') renderRequests()
   if (section === 'issues') renderIssues()
+  if (section === 'activity') renderActivity(page)
   const episode = page.match(/^tv\/(\d+)\/(\d+)\/(\d+)$/)
   const episodeOf = episode && series.find((t) => t.tmdb === +episode[1])
   if (episodeOf) {
@@ -3887,9 +3926,11 @@ function renderTitle() {
   const notes = lib ? titleIssues(t).map((i) => issueNote(i, titleHref(t).slice(1))).join('') : ''
   const libraryActions = !lib ? '' : t.kind === 'movie'
     ? `<span class="primary">${releaseSearchButton('movie')}</span>
+      <button class="btn sm" data-title-activity title="History"><svg class="icon sm"><use href="#i-history"/></svg><span class="secondary">History</span></button>
       <button class="btn sm" data-refresh title="Refresh metadata"><svg class="icon sm"><use href="#i-refresh"/></svg><span class="secondary">Refresh metadata</span></button>
       <button class="btn sm" data-delete-title title="Delete"><svg class="icon sm"><use href="#i-trash"/></svg><span class="secondary">Delete</span></button>`
-    : `<button class="btn sm" data-refresh>Refresh metadata</button>
+    : `<button class="btn sm" data-title-activity><svg class="icon sm"><use href="#i-history"/></svg>History</button>
+      <button class="btn sm" data-refresh>Refresh metadata</button>
       <button class="btn sm" data-delete-title><svg class="icon sm"><use href="#i-trash"/></svg>Delete</button>`
   const actions = requestButton(t) + libraryActions
   const main = lib ? (t.kind === 'movie' ? filePanel(t) : seasonsPanel(t)) : t.kind === 'series' ? seasonsPanel(t) : ''
@@ -3967,6 +4008,7 @@ $('#title-page').addEventListener('click', (e) => {
     })
   }
   if ('request' in b.dataset) openRequestDialog(t)
+  if ('titleActivity' in b.dataset) openTitleActivity(t)
   if ('overviewMore' in b.dataset) b.textContent = $('#title-page .overview').classList.toggle('open') ? 'Less' : 'More'
   if (b.dataset.removeSeason !== undefined) {
     const season = t.seasons.find((s) => s.n === +b.dataset.removeSeason)
@@ -4576,6 +4618,224 @@ function renderLibraryPage(page) {
   if (page === 'settings/library/import') renderImport()
 }
 function libraryChanged() { renderShelf(); renderLibraryPage(currentPage()) }
+
+/* ---------- Activity: docs/activity.spec.md ---------- */
+// An entry stands for what ListHistory returns: one grab's episode rows are already one entry ([KD-2]).
+const HISTORY_PAGE = 50
+const HISTORY_EVENTS = {
+  grabbed: ['Grabbed', 'download', 'st-downloading'],
+  imported: ['Imported', 'check', 'st-completed'],
+  download_failed: ['Download failed', 'x', 'st-failed'],
+  import_failed: ['Import failed', 'alert', 'st-failed'],
+  file_deleted: ['File deleted', 'trash', 'st-paused'],
+  file_renamed: ['File renamed', 'file', 'st-paused'],
+  subtitle_downloaded: ['Subtitle downloaded', 'captions', 'st-completed'],
+  subtitle_upgraded: ['Subtitle upgraded', 'captions', 'st-completed'],
+  subtitle_translated: ['Subtitle translated', 'captions', 'st-checking'],
+  subtitle_repaired: ['Subtitle repaired', 'captions', 'st-checking'],
+  subtitle_deleted: ['Subtitle deleted', 'trash', 'st-paused'],
+  subtitle_blocklisted: ['Subtitle blocklisted', 'x', 'st-failed'],
+}
+const SUBTITLE_PROVIDERS = { opensubtitlescom: 'OpenSubtitles.com', gestdown: 'Gestdown' }
+const REMOVAL_ORIGIN = { operator: 'Removed by operator', stall_cleanup: 'Removed stalled download', external: 'Removed outside Armadarr' }
+const SUBTITLE_REASONS = { out_of_sync: 'Out of sync', wrong_language: 'Wrong language' }
+// The client words the data fields per event, as it does issue params ([KD-4]).
+const HISTORY_DETAILS = {
+  grabbed: (p) => [p.indexer_name, p.quality, p.size_bytes && bytes(+p.size_bytes), p.score && `Score ${p.score}`, p.client_name],
+  download_failed: (p) => [REMOVAL_ORIGIN[p.origin], p.blocklisted === 'true' ? 'Blocklisted' : 'Not blocklisted'],
+  subtitle_downloaded: (p) => [LANG[p.language][1], SUBTITLE_PROVIDERS[p.provider]],
+  subtitle_translated: (p) => [LANG[p.language][1], `from ${p.source_path.split('/').at(-1)}`],
+  subtitle_blocklisted: (p) => [LANG[p.language][1], SUBTITLE_PROVIDERS[p.provider], SUBTITLE_REASONS[p.reason] ?? p.reason],
+}
+const historyDetails = (h) => (HISTORY_DETAILS[h.event]?.(h.params) ?? [h.params.language && LANG[h.params.language][1]]).filter(Boolean)
+
+// Mirrors titlelabel.Format: `Title (Year) S01E02–E03, S02E01`.
+function episodeRanges(codes) {
+  const eps = [...new Set(codes)].map((c) => c.match(/S(\d+)E(\d+)/).slice(1).map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  const out = []
+  for (let k = 0; k < eps.length;) {
+    let end = k + 1
+    while (end < eps.length && eps[end][0] === eps[k][0] && eps[end][1] === eps[end - 1][1] + 1) end++
+    out.push(`S${pad(eps[k][0])}E${pad(eps[k][1])}${end - k > 1 ? `–E${pad(eps[end - 1][1])}` : ''}`)
+    k = end
+  }
+  return out.join(', ')
+}
+const titleLabel = (t, episodes = []) => [`${t.title} (${t.year})`, episodeRanges(episodes)].filter(Boolean).join(' ')
+const titleById = (id) => movies.find((t) => t.id === id) ?? series.find((t) => t.id === id)
+const qualityOf = (name) => `${/blu-?ray|remux/i.test(name) ? 'Bluray' : 'WEBDL'}-${name.match(/(2160|1080|720)p/)?.[0] ?? '1080p'}`
+const dotted = (title) => cleanTitle(title).replace(/[^A-Za-z0-9]+/g, '.').replace(/^\.|\.$/g, '')
+function releaseOf(t, quality, group, episode = '') {
+  const [source, resolution] = quality.split('-')
+  return `${dotted(t.title)}.${episode || t.year}.${resolution}.${source === 'Bluray' ? 'BluRay.x264' : 'WEB-DL.DDP5.1.H.264'}-${group}`
+}
+const minAgo = (m) => NOW - m * 60000
+
+let historyEntries = []
+let nextHistoryId = 1
+function recordHistory(event, t, episodes, source, params = {}, download = '', at = Date.now()) {
+  historyEntries.push({ id: nextHistoryId++, event, titleId: t.id, episodes: [...episodes], source, params, download, at })
+}
+let blocklistEntries = []
+let nextBlockId = 1
+function addReleaseBlock(titleId, source, message, extra = {}) {
+  blocklistEntries.push({ kind: 'release', key: `release:${nextBlockId++}`, titleId, source, quality: qualityOf(source), indexer: '', message, at: Date.now(), ...extra })
+}
+
+for (const t of movies.filter((m) => m.file)) {
+  const name = releaseOf(t, t.file.quality, t.file.group)
+  const indexer = ['Knaben', 'LimeTorrents', 'Nyaa.si'][t.tmdb % 3]
+  recordHistory('grabbed', t, [], name, { indexer_name: indexer, client_name: 'qBittorrent', quality: t.file.quality, size_bytes: t.file.size, score: 1600 + (t.tmdb % 5) * 25 }, hash(name), t.file.added - 50 * 60000)
+  recordHistory('imported', t, [], name, {}, hash(name), t.file.added)
+}
+for (const t of series) {
+  for (const [s, e] of t.seasons.flatMap((s) => s.eps.filter((e) => e.file).map((e) => [s, e])).slice(-3)) {
+    const code = episodeCode(s, e)
+    const name = releaseOf(t, e.file.quality, e.file.group, code)
+    recordHistory('grabbed', t, [code], name, { indexer_name: ['EZTV', 'Knaben'][e.n % 2], client_name: 'qBittorrent', quality: e.file.quality, size_bytes: e.file.size, score: 1650 }, hash(name), e.file.added - 40 * 60000)
+    recordHistory('imported', t, [code], name, {}, hash(name), e.file.added)
+  }
+}
+;[
+  ['grabbed', 'severance', ['S02E07'], 'Severance.S02E07.1080p.ATVP.WEB-DL.DDP5.1.H.264', { indexer_name: 'Knaben', client_name: 'qBittorrent', quality: 'WEBDL-1080p', size_bytes: 3.2 * GB, score: 1650 }, 12],
+  ['grabbed', 'the-bear', Array.from({ length: 10 }, (_, k) => `S03E${pad(k + 1)}`), 'The.Bear.S03.1080p.DSNP.WEB-DL.DDP5.1.H.264', { indexer_name: 'EZTV', client_name: 'qBittorrent', quality: 'WEBDL-1080p', size_bytes: 18.6 * GB, score: 1700 }, 25],
+  ['download_failed', 'the-holdovers', [], 'The.Holdovers.2023.720p.WEB.h264-EDITH', { origin: 'stall_cleanup', blocklisted: 'true' }, 40],
+  ['imported', 'slow-horses', ['S04E02'], 'Slow.Horses.S04E02.1080p.ATVP.WEB-DL.DDP5.1', {}, 55],
+  ['subtitle_downloaded', 'slow-horses', ['S04E02'], 'Slow.Horses.S04E02.1080p.ATVP.WEB-DL.DDP5.1.en.srt', { language: 'en', provider: 'opensubtitlescom' }, 70],
+  ['subtitle_translated', 'anatomy-of-a-fall', [], 'Anatomy of a Fall (2023) {tmdb-915935} - Bluray-1080p-CtrlHD.en.srt', { language: 'en', source_path: 'Anatomy of a Fall (2023) {tmdb-915935}/Anatomy of a Fall (2023) {tmdb-915935} - Bluray-1080p-CtrlHD.fr.srt' }, 130],
+  ['subtitle_blocklisted', 'dark', ['S01E01'], 'Dark.S01E01.Secrets.1080p.NF.WEB-DL.ja.srt', { language: 'ja', provider: 'gestdown', reason: 'out_of_sync' }, 180],
+  ['subtitle_repaired', 'drive-my-car', [], 'Drive My Car (2021) {tmdb-758866} - Bluray-1080p-SbR.en.srt', { language: 'en' }, 300],
+  ['subtitle_deleted', 'aftersun', [], 'Aftersun (2022) {tmdb-965150} - WEBDL-1080p-NTb.fr.srt', { language: 'fr' }, 480],
+  ['grabbed', 'shogun', ['S01E04'], 'Shogun.2024.S01E04.The.Eightfold.Fence.1080p.WEB-DL', { indexer_name: 'Nyaa.si', client_name: 'qBittorrent', quality: 'WEBDL-1080p', size_bytes: 4.1 * GB, score: 1600 }, 1440],
+].forEach(([event, id, episodes, source, params, ago]) => recordHistory(event, titleById(id), episodes, source, params, hash(source), minAgo(ago)))
+
+;[
+  ['the-holdovers', 'The.Holdovers.2023.720p.WEB.h264-EDITH', 'Removed stalled download', 'LimeTorrents', 40],
+  ['severance', 'Severance.S02E05.2160p.ATVP.WEB-DL.DDP5.1.HDR.H.265-NOGRP', 'Removed by operator', '', 6 * 1440],
+].forEach(([id, source, message, indexer, ago]) => {
+  addReleaseBlock(id, source, message, { indexer, at: minAgo(ago) })
+  blocklistedReleases.add(releaseKey(id, source))
+})
+blocklistEntries.push(
+  { kind: 'subtitle', key: 'gestdown:4411', titleId: 'dark', source: 'Dark.S01E01.Secrets.1080p.NF.WEB-DL.ja.srt', provider: 'gestdown', language: 'ja', at: minAgo(180) },
+  { kind: 'subtitle', key: 'opensubtitlescom:9381022', titleId: 'past-lives', source: 'Past.Lives.2023.1080p.WEB-DL.fr.srt', provider: 'opensubtitlescom', language: 'fr', at: minAgo(2 * 1440) },
+)
+
+// A deleted title's rows cascade away (docs/activity.spec.md [C-2]).
+const historyRows = (scope) => historyEntries.filter((h) => titleById(h.titleId) && (!scope || h.titleId === scope.id)).sort((a, b) => b.at - a.at || b.id - a.id)
+const blockRows = (scope) => blocklistEntries.filter((b) => titleById(b.titleId) && (!scope || b.titleId === scope.id)).sort((a, b) => b.at - a.at)
+// On a title page the title is implied, so a row names only its episodes.
+function historyItem(h, inTitle = false) {
+  const t = titleById(h.titleId)
+  const [label, icon, tone] = HISTORY_EVENTS[h.event]
+  const head = inTitle ? `<b>${[label, episodeRanges(h.episodes)].filter(Boolean).join(' · ')}</b>` : `<b><a href="${titleHref(t)}">${titleLabel(t, h.episodes)}</a></b>`
+  const meta = [!inTitle && label, ...historyDetails(h), sinceMin(h.at)].filter(Boolean).join(' · ')
+  return `<li class="${tone}">
+    <span class="dot"><svg class="icon sm" aria-hidden="true"><use href="#i-${icon}"/></svg></span>
+    <div>${head}<p class="mono">${h.source}</p><p>${meta}</p></div>
+  </li>`
+}
+function blockItem(b, inTitle = false) {
+  const t = titleById(b.titleId)
+  const release = b.kind === 'release'
+  const meta = release ? ['Release', b.quality, b.indexer, b.message] : ['Subtitle', LANG[b.language][1], SUBTITLE_PROVIDERS[b.provider]]
+  return `<li class="st-failed">
+    <span class="dot"><svg class="icon sm" aria-hidden="true"><use href="#i-${release ? 'download' : 'captions'}"/></svg></span>
+    <div>${inTitle ? `<b class="mono">${b.source}</b>` : `<b><a href="${titleHref(t)}">${titleLabel(t)}</a></b><p class="mono">${b.source}</p>`}<p>${[...meta, sinceMin(b.at)].filter(Boolean).join(' · ')}</p></div>
+    <div class="issue-actions"><button class="btn sm" data-unblock="${b.key}">Remove</button></div>
+  </li>`
+}
+// RemoveBlocklistEntry succeeds on an entry already gone, and writes no history ([KD-7]).
+function unblock(key, then) {
+  const b = blocklistEntries.find((x) => x.key === key)
+  if (!b) return then()
+  const t = titleById(b.titleId)
+  confirmDialog({
+    title: 'Remove from blocklist?',
+    text: `Armadarr may ${b.kind === 'release' ? 'grab this release' : 'download this subtitle'} again for ${titleLabel(t)}.`,
+    path: b.source, action: 'Remove',
+  }, () => {
+    blocklistEntries = blocklistEntries.filter((x) => x !== b)
+    if (b.kind === 'release') blocklistedReleases.delete(releaseKey(b.titleId, b.source))
+    toast('Removed from blocklist')
+    then()
+  })
+}
+
+// Each event belongs to one group; the client sends the group's events as ListHistory's filter ([KD-9]).
+const HISTORY_GROUPS = [
+  ['all', 'All', null],
+  ['grabs', 'Grabs', ['grabbed']],
+  ['imports', 'Imports', ['imported', 'file_renamed', 'file_deleted']],
+  ['failures', 'Failures', ['download_failed', 'import_failed']],
+  ['subtitles', 'Subtitles', Object.keys(HISTORY_EVENTS).filter((e) => e.startsWith('subtitle_'))],
+]
+let historyGroup = 'all'
+let historyShown = HISTORY_PAGE
+function renderActivity(page) {
+  const blocks = page === 'activity/blocklist'
+  $$('#view-activity .pills a').forEach((a) => (a.getAttribute('href') === (blocks ? '#activity/blocklist' : '#activity') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')))
+  $$('[data-activity]').forEach((s) => (s.hidden = s.dataset.activity !== (blocks ? 'blocklist' : 'history')))
+  $('#activity-lede').textContent = blocks ? 'Releases and subtitles Armadarr will not pick again, newest first.' : 'What Armadarr grabbed, imported and changed, newest first.'
+  const events = HISTORY_GROUPS.find(([key]) => key === historyGroup)[2]
+  const history = historyRows().filter((h) => !events || events.includes(h.event))
+  $('#history-filter').innerHTML = HISTORY_GROUPS.map(([key, label]) => `<button class="pill" data-history-group="${key}" aria-pressed="${historyGroup === key}">${label}</button>`).join('')
+  $('#history-empty-title').textContent = events ? 'Nothing here yet' : 'No activity yet'
+  $('#history-empty-text').textContent = events ? 'No event of this kind has happened. Choose All to see everything.' : 'Grabs, imports and subtitle changes show here.'
+  $('#history-list').innerHTML = history.slice(0, historyShown).map((h) => historyItem(h)).join('')
+  $('#history-list').hidden = !history.length
+  $('#history-more').hidden = history.length <= historyShown
+  $('#history-empty').hidden = !!history.length
+  const blocked = blockRows()
+  $('#blocklist-list').innerHTML = blocked.map((b) => blockItem(b)).join('')
+  $('#blocklist-list').hidden = !blocked.length
+  $('#blocklist-empty').hidden = !!blocked.length
+}
+$('#history-more').addEventListener('click', () => { historyShown += HISTORY_PAGE; renderActivity(currentPage()) })
+$('#history-filter').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-history-group]')
+  if (!b) return
+  historyGroup = b.dataset.historyGroup
+  historyShown = HISTORY_PAGE
+  renderActivity(currentPage())
+  $(`[data-history-group="${historyGroup}"]`).focus()
+})
+$('#blocklist-list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-unblock]')
+  if (b) unblock(b.dataset.unblock, () => { renderActivity(currentPage()); ($('#blocklist-list [data-unblock]') ?? $('#view-activity .pills [aria-current]')).focus() })
+})
+// Secondary information: a History action on the private title page opens it on demand ([KD-6]).
+const titleActivityDialog = $('#title-activity-dialog')
+let titleActivity = null
+function renderTitleActivity() {
+  const { t, tab } = titleActivity
+  const history = historyRows(t)
+  const blocked = blockRows(t)
+  $('#title-activity-target').textContent = titleLabel(t)
+  $('#title-activity-pills').innerHTML = [['history', 'History', history.length], ['blocklist', 'Blocklist', blocked.length]]
+    .map(([key, label, n]) => `<button class="pill" data-activity-tab="${key}" aria-pressed="${tab === key}">${label} <span class="n">${n}</span></button>`).join('')
+  const rows = tab === 'history' ? history.slice(0, titleActivity.shown).map((h) => historyItem(h, true)) : blocked.map((b) => blockItem(b, true))
+  $('#title-activity-more').hidden = tab !== 'history' || history.length <= titleActivity.shown
+  $('#title-activity-list').innerHTML = rows.join('')
+  $('#title-activity-list').hidden = !rows.length
+  $('#title-activity-empty').innerHTML = tab === 'history' ? '<svg class="icon" aria-hidden="true"><use href="#i-history"/></svg><b>No activity yet</b>' : '<svg class="icon" aria-hidden="true"><use href="#i-check"/></svg><b>Nothing is blocked</b>'
+  $('#title-activity-empty').hidden = !!rows.length
+}
+function openTitleActivity(t) {
+  titleActivity = { t, tab: 'history', shown: HISTORY_PAGE }
+  renderTitleActivity()
+  titleActivityDialog.showModal()
+  $('[aria-pressed="true"]', titleActivityDialog).focus()
+}
+titleActivityDialog.addEventListener('click', (e) => {
+  if (e.target.closest('[data-close-activity]')) return titleActivityDialog.close()
+  if (e.target.closest('[data-title-activity-more]')) { titleActivity.shown += HISTORY_PAGE; renderTitleActivity() }
+  const tab = e.target.closest('[data-activity-tab]')
+  if (tab) { titleActivity.tab = tab.dataset.activityTab; renderTitleActivity(); $('[aria-pressed="true"]', titleActivityDialog).focus() }
+  const b = e.target.closest('[data-unblock]')
+  if (b) unblock(b.dataset.unblock, () => { renderTitleActivity(); ($('[data-unblock]', titleActivityDialog) ?? $('[aria-pressed="true"]', titleActivityDialog)).focus() })
+})
+titleActivityDialog.addEventListener('close', () => $('#title-page [data-title-activity]')?.focus({ preventScroll: true }))
 
 /* ---------- Indexers ---------- */
 const indexers = [
