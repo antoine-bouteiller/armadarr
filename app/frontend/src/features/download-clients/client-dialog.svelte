@@ -164,9 +164,9 @@
       <span class="start"><Button onclick={ask} variant="ghost"><Trash size="sm" />{m.common_delete()}</Button></span>
     {/if}
     <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
-    <Button disabled={!valid || saving} onclick={save} variant="primary"
-      >{client === undefined ? m.download_clients_add_client() : m.common_save()}</Button
-    >
+    <Button disabled={!valid || saving} onclick={save} variant="primary">
+      {client === undefined ? m.download_clients_add_client() : m.common_save()}
+    </Button>
   {/snippet}
 </Dialog>
 

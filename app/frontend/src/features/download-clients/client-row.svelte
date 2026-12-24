@@ -41,16 +41,16 @@
     </p>
     {#if settings}<p class="detail"><span class="url"><TruncatedText text={settings.url} /></span><span class="login">{login}</span></p>{/if}
     {#if client.enabled && !client.isDefault}
-      <span class="default-action"
-        ><Button disabled={switching} onclick={ondefault} size="sm" variant="ghost">{m.download_clients_make_default()}</Button></span
-      >
+      <span class="default-action">
+        <Button disabled={switching} onclick={ondefault} size="sm" variant="ghost">{m.download_clients_make_default()}</Button>
+      </span>
     {/if}
     {#if issue}<IssueDisplay {issue} here="/settings/download-clients" />{/if}
   </div>
   <span class="state"><Status label={state.label} tone={state.tone} /></span>
-  <span class="action"
-    ><Button aria-label={m.download_clients_edit_named({ name: client.name })} onclick={onedit} size="sm">{m.common_edit()}</Button></span
-  >
+  <span class="action">
+    <Button aria-label={m.download_clients_edit_named({ name: client.name })} onclick={onedit} size="sm">{m.common_edit()}</Button>
+  </span>
 </li>
 
 <style>

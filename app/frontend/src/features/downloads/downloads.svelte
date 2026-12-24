@@ -305,9 +305,9 @@
 <div class="page">
   <PageHeader title={m.downloads_title()}>
     {#snippet actions()}
-      <Button disabled={addOptions.length === 0} onclick={() => (adding = true)} variant="primary"
-        ><Add size="sm" />{m.downloads_add_torrent()}</Button
-      >
+      <Button disabled={addOptions.length === 0} onclick={() => (adding = true)} variant="primary">
+        <Add size="sm" />{m.downloads_add_torrent()}
+      </Button>
     {/snippet}
   </PageHeader>
 
@@ -363,8 +363,10 @@
                       importing = { assign: action === 'assign', issue, row }
                     }
                   }}
-                  size="sm">{importLabels[action]()}</Button
+                  size="sm"
                 >
+                  {importLabels[action]()}
+                </Button>
               {/if}
             </div>
             <IssueDisplay here="/downloads" {issue} />

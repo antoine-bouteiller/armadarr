@@ -96,9 +96,9 @@
         {pending === 'test' ? m.sources_testing() : m.sources_test()}
       </Button>
       {#if onadvanced}
-        <Button aria-label={m.sources_advanced_aria({ name })} disabled={pending !== undefined} onclick={onadvanced} size="sm" variant="ghost"
-          >{m.sources_advanced()}</Button
-        >
+        <Button aria-label={m.sources_advanced_aria({ name })} disabled={pending !== undefined} onclick={onadvanced} size="sm" variant="ghost">
+          {m.sources_advanced()}
+        </Button>
       {/if}
     </div>
     {#if result}<p class:error={result.failed} class="result" role="status">{result.text}</p>{/if}

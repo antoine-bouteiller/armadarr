@@ -107,9 +107,9 @@
   {#snippet footer()}
     {#if initial.hasCredentials}
       <span class="start">
-        <Button disabled={saving} onclick={clear} title={m.subtitle_providers_clear_credentials_hint()} variant="ghost"
-          >{m.subtitle_providers_clear_credentials()}</Button
-        >
+        <Button disabled={saving} onclick={clear} title={m.subtitle_providers_clear_credentials_hint()} variant="ghost">
+          {m.subtitle_providers_clear_credentials()}
+        </Button>
       </span>
     {/if}
     <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>

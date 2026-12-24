@@ -37,9 +37,9 @@
               <b>{title}</b>
               <p>{file.languages.map((code) => languageName(code)).join(', ')}</p>
             </div>
-            <Button aria-label={m.subtitles_open({ title })} href={mediaHref(file.kind, file.tmdbId, file.mediaFileId)} size="sm"
-              >{m.issues_fix_open_file()}</Button
-            >
+            <Button aria-label={m.subtitles_open({ title })} href={mediaHref(file.kind, file.tmdbId, file.mediaFileId)} size="sm">
+              {m.issues_fix_open_file()}
+            </Button>
           </li>
         {/each}
       </ul>

@@ -23,8 +23,10 @@
     {href}
     rel={external ? 'noreferrer' : undefined}
     target={external ? '_blank' : undefined}
-    title={rest.title}>{@render children()}</a
+    title={rest.title}
   >
+    {@render children()}
+  </a>
 {/if}
 
 <style>

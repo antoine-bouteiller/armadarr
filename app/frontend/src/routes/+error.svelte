@@ -15,9 +15,9 @@
   const start = $derived(startLink(surface))
 </script>
 
-<svelte:head
-  >{#if !notFound}<title>{m.nav_page_title({ name: m.routes_error() })}</title>{/if}</svelte:head
->
+<svelte:head>
+  {#if !notFound}<title>{m.nav_page_title({ name: m.routes_error() })}</title>{/if}
+</svelte:head>
 
 {#if notFound}
   <NotFound pathname={page.url.pathname} {surface} />

@@ -354,9 +354,10 @@
       </div>
     {/if}
     <div class="two">
-      <label class="check"
-        ><input aria-describedby={tierHint} bind:checked={() => lastResort, setTier} type="checkbox" /> {m.indexers_last_resort()}</label
-      >
+      <label class="check">
+        <input aria-describedby={tierHint} bind:checked={() => lastResort, setTier} type="checkbox" />
+        {m.indexers_last_resort()}
+      </label>
       <label class="check"><input aria-describedby={tierHint} bind:checked={rss} disabled={lastResort} type="checkbox" /> RSS</label>
     </div>
     <p class="hint" id={tierHint}>{m.indexers_tier_hint()}</p>

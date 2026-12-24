@@ -167,9 +167,9 @@
     </div>
   {:else if task !== undefined}
     <Facts inset>
-      <Fact label={m.library_settings_scan_last()}
-        >{task.finishedAt === undefined ? m.library_settings_scan_never() : ago(timestampDate(task.finishedAt), now)}</Fact
-      >
+      <Fact label={m.library_settings_scan_last()}>
+        {task.finishedAt === undefined ? m.library_settings_scan_never() : ago(timestampDate(task.finishedAt), now)}
+      </Fact>
       <Fact label={m.library_settings_scan_took()}>
         {task.finishedAt === undefined || task.startedAt === undefined
           ? '—'
@@ -189,9 +189,9 @@
   {:else if unmatched !== undefined && libraryIssues !== undefined}
     <ul class="links">
       <li class={['row', unmatched.length > 0 ? 'wait' : 'ok']}>
-        <span class="icon"
-          >{#if unmatched.length > 0}<Search size="sm" />{:else}<Check size="sm" />{/if}</span
-        >
+        <span class="icon">
+          {#if unmatched.length > 0}<Search size="sm" />{:else}<Check size="sm" />{/if}
+        </span>
         <div>
           <b>{unmatched.length > 0 ? m.library_settings_scan_unmatched_count({ count: unmatched.length }) : m.library_settings_scan_all_matched()}</b>
           <p>{m.library_settings_scan_unmatched_hint()}</p>
@@ -199,15 +199,13 @@
         <Button href="/issues" size="sm">{m.library_settings_scan_match_folders()}</Button>
       </li>
       <li class={['row', libraryIssues.length > 0 ? 'fail' : 'ok']}>
-        <span class="icon"
-          >{#if libraryIssues.length > 0}<Alert size="sm" />{:else}<Check size="sm" />{/if}</span
-        >
+        <span class="icon">
+          {#if libraryIssues.length > 0}<Alert size="sm" />{:else}<Check size="sm" />{/if}
+        </span>
         <div>
-          <b
-            >{libraryIssues.length > 0
-              ? m.library_settings_scan_issue_count({ count: libraryIssues.length })
-              : m.library_settings_scan_no_issues()}</b
-          >
+          <b>
+            {libraryIssues.length > 0 ? m.library_settings_scan_issue_count({ count: libraryIssues.length }) : m.library_settings_scan_no_issues()}
+          </b>
           <p>{m.library_settings_scan_issues_hint()}</p>
         </div>
         <Button href="/issues" size="sm">{m.library_settings_scan_view_issues()}</Button>

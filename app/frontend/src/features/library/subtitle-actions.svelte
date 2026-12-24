@@ -19,27 +19,29 @@
 
 <div class="actions">
   {#if sidecar.verdict === 'inconclusive'}
-    <Button aria-label={m.subtitles_accept_file({ language })} disabled={busy || !sidecar.generation} onclick={() => onreview(true)} size="sm"
-      >{m.subtitles_accept()}</Button
-    >
+    <Button aria-label={m.subtitles_accept_file({ language })} disabled={busy || !sidecar.generation} onclick={() => onreview(true)} size="sm">
+      {m.subtitles_accept()}
+    </Button>
     <Button
       aria-label={m.subtitles_reject_file({ language })}
       disabled={busy || !sidecar.generation}
       onclick={() => onreview(false)}
       size="sm"
-      variant="danger">{m.subtitles_reject()}</Button
+      variant="danger"
     >
+      {m.subtitles_reject()}
+    </Button>
   {/if}
   <button aria-label={m.subtitles_actions({ language })} class="trigger" disabled={busy} popovertarget={id} type="button">
     <span aria-hidden="true"></span>
   </button>
   <div class="menu" {id} popover="auto">
-    <button disabled={busy} onclick={onvalidate} popovertarget={id} popovertargetaction="hide" type="button"
-      ><Check size="sm" />{m.subtitles_validate()}</button
-    >
-    <button class="danger" disabled={busy || !sidecar.generation} onclick={ondelete} popovertarget={id} popovertargetaction="hide" type="button"
-      ><Trash size="sm" />{m.common_delete()}</button
-    >
+    <button disabled={busy} onclick={onvalidate} popovertarget={id} popovertargetaction="hide" type="button">
+      <Check size="sm" />{m.subtitles_validate()}
+    </button>
+    <button class="danger" disabled={busy || !sidecar.generation} onclick={ondelete} popovertarget={id} popovertargetaction="hide" type="button">
+      <Trash size="sm" />{m.common_delete()}
+    </button>
   </div>
 </div>
 

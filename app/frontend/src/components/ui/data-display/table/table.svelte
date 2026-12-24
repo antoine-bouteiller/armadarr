@@ -144,8 +144,10 @@
               <td
                 class={[column.align === 'end' && 'end', column.width === 'fill' && 'fill', column.stacked ?? 'inline']}
                 data-label={column.stackedLabel ? column.label : undefined}
-                role="cell">{@render cell(row, column)}</td
+                role="cell"
               >
+                {@render cell(row, column)}
+              </td>
             {/each}
           </tr>
         {/each}

@@ -177,12 +177,12 @@
 {#snippet actions()}
   {#if movie !== undefined}
     <span class="primary"><Button onclick={() => (searching = true)} size="sm"><Search size="sm" />{m.library_interactive_search()}</Button></span>
-    <Button disabled={refreshing} onclick={refresh} size="sm" title={m.library_refresh_metadata()}
-      ><Refresh size="sm" /><span class="secondary">{m.library_refresh_metadata()}</span></Button
-    >
-    <Button onclick={() => (deleting = true)} size="sm" title={m.common_delete()}
-      ><Trash size="sm" /><span class="secondary">{m.common_delete()}</span></Button
-    >
+    <Button disabled={refreshing} onclick={refresh} size="sm" title={m.library_refresh_metadata()}>
+      <Refresh size="sm" /><span class="secondary">{m.library_refresh_metadata()}</span>
+    </Button>
+    <Button onclick={() => (deleting = true)} size="sm" title={m.common_delete()}>
+      <Trash size="sm" /><span class="secondary">{m.common_delete()}</span>
+    </Button>
   {/if}
 {/snippet}
 
@@ -213,9 +213,9 @@
 
 {#snippet settings()}
   {#if movie !== undefined}
-    <Button aria-label={m.library_settings()} onclick={() => (editing = true)} size="icon" title={m.library_settings()} variant="ghost"
-      ><Sliders /></Button
-    >
+    <Button aria-label={m.library_settings()} onclick={() => (editing = true)} size="icon" title={m.library_settings()} variant="ghost">
+      <Sliders />
+    </Button>
   {/if}
 {/snippet}
 

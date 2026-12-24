@@ -204,8 +204,10 @@
                 aria-label={want.forced ? `${m.subtitles_search({ language })} · ${m.library_flag_forced()}` : m.subtitles_search({ language })}
                 disabled={busy}
                 onclick={() => search(language)}
-                size="sm">{m.common_search()}</Button
+                size="sm"
               >
+                {m.common_search()}
+              </Button>
             {/if}
           </li>
         {/each}

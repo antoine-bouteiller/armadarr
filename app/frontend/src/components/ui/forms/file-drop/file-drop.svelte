@@ -60,10 +60,10 @@
   }}
 >
   <FileIcon size="lg" />
-  <span
-    >{file ? file.name : m.ui_file_drop_prompt()}
-    {#if !file}<u>{m.ui_file_drop_browse()}</u>{/if}</span
-  >
+  <span>
+    {file ? file.name : m.ui_file_drop_prompt()}
+    {#if !file}<u>{m.ui_file_drop_browse()}</u>{/if}
+  </span>
   {#if error}
     <small id="{id}-hint" class="hint error" role="alert">{error}</small>
   {:else if hint}

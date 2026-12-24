@@ -81,8 +81,9 @@
     <EmptyState title={m.library_settings_root_folders_empty_title()}>
       {#snippet icon()}<Film />{/snippet}
       {m.library_settings_root_folders_empty_text()}
-      {#snippet action()}<Button onclick={() => (adding = true)} variant="primary"><Add size="sm" />{m.library_settings_root_folder_add()}</Button
-        >{/snippet}
+      {#snippet action()}<Button onclick={() => (adding = true)} variant="primary">
+          <Add size="sm" />{m.library_settings_root_folder_add()}
+        </Button>{/snippet}
     </EmptyState>
   {:else}
     <p class="hint">{m.library_settings_root_folders_hint()}</p>
@@ -98,9 +99,9 @@
             </p>
             <p class="detail">{titles(root.mediaKind, count(root))}</p>
           </div>
-          <Button aria-label={m.library_settings_root_folder_delete_aria({ path: root.path })} onclick={() => ask(root)} size="sm"
-            ><Trash size="sm" />{m.common_delete()}</Button
-          >
+          <Button aria-label={m.library_settings_root_folder_delete_aria({ path: root.path })} onclick={() => ask(root)} size="sm">
+            <Trash size="sm" />{m.common_delete()}
+          </Button>
         </li>
       {/each}
     </ul>

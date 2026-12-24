@@ -102,8 +102,10 @@
                   viewed = summary
                   viewOpen = true
                 }}
-                type="button">{name}</button
+                type="button"
               >
+                {name}
+              </button>
               {#if summary === undefined}<Tag>{m.profiles_not_synced()}</Tag>{/if}
               {#if profile === undefined}<Tag>{m.profiles_not_in_selection()}</Tag>{/if}
             </p>

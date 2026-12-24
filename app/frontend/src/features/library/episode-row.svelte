@@ -73,8 +73,10 @@
         onclick={onSearch}
         size="icon"
         title={m.library_interactive_search_for({ name: code })}
-        variant="ghost"><Search /></Button
+        variant="ghost"
       >
+        <Search />
+      </Button>
     {/if}
   </div>
   {#if file !== undefined && open}

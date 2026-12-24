@@ -71,9 +71,9 @@
 
 <Panel title={m.home_needs_you()}>
   {#snippet actions()}{#if count}<span class="count">{m.home_item_count({ count })}</span>{/if}{/snippet}
-  {#if failures.length}<Banner
-      >{#each failures as failure}<p>{failure}</p>{/each}</Banner
-    >{/if}
+  {#if failures.length}<Banner>
+      {#each failures as failure}<p>{failure}</p>{/each}
+    </Banner>{/if}
   {#if count === 0}
     <p class="clear">{m.home_empty()}</p>
   {:else}

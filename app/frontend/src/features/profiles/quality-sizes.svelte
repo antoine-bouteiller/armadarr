@@ -112,11 +112,11 @@
     <div class="wrap">
       <table>
         <thead>
-          <tr
-            ><th>{m.profiles_sizes_quality()}</th><th>{m.profiles_sizes_min()}</th><th>{m.profiles_sizes_preferred()}</th><th
-              >{m.profiles_sizes_max()}</th
-            ></tr
-          >
+          <tr>
+            <th>{m.profiles_sizes_quality()}</th><th>{m.profiles_sizes_min()}</th><th>{m.profiles_sizes_preferred()}</th><th>
+              {m.profiles_sizes_max()}
+            </th>
+          </tr>
         </thead>
         <tbody>
           {#each preset.qualities as quality (quality.name)}

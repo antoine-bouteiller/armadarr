@@ -766,9 +766,9 @@
   }}
 >
   <AppShell currentPath={area} surface={Surface.PRIVATE}>
-    <SettingsLayout
-      ><DownloadClientsPanel clients={screenOverview.clients} issues={screenOverview.issues} queue={screenOverview.queue} /></SettingsLayout
-    >
+    <SettingsLayout>
+      <DownloadClientsPanel clients={screenOverview.clients} issues={screenOverview.issues} queue={screenOverview.queue} />
+    </SettingsLayout>
   </AppShell>
 </Story>
 

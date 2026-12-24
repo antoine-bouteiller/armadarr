@@ -83,9 +83,9 @@
     <div class="state">
       {#if season.selected}
         <Status label={presentation.label} tone={presentation.tone} />
-        <Button aria-label={m.library_remove_named({ name })} disabled={previewing} onclick={onRemove} size="sm" variant="ghost"
-          >{m.common_remove()}</Button
-        >
+        <Button aria-label={m.library_remove_named({ name })} disabled={previewing} onclick={onRemove} size="sm" variant="ghost">
+          {m.common_remove()}
+        </Button>
       {:else if requested}
         <Status label={m.title_requested()} tone="info" />
       {:else}
@@ -97,8 +97,10 @@
       onclick={onSearch}
       size="icon"
       title={m.library_interactive_search_for({ name })}
-      variant="ghost"><Search /></Button
+      variant="ghost"
     >
+      <Search />
+    </Button>
   </div>
   {#if open}
     <ul class="episodes">

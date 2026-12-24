@@ -124,9 +124,9 @@
   {#if error !== undefined}<ErrorText>{error}</ErrorText>{/if}
   {#snippet footer()}
     <Button onclick={() => (open = false)} variant="ghost">{m.common_cancel()}</Button>
-    <Button disabled={!canSubmit} onclick={submit} variant="primary"
-      >{series && selection.length > 0 ? m.title_request_seasons({ count: selection.length }) : m.title_request()}</Button
-    >
+    <Button disabled={!canSubmit} onclick={submit} variant="primary">
+      {series && selection.length > 0 ? m.title_request_seasons({ count: selection.length }) : m.title_request()}
+    </Button>
   {/snippet}
 </Dialog>
 

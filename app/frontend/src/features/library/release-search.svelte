@@ -316,9 +316,9 @@
                 <li class="result">
                   <div class="score">
                     <ScoreTooltip formats={row.matchedFormats} score={row.score}>
-                      <strong>{row.score?.toString() ?? '—'}</strong><small
-                        >{row.score === undefined ? m.library_unscored() : m.library_score()}</small
-                      >
+                      <strong>{row.score?.toString() ?? '—'}</strong><small>
+                        {row.score === undefined ? m.library_unscored() : m.library_score()}
+                      </small>
                     </ScoreTooltip>
                   </div>
                   <div class="info">
@@ -330,13 +330,17 @@
                         <span
                           aria-label={m.library_seeders({ value: row.seeders?.toString() ?? m.library_unknown_value() })}
                           class="seeders"
-                          role="img">↑ {row.seeders?.toString() ?? '—'}</span
+                          role="img"
                         >
+                          ↑ {row.seeders?.toString() ?? '—'}
+                        </span>
                         <span
                           aria-label={m.library_leechers({ value: row.leechers?.toString() ?? m.library_unknown_value() })}
                           class="leechers"
-                          role="img">↓ {row.leechers?.toString() ?? '—'}</span
+                          role="img"
                         >
+                          ↓ {row.leechers?.toString() ?? '—'}
+                        </span>
                       </span>
                       <span>{[row.indexerName, ...row.alsoListedBy].join(', ')}</span>
                       {#if attributed !== ''}<span>{attributed}</span>{/if}

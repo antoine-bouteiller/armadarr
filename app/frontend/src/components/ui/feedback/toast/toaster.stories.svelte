@@ -63,8 +63,10 @@
       onclick={() => {
         showToast('Torrent added')
         showToast('Could not add torrent', 'error')
-      }}>Show toasts</Button
+      }}
     >
+      Show toasts
+    </Button>
     <Toaster />
   </div>
 </Story>

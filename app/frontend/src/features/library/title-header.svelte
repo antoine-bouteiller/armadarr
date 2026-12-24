@@ -87,8 +87,9 @@
     {#if overview !== ''}
       <p bind:this={overviewElement} class={['overview', { open: overviewOpen }]} bind:clientWidth={overviewWidth}>{overview}</p>
       {#if clamped || overviewOpen}
-        <button class="more" onclick={() => (overviewOpen = !overviewOpen)} type="button">{overviewOpen ? m.library_less() : m.library_more()}</button
-        >
+        <button class="more" onclick={() => (overviewOpen = !overviewOpen)} type="button">
+          {overviewOpen ? m.library_less() : m.library_more()}
+        </button>
       {/if}
     {/if}
     {#if crew.length > 0}

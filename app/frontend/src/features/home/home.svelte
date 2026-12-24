@@ -118,10 +118,10 @@
           <Fact href="/series" label={m.nav_series()}>{numberFormat().format(totals.seriesCount)}</Fact>
           <Fact href="/series" label={m.home_episodes()}>{numberFormat().format(totals.episodeCount)}</Fact>
         </Facts>
-      {:catch error}<Banner
-          ><p><b>{m.home_counts_unavailable()}</b></p>
-          <p>{connectMessage(error)}</p></Banner
-        >{/await}
+      {:catch error}<Banner>
+          <p><b>{m.home_counts_unavailable()}</b></p>
+          <p>{connectMessage(error)}</p>
+        </Banner>{/await}
     </Panel>
   </div>
 </div>

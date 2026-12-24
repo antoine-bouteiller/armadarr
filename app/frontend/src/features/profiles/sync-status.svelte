@@ -88,9 +88,9 @@
         {#if task.finishedAt === undefined}
           {m.profiles_sync_never()}
         {:else}
-          {failed ? `${m.profiles_sync_failed()} ` : ''}<time datetime={timestampDate(task.finishedAt).toISOString()}
-            >{ago(timestampDate(task.finishedAt), now)}</time
-          >
+          {failed ? `${m.profiles_sync_failed()} ` : ''}<time datetime={timestampDate(task.finishedAt).toISOString()}>
+            {ago(timestampDate(task.finishedAt), now)}
+          </time>
         {/if}
       </Fact>
       <Fact label={m.profiles_sync_commit()}>

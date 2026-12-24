@@ -18,9 +18,9 @@
 </script>
 
 <div aria-hidden={visible ? undefined : true} aria-label={ariaLabel} class={['actionbar', { hidden: !visible }]} inert={!visible} role="toolbar">
-  <span class="count"
-    >{#if typeof label === 'string'}{label}{:else}{@render label()}{/if}</span
-  >
+  <span class="count">
+    {#if typeof label === 'string'}{label}{:else}{@render label()}{/if}
+  </span>
   <span aria-orientation="vertical" class="sep" role="separator"></span>
   <div class="actions">{@render children()}</div>
   {#if onDismiss}
