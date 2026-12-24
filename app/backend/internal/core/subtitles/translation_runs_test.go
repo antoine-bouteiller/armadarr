@@ -22,7 +22,7 @@ func TestTranslationBudgetCountsFailedFailoverOnceAndRetriesDeferredWants(t *tes
 	}
 	suite.ageMissingWants(t)
 	const key = "g-secret"
-	suite.translationSettings(t, settings.TranslationUpdate{GeminiPriority: 1, GeminiModel: "fixture-model", GeminiAPIKey: new(key), GoogleWebPriority: 2})
+	suite.translationSettings(t, settings.TranslationUpdate{GeminiEnabled: new(true), GeminiModel: new("fixture-model"), GeminiAPIKey: new(key), GoogleTranslate: new(true)})
 	calls := 0
 	firstRun := true
 	suite.translationHTTP(func(req *http.Request) *http.Response {
@@ -33,7 +33,8 @@ func TestTranslationBudgetCountsFailedFailoverOnceAndRetriesDeferredWants(t *tes
 			return translationReply(http.StatusTooManyRequests, "")
 		case 2:
 			expectGoogleWeb(t, req, "fr", "en", "Bonjour 1")
-			return translationReply(http.StatusServiceUnavailable, "")
+			// Unusable text fails this want only. The provider stays available to the next ones.
+			return translationReply(http.StatusOK, `<div class="t0"> </div>`)
 		case 3, 4:
 			cue := []string{"Bonjour 2", "Bonjour 3"}[calls-3]
 			expectGoogleWeb(t, req, "fr", "en", cue)
@@ -59,6 +60,7 @@ func TestTranslationBudgetCountsFailedFailoverOnceAndRetriesDeferredWants(t *tes
 	suite.countMissing(t, 3)
 
 	firstRun = false
+	suite.useTranslators(suite.translationClient)
 	suite.runJob(t)
 	if calls != 7 {
 		t.Fatalf("both runs made %d requests; want 7", calls)
@@ -103,7 +105,7 @@ func TestTranslationOpensIssuesOnlyWhenSettingsAreDisabledNotLimitedOrUnreadable
 	}
 	suite.ageMissingWants(t)
 	const key = "g-secret"
-	suite.translationSettings(t, settings.TranslationUpdate{GeminiPriority: 1, GeminiModel: "fixture-model", GeminiAPIKey: new(key), GoogleWebPriority: 2})
+	suite.translationSettings(t, settings.TranslationUpdate{GeminiEnabled: new(true), GeminiModel: new("fixture-model"), GeminiAPIKey: new(key), GoogleTranslate: new(true)})
 	var requests []string
 	suite.translationHTTP(func(req *http.Request) *http.Response {
 		requests = append(requests, req.URL.Host)

@@ -9,6 +9,9 @@ package armadarrv1
 import (
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
+	durationpb "google.golang.org/protobuf/types/known/durationpb"
+	emptypb "google.golang.org/protobuf/types/known/emptypb"
+	timestamppb "google.golang.org/protobuf/types/known/timestamppb"
 	reflect "reflect"
 	sync "sync"
 	unsafe "unsafe"
@@ -21,30 +24,139 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-type TranslationSettings struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	GoogleWebPriority int32                  `protobuf:"varint,1,opt,name=google_web_priority,json=googleWebPriority,proto3" json:"google_web_priority,omitempty"`
-	GeminiPriority    int32                  `protobuf:"varint,2,opt,name=gemini_priority,json=geminiPriority,proto3" json:"gemini_priority,omitempty"`
-	GeminiModel       string                 `protobuf:"bytes,3,opt,name=gemini_model,json=geminiModel,proto3" json:"gemini_model,omitempty"`
-	GeminiApiKeySet   bool                   `protobuf:"varint,4,opt,name=gemini_api_key_set,json=geminiApiKeySet,proto3" json:"gemini_api_key_set,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+type TranslationProviderKind int32
+
+const (
+	TranslationProviderKind_TRANSLATION_PROVIDER_KIND_UNSPECIFIED      TranslationProviderKind = 0
+	TranslationProviderKind_TRANSLATION_PROVIDER_KIND_GEMINI           TranslationProviderKind = 1
+	TranslationProviderKind_TRANSLATION_PROVIDER_KIND_GOOGLE_TRANSLATE TranslationProviderKind = 2
+)
+
+// Enum value maps for TranslationProviderKind.
+var (
+	TranslationProviderKind_name = map[int32]string{
+		0: "TRANSLATION_PROVIDER_KIND_UNSPECIFIED",
+		1: "TRANSLATION_PROVIDER_KIND_GEMINI",
+		2: "TRANSLATION_PROVIDER_KIND_GOOGLE_TRANSLATE",
+	}
+	TranslationProviderKind_value = map[string]int32{
+		"TRANSLATION_PROVIDER_KIND_UNSPECIFIED":      0,
+		"TRANSLATION_PROVIDER_KIND_GEMINI":           1,
+		"TRANSLATION_PROVIDER_KIND_GOOGLE_TRANSLATE": 2,
+	}
+)
+
+func (x TranslationProviderKind) Enum() *TranslationProviderKind {
+	p := new(TranslationProviderKind)
+	*p = x
+	return p
 }
 
-func (x *TranslationSettings) Reset() {
-	*x = TranslationSettings{}
+func (x TranslationProviderKind) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TranslationProviderKind) Descriptor() protoreflect.EnumDescriptor {
+	return file_armadarr_v1_subtitle_translation_proto_enumTypes[0].Descriptor()
+}
+
+func (TranslationProviderKind) Type() protoreflect.EnumType {
+	return &file_armadarr_v1_subtitle_translation_proto_enumTypes[0]
+}
+
+func (x TranslationProviderKind) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TranslationProviderKind.Descriptor instead.
+func (TranslationProviderKind) EnumDescriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{0}
+}
+
+type TranslationProviderFailure int32
+
+const (
+	TranslationProviderFailure_TRANSLATION_PROVIDER_FAILURE_UNSPECIFIED      TranslationProviderFailure = 0 // the test succeeded
+	TranslationProviderFailure_TRANSLATION_PROVIDER_FAILURE_UNREACHABLE      TranslationProviderFailure = 1
+	TranslationProviderFailure_TRANSLATION_PROVIDER_FAILURE_UNAUTHORIZED     TranslationProviderFailure = 2
+	TranslationProviderFailure_TRANSLATION_PROVIDER_FAILURE_RATE_LIMITED     TranslationProviderFailure = 3
+	TranslationProviderFailure_TRANSLATION_PROVIDER_FAILURE_BLOCKED          TranslationProviderFailure = 4
+	TranslationProviderFailure_TRANSLATION_PROVIDER_FAILURE_INVALID_RESPONSE TranslationProviderFailure = 5
+)
+
+// Enum value maps for TranslationProviderFailure.
+var (
+	TranslationProviderFailure_name = map[int32]string{
+		0: "TRANSLATION_PROVIDER_FAILURE_UNSPECIFIED",
+		1: "TRANSLATION_PROVIDER_FAILURE_UNREACHABLE",
+		2: "TRANSLATION_PROVIDER_FAILURE_UNAUTHORIZED",
+		3: "TRANSLATION_PROVIDER_FAILURE_RATE_LIMITED",
+		4: "TRANSLATION_PROVIDER_FAILURE_BLOCKED",
+		5: "TRANSLATION_PROVIDER_FAILURE_INVALID_RESPONSE",
+	}
+	TranslationProviderFailure_value = map[string]int32{
+		"TRANSLATION_PROVIDER_FAILURE_UNSPECIFIED":      0,
+		"TRANSLATION_PROVIDER_FAILURE_UNREACHABLE":      1,
+		"TRANSLATION_PROVIDER_FAILURE_UNAUTHORIZED":     2,
+		"TRANSLATION_PROVIDER_FAILURE_RATE_LIMITED":     3,
+		"TRANSLATION_PROVIDER_FAILURE_BLOCKED":          4,
+		"TRANSLATION_PROVIDER_FAILURE_INVALID_RESPONSE": 5,
+	}
+)
+
+func (x TranslationProviderFailure) Enum() *TranslationProviderFailure {
+	p := new(TranslationProviderFailure)
+	*p = x
+	return p
+}
+
+func (x TranslationProviderFailure) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TranslationProviderFailure) Descriptor() protoreflect.EnumDescriptor {
+	return file_armadarr_v1_subtitle_translation_proto_enumTypes[1].Descriptor()
+}
+
+func (TranslationProviderFailure) Type() protoreflect.EnumType {
+	return &file_armadarr_v1_subtitle_translation_proto_enumTypes[1]
+}
+
+func (x TranslationProviderFailure) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TranslationProviderFailure.Descriptor instead.
+func (TranslationProviderFailure) EnumDescriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{1}
+}
+
+type TranslationProvider struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Kind          TranslationProviderKind `protobuf:"varint,1,opt,name=kind,proto3,enum=armadarr.v1.TranslationProviderKind" json:"kind,omitempty"`
+	Name          string                  `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
+	Enabled       bool                    `protobuf:"varint,3,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	Model         string                  `protobuf:"bytes,4,opt,name=model,proto3" json:"model,omitempty"`                             // Gemini only
+	HasApiKey     bool                    `protobuf:"varint,5,opt,name=has_api_key,json=hasApiKey,proto3" json:"has_api_key,omitempty"` // Gemini only
+	BackoffUntil  *timestamppb.Timestamp  `protobuf:"bytes,6,opt,name=backoff_until,json=backoffUntil,proto3" json:"backoff_until,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TranslationProvider) Reset() {
+	*x = TranslationProvider{}
 	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *TranslationSettings) String() string {
+func (x *TranslationProvider) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*TranslationSettings) ProtoMessage() {}
+func (*TranslationProvider) ProtoMessage() {}
 
-func (x *TranslationSettings) ProtoReflect() protoreflect.Message {
+func (x *TranslationProvider) ProtoReflect() protoreflect.Message {
 	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -56,208 +168,261 @@ func (x *TranslationSettings) ProtoReflect() protoreflect.Message {
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use TranslationSettings.ProtoReflect.Descriptor instead.
-func (*TranslationSettings) Descriptor() ([]byte, []int) {
+// Deprecated: Use TranslationProvider.ProtoReflect.Descriptor instead.
+func (*TranslationProvider) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *TranslationSettings) GetGoogleWebPriority() int32 {
+func (x *TranslationProvider) GetKind() TranslationProviderKind {
 	if x != nil {
-		return x.GoogleWebPriority
+		return x.Kind
 	}
-	return 0
+	return TranslationProviderKind_TRANSLATION_PROVIDER_KIND_UNSPECIFIED
 }
 
-func (x *TranslationSettings) GetGeminiPriority() int32 {
+func (x *TranslationProvider) GetName() string {
 	if x != nil {
-		return x.GeminiPriority
-	}
-	return 0
-}
-
-func (x *TranslationSettings) GetGeminiModel() string {
-	if x != nil {
-		return x.GeminiModel
+		return x.Name
 	}
 	return ""
 }
 
-func (x *TranslationSettings) GetGeminiApiKeySet() bool {
+func (x *TranslationProvider) GetEnabled() bool {
 	if x != nil {
-		return x.GeminiApiKeySet
+		return x.Enabled
 	}
 	return false
 }
 
-type GetTranslationSettingsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetTranslationSettingsRequest) Reset() {
-	*x = GetTranslationSettingsRequest{}
-	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[1]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetTranslationSettingsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetTranslationSettingsRequest) ProtoMessage() {}
-
-func (x *GetTranslationSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[1]
+func (x *TranslationProvider) GetModel() string {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
+		return x.Model
 	}
-	return mi.MessageOf(x)
+	return ""
 }
 
-// Deprecated: Use GetTranslationSettingsRequest.ProtoReflect.Descriptor instead.
-func (*GetTranslationSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{1}
-}
-
-type GetTranslationSettingsResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Settings      *TranslationSettings   `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
-}
-
-func (x *GetTranslationSettingsResponse) Reset() {
-	*x = GetTranslationSettingsResponse{}
-	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[2]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *GetTranslationSettingsResponse) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*GetTranslationSettingsResponse) ProtoMessage() {}
-
-func (x *GetTranslationSettingsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[2]
+func (x *TranslationProvider) GetHasApiKey() bool {
 	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
+		return x.HasApiKey
 	}
-	return mi.MessageOf(x)
+	return false
 }
 
-// Deprecated: Use GetTranslationSettingsResponse.ProtoReflect.Descriptor instead.
-func (*GetTranslationSettingsResponse) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{2}
-}
-
-func (x *GetTranslationSettingsResponse) GetSettings() *TranslationSettings {
+func (x *TranslationProvider) GetBackoffUntil() *timestamppb.Timestamp {
 	if x != nil {
-		return x.Settings
+		return x.BackoffUntil
 	}
 	return nil
 }
 
-type UpdateTranslationSettingsRequest struct {
-	state             protoimpl.MessageState `protogen:"open.v1"`
-	GoogleWebPriority int32                  `protobuf:"varint,1,opt,name=google_web_priority,json=googleWebPriority,proto3" json:"google_web_priority,omitempty"`
-	GeminiPriority    int32                  `protobuf:"varint,2,opt,name=gemini_priority,json=geminiPriority,proto3" json:"gemini_priority,omitempty"`
-	GeminiModel       string                 `protobuf:"bytes,3,opt,name=gemini_model,json=geminiModel,proto3" json:"gemini_model,omitempty"`
-	GeminiApiKey      *string                `protobuf:"bytes,4,opt,name=gemini_api_key,json=geminiApiKey,proto3,oneof" json:"gemini_api_key,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
-}
-
-func (x *UpdateTranslationSettingsRequest) Reset() {
-	*x = UpdateTranslationSettingsRequest{}
-	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[3]
-	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-	ms.StoreMessageInfo(mi)
-}
-
-func (x *UpdateTranslationSettingsRequest) String() string {
-	return protoimpl.X.MessageStringOf(x)
-}
-
-func (*UpdateTranslationSettingsRequest) ProtoMessage() {}
-
-func (x *UpdateTranslationSettingsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[3]
-	if x != nil {
-		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
-		if ms.LoadMessageInfo() == nil {
-			ms.StoreMessageInfo(mi)
-		}
-		return ms
-	}
-	return mi.MessageOf(x)
-}
-
-// Deprecated: Use UpdateTranslationSettingsRequest.ProtoReflect.Descriptor instead.
-func (*UpdateTranslationSettingsRequest) Descriptor() ([]byte, []int) {
-	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{3}
-}
-
-func (x *UpdateTranslationSettingsRequest) GetGoogleWebPriority() int32 {
-	if x != nil {
-		return x.GoogleWebPriority
-	}
-	return 0
-}
-
-func (x *UpdateTranslationSettingsRequest) GetGeminiPriority() int32 {
-	if x != nil {
-		return x.GeminiPriority
-	}
-	return 0
-}
-
-func (x *UpdateTranslationSettingsRequest) GetGeminiModel() string {
-	if x != nil {
-		return x.GeminiModel
-	}
-	return ""
-}
-
-func (x *UpdateTranslationSettingsRequest) GetGeminiApiKey() string {
-	if x != nil && x.GeminiApiKey != nil {
-		return *x.GeminiApiKey
-	}
-	return ""
-}
-
-type UpdateTranslationSettingsResponse struct {
+type ListTranslationProvidersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Settings      *TranslationSettings   `protobuf:"bytes,1,opt,name=settings,proto3" json:"settings,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
-func (x *UpdateTranslationSettingsResponse) Reset() {
-	*x = UpdateTranslationSettingsResponse{}
+func (x *ListTranslationProvidersRequest) Reset() {
+	*x = ListTranslationProvidersRequest{}
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTranslationProvidersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTranslationProvidersRequest) ProtoMessage() {}
+
+func (x *ListTranslationProvidersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTranslationProvidersRequest.ProtoReflect.Descriptor instead.
+func (*ListTranslationProvidersRequest) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{1}
+}
+
+type ListTranslationProvidersResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Providers     []*TranslationProvider `protobuf:"bytes,1,rep,name=providers,proto3" json:"providers,omitempty"` // in the order they run
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListTranslationProvidersResponse) Reset() {
+	*x = ListTranslationProvidersResponse{}
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListTranslationProvidersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListTranslationProvidersResponse) ProtoMessage() {}
+
+func (x *ListTranslationProvidersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListTranslationProvidersResponse.ProtoReflect.Descriptor instead.
+func (*ListTranslationProvidersResponse) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ListTranslationProvidersResponse) GetProviders() []*TranslationProvider {
+	if x != nil {
+		return x.Providers
+	}
+	return nil
+}
+
+type UpdateTranslationProviderRequest struct {
+	state   protoimpl.MessageState  `protogen:"open.v1"`
+	Kind    TranslationProviderKind `protobuf:"varint,1,opt,name=kind,proto3,enum=armadarr.v1.TranslationProviderKind" json:"kind,omitempty"`
+	Enabled *bool                   `protobuf:"varint,2,opt,name=enabled,proto3,oneof" json:"enabled,omitempty"`
+	Model   *string                 `protobuf:"bytes,3,opt,name=model,proto3,oneof" json:"model,omitempty"` // Gemini only
+	// Types that are valid to be assigned to ApiKeyChange:
+	//
+	//	*UpdateTranslationProviderRequest_ApiKey
+	//	*UpdateTranslationProviderRequest_ClearApiKey
+	ApiKeyChange  isUpdateTranslationProviderRequest_ApiKeyChange `protobuf_oneof:"api_key_change"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTranslationProviderRequest) Reset() {
+	*x = UpdateTranslationProviderRequest{}
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateTranslationProviderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateTranslationProviderRequest) ProtoMessage() {}
+
+func (x *UpdateTranslationProviderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateTranslationProviderRequest.ProtoReflect.Descriptor instead.
+func (*UpdateTranslationProviderRequest) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *UpdateTranslationProviderRequest) GetKind() TranslationProviderKind {
+	if x != nil {
+		return x.Kind
+	}
+	return TranslationProviderKind_TRANSLATION_PROVIDER_KIND_UNSPECIFIED
+}
+
+func (x *UpdateTranslationProviderRequest) GetEnabled() bool {
+	if x != nil && x.Enabled != nil {
+		return *x.Enabled
+	}
+	return false
+}
+
+func (x *UpdateTranslationProviderRequest) GetModel() string {
+	if x != nil && x.Model != nil {
+		return *x.Model
+	}
+	return ""
+}
+
+func (x *UpdateTranslationProviderRequest) GetApiKeyChange() isUpdateTranslationProviderRequest_ApiKeyChange {
+	if x != nil {
+		return x.ApiKeyChange
+	}
+	return nil
+}
+
+func (x *UpdateTranslationProviderRequest) GetApiKey() string {
+	if x != nil {
+		if x, ok := x.ApiKeyChange.(*UpdateTranslationProviderRequest_ApiKey); ok {
+			return x.ApiKey
+		}
+	}
+	return ""
+}
+
+func (x *UpdateTranslationProviderRequest) GetClearApiKey() *emptypb.Empty {
+	if x != nil {
+		if x, ok := x.ApiKeyChange.(*UpdateTranslationProviderRequest_ClearApiKey); ok {
+			return x.ClearApiKey
+		}
+	}
+	return nil
+}
+
+type isUpdateTranslationProviderRequest_ApiKeyChange interface {
+	isUpdateTranslationProviderRequest_ApiKeyChange()
+}
+
+type UpdateTranslationProviderRequest_ApiKey struct {
+	ApiKey string `protobuf:"bytes,4,opt,name=api_key,json=apiKey,proto3,oneof"` // Gemini only
+}
+
+type UpdateTranslationProviderRequest_ClearApiKey struct {
+	ClearApiKey *emptypb.Empty `protobuf:"bytes,5,opt,name=clear_api_key,json=clearApiKey,proto3,oneof"` // also disables Gemini
+}
+
+func (*UpdateTranslationProviderRequest_ApiKey) isUpdateTranslationProviderRequest_ApiKeyChange() {}
+
+func (*UpdateTranslationProviderRequest_ClearApiKey) isUpdateTranslationProviderRequest_ApiKeyChange() {
+}
+
+type UpdateTranslationProviderResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Provider      *TranslationProvider   `protobuf:"bytes,1,opt,name=provider,proto3" json:"provider,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateTranslationProviderResponse) Reset() {
+	*x = UpdateTranslationProviderResponse{}
 	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
 
-func (x *UpdateTranslationSettingsResponse) String() string {
+func (x *UpdateTranslationProviderResponse) String() string {
 	return protoimpl.X.MessageStringOf(x)
 }
 
-func (*UpdateTranslationSettingsResponse) ProtoMessage() {}
+func (*UpdateTranslationProviderResponse) ProtoMessage() {}
 
-func (x *UpdateTranslationSettingsResponse) ProtoReflect() protoreflect.Message {
+func (x *UpdateTranslationProviderResponse) ProtoReflect() protoreflect.Message {
 	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
@@ -269,14 +434,266 @@ func (x *UpdateTranslationSettingsResponse) ProtoReflect() protoreflect.Message 
 	return mi.MessageOf(x)
 }
 
-// Deprecated: Use UpdateTranslationSettingsResponse.ProtoReflect.Descriptor instead.
-func (*UpdateTranslationSettingsResponse) Descriptor() ([]byte, []int) {
+// Deprecated: Use UpdateTranslationProviderResponse.ProtoReflect.Descriptor instead.
+func (*UpdateTranslationProviderResponse) Descriptor() ([]byte, []int) {
 	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *UpdateTranslationSettingsResponse) GetSettings() *TranslationSettings {
+func (x *UpdateTranslationProviderResponse) GetProvider() *TranslationProvider {
 	if x != nil {
-		return x.Settings
+		return x.Provider
+	}
+	return nil
+}
+
+type TestTranslationProviderRequest struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Kind          TranslationProviderKind `protobuf:"varint,1,opt,name=kind,proto3,enum=armadarr.v1.TranslationProviderKind" json:"kind,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TestTranslationProviderRequest) Reset() {
+	*x = TestTranslationProviderRequest{}
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestTranslationProviderRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestTranslationProviderRequest) ProtoMessage() {}
+
+func (x *TestTranslationProviderRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestTranslationProviderRequest.ProtoReflect.Descriptor instead.
+func (*TestTranslationProviderRequest) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *TestTranslationProviderRequest) GetKind() TranslationProviderKind {
+	if x != nil {
+		return x.Kind
+	}
+	return TranslationProviderKind_TRANSLATION_PROVIDER_KIND_UNSPECIFIED
+}
+
+type TestTranslationProviderResponse struct {
+	state         protoimpl.MessageState     `protogen:"open.v1"`
+	Failure       TranslationProviderFailure `protobuf:"varint,1,opt,name=failure,proto3,enum=armadarr.v1.TranslationProviderFailure" json:"failure,omitempty"`
+	Elapsed       *durationpb.Duration       `protobuf:"bytes,2,opt,name=elapsed,proto3" json:"elapsed,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TestTranslationProviderResponse) Reset() {
+	*x = TestTranslationProviderResponse{}
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TestTranslationProviderResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TestTranslationProviderResponse) ProtoMessage() {}
+
+func (x *TestTranslationProviderResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TestTranslationProviderResponse.ProtoReflect.Descriptor instead.
+func (*TestTranslationProviderResponse) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *TestTranslationProviderResponse) GetFailure() TranslationProviderFailure {
+	if x != nil {
+		return x.Failure
+	}
+	return TranslationProviderFailure_TRANSLATION_PROVIDER_FAILURE_UNSPECIFIED
+}
+
+func (x *TestTranslationProviderResponse) GetElapsed() *durationpb.Duration {
+	if x != nil {
+		return x.Elapsed
+	}
+	return nil
+}
+
+type GetTranslationProviderStatsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Days          int32                  `protobuf:"varint,1,opt,name=days,proto3" json:"days,omitempty"` // 1, 7, 30 or 90
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTranslationProviderStatsRequest) Reset() {
+	*x = GetTranslationProviderStatsRequest{}
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTranslationProviderStatsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTranslationProviderStatsRequest) ProtoMessage() {}
+
+func (x *GetTranslationProviderStatsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTranslationProviderStatsRequest.ProtoReflect.Descriptor instead.
+func (*GetTranslationProviderStatsRequest) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *GetTranslationProviderStatsRequest) GetDays() int32 {
+	if x != nil {
+		return x.Days
+	}
+	return 0
+}
+
+type TranslationProviderStats struct {
+	state         protoimpl.MessageState  `protogen:"open.v1"`
+	Kind          TranslationProviderKind `protobuf:"varint,1,opt,name=kind,proto3,enum=armadarr.v1.TranslationProviderKind" json:"kind,omitempty"`
+	Translations  int64                   `protobuf:"varint,2,opt,name=translations,proto3" json:"translations,omitempty"`
+	Failures      int64                   `protobuf:"varint,3,opt,name=failures,proto3" json:"failures,omitempty"`                            // includes tests
+	MeanResponse  *durationpb.Duration    `protobuf:"bytes,4,opt,name=mean_response,json=meanResponse,proto3" json:"mean_response,omitempty"` // successful calls only
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TranslationProviderStats) Reset() {
+	*x = TranslationProviderStats{}
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[8]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TranslationProviderStats) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TranslationProviderStats) ProtoMessage() {}
+
+func (x *TranslationProviderStats) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[8]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TranslationProviderStats.ProtoReflect.Descriptor instead.
+func (*TranslationProviderStats) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{8}
+}
+
+func (x *TranslationProviderStats) GetKind() TranslationProviderKind {
+	if x != nil {
+		return x.Kind
+	}
+	return TranslationProviderKind_TRANSLATION_PROVIDER_KIND_UNSPECIFIED
+}
+
+func (x *TranslationProviderStats) GetTranslations() int64 {
+	if x != nil {
+		return x.Translations
+	}
+	return 0
+}
+
+func (x *TranslationProviderStats) GetFailures() int64 {
+	if x != nil {
+		return x.Failures
+	}
+	return 0
+}
+
+func (x *TranslationProviderStats) GetMeanResponse() *durationpb.Duration {
+	if x != nil {
+		return x.MeanResponse
+	}
+	return nil
+}
+
+type GetTranslationProviderStatsResponse struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	Stats         []*TranslationProviderStats `protobuf:"bytes,1,rep,name=stats,proto3" json:"stats,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GetTranslationProviderStatsResponse) Reset() {
+	*x = GetTranslationProviderStatsResponse{}
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GetTranslationProviderStatsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GetTranslationProviderStatsResponse) ProtoMessage() {}
+
+func (x *GetTranslationProviderStatsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_armadarr_v1_subtitle_translation_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GetTranslationProviderStatsResponse.ProtoReflect.Descriptor instead.
+func (*GetTranslationProviderStatsResponse) Descriptor() ([]byte, []int) {
+	return file_armadarr_v1_subtitle_translation_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *GetTranslationProviderStatsResponse) GetStats() []*TranslationProviderStats {
+	if x != nil {
+		return x.Stats
 	}
 	return nil
 }
@@ -285,26 +702,59 @@ var File_armadarr_v1_subtitle_translation_proto protoreflect.FileDescriptor
 
 const file_armadarr_v1_subtitle_translation_proto_rawDesc = "" +
 	"\n" +
-	"&armadarr/v1/subtitle_translation.proto\x12\varmadarr.v1\"\xbe\x01\n" +
-	"\x13TranslationSettings\x12.\n" +
-	"\x13google_web_priority\x18\x01 \x01(\x05R\x11googleWebPriority\x12'\n" +
-	"\x0fgemini_priority\x18\x02 \x01(\x05R\x0egeminiPriority\x12!\n" +
-	"\fgemini_model\x18\x03 \x01(\tR\vgeminiModel\x12+\n" +
-	"\x12gemini_api_key_set\x18\x04 \x01(\bR\x0fgeminiApiKeySet\"\x1f\n" +
-	"\x1dGetTranslationSettingsRequest\"^\n" +
-	"\x1eGetTranslationSettingsResponse\x12<\n" +
-	"\bsettings\x18\x01 \x01(\v2 .armadarr.v1.TranslationSettingsR\bsettings\"\xdc\x01\n" +
-	" UpdateTranslationSettingsRequest\x12.\n" +
-	"\x13google_web_priority\x18\x01 \x01(\x05R\x11googleWebPriority\x12'\n" +
-	"\x0fgemini_priority\x18\x02 \x01(\x05R\x0egeminiPriority\x12!\n" +
-	"\fgemini_model\x18\x03 \x01(\tR\vgeminiModel\x12)\n" +
-	"\x0egemini_api_key\x18\x04 \x01(\tH\x00R\fgeminiApiKey\x88\x01\x01B\x11\n" +
-	"\x0f_gemini_api_key\"a\n" +
-	"!UpdateTranslationSettingsResponse\x12<\n" +
-	"\bsettings\x18\x01 \x01(\v2 .armadarr.v1.TranslationSettingsR\bsettings2\x90\x02\n" +
-	"\x1aSubtitleTranslationService\x12v\n" +
-	"\x16GetTranslationSettings\x12*.armadarr.v1.GetTranslationSettingsRequest\x1a+.armadarr.v1.GetTranslationSettingsResponse\"\x03\x90\x02\x01\x12z\n" +
-	"\x19UpdateTranslationSettings\x12-.armadarr.v1.UpdateTranslationSettingsRequest\x1a..armadarr.v1.UpdateTranslationSettingsResponseB\xd0\x01\n" +
+	"&armadarr/v1/subtitle_translation.proto\x12\varmadarr.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf4\x01\n" +
+	"\x13TranslationProvider\x128\n" +
+	"\x04kind\x18\x01 \x01(\x0e2$.armadarr.v1.TranslationProviderKindR\x04kind\x12\x12\n" +
+	"\x04name\x18\x02 \x01(\tR\x04name\x12\x18\n" +
+	"\aenabled\x18\x03 \x01(\bR\aenabled\x12\x14\n" +
+	"\x05model\x18\x04 \x01(\tR\x05model\x12\x1e\n" +
+	"\vhas_api_key\x18\x05 \x01(\bR\thasApiKey\x12?\n" +
+	"\rbackoff_until\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\fbackoffUntil\"!\n" +
+	"\x1fListTranslationProvidersRequest\"b\n" +
+	" ListTranslationProvidersResponse\x12>\n" +
+	"\tproviders\x18\x01 \x03(\v2 .armadarr.v1.TranslationProviderR\tproviders\"\x97\x02\n" +
+	" UpdateTranslationProviderRequest\x128\n" +
+	"\x04kind\x18\x01 \x01(\x0e2$.armadarr.v1.TranslationProviderKindR\x04kind\x12\x1d\n" +
+	"\aenabled\x18\x02 \x01(\bH\x01R\aenabled\x88\x01\x01\x12\x19\n" +
+	"\x05model\x18\x03 \x01(\tH\x02R\x05model\x88\x01\x01\x12\x19\n" +
+	"\aapi_key\x18\x04 \x01(\tH\x00R\x06apiKey\x12<\n" +
+	"\rclear_api_key\x18\x05 \x01(\v2\x16.google.protobuf.EmptyH\x00R\vclearApiKeyB\x10\n" +
+	"\x0eapi_key_changeB\n" +
+	"\n" +
+	"\b_enabledB\b\n" +
+	"\x06_model\"a\n" +
+	"!UpdateTranslationProviderResponse\x12<\n" +
+	"\bprovider\x18\x01 \x01(\v2 .armadarr.v1.TranslationProviderR\bprovider\"Z\n" +
+	"\x1eTestTranslationProviderRequest\x128\n" +
+	"\x04kind\x18\x01 \x01(\x0e2$.armadarr.v1.TranslationProviderKindR\x04kind\"\x99\x01\n" +
+	"\x1fTestTranslationProviderResponse\x12A\n" +
+	"\afailure\x18\x01 \x01(\x0e2'.armadarr.v1.TranslationProviderFailureR\afailure\x123\n" +
+	"\aelapsed\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\aelapsed\"8\n" +
+	"\"GetTranslationProviderStatsRequest\x12\x12\n" +
+	"\x04days\x18\x01 \x01(\x05R\x04days\"\xd4\x01\n" +
+	"\x18TranslationProviderStats\x128\n" +
+	"\x04kind\x18\x01 \x01(\x0e2$.armadarr.v1.TranslationProviderKindR\x04kind\x12\"\n" +
+	"\ftranslations\x18\x02 \x01(\x03R\ftranslations\x12\x1a\n" +
+	"\bfailures\x18\x03 \x01(\x03R\bfailures\x12>\n" +
+	"\rmean_response\x18\x04 \x01(\v2\x19.google.protobuf.DurationR\fmeanResponse\"b\n" +
+	"#GetTranslationProviderStatsResponse\x12;\n" +
+	"\x05stats\x18\x01 \x03(\v2%.armadarr.v1.TranslationProviderStatsR\x05stats*\x9a\x01\n" +
+	"\x17TranslationProviderKind\x12)\n" +
+	"%TRANSLATION_PROVIDER_KIND_UNSPECIFIED\x10\x00\x12$\n" +
+	" TRANSLATION_PROVIDER_KIND_GEMINI\x10\x01\x12.\n" +
+	"*TRANSLATION_PROVIDER_KIND_GOOGLE_TRANSLATE\x10\x02*\xb3\x02\n" +
+	"\x1aTranslationProviderFailure\x12,\n" +
+	"(TRANSLATION_PROVIDER_FAILURE_UNSPECIFIED\x10\x00\x12,\n" +
+	"(TRANSLATION_PROVIDER_FAILURE_UNREACHABLE\x10\x01\x12-\n" +
+	")TRANSLATION_PROVIDER_FAILURE_UNAUTHORIZED\x10\x02\x12-\n" +
+	")TRANSLATION_PROVIDER_FAILURE_RATE_LIMITED\x10\x03\x12(\n" +
+	"$TRANSLATION_PROVIDER_FAILURE_BLOCKED\x10\x04\x121\n" +
+	"-TRANSLATION_PROVIDER_FAILURE_INVALID_RESPONSE\x10\x052\x94\x04\n" +
+	"\x1aSubtitleTranslationService\x12|\n" +
+	"\x18ListTranslationProviders\x12,.armadarr.v1.ListTranslationProvidersRequest\x1a-.armadarr.v1.ListTranslationProvidersResponse\"\x03\x90\x02\x01\x12z\n" +
+	"\x19UpdateTranslationProvider\x12-.armadarr.v1.UpdateTranslationProviderRequest\x1a..armadarr.v1.UpdateTranslationProviderResponse\x12t\n" +
+	"\x17TestTranslationProvider\x12+.armadarr.v1.TestTranslationProviderRequest\x1a,.armadarr.v1.TestTranslationProviderResponse\x12\x85\x01\n" +
+	"\x1bGetTranslationProviderStats\x12/.armadarr.v1.GetTranslationProviderStatsRequest\x1a0.armadarr.v1.GetTranslationProviderStatsResponse\"\x03\x90\x02\x01B\xd0\x01\n" +
 	"\x0fcom.armadarr.v1B\x18SubtitleTranslationProtoP\x01ZVgithub.com/antoine-bouteiller/armadarr/app/backend/internal/gen/armadarr/v1;armadarrv1\xa2\x02\x03AXX\xaa\x02\vArmadarr.V1\xca\x02\vArmadarr\\V1\xe2\x02\x17Armadarr\\V1\\GPBMetadata\xea\x02\fArmadarr::V1b\x06proto3"
 
 var (
@@ -319,26 +769,51 @@ func file_armadarr_v1_subtitle_translation_proto_rawDescGZIP() []byte {
 	return file_armadarr_v1_subtitle_translation_proto_rawDescData
 }
 
-var file_armadarr_v1_subtitle_translation_proto_msgTypes = make([]protoimpl.MessageInfo, 5)
+var file_armadarr_v1_subtitle_translation_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_armadarr_v1_subtitle_translation_proto_msgTypes = make([]protoimpl.MessageInfo, 10)
 var file_armadarr_v1_subtitle_translation_proto_goTypes = []any{
-	(*TranslationSettings)(nil),               // 0: armadarr.v1.TranslationSettings
-	(*GetTranslationSettingsRequest)(nil),     // 1: armadarr.v1.GetTranslationSettingsRequest
-	(*GetTranslationSettingsResponse)(nil),    // 2: armadarr.v1.GetTranslationSettingsResponse
-	(*UpdateTranslationSettingsRequest)(nil),  // 3: armadarr.v1.UpdateTranslationSettingsRequest
-	(*UpdateTranslationSettingsResponse)(nil), // 4: armadarr.v1.UpdateTranslationSettingsResponse
+	(TranslationProviderKind)(0),                // 0: armadarr.v1.TranslationProviderKind
+	(TranslationProviderFailure)(0),             // 1: armadarr.v1.TranslationProviderFailure
+	(*TranslationProvider)(nil),                 // 2: armadarr.v1.TranslationProvider
+	(*ListTranslationProvidersRequest)(nil),     // 3: armadarr.v1.ListTranslationProvidersRequest
+	(*ListTranslationProvidersResponse)(nil),    // 4: armadarr.v1.ListTranslationProvidersResponse
+	(*UpdateTranslationProviderRequest)(nil),    // 5: armadarr.v1.UpdateTranslationProviderRequest
+	(*UpdateTranslationProviderResponse)(nil),   // 6: armadarr.v1.UpdateTranslationProviderResponse
+	(*TestTranslationProviderRequest)(nil),      // 7: armadarr.v1.TestTranslationProviderRequest
+	(*TestTranslationProviderResponse)(nil),     // 8: armadarr.v1.TestTranslationProviderResponse
+	(*GetTranslationProviderStatsRequest)(nil),  // 9: armadarr.v1.GetTranslationProviderStatsRequest
+	(*TranslationProviderStats)(nil),            // 10: armadarr.v1.TranslationProviderStats
+	(*GetTranslationProviderStatsResponse)(nil), // 11: armadarr.v1.GetTranslationProviderStatsResponse
+	(*timestamppb.Timestamp)(nil),               // 12: google.protobuf.Timestamp
+	(*emptypb.Empty)(nil),                       // 13: google.protobuf.Empty
+	(*durationpb.Duration)(nil),                 // 14: google.protobuf.Duration
 }
 var file_armadarr_v1_subtitle_translation_proto_depIdxs = []int32{
-	0, // 0: armadarr.v1.GetTranslationSettingsResponse.settings:type_name -> armadarr.v1.TranslationSettings
-	0, // 1: armadarr.v1.UpdateTranslationSettingsResponse.settings:type_name -> armadarr.v1.TranslationSettings
-	1, // 2: armadarr.v1.SubtitleTranslationService.GetTranslationSettings:input_type -> armadarr.v1.GetTranslationSettingsRequest
-	3, // 3: armadarr.v1.SubtitleTranslationService.UpdateTranslationSettings:input_type -> armadarr.v1.UpdateTranslationSettingsRequest
-	2, // 4: armadarr.v1.SubtitleTranslationService.GetTranslationSettings:output_type -> armadarr.v1.GetTranslationSettingsResponse
-	4, // 5: armadarr.v1.SubtitleTranslationService.UpdateTranslationSettings:output_type -> armadarr.v1.UpdateTranslationSettingsResponse
-	4, // [4:6] is the sub-list for method output_type
-	2, // [2:4] is the sub-list for method input_type
-	2, // [2:2] is the sub-list for extension type_name
-	2, // [2:2] is the sub-list for extension extendee
-	0, // [0:2] is the sub-list for field type_name
+	0,  // 0: armadarr.v1.TranslationProvider.kind:type_name -> armadarr.v1.TranslationProviderKind
+	12, // 1: armadarr.v1.TranslationProvider.backoff_until:type_name -> google.protobuf.Timestamp
+	2,  // 2: armadarr.v1.ListTranslationProvidersResponse.providers:type_name -> armadarr.v1.TranslationProvider
+	0,  // 3: armadarr.v1.UpdateTranslationProviderRequest.kind:type_name -> armadarr.v1.TranslationProviderKind
+	13, // 4: armadarr.v1.UpdateTranslationProviderRequest.clear_api_key:type_name -> google.protobuf.Empty
+	2,  // 5: armadarr.v1.UpdateTranslationProviderResponse.provider:type_name -> armadarr.v1.TranslationProvider
+	0,  // 6: armadarr.v1.TestTranslationProviderRequest.kind:type_name -> armadarr.v1.TranslationProviderKind
+	1,  // 7: armadarr.v1.TestTranslationProviderResponse.failure:type_name -> armadarr.v1.TranslationProviderFailure
+	14, // 8: armadarr.v1.TestTranslationProviderResponse.elapsed:type_name -> google.protobuf.Duration
+	0,  // 9: armadarr.v1.TranslationProviderStats.kind:type_name -> armadarr.v1.TranslationProviderKind
+	14, // 10: armadarr.v1.TranslationProviderStats.mean_response:type_name -> google.protobuf.Duration
+	10, // 11: armadarr.v1.GetTranslationProviderStatsResponse.stats:type_name -> armadarr.v1.TranslationProviderStats
+	3,  // 12: armadarr.v1.SubtitleTranslationService.ListTranslationProviders:input_type -> armadarr.v1.ListTranslationProvidersRequest
+	5,  // 13: armadarr.v1.SubtitleTranslationService.UpdateTranslationProvider:input_type -> armadarr.v1.UpdateTranslationProviderRequest
+	7,  // 14: armadarr.v1.SubtitleTranslationService.TestTranslationProvider:input_type -> armadarr.v1.TestTranslationProviderRequest
+	9,  // 15: armadarr.v1.SubtitleTranslationService.GetTranslationProviderStats:input_type -> armadarr.v1.GetTranslationProviderStatsRequest
+	4,  // 16: armadarr.v1.SubtitleTranslationService.ListTranslationProviders:output_type -> armadarr.v1.ListTranslationProvidersResponse
+	6,  // 17: armadarr.v1.SubtitleTranslationService.UpdateTranslationProvider:output_type -> armadarr.v1.UpdateTranslationProviderResponse
+	8,  // 18: armadarr.v1.SubtitleTranslationService.TestTranslationProvider:output_type -> armadarr.v1.TestTranslationProviderResponse
+	11, // 19: armadarr.v1.SubtitleTranslationService.GetTranslationProviderStats:output_type -> armadarr.v1.GetTranslationProviderStatsResponse
+	16, // [16:20] is the sub-list for method output_type
+	12, // [12:16] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_armadarr_v1_subtitle_translation_proto_init() }
@@ -346,19 +821,23 @@ func file_armadarr_v1_subtitle_translation_proto_init() {
 	if File_armadarr_v1_subtitle_translation_proto != nil {
 		return
 	}
-	file_armadarr_v1_subtitle_translation_proto_msgTypes[3].OneofWrappers = []any{}
+	file_armadarr_v1_subtitle_translation_proto_msgTypes[3].OneofWrappers = []any{
+		(*UpdateTranslationProviderRequest_ApiKey)(nil),
+		(*UpdateTranslationProviderRequest_ClearApiKey)(nil),
+	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_armadarr_v1_subtitle_translation_proto_rawDesc), len(file_armadarr_v1_subtitle_translation_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   5,
+			NumEnums:      2,
+			NumMessages:   10,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_armadarr_v1_subtitle_translation_proto_goTypes,
 		DependencyIndexes: file_armadarr_v1_subtitle_translation_proto_depIdxs,
+		EnumInfos:         file_armadarr_v1_subtitle_translation_proto_enumTypes,
 		MessageInfos:      file_armadarr_v1_subtitle_translation_proto_msgTypes,
 	}.Build()
 	File_armadarr_v1_subtitle_translation_proto = out.File

@@ -4,40 +4,37 @@ import (
 	"context"
 	"errors"
 	"log/slog"
-	"net/http"
 	"sync"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
-	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/settings"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/check"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/internal/sqlc"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/providers"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/translate"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
 
 // Service coordinates subtitle searches and operator actions on the shared catalog.
 type Service struct {
-	pool      *pgxpool.Pool
-	queries   *sqlc.Queries
-	catalog   *library.Library
-	providers *providers.Providers
-	settings  *settings.TranslationStore
-	client    *http.Client
-	detector  check.VAD
-	issues    *tasks.Store
-	now       func() time.Time
-	searches  sync.Map // media ID -> channel closed when the active search finishes
+	pool        *pgxpool.Pool
+	queries     *sqlc.Queries
+	catalog     *library.Library
+	providers   *providers.Providers
+	translators *translate.Providers
+	detector    check.VAD
+	issues      *tasks.Store
+	now         func() time.Time
+	searches    sync.Map // media ID -> channel closed when the active search finishes
 }
 
 // New builds the subtitle domain on the library's database and publication journal.
-// A nil translation client leaves configured engines unavailable, not disabled.
-func New(pool *pgxpool.Pool, catalog *library.Library, accounts *providers.Providers, store *settings.TranslationStore, client *http.Client, detector check.VAD) *Service {
+func New(pool *pgxpool.Pool, catalog *library.Library, accounts *providers.Providers, translators *translate.Providers, detector check.VAD) *Service {
 	return &Service{
-		pool: pool, queries: sqlc.New(pool), catalog: catalog, providers: accounts, settings: store,
-		client: client, detector: detector, issues: tasks.NewStore(pool), now: time.Now,
+		pool: pool, queries: sqlc.New(pool), catalog: catalog, providers: accounts, translators: translators,
+		detector: detector, issues: tasks.NewStore(pool), now: time.Now,
 	}
 }
 
@@ -48,6 +45,9 @@ func (s *Service) RegisterJobs(manager *tasks.Manager) {
 
 func (s *Service) run(ctx context.Context, _ *tasks.Report) error {
 	if err := s.providers.Prune(ctx); err != nil {
+		return err
+	}
+	if err := s.translators.Prune(ctx); err != nil {
 		return err
 	}
 	if err := s.clearOrphans(ctx); err != nil {

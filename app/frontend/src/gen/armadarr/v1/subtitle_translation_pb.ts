@@ -2,146 +2,380 @@
 // @generated from file armadarr/v1/subtitle_translation.proto (package armadarr.v1, syntax proto3)
 /* eslint-disable */
 
-import type { GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
+import type { Duration, Empty, Timestamp } from "@bufbuild/protobuf/wkt";
+import { file_google_protobuf_duration, file_google_protobuf_empty, file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file armadarr/v1/subtitle_translation.proto.
  */
 export const file_armadarr_v1_subtitle_translation: GenFile = /*@__PURE__*/
-  fileDesc("CiZhcm1hZGFyci92MS9zdWJ0aXRsZV90cmFuc2xhdGlvbi5wcm90bxILYXJtYWRhcnIudjEifQoTVHJhbnNsYXRpb25TZXR0aW5ncxIbChNnb29nbGVfd2ViX3ByaW9yaXR5GAEgASgFEhcKD2dlbWluaV9wcmlvcml0eRgCIAEoBRIUCgxnZW1pbmlfbW9kZWwYAyABKAkSGgoSZ2VtaW5pX2FwaV9rZXlfc2V0GAQgASgIIh8KHUdldFRyYW5zbGF0aW9uU2V0dGluZ3NSZXF1ZXN0IlQKHkdldFRyYW5zbGF0aW9uU2V0dGluZ3NSZXNwb25zZRIyCghzZXR0aW5ncxgBIAEoCzIgLmFybWFkYXJyLnYxLlRyYW5zbGF0aW9uU2V0dGluZ3MingEKIFVwZGF0ZVRyYW5zbGF0aW9uU2V0dGluZ3NSZXF1ZXN0EhsKE2dvb2dsZV93ZWJfcHJpb3JpdHkYASABKAUSFwoPZ2VtaW5pX3ByaW9yaXR5GAIgASgFEhQKDGdlbWluaV9tb2RlbBgDIAEoCRIbCg5nZW1pbmlfYXBpX2tleRgEIAEoCUgAiAEBQhEKD19nZW1pbmlfYXBpX2tleSJXCiFVcGRhdGVUcmFuc2xhdGlvblNldHRpbmdzUmVzcG9uc2USMgoIc2V0dGluZ3MYASABKAsyIC5hcm1hZGFyci52MS5UcmFuc2xhdGlvblNldHRpbmdzMpACChpTdWJ0aXRsZVRyYW5zbGF0aW9uU2VydmljZRJ2ChZHZXRUcmFuc2xhdGlvblNldHRpbmdzEiouYXJtYWRhcnIudjEuR2V0VHJhbnNsYXRpb25TZXR0aW5nc1JlcXVlc3QaKy5hcm1hZGFyci52MS5HZXRUcmFuc2xhdGlvblNldHRpbmdzUmVzcG9uc2UiA5ACARJ6ChlVcGRhdGVUcmFuc2xhdGlvblNldHRpbmdzEi0uYXJtYWRhcnIudjEuVXBkYXRlVHJhbnNsYXRpb25TZXR0aW5nc1JlcXVlc3QaLi5hcm1hZGFyci52MS5VcGRhdGVUcmFuc2xhdGlvblNldHRpbmdzUmVzcG9uc2VC0AEKD2NvbS5hcm1hZGFyci52MUIYU3VidGl0bGVUcmFuc2xhdGlvblByb3RvUAFaVmdpdGh1Yi5jb20vYW50b2luZS1ib3V0ZWlsbGVyL2FybWFkYXJyL2FwcC9iYWNrZW5kL2ludGVybmFsL2dlbi9hcm1hZGFyci92MTthcm1hZGFycnYxogIDQVhYqgILQXJtYWRhcnIuVjHKAgtBcm1hZGFyclxWMeICF0FybWFkYXJyXFYxXEdQQk1ldGFkYXRh6gIMQXJtYWRhcnI6OlYxYgZwcm90bzM");
+  fileDesc("CiZhcm1hZGFyci92MS9zdWJ0aXRsZV90cmFuc2xhdGlvbi5wcm90bxILYXJtYWRhcnIudjEivwEKE1RyYW5zbGF0aW9uUHJvdmlkZXISMgoEa2luZBgBIAEoDjIkLmFybWFkYXJyLnYxLlRyYW5zbGF0aW9uUHJvdmlkZXJLaW5kEgwKBG5hbWUYAiABKAkSDwoHZW5hYmxlZBgDIAEoCBINCgVtb2RlbBgEIAEoCRITCgtoYXNfYXBpX2tleRgFIAEoCBIxCg1iYWNrb2ZmX3VudGlsGAYgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCIhCh9MaXN0VHJhbnNsYXRpb25Qcm92aWRlcnNSZXF1ZXN0IlcKIExpc3RUcmFuc2xhdGlvblByb3ZpZGVyc1Jlc3BvbnNlEjMKCXByb3ZpZGVycxgBIAMoCzIgLmFybWFkYXJyLnYxLlRyYW5zbGF0aW9uUHJvdmlkZXIi7AEKIFVwZGF0ZVRyYW5zbGF0aW9uUHJvdmlkZXJSZXF1ZXN0EjIKBGtpbmQYASABKA4yJC5hcm1hZGFyci52MS5UcmFuc2xhdGlvblByb3ZpZGVyS2luZBIUCgdlbmFibGVkGAIgASgISAGIAQESEgoFbW9kZWwYAyABKAlIAogBARIRCgdhcGlfa2V5GAQgASgJSAASLwoNY2xlYXJfYXBpX2tleRgFIAEoCzIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eUgAQhAKDmFwaV9rZXlfY2hhbmdlQgoKCF9lbmFibGVkQggKBl9tb2RlbCJXCiFVcGRhdGVUcmFuc2xhdGlvblByb3ZpZGVyUmVzcG9uc2USMgoIcHJvdmlkZXIYASABKAsyIC5hcm1hZGFyci52MS5UcmFuc2xhdGlvblByb3ZpZGVyIlQKHlRlc3RUcmFuc2xhdGlvblByb3ZpZGVyUmVxdWVzdBIyCgRraW5kGAEgASgOMiQuYXJtYWRhcnIudjEuVHJhbnNsYXRpb25Qcm92aWRlcktpbmQihwEKH1Rlc3RUcmFuc2xhdGlvblByb3ZpZGVyUmVzcG9uc2USOAoHZmFpbHVyZRgBIAEoDjInLmFybWFkYXJyLnYxLlRyYW5zbGF0aW9uUHJvdmlkZXJGYWlsdXJlEioKB2VsYXBzZWQYAiABKAsyGS5nb29nbGUucHJvdG9idWYuRHVyYXRpb24iMgoiR2V0VHJhbnNsYXRpb25Qcm92aWRlclN0YXRzUmVxdWVzdBIMCgRkYXlzGAEgASgFIqgBChhUcmFuc2xhdGlvblByb3ZpZGVyU3RhdHMSMgoEa2luZBgBIAEoDjIkLmFybWFkYXJyLnYxLlRyYW5zbGF0aW9uUHJvdmlkZXJLaW5kEhQKDHRyYW5zbGF0aW9ucxgCIAEoAxIQCghmYWlsdXJlcxgDIAEoAxIwCg1tZWFuX3Jlc3BvbnNlGAQgASgLMhkuZ29vZ2xlLnByb3RvYnVmLkR1cmF0aW9uIlsKI0dldFRyYW5zbGF0aW9uUHJvdmlkZXJTdGF0c1Jlc3BvbnNlEjQKBXN0YXRzGAEgAygLMiUuYXJtYWRhcnIudjEuVHJhbnNsYXRpb25Qcm92aWRlclN0YXRzKpoBChdUcmFuc2xhdGlvblByb3ZpZGVyS2luZBIpCiVUUkFOU0xBVElPTl9QUk9WSURFUl9LSU5EX1VOU1BFQ0lGSUVEEAASJAogVFJBTlNMQVRJT05fUFJPVklERVJfS0lORF9HRU1JTkkQARIuCipUUkFOU0xBVElPTl9QUk9WSURFUl9LSU5EX0dPT0dMRV9UUkFOU0xBVEUQAiqzAgoaVHJhbnNsYXRpb25Qcm92aWRlckZhaWx1cmUSLAooVFJBTlNMQVRJT05fUFJPVklERVJfRkFJTFVSRV9VTlNQRUNJRklFRBAAEiwKKFRSQU5TTEFUSU9OX1BST1ZJREVSX0ZBSUxVUkVfVU5SRUFDSEFCTEUQARItCilUUkFOU0xBVElPTl9QUk9WSURFUl9GQUlMVVJFX1VOQVVUSE9SSVpFRBACEi0KKVRSQU5TTEFUSU9OX1BST1ZJREVSX0ZBSUxVUkVfUkFURV9MSU1JVEVEEAMSKAokVFJBTlNMQVRJT05fUFJPVklERVJfRkFJTFVSRV9CTE9DS0VEEAQSMQotVFJBTlNMQVRJT05fUFJPVklERVJfRkFJTFVSRV9JTlZBTElEX1JFU1BPTlNFEAUylAQKGlN1YnRpdGxlVHJhbnNsYXRpb25TZXJ2aWNlEnwKGExpc3RUcmFuc2xhdGlvblByb3ZpZGVycxIsLmFybWFkYXJyLnYxLkxpc3RUcmFuc2xhdGlvblByb3ZpZGVyc1JlcXVlc3QaLS5hcm1hZGFyci52MS5MaXN0VHJhbnNsYXRpb25Qcm92aWRlcnNSZXNwb25zZSIDkAIBEnoKGVVwZGF0ZVRyYW5zbGF0aW9uUHJvdmlkZXISLS5hcm1hZGFyci52MS5VcGRhdGVUcmFuc2xhdGlvblByb3ZpZGVyUmVxdWVzdBouLmFybWFkYXJyLnYxLlVwZGF0ZVRyYW5zbGF0aW9uUHJvdmlkZXJSZXNwb25zZRJ0ChdUZXN0VHJhbnNsYXRpb25Qcm92aWRlchIrLmFybWFkYXJyLnYxLlRlc3RUcmFuc2xhdGlvblByb3ZpZGVyUmVxdWVzdBosLmFybWFkYXJyLnYxLlRlc3RUcmFuc2xhdGlvblByb3ZpZGVyUmVzcG9uc2UShQEKG0dldFRyYW5zbGF0aW9uUHJvdmlkZXJTdGF0cxIvLmFybWFkYXJyLnYxLkdldFRyYW5zbGF0aW9uUHJvdmlkZXJTdGF0c1JlcXVlc3QaMC5hcm1hZGFyci52MS5HZXRUcmFuc2xhdGlvblByb3ZpZGVyU3RhdHNSZXNwb25zZSIDkAIBQtABCg9jb20uYXJtYWRhcnIudjFCGFN1YnRpdGxlVHJhbnNsYXRpb25Qcm90b1ABWlZnaXRodWIuY29tL2FudG9pbmUtYm91dGVpbGxlci9hcm1hZGFyci9hcHAvYmFja2VuZC9pbnRlcm5hbC9nZW4vYXJtYWRhcnIvdjE7YXJtYWRhcnJ2MaICA0FYWKoCC0FybWFkYXJyLlYxygILQXJtYWRhcnJcVjHiAhdBcm1hZGFyclxWMVxHUEJNZXRhZGF0YeoCDEFybWFkYXJyOjpWMWIGcHJvdG8z", [file_google_protobuf_duration, file_google_protobuf_empty, file_google_protobuf_timestamp]);
 
 /**
- * @generated from message armadarr.v1.TranslationSettings
+ * @generated from message armadarr.v1.TranslationProvider
  */
-export type TranslationSettings = Message<"armadarr.v1.TranslationSettings"> & {
+export type TranslationProvider = Message<"armadarr.v1.TranslationProvider"> & {
   /**
-   * @generated from field: int32 google_web_priority = 1;
+   * @generated from field: armadarr.v1.TranslationProviderKind kind = 1;
    */
-  googleWebPriority: number;
+  kind: TranslationProviderKind;
 
   /**
-   * @generated from field: int32 gemini_priority = 2;
+   * @generated from field: string name = 2;
    */
-  geminiPriority: number;
+  name: string;
 
   /**
-   * @generated from field: string gemini_model = 3;
+   * @generated from field: bool enabled = 3;
    */
-  geminiModel: string;
+  enabled: boolean;
 
   /**
-   * @generated from field: bool gemini_api_key_set = 4;
+   * Gemini only
+   *
+   * @generated from field: string model = 4;
    */
-  geminiApiKeySet: boolean;
+  model: string;
+
+  /**
+   * Gemini only
+   *
+   * @generated from field: bool has_api_key = 5;
+   */
+  hasApiKey: boolean;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp backoff_until = 6;
+   */
+  backoffUntil?: Timestamp | undefined;
 };
 
 /**
- * Describes the message armadarr.v1.TranslationSettings.
- * Use `create(TranslationSettingsSchema)` to create a new message.
+ * Describes the message armadarr.v1.TranslationProvider.
+ * Use `create(TranslationProviderSchema)` to create a new message.
  */
-export const TranslationSettingsSchema: GenMessage<TranslationSettings> = /*@__PURE__*/
+export const TranslationProviderSchema: GenMessage<TranslationProvider> = /*@__PURE__*/
   messageDesc(file_armadarr_v1_subtitle_translation, 0);
 
 /**
- * @generated from message armadarr.v1.GetTranslationSettingsRequest
+ * @generated from message armadarr.v1.ListTranslationProvidersRequest
  */
-export type GetTranslationSettingsRequest = Message<"armadarr.v1.GetTranslationSettingsRequest"> & {
+export type ListTranslationProvidersRequest = Message<"armadarr.v1.ListTranslationProvidersRequest"> & {
 };
 
 /**
- * Describes the message armadarr.v1.GetTranslationSettingsRequest.
- * Use `create(GetTranslationSettingsRequestSchema)` to create a new message.
+ * Describes the message armadarr.v1.ListTranslationProvidersRequest.
+ * Use `create(ListTranslationProvidersRequestSchema)` to create a new message.
  */
-export const GetTranslationSettingsRequestSchema: GenMessage<GetTranslationSettingsRequest> = /*@__PURE__*/
+export const ListTranslationProvidersRequestSchema: GenMessage<ListTranslationProvidersRequest> = /*@__PURE__*/
   messageDesc(file_armadarr_v1_subtitle_translation, 1);
 
 /**
- * @generated from message armadarr.v1.GetTranslationSettingsResponse
+ * @generated from message armadarr.v1.ListTranslationProvidersResponse
  */
-export type GetTranslationSettingsResponse = Message<"armadarr.v1.GetTranslationSettingsResponse"> & {
+export type ListTranslationProvidersResponse = Message<"armadarr.v1.ListTranslationProvidersResponse"> & {
   /**
-   * @generated from field: armadarr.v1.TranslationSettings settings = 1;
+   * in the order they run
+   *
+   * @generated from field: repeated armadarr.v1.TranslationProvider providers = 1;
    */
-  settings?: TranslationSettings | undefined;
+  providers: TranslationProvider[];
 };
 
 /**
- * Describes the message armadarr.v1.GetTranslationSettingsResponse.
- * Use `create(GetTranslationSettingsResponseSchema)` to create a new message.
+ * Describes the message armadarr.v1.ListTranslationProvidersResponse.
+ * Use `create(ListTranslationProvidersResponseSchema)` to create a new message.
  */
-export const GetTranslationSettingsResponseSchema: GenMessage<GetTranslationSettingsResponse> = /*@__PURE__*/
+export const ListTranslationProvidersResponseSchema: GenMessage<ListTranslationProvidersResponse> = /*@__PURE__*/
   messageDesc(file_armadarr_v1_subtitle_translation, 2);
 
 /**
- * @generated from message armadarr.v1.UpdateTranslationSettingsRequest
+ * @generated from message armadarr.v1.UpdateTranslationProviderRequest
  */
-export type UpdateTranslationSettingsRequest = Message<"armadarr.v1.UpdateTranslationSettingsRequest"> & {
+export type UpdateTranslationProviderRequest = Message<"armadarr.v1.UpdateTranslationProviderRequest"> & {
   /**
-   * @generated from field: int32 google_web_priority = 1;
+   * @generated from field: armadarr.v1.TranslationProviderKind kind = 1;
    */
-  googleWebPriority: number;
+  kind: TranslationProviderKind;
 
   /**
-   * @generated from field: int32 gemini_priority = 2;
+   * @generated from field: optional bool enabled = 2;
    */
-  geminiPriority: number;
+  enabled?: boolean | undefined;
 
   /**
-   * @generated from field: string gemini_model = 3;
+   * Gemini only
+   *
+   * @generated from field: optional string model = 3;
    */
-  geminiModel: string;
+  model?: string | undefined;
 
   /**
-   * @generated from field: optional string gemini_api_key = 4;
+   * @generated from oneof armadarr.v1.UpdateTranslationProviderRequest.api_key_change
    */
-  geminiApiKey?: string | undefined;
+  apiKeyChange: {
+    /**
+     * Gemini only
+     *
+     * @generated from field: string api_key = 4;
+     */
+    value: string;
+    case: "apiKey";
+  } | {
+    /**
+     * also disables Gemini
+     *
+     * @generated from field: google.protobuf.Empty clear_api_key = 5;
+     */
+    value: Empty;
+    case: "clearApiKey";
+  } | { case: undefined; value?: undefined };
 };
 
 /**
- * Describes the message armadarr.v1.UpdateTranslationSettingsRequest.
- * Use `create(UpdateTranslationSettingsRequestSchema)` to create a new message.
+ * Describes the message armadarr.v1.UpdateTranslationProviderRequest.
+ * Use `create(UpdateTranslationProviderRequestSchema)` to create a new message.
  */
-export const UpdateTranslationSettingsRequestSchema: GenMessage<UpdateTranslationSettingsRequest> = /*@__PURE__*/
+export const UpdateTranslationProviderRequestSchema: GenMessage<UpdateTranslationProviderRequest> = /*@__PURE__*/
   messageDesc(file_armadarr_v1_subtitle_translation, 3);
 
 /**
- * @generated from message armadarr.v1.UpdateTranslationSettingsResponse
+ * @generated from message armadarr.v1.UpdateTranslationProviderResponse
  */
-export type UpdateTranslationSettingsResponse = Message<"armadarr.v1.UpdateTranslationSettingsResponse"> & {
+export type UpdateTranslationProviderResponse = Message<"armadarr.v1.UpdateTranslationProviderResponse"> & {
   /**
-   * @generated from field: armadarr.v1.TranslationSettings settings = 1;
+   * @generated from field: armadarr.v1.TranslationProvider provider = 1;
    */
-  settings?: TranslationSettings | undefined;
+  provider?: TranslationProvider | undefined;
 };
 
 /**
- * Describes the message armadarr.v1.UpdateTranslationSettingsResponse.
- * Use `create(UpdateTranslationSettingsResponseSchema)` to create a new message.
+ * Describes the message armadarr.v1.UpdateTranslationProviderResponse.
+ * Use `create(UpdateTranslationProviderResponseSchema)` to create a new message.
  */
-export const UpdateTranslationSettingsResponseSchema: GenMessage<UpdateTranslationSettingsResponse> = /*@__PURE__*/
+export const UpdateTranslationProviderResponseSchema: GenMessage<UpdateTranslationProviderResponse> = /*@__PURE__*/
   messageDesc(file_armadarr_v1_subtitle_translation, 4);
 
 /**
+ * @generated from message armadarr.v1.TestTranslationProviderRequest
+ */
+export type TestTranslationProviderRequest = Message<"armadarr.v1.TestTranslationProviderRequest"> & {
+  /**
+   * @generated from field: armadarr.v1.TranslationProviderKind kind = 1;
+   */
+  kind: TranslationProviderKind;
+};
+
+/**
+ * Describes the message armadarr.v1.TestTranslationProviderRequest.
+ * Use `create(TestTranslationProviderRequestSchema)` to create a new message.
+ */
+export const TestTranslationProviderRequestSchema: GenMessage<TestTranslationProviderRequest> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_subtitle_translation, 5);
+
+/**
+ * @generated from message armadarr.v1.TestTranslationProviderResponse
+ */
+export type TestTranslationProviderResponse = Message<"armadarr.v1.TestTranslationProviderResponse"> & {
+  /**
+   * @generated from field: armadarr.v1.TranslationProviderFailure failure = 1;
+   */
+  failure: TranslationProviderFailure;
+
+  /**
+   * @generated from field: google.protobuf.Duration elapsed = 2;
+   */
+  elapsed?: Duration | undefined;
+};
+
+/**
+ * Describes the message armadarr.v1.TestTranslationProviderResponse.
+ * Use `create(TestTranslationProviderResponseSchema)` to create a new message.
+ */
+export const TestTranslationProviderResponseSchema: GenMessage<TestTranslationProviderResponse> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_subtitle_translation, 6);
+
+/**
+ * @generated from message armadarr.v1.GetTranslationProviderStatsRequest
+ */
+export type GetTranslationProviderStatsRequest = Message<"armadarr.v1.GetTranslationProviderStatsRequest"> & {
+  /**
+   * 1, 7, 30 or 90
+   *
+   * @generated from field: int32 days = 1;
+   */
+  days: number;
+};
+
+/**
+ * Describes the message armadarr.v1.GetTranslationProviderStatsRequest.
+ * Use `create(GetTranslationProviderStatsRequestSchema)` to create a new message.
+ */
+export const GetTranslationProviderStatsRequestSchema: GenMessage<GetTranslationProviderStatsRequest> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_subtitle_translation, 7);
+
+/**
+ * @generated from message armadarr.v1.TranslationProviderStats
+ */
+export type TranslationProviderStats = Message<"armadarr.v1.TranslationProviderStats"> & {
+  /**
+   * @generated from field: armadarr.v1.TranslationProviderKind kind = 1;
+   */
+  kind: TranslationProviderKind;
+
+  /**
+   * @generated from field: int64 translations = 2;
+   */
+  translations: bigint;
+
+  /**
+   * includes tests
+   *
+   * @generated from field: int64 failures = 3;
+   */
+  failures: bigint;
+
+  /**
+   * successful calls only
+   *
+   * @generated from field: google.protobuf.Duration mean_response = 4;
+   */
+  meanResponse?: Duration | undefined;
+};
+
+/**
+ * Describes the message armadarr.v1.TranslationProviderStats.
+ * Use `create(TranslationProviderStatsSchema)` to create a new message.
+ */
+export const TranslationProviderStatsSchema: GenMessage<TranslationProviderStats> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_subtitle_translation, 8);
+
+/**
+ * @generated from message armadarr.v1.GetTranslationProviderStatsResponse
+ */
+export type GetTranslationProviderStatsResponse = Message<"armadarr.v1.GetTranslationProviderStatsResponse"> & {
+  /**
+   * @generated from field: repeated armadarr.v1.TranslationProviderStats stats = 1;
+   */
+  stats: TranslationProviderStats[];
+};
+
+/**
+ * Describes the message armadarr.v1.GetTranslationProviderStatsResponse.
+ * Use `create(GetTranslationProviderStatsResponseSchema)` to create a new message.
+ */
+export const GetTranslationProviderStatsResponseSchema: GenMessage<GetTranslationProviderStatsResponse> = /*@__PURE__*/
+  messageDesc(file_armadarr_v1_subtitle_translation, 9);
+
+/**
+ * @generated from enum armadarr.v1.TranslationProviderKind
+ */
+export enum TranslationProviderKind {
+  /**
+   * @generated from enum value: TRANSLATION_PROVIDER_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: TRANSLATION_PROVIDER_KIND_GEMINI = 1;
+   */
+  GEMINI = 1,
+
+  /**
+   * @generated from enum value: TRANSLATION_PROVIDER_KIND_GOOGLE_TRANSLATE = 2;
+   */
+  GOOGLE_TRANSLATE = 2,
+}
+
+/**
+ * Describes the enum armadarr.v1.TranslationProviderKind.
+ */
+export const TranslationProviderKindSchema: GenEnum<TranslationProviderKind> = /*@__PURE__*/
+  enumDesc(file_armadarr_v1_subtitle_translation, 0);
+
+/**
+ * @generated from enum armadarr.v1.TranslationProviderFailure
+ */
+export enum TranslationProviderFailure {
+  /**
+   * the test succeeded
+   *
+   * @generated from enum value: TRANSLATION_PROVIDER_FAILURE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: TRANSLATION_PROVIDER_FAILURE_UNREACHABLE = 1;
+   */
+  UNREACHABLE = 1,
+
+  /**
+   * @generated from enum value: TRANSLATION_PROVIDER_FAILURE_UNAUTHORIZED = 2;
+   */
+  UNAUTHORIZED = 2,
+
+  /**
+   * @generated from enum value: TRANSLATION_PROVIDER_FAILURE_RATE_LIMITED = 3;
+   */
+  RATE_LIMITED = 3,
+
+  /**
+   * @generated from enum value: TRANSLATION_PROVIDER_FAILURE_BLOCKED = 4;
+   */
+  BLOCKED = 4,
+
+  /**
+   * @generated from enum value: TRANSLATION_PROVIDER_FAILURE_INVALID_RESPONSE = 5;
+   */
+  INVALID_RESPONSE = 5,
+}
+
+/**
+ * Describes the enum armadarr.v1.TranslationProviderFailure.
+ */
+export const TranslationProviderFailureSchema: GenEnum<TranslationProviderFailure> = /*@__PURE__*/
+  enumDesc(file_armadarr_v1_subtitle_translation, 1);
+
+/**
+ * Manages the built-in subtitle translation providers on the private API.
+ *
  * @generated from service armadarr.v1.SubtitleTranslationService
  */
 export const SubtitleTranslationService: GenService<{
   /**
-   * @generated from rpc armadarr.v1.SubtitleTranslationService.GetTranslationSettings
+   * @generated from rpc armadarr.v1.SubtitleTranslationService.ListTranslationProviders
    */
-  getTranslationSettings: {
+  listTranslationProviders: {
     methodKind: "unary";
-    input: typeof GetTranslationSettingsRequestSchema;
-    output: typeof GetTranslationSettingsResponseSchema;
+    input: typeof ListTranslationProvidersRequestSchema;
+    output: typeof ListTranslationProvidersResponseSchema;
   },
   /**
-   * @generated from rpc armadarr.v1.SubtitleTranslationService.UpdateTranslationSettings
+   * @generated from rpc armadarr.v1.SubtitleTranslationService.UpdateTranslationProvider
    */
-  updateTranslationSettings: {
+  updateTranslationProvider: {
     methodKind: "unary";
-    input: typeof UpdateTranslationSettingsRequestSchema;
-    output: typeof UpdateTranslationSettingsResponseSchema;
+    input: typeof UpdateTranslationProviderRequestSchema;
+    output: typeof UpdateTranslationProviderResponseSchema;
+  },
+  /**
+   * @generated from rpc armadarr.v1.SubtitleTranslationService.TestTranslationProvider
+   */
+  testTranslationProvider: {
+    methodKind: "unary";
+    input: typeof TestTranslationProviderRequestSchema;
+    output: typeof TestTranslationProviderResponseSchema;
+  },
+  /**
+   * @generated from rpc armadarr.v1.SubtitleTranslationService.GetTranslationProviderStats
+   */
+  getTranslationProviderStats: {
+    methodKind: "unary";
+    input: typeof GetTranslationProviderStatsRequestSchema;
+    output: typeof GetTranslationProviderStatsResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_armadarr_v1_subtitle_translation, 0);

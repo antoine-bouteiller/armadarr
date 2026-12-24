@@ -25,28 +25,49 @@ const (
 // reflection-formatted method names, remove the leading slash and convert the remaining slash to a
 // period.
 const (
-	// SubtitleTranslationServiceGetTranslationSettingsProcedure is the procedure name of the
-	// SubtitleTranslationService's GetTranslationSettings RPC.
-	SubtitleTranslationServiceGetTranslationSettingsProcedure = "/armadarr.v1.SubtitleTranslationService/GetTranslationSettings"
-	// SubtitleTranslationServiceUpdateTranslationSettingsProcedure is the procedure name of the
-	// SubtitleTranslationService's UpdateTranslationSettings RPC.
-	SubtitleTranslationServiceUpdateTranslationSettingsProcedure = "/armadarr.v1.SubtitleTranslationService/UpdateTranslationSettings"
+	// SubtitleTranslationServiceListTranslationProvidersProcedure is the procedure name of the
+	// SubtitleTranslationService's ListTranslationProviders RPC.
+	SubtitleTranslationServiceListTranslationProvidersProcedure = "/armadarr.v1.SubtitleTranslationService/ListTranslationProviders"
+	// SubtitleTranslationServiceUpdateTranslationProviderProcedure is the procedure name of the
+	// SubtitleTranslationService's UpdateTranslationProvider RPC.
+	SubtitleTranslationServiceUpdateTranslationProviderProcedure = "/armadarr.v1.SubtitleTranslationService/UpdateTranslationProvider"
+	// SubtitleTranslationServiceTestTranslationProviderProcedure is the procedure name of the
+	// SubtitleTranslationService's TestTranslationProvider RPC.
+	SubtitleTranslationServiceTestTranslationProviderProcedure = "/armadarr.v1.SubtitleTranslationService/TestTranslationProvider"
+	// SubtitleTranslationServiceGetTranslationProviderStatsProcedure is the procedure name of the
+	// SubtitleTranslationService's GetTranslationProviderStats RPC.
+	SubtitleTranslationServiceGetTranslationProviderStatsProcedure = "/armadarr.v1.SubtitleTranslationService/GetTranslationProviderStats"
 )
 
 var (
-	subtitleTranslationServiceGetTranslationSettingsSpec = sync.OnceValue(func() connect.Spec {
+	subtitleTranslationServiceListTranslationProvidersSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType:       connect.StreamTypeUnary,
-			Schema:           v1.File_armadarr_v1_subtitle_translation_proto.Services().ByName("SubtitleTranslationService").Methods().ByName("GetTranslationSettings"),
-			Procedure:        SubtitleTranslationServiceGetTranslationSettingsProcedure,
+			Schema:           v1.File_armadarr_v1_subtitle_translation_proto.Services().ByName("SubtitleTranslationService").Methods().ByName("ListTranslationProviders"),
+			Procedure:        SubtitleTranslationServiceListTranslationProvidersProcedure,
 			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
-	subtitleTranslationServiceUpdateTranslationSettingsSpec = sync.OnceValue(func() connect.Spec {
+	subtitleTranslationServiceUpdateTranslationProviderSpec = sync.OnceValue(func() connect.Spec {
 		return connect.Spec{
 			StreamType: connect.StreamTypeUnary,
-			Schema:     v1.File_armadarr_v1_subtitle_translation_proto.Services().ByName("SubtitleTranslationService").Methods().ByName("UpdateTranslationSettings"),
-			Procedure:  SubtitleTranslationServiceUpdateTranslationSettingsProcedure,
+			Schema:     v1.File_armadarr_v1_subtitle_translation_proto.Services().ByName("SubtitleTranslationService").Methods().ByName("UpdateTranslationProvider"),
+			Procedure:  SubtitleTranslationServiceUpdateTranslationProviderProcedure,
+		}
+	})
+	subtitleTranslationServiceTestTranslationProviderSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType: connect.StreamTypeUnary,
+			Schema:     v1.File_armadarr_v1_subtitle_translation_proto.Services().ByName("SubtitleTranslationService").Methods().ByName("TestTranslationProvider"),
+			Procedure:  SubtitleTranslationServiceTestTranslationProviderProcedure,
+		}
+	})
+	subtitleTranslationServiceGetTranslationProviderStatsSpec = sync.OnceValue(func() connect.Spec {
+		return connect.Spec{
+			StreamType:       connect.StreamTypeUnary,
+			Schema:           v1.File_armadarr_v1_subtitle_translation_proto.Services().ByName("SubtitleTranslationService").Methods().ByName("GetTranslationProviderStats"),
+			Procedure:        SubtitleTranslationServiceGetTranslationProviderStatsProcedure,
+			IdempotencyLevel: connect.IdempotencyNoSideEffects,
 		}
 	})
 )
@@ -54,8 +75,10 @@ var (
 // SubtitleTranslationServiceClient is a client for the armadarr.v1.SubtitleTranslationService
 // service.
 type SubtitleTranslationServiceClient interface {
-	GetTranslationSettings(context.Context, *v1.GetTranslationSettingsRequest) (*v1.GetTranslationSettingsResponse, error)
-	UpdateTranslationSettings(context.Context, *v1.UpdateTranslationSettingsRequest) (*v1.UpdateTranslationSettingsResponse, error)
+	ListTranslationProviders(context.Context, *v1.ListTranslationProvidersRequest) (*v1.ListTranslationProvidersResponse, error)
+	UpdateTranslationProvider(context.Context, *v1.UpdateTranslationProviderRequest) (*v1.UpdateTranslationProviderResponse, error)
+	TestTranslationProvider(context.Context, *v1.TestTranslationProviderRequest) (*v1.TestTranslationProviderResponse, error)
+	GetTranslationProviderStats(context.Context, *v1.GetTranslationProviderStatsRequest) (*v1.GetTranslationProviderStatsResponse, error)
 }
 
 // NewSubtitleTranslationServiceClient constructs a client for the
@@ -68,8 +91,10 @@ func NewSubtitleTranslationServiceClient(client *connect.Client) SubtitleTransla
 // SubtitleTranslationServiceHandler is an implementation of the
 // armadarr.v1.SubtitleTranslationService service.
 type SubtitleTranslationServiceHandler interface {
-	GetTranslationSettings(context.Context, *v1.GetTranslationSettingsRequest) (*v1.GetTranslationSettingsResponse, error)
-	UpdateTranslationSettings(context.Context, *v1.UpdateTranslationSettingsRequest) (*v1.UpdateTranslationSettingsResponse, error)
+	ListTranslationProviders(context.Context, *v1.ListTranslationProvidersRequest) (*v1.ListTranslationProvidersResponse, error)
+	UpdateTranslationProvider(context.Context, *v1.UpdateTranslationProviderRequest) (*v1.UpdateTranslationProviderResponse, error)
+	TestTranslationProvider(context.Context, *v1.TestTranslationProviderRequest) (*v1.TestTranslationProviderResponse, error)
+	GetTranslationProviderStats(context.Context, *v1.GetTranslationProviderStatsRequest) (*v1.GetTranslationProviderStatsResponse, error)
 }
 
 // RegisterSubtitleTranslationServiceHandler registers svc as the
@@ -77,37 +102,63 @@ type SubtitleTranslationServiceHandler interface {
 func RegisterSubtitleTranslationServiceHandler(server *connect.Server, svc SubtitleTranslationServiceHandler) {
 	adapter := subtitleTranslationServiceHandler{svc: svc}
 	server.Register(
-		connect.Method{Spec: subtitleTranslationServiceGetTranslationSettingsSpec(), Handler: adapter.getTranslationSettings},
-		connect.Method{Spec: subtitleTranslationServiceUpdateTranslationSettingsSpec(), Handler: adapter.updateTranslationSettings},
+		connect.Method{Spec: subtitleTranslationServiceListTranslationProvidersSpec(), Handler: adapter.listTranslationProviders},
+		connect.Method{Spec: subtitleTranslationServiceUpdateTranslationProviderSpec(), Handler: adapter.updateTranslationProvider},
+		connect.Method{Spec: subtitleTranslationServiceTestTranslationProviderSpec(), Handler: adapter.testTranslationProvider},
+		connect.Method{Spec: subtitleTranslationServiceGetTranslationProviderStatsSpec(), Handler: adapter.getTranslationProviderStats},
 	)
 }
 
 // UnimplementedSubtitleTranslationServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedSubtitleTranslationServiceHandler struct{}
 
-func (UnimplementedSubtitleTranslationServiceHandler) GetTranslationSettings(context.Context, *v1.GetTranslationSettingsRequest) (*v1.GetTranslationSettingsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.SubtitleTranslationService.GetTranslationSettings is not implemented")
+func (UnimplementedSubtitleTranslationServiceHandler) ListTranslationProviders(context.Context, *v1.ListTranslationProvidersRequest) (*v1.ListTranslationProvidersResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.SubtitleTranslationService.ListTranslationProviders is not implemented")
 }
 
-func (UnimplementedSubtitleTranslationServiceHandler) UpdateTranslationSettings(context.Context, *v1.UpdateTranslationSettingsRequest) (*v1.UpdateTranslationSettingsResponse, error) {
-	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.SubtitleTranslationService.UpdateTranslationSettings is not implemented")
+func (UnimplementedSubtitleTranslationServiceHandler) UpdateTranslationProvider(context.Context, *v1.UpdateTranslationProviderRequest) (*v1.UpdateTranslationProviderResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.SubtitleTranslationService.UpdateTranslationProvider is not implemented")
+}
+
+func (UnimplementedSubtitleTranslationServiceHandler) TestTranslationProvider(context.Context, *v1.TestTranslationProviderRequest) (*v1.TestTranslationProviderResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.SubtitleTranslationService.TestTranslationProvider is not implemented")
+}
+
+func (UnimplementedSubtitleTranslationServiceHandler) GetTranslationProviderStats(context.Context, *v1.GetTranslationProviderStatsRequest) (*v1.GetTranslationProviderStatsResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, "armadarr.v1.SubtitleTranslationService.GetTranslationProviderStats is not implemented")
 }
 
 type subtitleTranslationServiceClient struct {
 	client *connect.Client
 }
 
-func (c *subtitleTranslationServiceClient) GetTranslationSettings(ctx context.Context, req *v1.GetTranslationSettingsRequest) (*v1.GetTranslationSettingsResponse, error) {
-	var res v1.GetTranslationSettingsResponse
-	if err := c.client.CallUnary(ctx, subtitleTranslationServiceGetTranslationSettingsSpec(), req, &res); err != nil {
+func (c *subtitleTranslationServiceClient) ListTranslationProviders(ctx context.Context, req *v1.ListTranslationProvidersRequest) (*v1.ListTranslationProvidersResponse, error) {
+	var res v1.ListTranslationProvidersResponse
+	if err := c.client.CallUnary(ctx, subtitleTranslationServiceListTranslationProvidersSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
 }
 
-func (c *subtitleTranslationServiceClient) UpdateTranslationSettings(ctx context.Context, req *v1.UpdateTranslationSettingsRequest) (*v1.UpdateTranslationSettingsResponse, error) {
-	var res v1.UpdateTranslationSettingsResponse
-	if err := c.client.CallUnary(ctx, subtitleTranslationServiceUpdateTranslationSettingsSpec(), req, &res); err != nil {
+func (c *subtitleTranslationServiceClient) UpdateTranslationProvider(ctx context.Context, req *v1.UpdateTranslationProviderRequest) (*v1.UpdateTranslationProviderResponse, error) {
+	var res v1.UpdateTranslationProviderResponse
+	if err := c.client.CallUnary(ctx, subtitleTranslationServiceUpdateTranslationProviderSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *subtitleTranslationServiceClient) TestTranslationProvider(ctx context.Context, req *v1.TestTranslationProviderRequest) (*v1.TestTranslationProviderResponse, error) {
+	var res v1.TestTranslationProviderResponse
+	if err := c.client.CallUnary(ctx, subtitleTranslationServiceTestTranslationProviderSpec(), req, &res); err != nil {
+		return nil, err
+	}
+	return &res, nil
+}
+
+func (c *subtitleTranslationServiceClient) GetTranslationProviderStats(ctx context.Context, req *v1.GetTranslationProviderStatsRequest) (*v1.GetTranslationProviderStatsResponse, error) {
+	var res v1.GetTranslationProviderStatsResponse
+	if err := c.client.CallUnary(ctx, subtitleTranslationServiceGetTranslationProviderStatsSpec(), req, &res); err != nil {
 		return nil, err
 	}
 	return &res, nil
@@ -117,24 +168,48 @@ type subtitleTranslationServiceHandler struct {
 	svc SubtitleTranslationServiceHandler
 }
 
-func (h subtitleTranslationServiceHandler) getTranslationSettings(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.GetTranslationSettingsRequest
+func (h subtitleTranslationServiceHandler) listTranslationProviders(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.ListTranslationProvidersRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.GetTranslationSettings(ctx, &req)
+	res, err := h.svc.ListTranslationProviders(ctx, &req)
 	if err != nil {
 		return err
 	}
 	return stream.Send(res)
 }
 
-func (h subtitleTranslationServiceHandler) updateTranslationSettings(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
-	var req v1.UpdateTranslationSettingsRequest
+func (h subtitleTranslationServiceHandler) updateTranslationProvider(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.UpdateTranslationProviderRequest
 	if err := stream.Receive(&req); err != nil {
 		return err
 	}
-	res, err := h.svc.UpdateTranslationSettings(ctx, &req)
+	res, err := h.svc.UpdateTranslationProvider(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h subtitleTranslationServiceHandler) testTranslationProvider(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.TestTranslationProviderRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.TestTranslationProvider(ctx, &req)
+	if err != nil {
+		return err
+	}
+	return stream.Send(res)
+}
+
+func (h subtitleTranslationServiceHandler) getTranslationProviderStats(ctx context.Context, _ connect.Spec, stream connect.ServerStream) error {
+	var req v1.GetTranslationProviderStatsRequest
+	if err := stream.Receive(&req); err != nil {
+		return err
+	}
+	res, err := h.svc.GetTranslationProviderStats(ctx, &req)
 	if err != nil {
 		return err
 	}

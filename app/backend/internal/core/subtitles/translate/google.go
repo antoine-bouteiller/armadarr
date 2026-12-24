@@ -3,14 +3,14 @@ package translate
 import (
 	"bytes"
 	"context"
-	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
 
 	"golang.org/x/net/html"
 )
+
+var errChallenge = &callError{failure: Blocked, err: ErrLimit}
 
 func googleWeb(ctx context.Context, client *http.Client, from, to string, texts []string) ([]string, error) {
 	// Check all encoded URLs before sending a request. A later oversized line
@@ -27,7 +27,7 @@ func googleWeb(ctx context.Context, client *http.Client, from, to string, texts 
 			params.Set("q", line)
 			endpoint := "https://translate.google.com/m?" + params.Encode()
 			if len(endpoint) > 8192 {
-				return nil, errors.New("cue line exceeds Google web request size")
+				return nil, errOversize
 			}
 			lines[lineIndex] = endpoint
 		}
@@ -55,21 +55,21 @@ func googleLine(ctx context.Context, client *http.Client, endpoint string) (stri
 	if err != nil {
 		return "", err
 	}
-	if status == http.StatusTooManyRequests || status/100 == 3 && googleTrafficChallenge(headers.Get("Location")) {
-		return "", ErrLimit
+	if status/100 == 3 && googleTrafficChallenge(headers.Get("Location")) {
+		return "", errChallenge
 	}
 	if status/100 != 2 {
-		return "", fmt.Errorf("HTTP %d", status)
+		return "", statusError(status, headers)
 	}
 	doc, err := html.Parse(bytes.NewReader(body))
 	if err != nil {
-		return "", errors.New("invalid translation page")
+		return "", invalidResponse("invalid translation page")
 	}
 	var result *html.Node
 	for node := range doc.Descendants() {
 		for _, attr := range node.Attr {
 			if node.Data == "form" && attr.Key == "id" && attr.Val == "captcha-form" {
-				return "", ErrLimit
+				return "", errChallenge
 			}
 			if result != nil || node.Data != "div" || attr.Key != "class" {
 				continue
@@ -83,7 +83,7 @@ func googleLine(ctx context.Context, client *http.Client, endpoint string) (stri
 		}
 	}
 	if result == nil {
-		return "", errors.New("translation page has no result")
+		return "", invalidResponse("translation page has no result")
 	}
 	var output strings.Builder
 	for node := range result.Descendants() {
@@ -93,7 +93,7 @@ func googleLine(ctx context.Context, client *http.Client, endpoint string) (stri
 	}
 	line := strings.TrimSpace(output.String())
 	if line == "" || strings.ContainsAny(output.String(), "\r\n") {
-		return "", errors.New("invalid cue text")
+		return "", invalidContent("invalid cue text")
 	}
 	return line, nil
 }

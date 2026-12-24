@@ -19,36 +19,51 @@ const (
 	translationAAD = "settings.value:" + translationKey
 )
 
-// ErrInvalidTranslationSettings indicates an update that failed engine configuration validation.
-var ErrInvalidTranslationSettings = errors.New("invalid translation settings")
+var (
+	// ErrInvalidTranslationSettings indicates a blank model or API key.
+	ErrInvalidTranslationSettings = errors.New("invalid translation settings")
+	// ErrTranslationCredentials indicates that Gemini lacks the API key or model it needs to run.
+	ErrTranslationCredentials = errors.New("an API key and a model are required to use Gemini")
+)
 
-// TranslationConfig is the sealed document, for use by the translation job only.
+// TranslationConfig is the sealed document. It holds the Gemini key, so it never leaves the server.
 type TranslationConfig struct {
-	GoogleWebPriority int                     `json:"google_web_priority"`
-	Gemini            GeminiTranslationConfig `json:"gemini"`
+	Gemini          GeminiTranslationConfig `json:"gemini"`
+	GoogleTranslate GoogleTranslationConfig `json:"google_translate"`
 }
 
 // GeminiTranslationConfig holds the credentials and model used by Gemini.
 type GeminiTranslationConfig struct {
-	Priority int    `json:"priority"`
-	Model    string `json:"model"`
-	APIKey   string `json:"api_key"`
+	Enabled bool   `json:"enabled"`
+	Model   string `json:"model"`
+	APIKey  string `json:"api_key"`
 }
 
-// TranslationSettings is the operator-visible settings view, without credentials.
-type TranslationSettings struct {
-	GoogleWebPriority int
-	GeminiPriority    int
-	GeminiModel       string
-	GeminiAPIKeySet   bool
+// GoogleTranslationConfig holds the Google Translate web settings.
+type GoogleTranslationConfig struct {
+	Enabled bool `json:"enabled"`
 }
 
-// TranslationUpdate replaces the priorities and model. A nil key keeps the saved key.
+// Ready reports whether Gemini has everything it needs to run.
+func (cfg GeminiTranslationConfig) Ready() bool {
+	return strings.TrimSpace(cfg.Model) != "" && strings.TrimSpace(cfg.APIKey) != ""
+}
+
+// Validate rejects an enabled Gemini that cannot run.
+func (cfg TranslationConfig) Validate() error {
+	if cfg.Gemini.Enabled && !cfg.Gemini.Ready() {
+		return ErrTranslationCredentials
+	}
+	return nil
+}
+
+// TranslationUpdate changes only the supplied fields. Clearing the Gemini key also disables Gemini.
 type TranslationUpdate struct {
-	GoogleWebPriority int
-	GeminiPriority    int
-	GeminiModel       string
-	GeminiAPIKey      *string
+	GeminiEnabled   *bool
+	GeminiModel     *string
+	GeminiAPIKey    *string
+	ClearGeminiKey  bool
+	GoogleTranslate *bool
 }
 
 // TranslationStore reads and updates the sealed subtitle translation setting.
@@ -62,61 +77,32 @@ func NewTranslationStore(pool *pgxpool.Pool, cipher *secrets.Cipher) *Translatio
 	return &TranslationStore{pool: pool, cipher: cipher}
 }
 
-// ValidateTranslationConfig applies the same engine constraints to updates and new chains.
-func ValidateTranslationConfig(googlePriority, geminiPriority int, model, apiKey string) error {
-	switch {
-	case googlePriority < 0 || geminiPriority < 0:
-		return fmt.Errorf("%w: priorities cannot be negative", ErrInvalidTranslationSettings)
-	case geminiPriority > 0 && geminiPriority == googlePriority:
-		return fmt.Errorf("%w: enabled priorities must be distinct", ErrInvalidTranslationSettings)
-	case geminiPriority > 0 && (strings.TrimSpace(model) == "" || strings.TrimSpace(apiKey) == ""):
-		return fmt.Errorf("%w: enabled Gemini requires an API key and model", ErrInvalidTranslationSettings)
-	default:
-		return nil
-	}
-}
-
-// Load returns a validated run snapshot, including the Gemini key. Absence means disabled.
+// Load returns the validated settings, including the Gemini key. Absence means disabled.
 func (s *TranslationStore) Load(ctx context.Context) (TranslationConfig, error) {
 	cfg, err := s.read(ctx, sqlc.New(s.pool))
 	if err != nil {
 		return TranslationConfig{}, err
 	}
-	if err := ValidateTranslationConfig(cfg.GoogleWebPriority, cfg.Gemini.Priority, cfg.Gemini.Model, cfg.Gemini.APIKey); err != nil {
+	if cfg.Validate() != nil {
 		return TranslationConfig{}, errors.New("invalid saved translation settings")
 	}
 	return cfg, nil
 }
 
-// Get returns the settings without the Gemini key.
-func (s *TranslationStore) Get(ctx context.Context) (TranslationSettings, error) {
-	cfg, err := s.Load(ctx)
-	return cfg.view(), err
-}
-
-// Update merges the optional key, validates the result, and seals the whole document.
-func (s *TranslationStore) Update(ctx context.Context, update TranslationUpdate) (TranslationSettings, error) {
+// Update merges the supplied fields, validates the result, and seals the whole document.
+func (s *TranslationStore) Update(ctx context.Context, update TranslationUpdate) (TranslationConfig, error) {
 	var next TranslationConfig
 	err := pgx.BeginTxFunc(ctx, s.pool, pgx.TxOptions{IsoLevel: pgx.ReadCommitted}, func(tx pgx.Tx) error {
 		queries := sqlc.New(tx)
 		if err := queries.LockTranslationSetting(ctx, translationAAD); err != nil {
 			return fmt.Errorf("lock translation settings: %w", err)
 		}
-		current, err := s.read(ctx, queries)
-		if err != nil {
+		var err error
+		if next, err = s.read(ctx, queries); err != nil {
 			return err
 		}
-		key := current.Gemini.APIKey
-		if update.GeminiAPIKey != nil {
-			key = strings.TrimSpace(*update.GeminiAPIKey)
-		}
-		model := strings.TrimSpace(update.GeminiModel)
-		if err := ValidateTranslationConfig(update.GoogleWebPriority, update.GeminiPriority, model, key); err != nil {
+		if err := next.apply(update); err != nil {
 			return err
-		}
-		next = TranslationConfig{
-			GoogleWebPriority: update.GoogleWebPriority,
-			Gemini:            GeminiTranslationConfig{Priority: update.GeminiPriority, Model: model, APIKey: key},
 		}
 		plain, err := json.Marshal(next)
 		if err != nil {
@@ -125,9 +111,33 @@ func (s *TranslationStore) Update(ctx context.Context, update TranslationUpdate)
 		return queries.UpsertSetting(ctx, sqlc.UpsertSettingParams{Key: translationKey, Value: s.cipher.Seal(plain, translationAAD)})
 	})
 	if err != nil {
-		return TranslationSettings{}, fmt.Errorf("update translation settings: %w", err)
+		return TranslationConfig{}, fmt.Errorf("update translation settings: %w", err)
 	}
-	return next.view(), nil
+	return next, nil
+}
+
+func (cfg *TranslationConfig) apply(update TranslationUpdate) error {
+	if update.GoogleTranslate != nil {
+		cfg.GoogleTranslate.Enabled = *update.GoogleTranslate
+	}
+	if update.GeminiEnabled != nil {
+		cfg.Gemini.Enabled = *update.GeminiEnabled
+	}
+	for _, field := range []struct{ value, saved *string }{
+		{update.GeminiModel, &cfg.Gemini.Model},
+		{update.GeminiAPIKey, &cfg.Gemini.APIKey},
+	} {
+		if field.value == nil {
+			continue
+		}
+		if *field.saved = strings.TrimSpace(*field.value); *field.saved == "" {
+			return ErrInvalidTranslationSettings
+		}
+	}
+	if update.ClearGeminiKey {
+		cfg.Gemini.Enabled, cfg.Gemini.APIKey = false, ""
+	}
+	return cfg.Validate()
 }
 
 func (s *TranslationStore) read(ctx context.Context, queries *sqlc.Queries) (TranslationConfig, error) {
@@ -142,18 +152,30 @@ func (s *TranslationStore) read(ctx context.Context, queries *sqlc.Queries) (Tra
 	if err != nil {
 		return TranslationConfig{}, fmt.Errorf("open translation settings: %w", err)
 	}
-	var cfg *TranslationConfig
-	if err := json.Unmarshal(plain, &cfg); err != nil || cfg == nil {
+	cfg, err := decodeTranslationConfig(plain)
+	if err != nil {
 		return TranslationConfig{}, errors.New("decode translation settings")
 	}
-	return *cfg, nil
+	return cfg, nil
 }
 
-func (cfg TranslationConfig) view() TranslationSettings {
-	return TranslationSettings{
-		GoogleWebPriority: cfg.GoogleWebPriority,
-		GeminiPriority:    cfg.Gemini.Priority,
-		GeminiModel:       cfg.Gemini.Model,
-		GeminiAPIKeySet:   strings.TrimSpace(cfg.Gemini.APIKey) != "",
+// decodeTranslationConfig also reads documents saved when a positive priority enabled a provider.
+// They are sealed, so a SQL migration cannot rewrite them.
+func decodeTranslationConfig(plain []byte) (TranslationConfig, error) {
+	var cfg *TranslationConfig
+	if err := json.Unmarshal(plain, &cfg); err != nil || cfg == nil {
+		return TranslationConfig{}, errors.New("not a translation settings document")
 	}
+	var legacy struct {
+		GoogleWebPriority int `json:"google_web_priority"`
+		Gemini            struct {
+			Priority int `json:"priority"`
+		} `json:"gemini"`
+	}
+	if err := json.Unmarshal(plain, &legacy); err != nil {
+		return TranslationConfig{}, err
+	}
+	cfg.GoogleTranslate.Enabled = cfg.GoogleTranslate.Enabled || legacy.GoogleWebPriority > 0
+	cfg.Gemini.Enabled = cfg.Gemini.Enabled || legacy.Gemini.Priority > 0
+	return *cfg, nil
 }

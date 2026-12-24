@@ -50,7 +50,7 @@ func TestOverviewListsCurrentMissingFullWantsWithoutIssues(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer pool.Close()
-	traced := New(pool, library.New(library.NewStore(pool), library.Dependencies{}), suite.providers, suite.settings, nil, nil)
+	traced := New(pool, library.New(library.NewStore(pool), library.Dependencies{}), suite.providers, suite.translators, nil)
 	got, err := traced.ListMissing(t.Context())
 	if err != nil || !reflect.DeepEqual(got, expected) {
 		t.Fatalf("overview = %+v, %v; want %+v", got, err, expected)

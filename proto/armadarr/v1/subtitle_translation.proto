@@ -2,30 +2,86 @@ syntax = "proto3";
 
 package armadarr.v1;
 
+import "google/protobuf/duration.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+
+// Manages the built-in subtitle translation providers on the private API.
 service SubtitleTranslationService {
-  rpc GetTranslationSettings(GetTranslationSettingsRequest) returns (GetTranslationSettingsResponse) {
+  rpc ListTranslationProviders(ListTranslationProvidersRequest) returns (ListTranslationProvidersResponse) {
     option idempotency_level = NO_SIDE_EFFECTS;
   }
-  rpc UpdateTranslationSettings(UpdateTranslationSettingsRequest) returns (UpdateTranslationSettingsResponse);
+  rpc UpdateTranslationProvider(UpdateTranslationProviderRequest) returns (UpdateTranslationProviderResponse);
+  rpc TestTranslationProvider(TestTranslationProviderRequest) returns (TestTranslationProviderResponse);
+  rpc GetTranslationProviderStats(GetTranslationProviderStatsRequest) returns (GetTranslationProviderStatsResponse) {
+    option idempotency_level = NO_SIDE_EFFECTS;
+  }
 }
 
-message TranslationSettings {
-  int32 google_web_priority = 1;
-  int32 gemini_priority = 2;
-  string gemini_model = 3;
-  bool gemini_api_key_set = 4;
+enum TranslationProviderKind {
+  TRANSLATION_PROVIDER_KIND_UNSPECIFIED = 0;
+  TRANSLATION_PROVIDER_KIND_GEMINI = 1;
+  TRANSLATION_PROVIDER_KIND_GOOGLE_TRANSLATE = 2;
 }
 
-message GetTranslationSettingsRequest {}
-message GetTranslationSettingsResponse {
-  TranslationSettings settings = 1;
+message TranslationProvider {
+  TranslationProviderKind kind = 1;
+  string name = 2;
+  bool enabled = 3;
+  string model = 4; // Gemini only
+  bool has_api_key = 5; // Gemini only
+  google.protobuf.Timestamp backoff_until = 6;
 }
-message UpdateTranslationSettingsRequest {
-  int32 google_web_priority = 1;
-  int32 gemini_priority = 2;
-  string gemini_model = 3;
-  optional string gemini_api_key = 4;
+
+message ListTranslationProvidersRequest {}
+
+message ListTranslationProvidersResponse {
+  repeated TranslationProvider providers = 1; // in the order they run
 }
-message UpdateTranslationSettingsResponse {
-  TranslationSettings settings = 1;
+
+message UpdateTranslationProviderRequest {
+  TranslationProviderKind kind = 1;
+  optional bool enabled = 2;
+  optional string model = 3; // Gemini only
+  oneof api_key_change {
+    string api_key = 4; // Gemini only
+    google.protobuf.Empty clear_api_key = 5; // also disables Gemini
+  }
+}
+
+message UpdateTranslationProviderResponse {
+  TranslationProvider provider = 1;
+}
+
+enum TranslationProviderFailure {
+  TRANSLATION_PROVIDER_FAILURE_UNSPECIFIED = 0; // the test succeeded
+  TRANSLATION_PROVIDER_FAILURE_UNREACHABLE = 1;
+  TRANSLATION_PROVIDER_FAILURE_UNAUTHORIZED = 2;
+  TRANSLATION_PROVIDER_FAILURE_RATE_LIMITED = 3;
+  TRANSLATION_PROVIDER_FAILURE_BLOCKED = 4;
+  TRANSLATION_PROVIDER_FAILURE_INVALID_RESPONSE = 5;
+}
+
+message TestTranslationProviderRequest {
+  TranslationProviderKind kind = 1;
+}
+
+message TestTranslationProviderResponse {
+  TranslationProviderFailure failure = 1;
+  google.protobuf.Duration elapsed = 2;
+}
+
+message GetTranslationProviderStatsRequest {
+  int32 days = 1; // 1, 7, 30 or 90
+}
+
+message TranslationProviderStats {
+  TranslationProviderKind kind = 1;
+  int64 translations = 2;
+  int64 failures = 3; // includes tests
+  google.protobuf.Duration mean_response = 4; // successful calls only
+}
+
+message GetTranslationProviderStatsResponse {
+  repeated TranslationProviderStats stats = 1;
 }

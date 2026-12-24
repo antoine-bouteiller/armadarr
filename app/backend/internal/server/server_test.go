@@ -133,8 +133,8 @@ func TestSurfacesMountSelectedServices(t *testing.T) {
 		armadarrv1connect.SubtitlesServiceDeleteSubtitleProcedure,
 		armadarrv1connect.SubtitleProvidersServiceListSubtitleProvidersProcedure,
 		armadarrv1connect.SubtitleProvidersServiceTestSubtitleProviderProcedure,
-		armadarrv1connect.SubtitleTranslationServiceGetTranslationSettingsProcedure,
-		armadarrv1connect.SubtitleTranslationServiceUpdateTranslationSettingsProcedure,
+		armadarrv1connect.SubtitleTranslationServiceListTranslationProvidersProcedure,
+		armadarrv1connect.SubtitleTranslationServiceUpdateTranslationProviderProcedure,
 	}
 	watchSystem := systemservice.New(system.New("", nil))
 	services := append(builtinServices(t), watchSystem.Register, func(s *connect.Server) {

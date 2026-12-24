@@ -381,8 +381,10 @@ printf ']\n'
 	if _, err := api.SearchSubtitles(ctx, &pb.SearchSubtitlesRequest{MediaFileId: 1}); err != nil || upstream.searches.Load() != 1 {
 		t.Fatalf("file-card search: %d requests, %v", upstream.searches.Load(), err)
 	}
-	settings := armadarrv1connect.NewSubtitleTranslationServiceClient(client)
-	if _, err := settings.UpdateTranslationSettings(ctx, &pb.UpdateTranslationSettingsRequest{GoogleWebPriority: 1}); err != nil {
+	translators := armadarrv1connect.NewSubtitleTranslationServiceClient(client)
+	if _, err := translators.UpdateTranslationProvider(ctx, &pb.UpdateTranslationProviderRequest{
+		Kind: pb.TranslationProviderKind_TRANSLATION_PROVIDER_KIND_GOOGLE_TRANSLATE, Enabled: new(true),
+	}); err != nil {
 		t.Fatal(err)
 	}
 	exec(`UPDATE media_files SET added_at=now()-interval '73 hours'`)

@@ -197,6 +197,18 @@ sql:
               pointer: true
   - engine: postgresql
     schema: app/backend/internal/database/migrations
+    queries: app/backend/internal/core/subtitles/translate/queries.sql
+    gen:
+      go:
+        package: sqlc
+        out: app/backend/internal/core/subtitles/translate/internal/sqlc
+        sql_package: pgx/v5
+        omit_unused_structs: true
+        overrides:
+          - db_type: timestamptz
+            go_type: time.Time
+  - engine: postgresql
+    schema: app/backend/internal/database/migrations
     queries: app/backend/internal/core/plex/queries.sql
     gen:
       go:

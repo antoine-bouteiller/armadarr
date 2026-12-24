@@ -82,7 +82,7 @@ The socket is `root:caddy` with mode `0660`. If Caddy runs under another group, 
 
 Give the service user write access to the registered media directories, for example with `users.users.armadarr.extraGroups`. Deployments outside the NixOS module must provide `ffprobe` and `ffmpeg` on `PATH`.
 
-Configure subtitle providers and translation engines under **Settings → Subtitles**. Search and the daily job use enabled accounts only. The current providers support English subtitles. A scheduled search can send subtitle text to enabled translation engines after 72 hours without a match. Check account quotas, provider terms and translation costs before enabling them. Existing enabled settings take effect on upgrade.
+Configure subtitle providers and translation providers under **Settings → Subtitles**. Search and the daily job use enabled accounts only. The current providers support English subtitles. A scheduled search can send subtitle text to enabled translation providers after 72 hours without a match. Gemini runs before Google Translate when both are enabled. Check account quotas, provider terms and translation costs before enabling them. Existing enabled settings take effect on upgrade.
 
 Subtitle timing checks use Silero to detect speech offline. The NixOS module puts `armadarr-silero-vad` on the service's `PATH` alongside `ffmpeg` and `ffprobe` and sets `ARMADARR_VAD_MODEL` to the pinned model in the Nix store.
 

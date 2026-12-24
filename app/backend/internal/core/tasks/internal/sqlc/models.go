@@ -363,6 +363,7 @@ const (
 	IssueSourceSubtitlescheck        IssueSource = "subtitles.check"
 	IssueSourcePlexsync              IssueSource = "plex.sync"
 	IssueSourcePlexverify            IssueSource = "plex.verify"
+	IssueSourceSubtitlestranslation  IssueSource = "subtitles.translation"
 )
 
 func (e *IssueSource) Scan(src interface{}) error {
@@ -1271,6 +1272,90 @@ func (ns NullTaskName) Value() (driver.Value, error) {
 	return string(ns.TaskName), nil
 }
 
+type TranslationProviderCallKind string
+
+const (
+	TranslationProviderCallKindTranslation TranslationProviderCallKind = "translation"
+	TranslationProviderCallKindTest        TranslationProviderCallKind = "test"
+)
+
+func (e *TranslationProviderCallKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = TranslationProviderCallKind(s)
+	case string:
+		*e = TranslationProviderCallKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for TranslationProviderCallKind: %T", src)
+	}
+	return nil
+}
+
+type NullTranslationProviderCallKind struct {
+	TranslationProviderCallKind TranslationProviderCallKind
+	Valid                       bool // Valid is true if TranslationProviderCallKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTranslationProviderCallKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.TranslationProviderCallKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.TranslationProviderCallKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTranslationProviderCallKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.TranslationProviderCallKind), nil
+}
+
+type TranslationProviderKind string
+
+const (
+	TranslationProviderKindGemini          TranslationProviderKind = "gemini"
+	TranslationProviderKindGoogleTranslate TranslationProviderKind = "google_translate"
+)
+
+func (e *TranslationProviderKind) Scan(src interface{}) error {
+	switch s := src.(type) {
+	case []byte:
+		*e = TranslationProviderKind(s)
+	case string:
+		*e = TranslationProviderKind(s)
+	default:
+		return fmt.Errorf("unsupported scan type for TranslationProviderKind: %T", src)
+	}
+	return nil
+}
+
+type NullTranslationProviderKind struct {
+	TranslationProviderKind TranslationProviderKind
+	Valid                   bool // Valid is true if TranslationProviderKind is not NULL
+}
+
+// Scan implements the Scanner interface.
+func (ns *NullTranslationProviderKind) Scan(value interface{}) error {
+	if value == nil {
+		ns.TranslationProviderKind, ns.Valid = "", false
+		return nil
+	}
+	ns.Valid = true
+	return ns.TranslationProviderKind.Scan(value)
+}
+
+// Value implements the driver Valuer interface.
+func (ns NullTranslationProviderKind) Value() (driver.Value, error) {
+	if !ns.Valid {
+		return nil, nil
+	}
+	return string(ns.TranslationProviderKind), nil
+}
+
 type ActivityLink struct {
 	ClientID            int32
 	ItemID              string
@@ -1634,6 +1719,15 @@ type TaskRun struct {
 	StartedAt  time.Time
 	FinishedAt time.Time
 	Failures   int32
+}
+
+type TranslationProviderCall struct {
+	ID         int32
+	Provider   TranslationProviderKind
+	OccurredAt time.Time
+	Kind       TranslationProviderCallKind
+	Failure    NullSubtitleProviderCallFailure
+	ElapsedMs  int32
 }
 
 type TrashGuideIndex struct {

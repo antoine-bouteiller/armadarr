@@ -3,6 +3,7 @@ package subtitles
 import (
 	"cmp"
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 	"time"
@@ -23,14 +24,11 @@ type translationRun struct {
 
 func (s *Service) translationRun(ctx context.Context) *translationRun {
 	run := &translationRun{}
-	cfg, err := s.settings.Load(ctx)
-	if err == nil {
-		run.disabled = cfg.Gemini.Priority == 0 && cfg.GoogleWebPriority == 0
-		if !run.disabled && s.client != nil {
-			run.chain, err = translate.NewChain(translate.ConfigFromSettings(cfg), s.client)
-		}
-	}
-	if err != nil {
+	var err error
+	run.chain, err = s.translators.Chain(ctx)
+	if errors.Is(err, translate.ErrNoEngines) {
+		run.disabled = true
+	} else if err != nil {
 		slog.WarnContext(ctx, "subtitle translation settings unavailable", "error", err)
 	}
 	return run

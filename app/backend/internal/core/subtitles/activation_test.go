@@ -25,17 +25,13 @@ func TestUnavailableIntegrationsNeverAuthorizeFallback(t *testing.T) {
 		attempted = true
 		return nil, errors.New("unexpected request")
 	})
-	if _, err := suite.settings.Update(t.Context(), settings.TranslationUpdate{GoogleWebPriority: 1}); err != nil {
-		t.Fatal(err)
-	}
+	suite.translationSettings(t, settings.TranslationUpdate{GoogleTranslate: new(true)})
 	suite.runJob(t)
 	if attempted {
 		t.Error("an unavailable translation client sent subtitle text")
 	}
 	suite.count(t, `issues`, 0)
-	if _, err := suite.settings.Update(t.Context(), settings.TranslationUpdate{}); err != nil {
-		t.Fatal(err)
-	}
+	suite.translationSettings(t, settings.TranslationUpdate{GoogleTranslate: new(false)})
 	account := suite.enableProvider(t, providers.OpenSubtitlesCom)
 	suite.runJob(t)
 	suite.count(t, `issues`, 0)

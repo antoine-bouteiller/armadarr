@@ -9,6 +9,7 @@ module:
   - app/backend/internal/services/subtitletranslation
   - proto/armadarr/v1/subtitle_translation.proto
   - app/frontend/src/features/subtitle-translation
+  - app/backend/internal/database/migrations/00030_translation_providers.sql
 related:
   - docs/subtitles/subtitles.spec.md
   - docs/subtitles/providers.spec.md
@@ -28,13 +29,15 @@ and target language.
 
 ## Design
 
-| Decision            | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ~~`[KD-1]` Source~~ | ~~Select a non-forced SubRip sidecar of the same video in another language. Exclude `invalid`, `inconclusive`, unreadable and unparseable files, and files with no cues after stripping. Among the eligible files, sort by `passed` ahead of `NULL`, native language first within each verdict, shorter path first, then lexical path. Do not use embedded tracks.~~                                                                                                                |
-| `[KD-1.1]` Source   | Select an eligible non-forced SubRip sidecar of the same video in a language other than the target, using the ranking below. Exclude embedded tracks, `invalid` or `inconclusive` rows, unreadable or unparseable files, and files with no cues after stripping. The configured native language adds no preference.                                                                                                                                                                 |
-| `[KD-2]` Output     | The caller strips each source once under `docs/subtitles/subtitles.spec.md` `[KD-9]` and passes the selected stripped bytes to `File`. Translate only the surviving cue text. Publish under the umbrella file contract with origin `translated`, verdict `NULL` and no provider identity. Do not run the timing checker on the result.                                                                                                                                              |
-| `[KD-3]` Once       | A committed `subtitle_translated` event keys success by `(media_file_id, target language)`, with JSON data such as `{"media_file_id":42,"language":"en","source_path":"/media/X.fr.srt"}`. Publish the file, row and event together (`docs/subtitles/subtitles.spec.md` `[CT-3.2]`). Under the catalog lock, recheck that no success exists and that the source is still the same file, with the bytes read and an eligible row. A failed or stale attempt does not record success. |
-| `[KD-4]` Engines    | Google Translate web (unofficial and keyless) and the Gemini Developer API. The operator sets both priorities and the Gemini model and key on `/settings/subtitles` (`[CT-4]`). Advance to the other engine only for quota, rate limit or an explicit Google web traffic challenge.                                                                                                                                                                                                 |
+| Decision                   | Choice                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~~`[KD-1]` Source~~        | ~~Select a non-forced SubRip sidecar of the same video in another language. Exclude `invalid`, `inconclusive`, unreadable and unparseable files, and files with no cues after stripping. Among the eligible files, sort by `passed` ahead of `NULL`, native language first within each verdict, shorter path first, then lexical path. Do not use embedded tracks.~~                                                                                                                        |
+| `[KD-1.1]` Source          | Select an eligible non-forced SubRip sidecar of the same video in a language other than the target, using the ranking below. Exclude embedded tracks, `invalid` or `inconclusive` rows, unreadable or unparseable files, and files with no cues after stripping. The configured native language adds no preference.                                                                                                                                                                         |
+| `[KD-2]` Output            | The caller strips each source once under `docs/subtitles/subtitles.spec.md` `[KD-9]` and passes the selected stripped bytes to `File`. Translate only the surviving cue text. Publish under the umbrella file contract with origin `translated`, verdict `NULL` and no provider identity. Do not run the timing checker on the result.                                                                                                                                                      |
+| `[KD-3]` Once              | A committed `subtitle_translated` event keys success by `(media_file_id, target language)`, with JSON data such as `{"media_file_id":42,"language":"en","source_path":"/media/X.fr.srt"}`. Publish the file, row and event together (`docs/subtitles/subtitles.spec.md` `[CT-3.2]`). Under the catalog lock, recheck that no success exists and that the source is still the same file, with the bytes read and an eligible row. A failed or stale attempt does not record success.         |
+| ~~`[KD-4]` Engines~~       | ~~The operator sets both priorities on `/settings/subtitles`.~~                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `[KD-4.1]` Providers       | Gemini (the Developer API) and Google Translate (the unofficial, keyless web endpoint) are two built-in providers with a fixed order: Gemini, then Google Translate. Each is enabled separately on `/settings/subtitles` (`[CT-4.1]`). Advance to the next provider only for quota, rate limit, an explicit Google web traffic challenge, or a provider in backoff.                                                                                                                         |
+| `[KD-5]` Screen and health | Each provider has the subtitle provider controls (`docs/subtitles/providers.spec.md` `[KD-8.2]`): an Enable switch, Test, backoff and issue status, and call statistics for a selected 1-, 7-, 30- or 90-day period. Backoff, `Retry-After` and the second-consecutive-failure issue follow `docs/subtitles/providers.spec.md` `[KD-6]`. Unusable translated text is recorded as `invalid_response` but does not change backoff or the failure streak, because it depends on the cues sent. |
 
 Source ranking in `[KD-1.1]` (apply each row only when earlier rows tie):
 
@@ -54,13 +57,15 @@ Source ranking in `[KD-1.1]` (apply each row only when earlier rows tie):
   stale source cannot publish. — demonstrated by `[VC-1]`, `[VC-2.2]`
 - ~~`[SO-2]` Failed and deferred wants kept their issues unalerted.~~
 - `[SO-2.1]` The job attempts translation for at most three wants per run. Failed and deferred
-  wants open no issue and can be retried next run. — demonstrated by `[VC-3.1]`
-- `[SO-3]` Translation starts with the first enabled engine not limited this run. Only a limit
-  permits failover. All of a subtitle's text comes from one engine. — demonstrated by `[VC-4]`, `[VC-5]`
+  wants open no issue and can be retried next run. — demonstrated by `[VC-3.2]`
+- ~~`[SO-3]` Translation started with the lowest-priority enabled engine.~~
+- `[SO-3.1]` Translation starts with the first enabled provider that is neither limited this run nor in
+  backoff. All of a subtitle's text comes from one provider. — demonstrated by `[VC-4.1]`, `[VC-5]`
 - ~~`[SO-4]` With no engine enabled, a due want with a source enabled its issue's alert.~~
-- `[SO-4.1]` The operator enables and orders engines on `/settings/subtitles`, and the next run
-  uses them without a restart. The Gemini key never returns to the browser. With no engine enabled,
-  fallback opens an issue for a due want. — demonstrated by `[VC-3.1]`, `[VC-6]`
+- ~~`[SO-4.1]` The operator enabled and ordered engines with priorities.~~
+- `[SO-4.2]` The operator enables, tests and inspects each provider separately on `/settings/subtitles`,
+  and the next run uses the change without a restart. The Gemini key never returns to the browser.
+  With no provider enabled, fallback opens an issue for a due want. — demonstrated by `[VC-3.2]`, `[VC-6.1]`
 
 ## Contracts
 
@@ -104,7 +109,7 @@ fallback. Evaluate top to bottom.
 | Otherwise                                                                             | Charge one want before calling `File`. A limit, error, stale result or failed publication writes no success and opens no issue. Success publishes and reconciles without opening an issue. |
 
 A still-missing want deferred or failed here can be retried next run. The budget belongs to
-the job, not the title, account or engine. A chain restart on another engine costs no extra want.
+the job, not the title, account or provider. A chain restart on another provider costs no extra want.
 
 Before opening an issue or publishing under the catalog lock, recheck the current video,
 subtitle readiness, missing want, absence of an open issue, file age and committed success for
@@ -118,99 +123,138 @@ For publication, recheck `[KD-3]` against the **original**, unstripped source by
 identity and eligible catalog row. A catalog read failure proves neither absence of history nor
 absence of a source.
 
-### [CT-3] Engine configuration and failover
+### [CT-3.1] Providers and failover
 
-Kind: config · Anchor: `app/backend/internal/core/subtitles/translate/chain.go#NewChain`
+~~`[CT-3]` Priorities ordered the engines, and priority zero disabled one.~~
+
+Kind: api · Anchor: `app/backend/internal/core/subtitles/translate/chain.go#builtins`, `app/backend/internal/core/subtitles/translate/providers.go#Providers`
 
 ```go
 type Engine interface {
 	Translate(ctx context.Context, from, to string, texts []string) ([]string, error)
 }
 
-func NewChain(cfg Config, client *http.Client) (*Chain, error)
+// Chain snapshots the enabled providers for one run.
+func (p *Providers) Chain(ctx context.Context) (*Chain, error)
 ```
 
-| Engine               | Configuration when enabled     | Request and ordered result                                                                                                                                                                                                                                                               | Signals that advance the chain                                                                                                               |
-| -------------------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Google Translate web | Priority                       | `GET https://translate.google.com/m` with `sl`, `tl` and `q`, once per nonempty cue line. Read the result container; rejoin the lines in cue order.                                                                                                                                      | HTTP 429, an HTTPS redirect to `www.google.com/sorry/…`, or a `captcha-form` in a successful response. Do not follow or solve the challenge. |
-| Gemini Developer API | Priority, API key and model ID | `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` with `x-goog-api-key`. Send batches of at most 20 cues as data with `responseMimeType: "application/json"` and `responseSchema` for an array of strings (`[C-2]`). Reject an incomplete response. | HTTP 429                                                                                                                                     |
+| Provider, in order | Needs to be enabled or tested | Request and ordered result                                                                                                                                                                                                                                                               | Signals that advance the chain                                                                                                               |
+| ------------------ | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gemini             | API key and model ID          | `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` with `x-goog-api-key`. Send batches of at most 20 cues as data with `responseMimeType: "application/json"` and `responseSchema` for an array of strings (`[C-2]`). Reject an incomplete response. | HTTP 429                                                                                                                                     |
+| Google Translate   | Nothing                       | `GET https://translate.google.com/m` with `sl`, `tl` and `q`, once per nonempty cue line. Read the result container; rejoin the lines in cue order.                                                                                                                                      | HTTP 429, an HTTPS redirect to `www.google.com/sorry/…`, or a `captcha-form` in a successful response. Do not follow or solve the challenge. |
 
 The job supplies distinct ISO 639-1 base codes, not region preferences. A rejected language
 pair is a non-limit error. Do not substitute an unrequested dialect.
 
-Priority zero disables an engine. Enabled priorities are distinct positive integers. Lower
-numbers run first. No engine is enabled by default. The `subtitles.search` job reads `[CT-4]`
-once at the start of each run and passes it with the HTTP client to `NewChain`, so a saved change
-applies at the next run. The chain itself loads no settings and starts no job.
+No provider is enabled by default. The `subtitles.search` job takes one snapshot of `[CT-4.1]` at the
+start of each run, so a saved change applies at the next run.
 
 ```text
-for engine in ascending priority, excluding engines limited earlier in this run:
+for provider in Gemini, Google Translate, excluding disabled ones and ones limited earlier in this run:
+  in backoff      → mark limited for this run, try next
   translate all cue text for this want
   accepted output → return it
-  limit           → discard partial output, mark engine limited for this run, try next
-  other error     → fail the want; do not send text to another engine
-no enabled engines           → return ErrNoEngines
-all enabled engines limited  → return ErrLimit
+  limit           → discard partial output, mark limited for this run, try next
+  other error     → fail the want; do not send its text to another provider
+no enabled provider             → return ErrNoEngines
+all enabled providers limited   → return ErrLimit
 ```
 
-The chain is run-local and used sequentially. An engine limited in one run is eligible again at
-the next run. Any engine output with the wrong cue count, a blank line or a changed line count
-is a non-limit error. Reject invalid lines or batches before another request can mask the
-error with a rate limit. The client uses a 30-second timeout if none is set. Bound each successful
-response to 2 MiB and a Google web request URL to 8,192 bytes. Exceeding either bound is not a
-limit signal for failover. Do not retry inline, follow redirects or assume a quota reset time.
+The chain is run-local and used sequentially. Any output with the wrong cue count, a blank line or
+a changed line count is a non-limit error. Reject invalid lines or batches before another request
+can mask the error with a rate limit. The client uses a 30-second timeout if none is set. Bound each
+successful response to 2 MiB and a Google web request URL to 8,192 bytes. Exceeding either bound is
+not a limit signal for failover. Do not retry inline, follow redirects or assume a quota reset time.
 A canceled request must not start a fallback request. Keep secrets, cue text, request URLs
 and upstream bodies out of diagnostics.
 
-### [CT-4] Translation settings
+Write one `translation_provider_calls` row per translated want and provider, and per test
+(`docs/database_schema.spec.md` `[CT-9]`). A canceled call, a skipped provider and a rejected
+Google web URL write no row. The daily job deletes rows older than 90 days.
+
+| Response or failure                                                           | Recorded category                                                         |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| HTTP 429                                                                      | `rate_limited`; preserve `Retry-After`                                    |
+| Google web traffic challenge                                                  | `blocked`                                                                 |
+| HTTP 401 or 403, or Gemini's HTTP 400 with reason `API_KEY_INVALID` (`[C-5]`) | `unauthorized`                                                            |
+| HTTP 5xx, timeout or transport failure                                        | `unreachable`                                                             |
+| Other unexpected response or an oversize body                                 | `invalid_response`                                                        |
+| Incomplete Gemini candidate, or cue text with the wrong structure             | `invalid_response`; exempt from backoff and the failure streak (`[KD-5]`) |
+
+An outcome changes the health of a provider only if it is still enabled when the call ends. A success
+or a disable clears its backoff and issue. The issue has source `subtitles.translation`, scope
+`provider/gemini` or `provider/google_translate`, the kind as subject, reason
+`subtitle_provider_failing`, and `name` and `failure` params. Its fix link is in `docs/tasks.spec.md`
+`[CT-5]`. Backoff is in memory, so a restart clears it.
+
+### [CT-4.1] Translation provider settings
+
+~~`[CT-4]` One document held both priorities, and one form replaced them together.~~
 
 Kind: config · Anchor: `app/backend/internal/core/settings/translation.go#Update`, `proto/armadarr/v1/subtitle_translation.proto`
 
 ```json
 {
-  "google_web_priority": 0,
-  "gemini": { "priority": 1, "model": "<model ID>", "api_key": "…" }
+  "gemini": { "enabled": true, "model": "<model ID>", "api_key": "…" },
+  "google_translate": { "enabled": false }
 }
 ```
 
-Map these JSON names explicitly to `Config` in `[CT-3]`. Its Go fields do not declare snake-case
-JSON tags. The settings store must read and write the raw sealed envelope in `settings.value`.
+The settings store must read and write the raw sealed envelope in `settings.value`.
 `settings.JSON` would quote it and fail the database check.
 The plaintext is the entire JSON document and the aad is `settings.value:subtitles.translation`
 (`docs/database_schema.spec.md` `[CT-3]`, `docs/project_foundation.spec.md` `[CT-11]`).
-An absent setting enables no engine. An unreadable envelope is an error, not an absent setting.
+An absent setting enables no provider. An unreadable envelope is an error, not an absent setting.
+
+A SQL migration cannot open the envelope. When reading, treat a positive `google_web_priority` or
+`gemini.priority` from the former format as enabled and keep the model and key. The next update
+writes the current format. The former relative order is not kept.
 
 ```proto
 // proto/armadarr/v1/subtitle_translation.proto
 service SubtitleTranslationService {
-  rpc GetTranslationSettings(GetTranslationSettingsRequest) returns (GetTranslationSettingsResponse);
-  rpc UpdateTranslationSettings(UpdateTranslationSettingsRequest) returns (UpdateTranslationSettingsResponse);
+  rpc ListTranslationProviders(ListTranslationProvidersRequest) returns (ListTranslationProvidersResponse);
+  rpc UpdateTranslationProvider(UpdateTranslationProviderRequest) returns (UpdateTranslationProviderResponse);
+  rpc TestTranslationProvider(TestTranslationProviderRequest) returns (TestTranslationProviderResponse);
+  rpc GetTranslationProviderStats(GetTranslationProviderStatsRequest) returns (GetTranslationProviderStatsResponse);
 }
 
-message TranslationSettings {
-  int32 google_web_priority = 1;
-  int32 gemini_priority = 2;
-  string gemini_model = 3;
-  bool gemini_api_key_set = 4;
+message TranslationProvider {
+  TranslationProviderKind kind = 1;
+  string name = 2;
+  bool enabled = 3;
+  string model = 4;     // Gemini only
+  bool has_api_key = 5; // Gemini only
+  google.protobuf.Timestamp backoff_until = 6;
 }
 
-message UpdateTranslationSettingsRequest {
-  int32 google_web_priority = 1;
-  int32 gemini_priority = 2;
-  string gemini_model = 3;
-  optional string gemini_api_key = 4; // unset keeps the saved key; "" clears it
+message UpdateTranslationProviderRequest {
+  TranslationProviderKind kind = 1;
+  optional bool enabled = 2;
+  optional string model = 3; // Gemini only
+  oneof api_key_change {
+    string api_key = 4;                      // Gemini only
+    google.protobuf.Empty clear_api_key = 5; // also disables Gemini
+  }
 }
 ```
 
-Private surface only (`docs/authentication.spec.md` `[CT-1]`). Responses carry
-`TranslationSettings`, never the Gemini key. Resolve an omitted key against the latest saved document
-before validating with the same rules as `NewChain`. Serialize that read, merge and replacement
-as one update. Return `InvalidArgument` with an `ErrorDetail` (`docs/localization.spec.md`
-`[CT-4]`) and save nothing for negative priorities, duplicate enabled priorities, or an enabled
-Gemini with a blank key or model after trimming whitespace. `/settings/subtitles` shows a section from
-`app/frontend/src/features/subtitle-translation` under the provider accounts
-(`docs/subtitles/providers.spec.md` `[KD-8.2]`). Each row has a priority. Only Gemini has a
-model and a write-only key field.
+Private surface only (`docs/authentication.spec.md` `[CT-1]`). Responses never carry the Gemini key.
+An update changes only the supplied fields of one provider. Serialize its read, merge and
+replacement. Errors carry an `ErrorDetail` (`docs/localization.spec.md` `[CT-4]`) and save nothing.
+Enabling or testing Gemini without a key and a model returns `FailedPrecondition`. A blank key or
+model, or a key or model for Google Translate, returns `InvalidArgument`. Saving a key does not
+enable Gemini.
+
+Test translates `Bonjour` from `fr` to `en` with the saved settings. It ignores the enabled state and
+backoff. A Gemini test can incur charges. `GetTranslationProviderStats` accepts 1, 7, 30 or 90 days
+and returns `InvalidArgument` otherwise. It counts translations, failures of translations and tests,
+and the mean response of successful calls.
+
+`/settings/subtitles` shows both providers in a section from
+`app/frontend/src/features/subtitle-translation` under the subtitle providers
+(`docs/subtitles/providers.spec.md` `[KD-8.2]`). Only Gemini has an Advanced dialog, with its model,
+a write-only key field and a button that clears the key immediately.
 
 ## Acceptance
 
@@ -256,12 +300,13 @@ model and a write-only key field.
 
 - ~~`[VC-3]` The scenarios asserted alert flags on existing issues for failure, deferral and
   fallback without translation.~~
-- `[VC-3.1]` Give a run five due wants across five titles, each with an eligible source and no
-  prior success. On the first want let one engine hit a limit and the next fail once. The run
-  attempts three distinct wants and writes two success events. It opens no issues. The next run
-  attempts all three remaining wants. A publication rollback leaves no output, success event or
-  issue and remains eligible on the next run. With no engine enabled, four due wants with a
-  source all get an issue in one run and no engine is called. With all enabled engines limited,
+- ~~`[VC-3.1]` The second engine failed with a server error and stayed available to later wants.~~
+- `[VC-3.2]` Give a run five due wants across five titles, each with an eligible source and no
+  prior success. On the first want let Gemini hit a limit and Google Translate return blank text.
+  The run attempts three distinct wants and writes two success events. It opens no issues. After a restart
+  clears the backoff, the next run attempts all three remaining wants. A publication rollback leaves no output, success event or
+  issue and remains eligible on the next run. With no provider enabled, four due wants with a
+  source all get an issue in one run and no provider is called. With all enabled providers limited,
   no issue opens. With unreadable settings, expect no requests, one diagnostic and no issues
   for those four wants. In separate runs, place a want with no eligible source and a want with
   a prior success after the third translation attempt, or run both with unreadable settings.
@@ -269,32 +314,41 @@ model and a write-only key field.
   With a prior `en` success on video 42, restart and change its path without changing the ID.
   A due `en` want opens an issue without an engine call. A due `de` want on 42 and an `en` want
   on a replacement video 43 at the same path can each translate. Assert the exact ID, target
-  and source path in each committed event. — demonstrates `[SO-2.1]`, `[SO-4.1]`
-- `[VC-4]` Replay Gemini 429 followed by a successful Google web translation. The next want goes
-  directly to Google web. A new run tries Gemini again. Reverse the priorities and let Google
-  web translate the first cue and hit its limit on the second. Gemini receives both original
-  cues and supplies both outputs, with a different first result. If Gemini also returns 429,
-  the chain returns `ErrLimit` without partial text.
-  — demonstrates `[SO-3]`
+  and source path in each committed event. — demonstrates `[SO-2.1]`, `[SO-4.2]`
+- ~~`[VC-4]` The scenario reversed the priorities so that Google web ran first.~~
+- `[VC-4.1]` Replay Gemini 429 followed by a successful Google web translation. The next want goes
+  directly to Google web. The next run within 5 minutes also skips Gemini, and a run after that calls
+  Gemini again. Let Gemini translate a first batch of 20 cues and hit its limit on the second.
+  Google web receives all 21 original cues and supplies every output. If Google web also returns
+  429, the chain returns `ErrLimit` without partial text. A second consecutive Gemini limit opens
+  one issue with scope `provider/gemini`. The next Gemini success clears it. Two incomplete Gemini
+  candidates in a row are recorded without backoff or an issue. — demonstrates `[SO-3.1]`
 - `[VC-5]` Replay Gemini 404 and 503 separately. Each fails the want without returning text,
   retrying or contacting Google web. If cancellation happens during a limited request, no fallback request starts. Replay
   distinct fixtures for each engine's wire contract, with two distinguishable cues and a multi-line
   cue. Assert the output order and reject malformed results without leaking their content.
   For each engine, accept a valid 2 MiB response and reject one extra byte without failover.
-  Send a Google URL of 8,192 encoded bytes. At 8,193 send no request to any engine. Observe
+  Send a Google URL of 8,192 encoded bytes. At 8,193 send no request. Observe
   a 30 s timeout by default and keep an explicit 5 s timeout without mutating the caller's
   client. Use transport fixtures in `app/backend/internal/core/subtitles/translate`.
-  — demonstrates `[SO-3]`
-- `[VC-6]` Through `UpdateTranslationSettings`, enable Gemini at priority 1 with a model and
-  key `g-secret`, and Google web at priority 2. `GetTranslationSettings` reports the key set.
-  Neither response, the stored `settings` row nor logs contain the plaintext key. Run the job
-  with two due wants against stub engines. Pause the first Gemini request and swap priorities
-  without submitting the key. Both wants still use Gemini with `x-goog-api-key: g-secret`.
-  Without restarting, run with a new due want. Google web receives the first request without
-  the key. Return 429 and assert Gemini still receives the saved key. Duplicate priorities,
-  whitespace-only required fields or clearing an enabled Gemini key return `InvalidArgument`
-  without changing the key or priorities. Disable Gemini and explicitly clear the key:
-  `gemini_api_key_set` is false. The screen omits an untouched key. — demonstrates `[SO-4.1]`
+  — demonstrates `[SO-3.1]`
+- ~~`[VC-6]` The scenario enabled and swapped engines by priority.~~
+- `[VC-6.1]` A fresh installation lists Gemini then Google Translate, both disabled. Enabling or
+  testing Gemini returns `FailedPrecondition`. Save a model and key `g-secret`: Gemini stays disabled.
+  Enable and disable each provider and assert the other one does not change. No response, stored
+  `settings` row or log contains the plaintext key. Run the job with two due wants. During the first
+  Gemini request, change the model without submitting the key and enable Google Translate. Both wants
+  use the first model with `x-goog-api-key: g-secret`. The next run uses the new model and the saved
+  key. Disable Gemini: the next run contacts only Google Translate, without the key. A blank model or
+  key, or a key for Google Translate, returns `InvalidArgument` and changes nothing. Clearing the key
+  disables Gemini. Disabling a provider while its call fails leaves no issue or backoff.
+  Load a sealed document in the former format with priorities 1 and 2, 0 and 3, and 0 and 0. A positive
+  priority loads as enabled with the same model and key, and disabling Gemini persists.
+  Replay Gemini's HTTP 400 with reason `API_KEY_INVALID` through Test: expect `unauthorized` with the
+  elapsed time, one `test` row, and no issue while disabled. Seed calls aged 1 hour, 2, 89 and 91
+  days and check the counts for 1, 7 and 90 days. The story shows the statistics, backoff, issue and
+  Test result, and omits an untouched key. `?focus=gemini` focuses Gemini.
+  — demonstrates `[SO-4.2]`
 
 ## Caveats
 
@@ -305,7 +359,7 @@ model and a write-only key field.
   network, request two distinct lines using the configured `sl` and `tl` codes. Expect both
   translations in order. Stop at a challenge.
 - `[C-2]` On 2026-12-16 the Go adapter translated 21 synthetic French cues into English with
-  `gemini-3.5-flash-lite` using `[CT-3]`'s exact schema. Both batches (20 and 1) returned HTTP
+  `gemini-3.5-flash-lite` using `[CT-3.1]`'s exact schema. Both batches (20 and 1) returned HTTP
   200 and `STOP`. All 21 results contained the expected English markers in order and preserved
   their line counts, including two two-line cues. This was a separate run after earlier 503s,
   not an inline retry. `gemini-2.5-flash-lite` advertised generation but returned 404.
@@ -317,6 +371,8 @@ model and a write-only key field.
 
 - `[C-3]` Implementation adds the translation section of `/settings/subtitles` to
   `docs/mockups/index.html` before building it (`docs/styling.spec.md`).
-- `[C-4]` The scheduled job uses the server's HTTP client. Setting a positive priority opts
-  into sending cue text to that engine. Gemini usage may incur charges. Neither engine runs
+- `[C-4]` The scheduled job uses the server's HTTP client. Enabling a provider opts
+  into sending cue text to it. Gemini usage may incur charges. Neither provider runs
   on file-card Search.
+- `[C-5]` On 2026-12-24 `generateContent` with an unknown key returned HTTP 400, status
+  `INVALID_ARGUMENT` and an `ErrorInfo` detail with reason `API_KEY_INVALID`, not 401.

@@ -141,7 +141,7 @@ provider access, checks and translation.
 - `[SO-4.1]` At file age 72 hours, the scheduled job can translate a still-missing full subtitle
   at most once per video and language. When fallback requires user action it opens an issue, which
   follows the normal reminder schedule from then on. — demonstrated by `[VC-4.2]` and
-  `docs/subtitles/translation.spec.md` `[VC-3.1]`, `docs/notifications.spec.md` `[VC-1.1]`
+  `docs/subtitles/translation.spec.md` `[VC-3.2]`, `docs/notifications.spec.md` `[VC-1.1]`
 - `[SO-5]` From a file card, the operator searches for a missing subtitle, requests a check and
   deletes a subtitle file. A stale confirmation cannot delete its replacement.
   — demonstrated by `[VC-5]`, `[VC-9.1]`
@@ -639,9 +639,9 @@ removed.
   path. Other collisions still fail as in `docs/importing.spec.md` `[C-11]`.
 
 - ~~`[C-7]` The daily job only reconciles wants locally until external checks pass.~~
-- `[C-7.1]` The server uses saved provider and engine settings. No provider account is seeded
-  and both engine priorities default to zero. An enabled provider can receive scheduled and
-  file-card searches. Only scheduled fallback sends cue text to enabled translation engines.
+- `[C-7.1]` The server uses saved provider settings. Subtitle and translation providers are
+  disabled by default. An enabled provider can receive scheduled and
+  file-card searches. Only scheduled fallback and a translation Test send text to translation providers.
   An unregistered driver is not an empty search. Missing speech tooling is a check error, not
   a verdict. See `docs/subtitles/providers.spec.md` `[C-1]` and `[C-2]`,
   `docs/subtitles/checks.spec.md` `[C-5.1]` and `docs/subtitles/translation.spec.md` `[C-1]`

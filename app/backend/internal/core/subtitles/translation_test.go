@@ -11,12 +11,13 @@ import (
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/settings"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/translate"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 )
 
 func (suite *fixture) google(t *testing.T, respond func(*http.Request) int) {
 	t.Helper()
-	suite.translationSettings(t, settings.TranslationUpdate{GoogleWebPriority: 1})
+	suite.translationSettings(t, settings.TranslationUpdate{GoogleTranslate: new(true)})
 	suite.translationHTTP(func(req *http.Request) *http.Response {
 		return translationReply(respond(req), `<div class="t0">Translated</div>`)
 	})
@@ -36,7 +37,7 @@ func TestRunChargesStaleTranslationsAndKeepsEngineSnapshot(t *testing.T) {
 	suite.google(t, func(req *http.Request) int {
 		requests = append(requests, req.URL.Query().Get("q"))
 		if len(requests) == 1 {
-			if _, err := suite.settings.Update(t.Context(), settings.TranslationUpdate{}); err != nil {
+			if _, err := suite.translators.Update(t.Context(), translate.GoogleTranslate, translate.Change{Enabled: new(false)}); err != nil {
 				t.Fatal(err)
 			}
 			writeFile(t, first.Path, strings.ReplaceAll(text, "Hello", "[rain] Bonjour 1"))

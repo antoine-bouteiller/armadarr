@@ -6,85 +6,94 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 	"strings"
 	"time"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/settings"
 )
 
-var (
-	// ErrLimit means all enabled engines are limited for this run.
-	ErrLimit = errors.New("translation engine limit reached")
-	// ErrNoEngines means translation is disabled.
-	ErrNoEngines = errors.New("no translation engines configured")
-)
+// ErrNoEngines means every translation provider is disabled.
+var ErrNoEngines = errors.New("no translation engines configured")
+
+var errUnavailable = errors.New("translation client is unavailable")
 
 // Engine translates cue text in source order.
 type Engine interface {
 	Translate(ctx context.Context, from, to string, texts []string) ([]string, error)
 }
 
-// Config selects engines and their priority for one run.
-type Config struct {
-	GoogleWebPriority int
-	Gemini            GeminiConfig
+// Kind identifies a built-in translation provider.
+type Kind string
+
+// The built-in translation providers.
+const (
+	Gemini          Kind = "gemini"
+	GoogleTranslate Kind = "google_translate"
+)
+
+type builtin struct {
+	kind    Kind
+	name    string
+	enabled bool
+	ready   bool // has the credentials it needs
+	run     func(ctx context.Context, client *http.Client, from, to string, texts []string) ([]string, error)
 }
 
-// GeminiConfig selects a Gemini Developer API model and key.
-type GeminiConfig struct {
-	Priority int
-	APIKey   string
-	Model    string
+// builtins lists every provider in the order a run tries them.
+func builtins(cfg settings.TranslationConfig) []builtin {
+	return []builtin{
+		{
+			kind: Gemini, name: "Gemini", enabled: cfg.Gemini.Enabled, ready: cfg.Gemini.Ready(),
+			run: func(ctx context.Context, client *http.Client, from, to string, texts []string) ([]string, error) {
+				return gemini(ctx, client, cfg.Gemini.APIKey, cfg.Gemini.Model, from, to, texts)
+			},
+		},
+		{kind: GoogleTranslate, name: "Google Translate", enabled: cfg.GoogleTranslate.Enabled, ready: true, run: googleWeb},
+	}
 }
 
 type backend struct {
-	name     string
-	priority int
-	run      func(context.Context, *http.Client, string, string, []string) ([]string, error)
-	limited  bool
+	builtin
+	limited bool
 }
 
-// Chain belongs to one translation run. It remembers which engines hit a limit.
+// Chain belongs to one translation run. It remembers which providers hit a limit.
 type Chain struct {
-	client   http.Client
+	client   *http.Client
 	backends []backend
 }
 
-// NewChain orders enabled engines by ascending priority. Priority zero disables an engine.
-func NewChain(cfg Config, client *http.Client) (*Chain, error) {
-	if err := settings.ValidateTranslationConfig(cfg.GoogleWebPriority, cfg.Gemini.Priority, cfg.Gemini.Model, cfg.Gemini.APIKey); err != nil {
-		return nil, err
-	}
+func newChain(providers []builtin, client *http.Client) (*Chain, error) {
 	chain := &Chain{}
-	if client != nil {
-		chain.client = *client
-	}
-	if chain.client.Timeout <= 0 {
-		chain.client.Timeout = 30 * time.Second
-	}
-	chain.client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	for _, entry := range []backend{
-		{name: "Google Translate web", priority: cfg.GoogleWebPriority, run: googleWeb},
-		{name: "Gemini", priority: cfg.Gemini.Priority, run: func(ctx context.Context, client *http.Client, from, to string, texts []string) ([]string, error) {
-			return gemini(ctx, client, cfg.Gemini.APIKey, cfg.Gemini.Model, from, to, texts)
-		}},
-	} {
-		if entry.priority > 0 {
-			chain.backends = append(chain.backends, entry)
+	for _, provider := range providers {
+		if provider.enabled {
+			chain.backends = append(chain.backends, backend{builtin: provider})
 		}
 	}
-	slices.SortFunc(chain.backends, func(a, b backend) int { return a.priority - b.priority })
+	if len(chain.backends) == 0 {
+		return nil, ErrNoEngines
+	}
+	if client == nil {
+		return nil, errUnavailable
+	}
+	chain.client = boundedClient(client)
 	return chain, nil
 }
 
-// Translate returns a complete result from one engine or no result.
+// boundedClient copies client, adding a default timeout and refusing redirects.
+func boundedClient(client *http.Client) *http.Client {
+	bounded := *client
+	if bounded.Timeout <= 0 {
+		bounded.Timeout = 30 * time.Second
+	}
+	bounded.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	return &bounded
+}
+
+// Translate returns a complete result from one provider or no result.
 func (c *Chain) Translate(ctx context.Context, source, target string, texts []string) ([]string, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
-	}
-	if len(c.backends) == 0 {
-		return nil, ErrNoEngines
 	}
 	if len(texts) == 0 {
 		return nil, nil
@@ -94,7 +103,7 @@ func (c *Chain) Translate(ctx context.Context, source, target string, texts []st
 		if entry.limited {
 			continue
 		}
-		translated, err := entry.run(ctx, &c.client, source, target, texts)
+		translated, err := entry.run(ctx, c.client, source, target, texts)
 		if cause := ctx.Err(); cause != nil {
 			return nil, cause
 		}

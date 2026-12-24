@@ -50,7 +50,7 @@ func (suite *fixture) cancelOnCommit(t *testing.T, probe string, args ...any) (*
 		t.Fatal(err)
 	}
 	t.Cleanup(pool.Close)
-	return New(pool, library.New(library.NewStore(pool), library.Dependencies{}), nil, nil, nil, nil), request
+	return New(pool, library.New(library.NewStore(pool), library.Dependencies{}), nil, nil, nil), request
 }
 
 func TestReviewReconcilesAfterCommitCancelsRequest(t *testing.T) {

@@ -66,7 +66,7 @@ func TestScheduledSearchReadsScaleWithEpisodeCount(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer pool.Close()
-		service := New(pool, library.New(library.NewStore(pool), library.Dependencies{}), suite.providers, suite.settings, nil, nil)
+		service := New(pool, library.New(library.NewStore(pool), library.Dependencies{}), suite.providers, suite.translators, nil)
 		if err := service.run(t.Context(), nil); err != nil {
 			t.Fatal(err)
 		}

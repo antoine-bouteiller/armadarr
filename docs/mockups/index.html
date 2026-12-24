@@ -1223,18 +1223,18 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
           </section>
 
           <section class="panel" aria-labelledby="st-title">
-            <div class="panel-head"><div><h2 id="st-title">Translation</h2><p class="hint">During scheduled searches, once a full subtitle has been missing for at least 72 hours, Armadarr can translate a suitable subtitle file for the same video from another language if providers find no usable subtitle. Save to apply priorities on the next run: 0 disables an engine, and lower positive priorities run first. Translation sends subtitle text to your configured engines and may incur charges.</p></div><span class="spacer"></span><button class="btn sm primary" id="tr-save">Save</button></div>
-            <div class="edit-fields" id="translation">
-              <h3>Google Translate web</h3>
-              <label class="field"><span>Priority</span><input class="input" type="number" min="0" id="tr-google" value="0" /></label>
-              <h3>Gemini</h3>
-              <div class="three">
-                <label class="field"><span>Priority</span><input class="input" type="number" min="0" id="tr-gemini" value="0" /></label>
-                <label class="field"><span>Model</span><input class="input mono" id="tr-model" autocomplete="off" spellcheck="false" /></label>
-                <label class="field"><span>API key</span><input class="input" type="password" id="tr-key" autocomplete="new-password" /></label>
+            <div class="panel-head"><div><h2 id="st-title">Translation</h2><p class="hint">During scheduled searches, once a full subtitle has been missing for at least 72 hours, Armadarr can translate a suitable subtitle file for the same video from another language if providers find no usable subtitle. Gemini runs first when both are enabled, and Google Translate takes over when Gemini is limited or in backoff. Translation sends subtitle text to the enabled providers and may incur charges.</p></div></div>
+            <div class="edit-fields">
+              <div class="indexer-period" id="translation-period">
+                <span class="hint" id="translation-period-label">Statistics period</span>
+                <div class="seg" role="group" aria-labelledby="translation-period-label">
+                  <button data-days="1" aria-pressed="false">1 day</button>
+                  <button data-days="7" aria-pressed="true">7 days</button>
+                  <button data-days="30" aria-pressed="false">30 days</button>
+                  <button data-days="90" aria-pressed="false">90 days</button>
+                </div>
               </div>
-              <small class="hint" id="tr-key-hint">Write-only. Leave it empty to keep the saved key.</small>
-              <small class="hint error" id="tr-error" role="alert" hidden></small>
+              <ul class="indexer-grid" id="translation-list" role="list"></ul>
             </div>
           </section>
         </div>
@@ -1377,6 +1377,19 @@ body:has(#view-search.active) :is(.topbar, .tabbar) { display: none; }
       <small class="hint error" id="a-error" role="alert" hidden></small>
     </div>
     <div class="dlg-foot"><button type="button" class="btn ghost start" id="a-delete"><svg class="icon sm"><use href="#i-trash"/></svg>Delete</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button type="button" class="btn primary" id="a-save">Add account</button></div>
+  </form>
+</dialog>
+
+<dialog class="config-dialog" id="translation-dialog" aria-labelledby="translation-dialog-title">
+  <form method="dialog">
+    <div class="dlg-head"><h2 id="translation-dialog-title">Gemini advanced settings</h2><button class="btn ghost icon-only" value="cancel" formnovalidate aria-label="Close"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="dlg-body">
+      <label class="field"><span>Model</span><input class="input mono" id="tr-model" autocomplete="off" spellcheck="false" /></label>
+      <label class="field"><span>API key</span><input class="input" type="password" id="tr-key" autocomplete="new-password" /></label>
+      <small class="hint">The API key is write-only. Leave it empty to keep the saved key.</small>
+      <small class="hint error" id="tr-error" role="alert" hidden></small>
+    </div>
+    <div class="dlg-foot"><button type="button" class="btn ghost start" id="tr-clear" hidden>Clear API key</button><button class="btn ghost" value="cancel" formnovalidate>Cancel</button><button type="button" class="btn primary" id="tr-save">Save</button></div>
   </form>
 </dialog>
 
@@ -2248,7 +2261,11 @@ $('#delete-client-dialog').addEventListener('close', () => {
 // Accounts are never seeded. Secrets are write-only: only whether they are stored comes back.
 const SUBTITLE_KINDS = { opensubtitlescom: 'OpenSubtitles.com', gestdown: 'Subvault' }
 const subtitleAccounts = []
-const translation = { google: 0, gemini: 0, model: '', keySet: false }
+const translators = [
+  { id: 'gemini', name: 'Gemini', enabled: false, model: '', keySet: false, calls: [] },
+  { id: 'google_translate', name: 'Google Translate', enabled: false, calls: [] },
+]
+let translationDays = 7
 let editingAccount = null
 const accountId = (a) => subtitleAccounts.indexOf(a)
 function renderAccounts() {
@@ -2330,26 +2347,70 @@ $('#account-list').addEventListener('click', (e) => {
   }
   renderAccounts()
 })
+const needsKey = (t) => t.id === 'gemini' && !(t.model && t.keySet)
 function renderTranslation() {
-  $('#tr-google').value = translation.google
-  $('#tr-gemini').value = translation.gemini
-  $('#tr-model').value = translation.model
-  $('#tr-key').value = ''
-  $('#tr-key').placeholder = translation.keySet ? 'Stored · leave empty to keep it' : ''
-  $('#tr-error').hidden = true
+  const since = Date.now() - translationDays * 86400000
+  $('#translation-list').innerHTML = translators.map((t) => {
+    const missing = needsKey(t)
+    const tests = t.calls.filter((at) => at >= since).length
+    return `<li class="panel" aria-labelledby="translator-${t.id}">
+      <div class="indexer-main">
+        <div class="indexer-heading"><h2 id="translator-${t.id}">${t.name}</h2><span class="spacer"></span>
+          <label class="indexer-switch"><input type="checkbox" role="switch" data-enable-translator="${t.id}" aria-label="${t.name} enabled" ${t.enabled ? 'checked' : ''} ${missing ? 'disabled' : ''} /><span>Enabled</span></label>
+        </div>
+        <div class="indexer-state"><span class="status ${missing ? 'st-stalled' : t.enabled ? 'st-completed' : 'st-paused'}">${missing ? 'API key and model required' : t.enabled ? 'Enabled' : 'Disabled'}</span></div>
+        <div class="indexer-actions">
+          <button class="btn sm" data-test-translator="${t.id}" aria-label="Test ${t.name}" ${missing ? 'disabled' : ''}>Test</button>
+          ${t.id === 'gemini' ? '<button class="btn sm ghost" data-edit-translator aria-label="Advanced settings for Gemini">Advanced</button>' : ''}
+        </div>
+      </div>
+      <dl class="facts indexer-stats" style="grid-template-columns: repeat(3, minmax(0, 1fr))"><div><dt>Translations</dt><dd>0</dd></div><div><dt>Failures</dt><dd>0</dd></div><div><dt>Avg. response</dt><dd>${tests ? '410 ms' : '—'}</dd></div></dl>
+    </li>`
+  }).join('')
 }
+$('#translation-period').addEventListener('click', (e) => {
+  const button = e.target.closest('[data-days]'); if (!button) return
+  translationDays = Number(button.dataset.days)
+  $$('#translation-period [data-days]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)))
+  renderTranslation()
+})
+$('#translation-list').addEventListener('change', (e) => {
+  const t = translators.find((x) => x.id === e.target.dataset.enableTranslator); if (!t) return
+  t.enabled = e.target.checked
+  renderTranslation()
+})
+$('#translation-list').addEventListener('click', (e) => {
+  const b = e.target.closest('button'); if (!b) return
+  const gemini = translators[0]
+  if (b.dataset.editTranslator !== undefined) {
+    $('#tr-model').value = gemini.model
+    $('#tr-key').value = ''
+    $('#tr-key').placeholder = gemini.keySet ? 'Stored · leave empty to keep it' : ''
+    $('#tr-clear').hidden = !gemini.keySet
+    $('#tr-error').hidden = true
+    $('#translation-dialog').showModal()
+    return
+  }
+  const t = translators.find((x) => x.id === b.dataset.testTranslator)
+  t.calls.push(Date.now())
+  renderTranslation()
+  toast(`Test of ${t.name} succeeded · 410 ms`)
+})
 $('#tr-save').addEventListener('click', () => {
-  const google = Number($('#tr-google').value); const gemini = Number($('#tr-gemini').value)
-  const model = $('#tr-model').value.trim(); const keySet = translation.keySet || !!$('#tr-key').value.trim()
-  const error = [google, gemini].some((n) => !Number.isInteger(n) || n < 0) ? 'Priorities are whole numbers, 0 or more.'
-    : google > 0 && google === gemini ? 'Enabled engines need different priorities.'
-    : gemini > 0 && (!model || !keySet) ? 'Gemini needs a model and an API key.' : ''
+  const gemini = translators[0]
+  const model = $('#tr-model').value.trim(); const keySet = gemini.keySet || !!$('#tr-key').value.trim()
+  const error = !model ? 'Enter a model.' : !keySet ? 'Enter an API key.' : ''
   $('#tr-error').hidden = !error
   $('#tr-error').textContent = error
   if (error) return
-  Object.assign(translation, { google, gemini, model, keySet })
+  Object.assign(gemini, { model, keySet })
+  $('#translation-dialog').close()
   renderTranslation()
-  toast('Saved translation settings')
+})
+$('#tr-clear').addEventListener('click', () => {
+  Object.assign(translators[0], { enabled: false, keySet: false })
+  $('#translation-dialog').close()
+  renderTranslation()
 })
 renderAccounts()
 renderTranslation()

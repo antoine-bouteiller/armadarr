@@ -76,7 +76,7 @@ func TestTranslationHistorySurvivesRenameAndRestartButAllowsNewTargetAndVideo(t 
 	}
 	suite.exec(t, `UPDATE media_files SET path=$1 WHERE id=$2`, video.Path, video.ID)
 	suite.exec(t, `UPDATE subtitle_files SET path=$1 WHERE id=$2`, movedSource, source.ID)
-	suite.Service = New(suite.pool, library.New(library.NewStore(suite.pool), library.Dependencies{}), suite.providers, suite.settings, suite.client, nil)
+	suite.Service = New(suite.pool, library.New(library.NewStore(suite.pool), library.Dependencies{}), suite.providers, suite.translators, nil)
 	suite.ageMissingWants(t)
 	suite.runJob(t)
 	issue := suite.missingIssue(t, video)

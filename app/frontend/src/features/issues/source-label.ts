@@ -19,6 +19,7 @@ const labels = new Map([
   ['subtitles.check', () => m.issues_source_subtitles_check()],
   ['subtitles.providers', () => m.issues_source_subtitles_providers()],
   ['subtitles.search', () => m.issues_source_subtitles_search()],
+  ['subtitles.translation', () => m.issues_source_subtitles_translation()],
   ['transcoding.library', () => m.issues_source_transcoding_library()],
 ])
 

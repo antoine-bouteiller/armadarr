@@ -1,9 +1,9 @@
 package translate
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -53,15 +53,16 @@ func geminiBatch(ctx context.Context, client *http.Client, endpoint string, head
 			},
 		},
 	})
-	status, body, err := request(ctx, client, http.MethodPost, endpoint, headers, payload)
+	status, replied, body, err := exchange(ctx, client, http.MethodPost, endpoint, headers, payload)
 	if err != nil {
 		return nil, err
 	}
-	if status == http.StatusTooManyRequests {
-		return nil, ErrLimit
+	// Gemini rejects an unknown key with 400, not 401.
+	if status == http.StatusBadRequest && bytes.Contains(body, []byte("API_KEY_INVALID")) {
+		status = http.StatusUnauthorized
 	}
 	if status/100 != 2 {
-		return nil, fmt.Errorf("unexpected Gemini HTTP status %d", status)
+		return nil, statusError(status, replied)
 	}
 
 	var response struct {
@@ -71,11 +72,11 @@ func geminiBatch(ctx context.Context, client *http.Client, endpoint string, head
 		} `json:"candidates"`
 	}
 	if json.Unmarshal(body, &response) != nil || len(response.Candidates) == 0 {
-		return nil, errors.New("invalid Gemini response")
+		return nil, invalidResponse("invalid Gemini response")
 	}
 	candidate := response.Candidates[0]
 	if candidate.FinishReason != "" && candidate.FinishReason != "STOP" {
-		return nil, errors.New("incomplete Gemini translation")
+		return nil, invalidContent("incomplete Gemini translation")
 	}
 	var output strings.Builder
 	for _, part := range candidate.Content.Parts {
@@ -85,21 +86,21 @@ func geminiBatch(ctx context.Context, client *http.Client, endpoint string, head
 	}
 	var cuesOut []*string
 	if json.Unmarshal([]byte(output.String()), &cuesOut) != nil {
-		return nil, errors.New("invalid Gemini cue response")
+		return nil, invalidContent("invalid Gemini cue response")
 	}
 	if len(cuesOut) != len(texts) {
-		return nil, errors.New("wrong number of cues in Gemini response")
+		return nil, invalidContent("wrong number of cues in Gemini response")
 	}
 	translated := make([]string, 0, len(cuesOut))
 	for _, cue := range cuesOut {
 		if cue == nil {
-			return nil, errors.New("missing text in Gemini cue response")
+			return nil, invalidContent("missing text in Gemini cue response")
 		}
 		translated = append(translated, *cue)
 	}
 	// A limit from a later batch must not mask malformed cue text.
 	if !preservesCues(texts, translated) {
-		return nil, errors.New("invalid cue text")
+		return nil, invalidContent("invalid cue text")
 	}
 	return translated, nil
 }

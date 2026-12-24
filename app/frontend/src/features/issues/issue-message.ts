@@ -80,6 +80,7 @@ const translations = {
   issue_subtitles_providers_subtitle_provider_failing: m.issue_subtitles_providers_subtitle_provider_failing,
   issue_subtitles_providers_subtitle_provider_misconfigured: m.issue_subtitles_providers_subtitle_provider_misconfigured,
   issue_subtitles_search_missing_subtitle: m.issue_subtitles_search_missing_subtitle,
+  issue_subtitles_translation_subtitle_provider_failing: m.issue_subtitles_translation_subtitle_provider_failing,
   issue_transcoding_library_transcode_failed: m.issue_transcoding_library_transcode_failed,
   issue_transcoding_library_unexpected_error: m.issue_transcoding_library_unexpected_error,
 }

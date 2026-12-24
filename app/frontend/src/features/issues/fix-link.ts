@@ -36,6 +36,13 @@ const fixLinks = new Map<string, (issue: Subject) => FixLink | undefined>([
     },
   ],
   ['subtitles.search/missing_subtitle', subtitleFile],
+  [
+    'subtitles.translation',
+    ({ scope }) => {
+      const kind = /^provider\/(?<kind>gemini|google_translate)$/.exec(scope)?.groups?.['kind']
+      return kind === undefined ? undefined : { href: `/settings/subtitles?focus=${kind}`, label: m.issues_fix_open_provider() }
+    },
+  ],
 ])
 
 /** Where the operator fixes an issue, or nothing when its source has no entry. */

@@ -5,21 +5,8 @@ import (
 	"errors"
 	"slices"
 
-	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/settings"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/transcoding"
 )
-
-// ConfigFromSettings maps a stored run snapshot to the supported translation engines.
-func ConfigFromSettings(saved settings.TranslationConfig) Config {
-	return Config{
-		GoogleWebPriority: saved.GoogleWebPriority,
-		Gemini: GeminiConfig{
-			Priority: saved.Gemini.Priority,
-			APIKey:   saved.Gemini.APIKey,
-			Model:    saved.Gemini.Model,
-		},
-	}
-}
 
 // File translates the cue texts of an already stripped SubRip document.
 func File(ctx context.Context, engine Engine, stripped []byte, source, target string) ([]byte, error) {

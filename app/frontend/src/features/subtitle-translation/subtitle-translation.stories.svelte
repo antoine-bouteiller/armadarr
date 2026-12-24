@@ -1,33 +1,89 @@
 <script module lang="ts">
+  import { create } from '@bufbuild/protobuf'
+  import { timestampFromDate } from '@bufbuild/protobuf/wkt'
   import { Code, ConnectError, createClient, createRouterTransport } from '@connectrpc/connect'
   import { defineMeta } from '@storybook/sveltekit'
   import { expect, fn, userEvent, waitFor, within } from 'storybook/test'
 
-  import Toaster from '@/components/ui/feedback/toast/toaster.svelte'
-  import { ErrorDetailSchema } from '@/gen/armadarr/v1/errors_pb'
-  import { SubtitleTranslationService } from '@/gen/armadarr/v1/subtitle_translation_pb'
-  import type { UpdateTranslationSettingsRequest } from '@/gen/armadarr/v1/subtitle_translation_pb'
+  import { IssueService } from '@/gen/armadarr/v1/issues_pb'
+  import {
+    SubtitleTranslationService,
+    TranslationProviderFailure,
+    TranslationProviderKind,
+    TranslationProviderSchema,
+  } from '@/gen/armadarr/v1/subtitle_translation_pb'
+  import type { UpdateTranslationProviderRequest } from '@/gen/armadarr/v1/subtitle_translation_pb'
 
   import SubtitleTranslation from './subtitle-translation.svelte'
 
   const { Story } = defineMeta({ component: SubtitleTranslation, parameters: { layout: 'padded' }, title: 'Settings/Subtitle Translation' })
-  const initial = { geminiApiKeySet: false, geminiModel: '', geminiPriority: 0, googleWebPriority: 0 }
-  let settings = initial
-  const save = fn(({ geminiApiKey, geminiModel, geminiPriority, googleWebPriority }: UpdateTranslationSettingsRequest) => {
-    settings = {
-      geminiApiKeySet: geminiApiKey === undefined ? settings.geminiApiKeySet : geminiApiKey !== '',
-      geminiModel,
-      geminiPriority,
-      googleWebPriority,
+  const gemini = create(TranslationProviderSchema, { kind: TranslationProviderKind.GEMINI, name: 'Gemini' })
+  const google = create(TranslationProviderSchema, { kind: TranslationProviderKind.GOOGLE_TRANSLATE, name: 'Google Translate' })
+  const configured = create(TranslationProviderSchema, { ...gemini, enabled: true, hasApiKey: true, model: 'gemini-3.5-flash-lite' })
+
+  const stub = (seed = [gemini, google], failure = TranslationProviderFailure.UNSPECIFIED) => {
+    let providers = [...seed]
+    const update = fn(({ apiKeyChange, enabled, kind, model }: UpdateTranslationProviderRequest) => {
+      const previous = providers.find((row) => row.kind === kind)
+      if (!previous) {
+        throw new ConnectError('Unknown fixture provider', Code.InvalidArgument)
+      }
+      const cleared = apiKeyChange.case === 'clearApiKey'
+      const provider = create(TranslationProviderSchema, {
+        ...previous,
+        enabled: !cleared && (enabled ?? previous.enabled),
+        hasApiKey: !cleared && (apiKeyChange.case === 'apiKey' || previous.hasApiKey),
+        model: model ?? previous.model,
+      })
+      providers = providers.map((row) => (row.kind === kind ? provider : row))
+      return { provider }
+    })
+    const client = createClient(
+      SubtitleTranslationService,
+      createRouterTransport((router) => {
+        router.service(SubtitleTranslationService, {
+          getTranslationProviderStats: ({ days }) => ({
+            stats: [
+              { failures: 1n, kind: TranslationProviderKind.GEMINI, meanResponse: { nanos: 820_000_000 }, translations: BigInt(days) },
+              { kind: TranslationProviderKind.GOOGLE_TRANSLATE },
+            ],
+          }),
+          listTranslationProviders: () => ({ providers }),
+          testTranslationProvider: () => ({ elapsed: { nanos: 410_000_000 }, failure }),
+          updateTranslationProvider: update,
+        })
+      })
+    )
+    return {
+      client,
+      reset: () => {
+        providers = [...seed]
+        update.mockClear()
+      },
+      update,
     }
-    return { settings }
-  })
-  const client = createClient(
-    SubtitleTranslationService,
+  }
+  const settings = stub()
+  const refused = stub([configured, google], TranslationProviderFailure.UNAUTHORIZED)
+  const health = stub([
+    create(TranslationProviderSchema, { ...configured, backoffUntil: timestampFromDate(new Date(Date.now() + 10 * 60 * 1000)) }),
+    create(TranslationProviderSchema, { ...google, enabled: true }),
+  ])
+  const issues = createClient(
+    IssueService,
     createRouterTransport((router) => {
-      router.service(SubtitleTranslationService, {
-        getTranslationSettings: () => ({ settings }),
-        updateTranslationSettings: save,
+      router.service(IssueService, {
+        listIssues: () => ({
+          issues: [
+            {
+              id: 12,
+              params: { failure: 'rate_limited', name: 'Gemini' },
+              reason: 'subtitle_provider_failing',
+              scope: 'provider/gemini',
+              source: 'subtitles.translation',
+            },
+          ],
+        }),
       })
     })
   )
@@ -35,97 +91,97 @@
 
 <Story
   asChild
-  beforeEach={() => {
-    settings = initial
-  }}
-  name="Disabled engines"
->
-  <SubtitleTranslation {client} />
-  <Toaster />
-</Story>
-
-<Story
-  asChild
-  beforeEach={() => {
-    settings = { geminiApiKeySet: true, geminiModel: 'gemini-3.5-flash-lite', geminiPriority: 1, googleWebPriority: 2 }
-  }}
-  name="Configured engines"
->
-  <SubtitleTranslation {client} />
-  <Toaster />
-</Story>
-
-<Story
-  name="Saving priorities preserves an untouched Gemini key and can explicitly remove it"
-  tags={['!dev']}
-  asChild
-  beforeEach={() => {
-    settings = initial
-    save.mockClear()
-  }}
+  name="Statistics periods and test result"
   play={async ({ canvasElement }) => {
     const canvas = within(canvasElement)
-    const google = within(await canvas.findByRole('group', { name: 'Google Translate web' }))
-    const gemini = within(canvas.getByRole('group', { name: 'Gemini' }))
-    const googlePriority = google.getByRole('spinbutton', { name: 'Priority' })
-    const geminiPriority = gemini.getByRole('spinbutton', { name: 'Priority' })
-    const model = gemini.getByLabelText('Model')
-    const key = gemini.getByLabelText('API key')
-    const submit = canvas.getByRole('button', { name: 'Save' })
-    const setPriority = async (input: HTMLElement, value: string) => {
-      await userEvent.clear(input)
-      await userEvent.type(input, value)
-    }
-    await expect(canvas.getByText(/72 hours.*subtitle text.*may incur charges/i)).toBeVisible()
-    await expect(googlePriority).toHaveValue(0)
-    await expect(geminiPriority).toHaveValue(0)
-    await expect(key).toHaveAttribute('type', 'password')
-    await setPriority(googlePriority, '2')
-    await setPriority(geminiPriority, '1')
-    await userEvent.click(submit)
-    await expect(await canvas.findByRole('alert')).toHaveTextContent('Gemini needs a model and an API key.')
-    await expect(save).not.toHaveBeenCalled()
-    await userEvent.type(model, 'fixture-model')
-    await userEvent.type(key, 'fixture-key')
-    await userEvent.click(submit)
-    const removeKey = await gemini.findByRole('checkbox', { name: 'Remove saved API key' })
-    await expect(save.mock.lastCall?.[0]).toMatchObject({
-      geminiApiKey: 'fixture-key',
-      geminiModel: 'fixture-model',
-      geminiPriority: 1,
-      googleWebPriority: 2,
-    })
-    await expect(key).toHaveValue('')
-    await expect(removeKey).not.toBeChecked()
-
-    await setPriority(googlePriority, '1')
-    await userEvent.click(submit)
-    await expect(await canvas.findByRole('alert')).toHaveTextContent('Enabled engines need different priorities.')
-    await expect(save).toHaveBeenCalledTimes(1)
-    await setPriority(geminiPriority, '2')
-    save.mockImplementationOnce(() => {
-      throw new ConnectError('raw server text', Code.InvalidArgument, undefined, [
-        { desc: ErrorDetailSchema, value: { reason: 'subtitle_translation_settings_invalid' } },
-      ])
-    })
-    await userEvent.click(submit)
-    await expect(await canvas.findByRole('alert')).toHaveTextContent('Check the translation priorities, Gemini model and API key.')
-    await expect(model).toHaveValue('fixture-model')
-    await userEvent.click(submit)
-    await waitFor(() => expect(canvas.queryByRole('alert')).toBeNull())
-    await expect(save.mock.lastCall?.[0]).toMatchObject({ geminiModel: 'fixture-model', geminiPriority: 2, googleWebPriority: 1 })
-    await expect(save.mock.lastCall?.[0].geminiApiKey).toBeUndefined()
-
-    await userEvent.click(removeKey)
-    await userEvent.click(submit)
-    await expect(await canvas.findByRole('alert')).toHaveTextContent('Gemini needs a model and an API key.')
-    await expect(save).toHaveBeenCalledTimes(3)
-    await setPriority(geminiPriority, '0')
-    await userEvent.click(submit)
-    await waitFor(() => expect(gemini.queryByRole('checkbox', { name: 'Remove saved API key' })).toBeNull())
-    await expect(save.mock.lastCall?.[0]).toMatchObject({ geminiApiKey: '', geminiPriority: 0, googleWebPriority: 1 })
-    await expect(geminiPriority).toHaveValue(0)
+    const row = within(await canvas.findByRole('listitem', { name: 'Gemini' }))
+    const translations = () => row.getByText('Translations', { selector: 'dt' }).nextElementSibling
+    await waitFor(() => expect(translations()).toHaveTextContent(/^7$/))
+    await userEvent.click(canvas.getByRole('button', { name: '30 days' }))
+    await waitFor(() => expect(translations()).toHaveTextContent(/^30$/))
+    await expect(row.getByText('820 ms')).toBeVisible()
+    await userEvent.click(row.getByRole('button', { name: 'Test Gemini' }))
+    await expect(await row.findByRole('status')).toHaveTextContent('Unauthorized · 410 ms')
   }}
 >
-  <SubtitleTranslation {client} />
+  <SubtitleTranslation client={refused.client} />
+</Story>
+
+<Story
+  asChild
+  name="Backoff, scoped issue and focus"
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const item = await canvas.findByRole('listitem', { name: 'Gemini' })
+    const row = within(item)
+    await expect(item).toHaveFocus()
+    await expect(row.getByText('In backoff')).toBeVisible()
+    await expect(await row.findByText('Gemini failed: too many requests.')).toBeVisible()
+    await expect(within(canvas.getByRole('listitem', { name: 'Google Translate' })).queryByText('Needs attention')).toBeNull()
+  }}
+>
+  <SubtitleTranslation client={health.client} {issues} target="gemini" />
+</Story>
+
+<Story
+  asChild
+  beforeEach={() => settings.reset()}
+  name="Providers are enabled separately and the Gemini key is write-only"
+  tags={['!dev']}
+  play={async ({ canvasElement }) => {
+    const canvas = within(canvasElement)
+    const advanced = async () => {
+      await userEvent.click(canvas.getByRole('button', { name: 'Advanced settings for Gemini' }))
+      return within(await canvas.findByRole('dialog', { name: 'Gemini advanced settings' }))
+    }
+    const geminiSwitch = await canvas.findByRole('switch', { name: 'Gemini enabled' })
+    const googleSwitch = canvas.getByRole('switch', { name: 'Google Translate enabled' })
+    await expect(geminiSwitch).toBeDisabled()
+    await expect(canvas.getByText('API key and model required')).toBeVisible()
+    await expect(canvas.queryByRole('button', { name: 'Advanced settings for Google Translate' })).toBeNull()
+    await userEvent.click(googleSwitch)
+    await waitFor(() => expect(googleSwitch).toBeChecked())
+    await expect(geminiSwitch).not.toBeChecked()
+
+    const first = await advanced()
+    const key = first.getByLabelText('API key')
+    await expect(key).toHaveAttribute('type', 'password')
+    await userEvent.click(first.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(first.getByText('Enter a model.')).toBeVisible())
+    await userEvent.type(first.getByLabelText('Model'), 'fixture-model')
+    await userEvent.click(first.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(first.getByText('Enter an API key.')).toBeVisible())
+    await expect(settings.update).toHaveBeenCalledTimes(1)
+    await userEvent.type(key, 'fixture-key')
+    await userEvent.click(first.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(geminiSwitch).toBeEnabled())
+    await expect(geminiSwitch).not.toBeChecked()
+    await expect(settings.update.mock.lastCall?.[0]).toMatchObject({
+      apiKeyChange: { case: 'apiKey', value: 'fixture-key' },
+      kind: TranslationProviderKind.GEMINI,
+      model: 'fixture-model',
+    })
+    await expect(settings.update.mock.lastCall?.[0].enabled).toBeUndefined()
+
+    await userEvent.click(geminiSwitch)
+    await waitFor(() => expect(geminiSwitch).toBeChecked())
+    await userEvent.click(googleSwitch)
+    await waitFor(() => expect(googleSwitch).not.toBeChecked())
+    await expect(geminiSwitch).toBeChecked()
+
+    const second = await advanced()
+    await expect(second.getByLabelText('API key')).toHaveValue('')
+    await userEvent.type(second.getByLabelText('Model'), '-2')
+    await userEvent.click(second.getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(canvas.queryByRole('dialog')).toBeNull())
+    await expect(settings.update.mock.lastCall?.[0]).toMatchObject({ apiKeyChange: { case: undefined }, model: 'fixture-model-2' })
+
+    const third = await advanced()
+    await userEvent.click(third.getByRole('button', { name: 'Clear API key' }))
+    await waitFor(() => expect(geminiSwitch).toBeDisabled())
+    await expect(geminiSwitch).not.toBeChecked()
+    await expect(settings.update.mock.lastCall?.[0]).toMatchObject({ apiKeyChange: { case: 'clearApiKey' } })
+  }}
+>
+  <SubtitleTranslation client={settings.client} />
 </Story>

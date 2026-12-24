@@ -9,22 +9,29 @@ import (
 	"testing"
 
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/settings"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/translate"
 )
 
 func (suite *fixture) translationSettings(t *testing.T, update settings.TranslationUpdate) {
 	t.Helper()
-	if _, err := suite.settings.Update(t.Context(), update); err != nil {
+	if _, err := suite.translationStore.Update(t.Context(), update); err != nil {
 		t.Fatal(err)
 	}
 }
 
+// useTranslators replaces the translation domain, which also forgets its backoff like a restart.
+func (suite *fixture) useTranslators(client *http.Client) {
+	suite.translationClient = client
+	suite.translators = translate.NewProviders(suite.pool, suite.translationStore, client)
+}
+
 func (suite *fixture) translationHTTP(reply func(*http.Request) *http.Response) {
-	suite.client = &http.Client{Transport: transport(func(req *http.Request) (*http.Response, error) {
+	suite.useTranslators(&http.Client{Transport: transport(func(req *http.Request) (*http.Response, error) {
 		if req.Body != nil {
 			defer req.Body.Close()
 		}
 		return reply(req), nil
-	})}
+	})})
 }
 
 func translationReply(status int, body string) *http.Response {
@@ -84,14 +91,14 @@ func (suite *fixture) ageMissingWants(t *testing.T) {
 	suite.exec(t, `UPDATE media_files SET added_at=now()-interval '73 hours'`)
 }
 
-func TestTranslationUsesSavedEngineOrderAndModelFromNextRun(t *testing.T) {
+func TestTranslationUsesSavedProvidersFromNextRun(t *testing.T) {
 	suite := newFixture(t)
 	for title, cue := range []string{"Un", "Deux"} {
 		suite.sidecar(t, suite.movie(t, int32(title+1)), "fr", "", strings.ReplaceAll(text, "Hello", cue))
 	}
 	suite.ageMissingWants(t)
 	const key = "g-secret"
-	suite.translationSettings(t, settings.TranslationUpdate{GoogleWebPriority: 2, GeminiPriority: 1, GeminiModel: "first-model", GeminiAPIKey: new(key)})
+	suite.translationSettings(t, settings.TranslationUpdate{GeminiEnabled: new(true), GeminiModel: new("first-model"), GeminiAPIKey: new(key)})
 	calls := 0
 	suite.translationHTTP(func(req *http.Request) *http.Response {
 		calls++
@@ -99,34 +106,51 @@ func TestTranslationUsesSavedEngineOrderAndModelFromNextRun(t *testing.T) {
 		case 1:
 			expectGemini(t, req, "first-model", key, "Un")
 			// Save while the first request is in flight, omitting the write-only key.
-			suite.translationSettings(t, settings.TranslationUpdate{GoogleWebPriority: 1, GeminiPriority: 2, GeminiModel: "next-model"})
+			if _, err := suite.translators.Update(t.Context(), translate.Gemini, translate.Change{Model: new("next-model")}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := suite.translators.Update(t.Context(), translate.GoogleTranslate, translate.Change{Enabled: new(true)}); err != nil {
+				t.Fatal(err)
+			}
 			return geminiReply(t, "One")
 		case 2:
 			expectGemini(t, req, "first-model", key, "Deux")
 			return geminiReply(t, "Two")
 		case 3:
-			expectGoogleWeb(t, req, "fr", "en", "Trois")
+			expectGemini(t, req, "next-model", key, "Trois")
 			return translationReply(http.StatusTooManyRequests, "")
 		case 4:
-			expectGemini(t, req, "next-model", key, "Trois")
-			return geminiReply(t, "Three")
+			expectGoogleWeb(t, req, "fr", "en", "Trois")
+			return translationReply(http.StatusOK, `<div class="t0">Three</div>`)
+		case 5:
+			expectGoogleWeb(t, req, "fr", "en", "Quatre")
+			return translationReply(http.StatusOK, `<div class="t0">Four</div>`)
 		default:
 			t.Fatalf("unexpected translation request %d", calls)
 			return nil
 		}
 	})
+	next := func(title int32, cue string, wantCalls int) {
+		t.Helper()
+		suite.sidecar(t, suite.movie(t, title), "fr", "", strings.ReplaceAll(text, "Hello", cue))
+		suite.ageMissingWants(t)
+		suite.runJob(t)
+		if calls != wantCalls {
+			t.Fatalf("translation requests = %d; want %d", calls, wantCalls)
+		}
+	}
 	suite.runJob(t)
 	if calls != 2 {
 		t.Fatalf("first run made %d requests; want 2", calls)
 	}
 	suite.count(t, "history WHERE event='subtitle_translated'", 2)
 
-	suite.sidecar(t, suite.movie(t, 3), "fr", "", strings.ReplaceAll(text, "Hello", "Trois"))
-	suite.ageMissingWants(t)
-	suite.runJob(t)
-	if calls != 4 {
-		t.Fatalf("both runs made %d requests; want 4", calls)
+	next(3, "Trois", 4)
+	if _, err := suite.translators.Update(t.Context(), translate.Gemini, translate.Change{Enabled: new(false)}); err != nil {
+		t.Fatal(err)
 	}
-	suite.count(t, "history WHERE event='subtitle_translated'", 3)
+	next(4, "Quatre", 5)
+	suite.count(t, "history WHERE event='subtitle_translated'", 4)
 	suite.count(t, "issues", 0)
+	suite.count(t, "translation_provider_calls WHERE kind='translation'", 5)
 }

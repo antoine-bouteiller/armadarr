@@ -163,10 +163,7 @@ func TestGeminiRejectsMalformedBatchBeforeLaterLimit(t *testing.T) {
 				}
 				return chainResponse(http.StatusOK, fmt.Sprintf(`{"candidates":[{"content":{"parts":[{"text":%q}]}}]}`, encoded)), nil
 			})}
-			chain, err := NewChain(Config{GoogleWebPriority: 2, Gemini: GeminiConfig{Priority: 1, Model: "test-model", APIKey: "test-key"}}, client)
-			if err != nil {
-				t.Fatal(err)
-			}
+			chain := configuredChain(t, bothProviders, client)
 			got, err := chain.Translate(t.Context(), "fr", "en", texts)
 			if got != nil || err == nil || errors.Is(err, ErrLimit) || !slices.Equal(requests, []string{geminiHost}) {
 				t.Fatalf("Translate = %q, %v after requests to %v; want a non-limit error, no text, and only the first Gemini request", got, err, requests)

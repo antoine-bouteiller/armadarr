@@ -10,7 +10,7 @@ import (
 
 func TestGoogleWebReturnsOrderedCueLines(t *testing.T) {
 	var queries []string
-	chain, err := NewChain(Config{GoogleWebPriority: 1}, &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
+	chain := configuredChain(t, googleOnly, &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
 		params := req.URL.Query()
 		if req.Method != http.MethodGet || req.URL.Scheme != "https" || req.URL.Host != "translate.google.com" || req.URL.Path != "/m" || params.Get("sl") != "fr" || params.Get("tl") != "en" {
 			t.Fatalf("unexpected Google web request: %s %s", req.Method, req.URL)
@@ -23,9 +23,6 @@ func TestGoogleWebReturnsOrderedCueLines(t *testing.T) {
 		}[params.Get("q")]
 		return chainResponse(200, body), nil
 	})})
-	if err != nil {
-		t.Fatal(err)
-	}
 	got, err := chain.Translate(t.Context(), "fr", "en", []string{"Café & thé ?\nDeux s'il vous plaît.", "Merci !"})
 	if err != nil || !slices.Equal(got, []string{"Coffee & tea?\nTwo, please.", "Thank you!"}) {
 		t.Fatalf("Translate = %q, %v", got, err)
@@ -51,10 +48,7 @@ func TestGoogleWebRejectsMalformedLineBeforeLaterLimit(t *testing.T) {
 				}
 				return chainResponse(http.StatusTooManyRequests, ""), nil
 			})}
-			chain, err := NewChain(Config{GoogleWebPriority: 1, Gemini: GeminiConfig{Priority: 2, Model: "test-model", APIKey: "test-key"}}, client)
-			if err != nil {
-				t.Fatal(err)
-			}
+			chain := configuredChain(t, googleOnly, client)
 			got, err := chain.Translate(t.Context(), "fr", "en", []string{"Bonjour\nAu revoir"})
 			if got != nil || err == nil || errors.Is(err, ErrLimit) || !slices.Equal(requests, []string{googleHost}) {
 				t.Fatalf("Translate = %q, %v after requests to %v; want a non-limit error, no text, and only the first Google request", got, err, requests)
@@ -77,15 +71,12 @@ func TestGoogleWebRecognizesTrafficChallengesWithoutFollowingRedirects(t *testin
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
-			chain, err := NewChain(Config{GoogleWebPriority: 1}, &http.Client{Transport: chainTransport(func(*http.Request) (*http.Response, error) {
+			chain := configuredChain(t, googleOnly, &http.Client{Transport: chainTransport(func(*http.Request) (*http.Response, error) {
 				calls++
 				response := chainResponse(tc.status, tc.body)
 				response.Header.Set("Location", tc.location)
 				return response, nil
 			})})
-			if err != nil {
-				t.Fatal(err)
-			}
 			got, err := chain.Translate(t.Context(), "fr", "en", []string{"private-cue"})
 			if got != nil || err == nil || errors.Is(err, ErrLimit) != tc.limited || strings.Contains(err.Error(), "private-cue") || calls != 1 {
 				t.Fatalf("Translate = %q, %v after %d calls", got, err, calls)

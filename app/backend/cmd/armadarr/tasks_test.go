@@ -43,7 +43,7 @@ func TestStartsPrivateServices(t *testing.T) {
 		if _, err := armadarrv1connect.NewSubtitleProvidersServiceClient(client).ListSubtitleProviders(ctx, &pb.ListSubtitleProvidersRequest{}); err != nil {
 			t.Error(err)
 		}
-		if _, err := armadarrv1connect.NewSubtitleTranslationServiceClient(client).GetTranslationSettings(ctx, &pb.GetTranslationSettingsRequest{}); err != nil {
+		if _, err := armadarrv1connect.NewSubtitleTranslationServiceClient(client).ListTranslationProviders(ctx, &pb.ListTranslationProvidersRequest{}); err != nil {
 			t.Error(err)
 		}
 		if _, err := armadarrv1connect.NewTaskServiceClient(client).RunTask(ctx, &pb.RunTaskRequest{Name: "subtitles.search"}); err != nil {

@@ -3,7 +3,6 @@ package settings_test
 import (
 	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -24,34 +23,31 @@ func translationCipher(t *testing.T) *secrets.Cipher {
 	return cipher
 }
 
-func TestTranslationSettingsAreSealedAndKeepAnOmittedKey(t *testing.T) {
+func TestTranslationSettingsAreSealedAndKeepOmittedFields(t *testing.T) {
 	_, pool := newStore(t)
 	cipher := translationCipher(t)
 	store := settings.NewTranslationStore(pool, cipher)
 	ctx := t.Context()
 	if cfg, err := store.Load(ctx); err != nil || cfg != (settings.TranslationConfig{}) {
-		t.Fatalf("absent setting: want no engines and no error, got error %v", err)
+		t.Fatalf("absent setting: want no providers and no error, got error %v", err)
 	}
 
-	key := "g-secret"
-	write := settings.TranslationUpdate{GoogleWebPriority: 2, GeminiPriority: 1, GeminiModel: "gemini-test", GeminiAPIKey: &key}
-	updated, err := store.Update(ctx, write)
-	want := settings.TranslationSettings{GoogleWebPriority: 2, GeminiPriority: 1, GeminiModel: "gemini-test", GeminiAPIKeySet: true}
-	if err != nil || updated != want {
-		t.Fatalf("Update = %+v, %v; want %+v", updated, err, want)
+	const key = "g-secret"
+	want := settings.TranslationConfig{Gemini: settings.GeminiTranslationConfig{Enabled: true, Model: "gemini-test", APIKey: key}}
+	got, err := store.Update(ctx, settings.TranslationUpdate{GeminiEnabled: new(true), GeminiModel: new(" gemini-test "), GeminiAPIKey: new(key)})
+	if err != nil || got != want {
+		t.Fatalf("Update did not save the trimmed Gemini settings: %v", err)
 	}
-	if view, err := store.Get(ctx); err != nil || view != want {
-		t.Fatalf("Get = %+v, %v; want %+v", view, err, want)
+	want.GoogleTranslate.Enabled = true
+	if got, err = store.Update(ctx, settings.TranslationUpdate{GoogleTranslate: new(true)}); err != nil || got != want {
+		t.Fatalf("enabling Google Translate changed Gemini: %v", err)
 	}
-
-	write.GoogleWebPriority, write.GeminiPriority, write.GeminiAPIKey = 1, 2, nil
-	want.GoogleWebPriority, want.GeminiPriority = 1, 2
-	updated, err = store.Update(ctx, write)
-	if err != nil || updated != want {
-		t.Fatalf("Update with omitted key = %+v, %v; want %+v", updated, err, want)
+	want.Gemini.Enabled = false
+	if got, err = store.Update(ctx, settings.TranslationUpdate{GeminiEnabled: new(false)}); err != nil || got != want {
+		t.Fatalf("disabling Gemini changed another setting: %v", err)
 	}
-	if cfg, err := store.Load(ctx); err != nil || cfg.GoogleWebPriority != 1 || cfg.Gemini.Priority != 2 || cfg.Gemini.Model != "gemini-test" || cfg.Gemini.APIKey != key {
-		t.Fatalf("reordered config did not retain the key and model: %v", err)
+	if got, err = store.Load(ctx); err != nil || got != want {
+		t.Fatalf("Load did not return the last update: %v", err)
 	}
 	var raw string
 	if err := pool.QueryRow(ctx, `SELECT value FROM settings WHERE key = 'subtitles.translation'`).Scan(&raw); err != nil {
@@ -60,21 +56,42 @@ func TestTranslationSettingsAreSealedAndKeepAnOmittedKey(t *testing.T) {
 	if !strings.HasPrefix(raw, "v1:") || strings.Contains(raw, key) {
 		t.Fatal("row does not contain a raw, sealed envelope")
 	}
-	plain, err := cipher.Open(raw, translationAAD)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var doc map[string]json.RawMessage
-	if err := json.Unmarshal(plain, &doc); err != nil {
-		t.Fatal("envelope does not open to a JSON document")
-	}
-	if len(doc) != 2 || string(doc["google_web_priority"]) != "1" {
-		t.Fatal("sealed document did not use the prescribed top-level fields")
-	}
-	var gemini map[string]json.RawMessage
-	if err := json.Unmarshal(doc["gemini"], &gemini); err != nil || len(gemini) != 3 ||
-		string(gemini["priority"]) != "2" || string(gemini["model"]) != `"gemini-test"` || string(gemini["api_key"]) != `"g-secret"` {
-		t.Fatal("sealed document did not use the prescribed Gemini fields")
+}
+
+func TestTranslationSettingsKeepProvidersEnabledByAPositivePriority(t *testing.T) {
+	_, pool := newStore(t)
+	cipher := translationCipher(t)
+	store := settings.NewTranslationStore(pool, cipher)
+	ctx := t.Context()
+	for _, tc := range []struct {
+		name, document string
+		google, gemini bool
+	}{
+		{"both", `{"google_web_priority":1,"gemini":{"priority":2,"model":"m","api_key":"k"}}`, true, true},
+		{"Gemini only", `{"google_web_priority":0,"gemini":{"priority":3,"model":"m","api_key":"k"}}`, false, true},
+		{"neither", `{"google_web_priority":0,"gemini":{"priority":0,"model":"m","api_key":"k"}}`, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			if _, err := pool.Exec(ctx, `INSERT INTO settings VALUES ('subtitles.translation', $1)
+				ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`, cipher.Seal([]byte(tc.document), translationAAD)); err != nil {
+				t.Fatal(err)
+			}
+			want := settings.TranslationConfig{
+				Gemini:          settings.GeminiTranslationConfig{Enabled: tc.gemini, Model: "m", APIKey: "k"},
+				GoogleTranslate: settings.GoogleTranslationConfig{Enabled: tc.google},
+			}
+			if cfg, err := store.Load(ctx); err != nil || cfg != want {
+				t.Fatalf("Load lost a saved setting: %v", err)
+			}
+			// The old priority must not enable a provider again once it is switched off.
+			if _, err := store.Update(ctx, settings.TranslationUpdate{GeminiEnabled: new(false)}); err != nil {
+				t.Fatal(err)
+			}
+			want.Gemini.Enabled = false
+			if cfg, err := store.Load(ctx); err != nil || cfg != want {
+				t.Fatalf("Load after disabling Gemini: %v", err)
+			}
+		})
 	}
 }
 
@@ -82,9 +99,17 @@ func TestTranslationSettingsRejectInvalidWritesWithoutReplacingTheEnvelope(t *te
 	_, pool := newStore(t)
 	store := settings.NewTranslationStore(pool, translationCipher(t))
 	ctx := t.Context()
-	secret, blank, empty := "g-secret", " \t ", ""
-	original := settings.TranslationUpdate{GoogleWebPriority: 2, GeminiPriority: 1, GeminiModel: "gemini-test", GeminiAPIKey: &secret}
-	if _, err := store.Update(ctx, original); err != nil {
+	if _, err := store.Update(ctx, settings.TranslationUpdate{GeminiEnabled: new(true)}); !errors.Is(err, settings.ErrTranslationCredentials) {
+		t.Fatalf("enabling an unconfigured Gemini = %v; want missing credentials", err)
+	}
+	const secret = "g-secret"
+	if _, err := store.Update(ctx, settings.TranslationUpdate{GeminiAPIKey: new(secret)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Update(ctx, settings.TranslationUpdate{GeminiEnabled: new(true)}); !errors.Is(err, settings.ErrTranslationCredentials) {
+		t.Fatalf("enabling Gemini without a model = %v; want missing credentials", err)
+	}
+	if _, err := store.Update(ctx, settings.TranslationUpdate{GeminiEnabled: new(true), GeminiModel: new("gemini-test")}); err != nil {
 		t.Fatal(err)
 	}
 	readEnvelope := func() string {
@@ -96,41 +121,21 @@ func TestTranslationSettingsRejectInvalidWritesWithoutReplacingTheEnvelope(t *te
 		return raw
 	}
 	sealed := readEnvelope()
-	for _, update := range []struct {
-		name           string
-		google, gemini int
-		model          string
-		key            *string
-	}{
-		{"negative Google priority", -1, 1, "gemini-test", nil},
-		{"negative Gemini priority", 2, -1, "gemini-test", nil},
-		{"duplicate priorities", 1, 1, "gemini-test", nil},
-		{"blank model", 2, 1, blank, nil},
-		{"blank key", 2, 1, "gemini-test", &blank},
-		{"clear enabled key", 2, 1, "gemini-test", &empty},
+	for name, update := range map[string]settings.TranslationUpdate{
+		"blank model": {GeminiModel: new(" \t ")},
+		"blank key":   {GeminiAPIKey: new(" \t ")},
 	} {
-		t.Run(update.name, func(t *testing.T) {
-			_, err := store.Update(t.Context(), settings.TranslationUpdate{
-				GoogleWebPriority: update.google,
-				GeminiPriority:    update.gemini,
-				GeminiModel:       update.model,
-				GeminiAPIKey:      update.key,
-			})
-			if !errors.Is(err, settings.ErrInvalidTranslationSettings) || strings.Contains(err.Error(), secret) {
-				t.Fatal("want a safe validation error")
-			}
-			if readEnvelope() != sealed {
-				t.Fatal("invalid update replaced the stored envelope")
-			}
-		})
+		_, err := store.Update(ctx, update)
+		if !errors.Is(err, settings.ErrInvalidTranslationSettings) || strings.Contains(err.Error(), secret) {
+			t.Fatalf("%s: want a safe validation error", name)
+		}
+		if readEnvelope() != sealed {
+			t.Fatalf("%s replaced the stored envelope", name)
+		}
 	}
-	original.GeminiPriority, original.GeminiAPIKey = 0, &empty
-	view, err := store.Update(ctx, original)
-	if err != nil || view.GeminiPriority != 0 || view.GeminiAPIKeySet {
-		t.Fatalf("disable and clear = %+v, %v; want disabled with no key", view, err)
-	}
-	if cfg, err := store.Load(ctx); err != nil || cfg.Gemini.APIKey != "" {
-		t.Fatalf("key was not cleared: %v", err)
+	cfg, err := store.Update(ctx, settings.TranslationUpdate{ClearGeminiKey: true})
+	if want := (settings.TranslationConfig{Gemini: settings.GeminiTranslationConfig{Model: "gemini-test"}}); err != nil || cfg != want {
+		t.Fatalf("clearing the key must also disable Gemini: %v", err)
 	}
 }
 
@@ -141,9 +146,9 @@ func TestTranslationSettingsUnreadableDocumentIsAnError(t *testing.T) {
 	ctx := t.Context()
 	for name, envelope := range map[string]string{
 		"corrupt envelope":      "v1:not valid base64",
-		"wrong AAD":             cipher.Seal([]byte(`{"google_web_priority":1}`), "settings.value:plex.link"),
+		"wrong AAD":             cipher.Seal([]byte(`{"google_translate":{"enabled":true}}`), "settings.value:plex.link"),
 		"invalid JSON":          cipher.Seal([]byte(`{"api_key":"must-not-leak"`), translationAAD),
-		"invalid configuration": cipher.Seal([]byte(`{"google_web_priority":-3}`), translationAAD),
+		"invalid configuration": cipher.Seal([]byte(`{"gemini":{"enabled":true}}`), translationAAD),
 	} {
 		t.Run(name, func(t *testing.T) {
 			if _, err := pool.Exec(ctx, `INSERT INTO settings VALUES ('subtitles.translation', $1)
@@ -210,9 +215,9 @@ func TestTranslationUpdatesMergeAgainstTheLatestKeyEvenOnFirstWrite(t *testing.T
 	}
 
 	key := "latest-key"
-	first := start(settings.TranslationUpdate{GeminiPriority: 1, GeminiModel: "first-model", GeminiAPIKey: &key})
+	first := start(settings.TranslationUpdate{GeminiEnabled: new(true), GeminiModel: new("first-model"), GeminiAPIKey: &key})
 	waitForBlockedWrites(1, first)
-	second := start(settings.TranslationUpdate{GoogleWebPriority: 1, GeminiPriority: 2, GeminiModel: "second-model"})
+	second := start(settings.TranslationUpdate{GoogleTranslate: new(true), GeminiModel: new("second-model")})
 	waitForBlockedWrites(2, second)
 	if err := holder.Rollback(ctx); err != nil {
 		t.Fatal(err)
@@ -228,7 +233,7 @@ func TestTranslationUpdatesMergeAgainstTheLatestKeyEvenOnFirstWrite(t *testing.T
 		}
 	}
 	cfg, err := settings.NewTranslationStore(pool, cipher).Load(ctx)
-	if err != nil || cfg.GoogleWebPriority != 1 || cfg.Gemini.Priority != 2 || cfg.Gemini.Model != "second-model" || cfg.Gemini.APIKey != key {
+	if err != nil || !cfg.GoogleTranslate.Enabled || !cfg.Gemini.Enabled || cfg.Gemini.Model != "second-model" || cfg.Gemini.APIKey != key {
 		t.Fatalf("the second update did not keep the first update's key: %v", err)
 	}
 }

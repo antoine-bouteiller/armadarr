@@ -32,6 +32,12 @@ test('a subtitle provider issue focuses the account from its scope', () => {
   expect(fixLink({ ...issue, scope: 'provider/7?focus=2' })).toBeUndefined()
 })
 
+test('a translation provider issue focuses its provider by name, apart from the subtitle provider IDs', () => {
+  const issue = { reason: 'subtitle_provider_failing', scope: 'provider/gemini', source: 'subtitles.translation' }
+  expect(fixLink(issue)).toEqual({ href: '/settings/subtitles?focus=gemini', label: 'Open provider' })
+  expect(fixLink({ ...issue, scope: 'provider/1' })).toBeUndefined()
+})
+
 test('a guide sync issue opens the profiles screen whatever its scope', () => {
   expect(fixLink({ reason: 'guide_unavailable', scope: 'run', source: 'profiles.sync' })).toEqual({
     href: '/settings/profiles',

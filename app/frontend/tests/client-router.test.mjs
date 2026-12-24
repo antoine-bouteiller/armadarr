@@ -43,7 +43,7 @@ const setup = async (context, width, { locale = 'en-US', surface = 1, overrides 
     GetSession: { surface },
     GetSubtitleProviderStats: {},
     GetTitle: { title: { kind: 1, name: 'Movie 37', tmdbId: 37 } },
-    GetTranslationSettings: {},
+    GetTranslationProviderStats: {},
     ListDiscover: {},
     ListIndexers: { indexers: [{ id: 2, name: 'Knaben' }] },
     ListIssues: {},
@@ -56,6 +56,7 @@ const setup = async (context, width, { locale = 'en-US', surface = 1, overrides 
         { id: 2, kind: 2, name: 'Subvault' },
       ],
     },
+    ListTranslationProviders: {},
     SearchGlobal: { rows: [...movies, person] },
   }
   await page.route('**/api/**', async (route) => {

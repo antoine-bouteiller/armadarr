@@ -3,6 +3,7 @@ package subtitles
 import (
 	"fmt"
 	"maps"
+	"net/http"
 	"os"
 	"path/filepath"
 	"slices"
@@ -11,6 +12,7 @@ import (
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/library"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/settings"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/providers"
+	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/subtitles/translate"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/core/tasks"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database"
 	"github.com/antoine-bouteiller/armadarr/app/backend/internal/database/dbtest"
@@ -21,9 +23,11 @@ func TestMain(m *testing.M) { dbtest.Main(m) }
 
 type fixture struct {
 	*Service
-	root          library.RootFolder
-	profile       int32
-	providerStore *providers.Store
+	root              library.RootFolder
+	profile           int32
+	providerStore     *providers.Store
+	translationStore  *settings.TranslationStore
+	translationClient *http.Client
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -44,8 +48,9 @@ func newFixture(t *testing.T) *fixture {
 	}
 	providerStore := providers.NewStore(pool, cipher)
 	accounts := providers.New(providerStore, nil, providers.Clients{})
-	service := New(pool, catalog, accounts, settings.NewTranslationStore(pool, cipher), nil, nil)
-	suite := &fixture{Service: service, root: root, providerStore: providerStore}
+	translationStore := settings.NewTranslationStore(pool, cipher)
+	service := New(pool, catalog, accounts, translate.NewProviders(pool, translationStore, nil), nil)
+	suite := &fixture{Service: service, root: root, providerStore: providerStore, translationStore: translationStore}
 	suite.profile = suite.insert(t, `INSERT INTO quality_profiles(media_kind,name,upgrade_allowed,items,cutoff,min_format_score,cutoff_format_score,min_upgrade_format_score,trash_id) VALUES ('movie','Movies',false,'[]','',0,0,0,'movies')`)
 	return suite
 }

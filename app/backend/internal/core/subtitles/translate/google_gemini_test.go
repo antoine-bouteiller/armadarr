@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -29,7 +30,7 @@ func TestGoogleWebChecksEncodedURLBoundsBeforeSendingAnyCue(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			calls := 0
-			chain, err := NewChain(Config{GoogleWebPriority: 1, Gemini: GeminiConfig{Priority: 2, Model: "test-model", APIKey: "test-key"}}, &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
+			chain := configuredChain(t, googleOnly, &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
 				calls++
 				if req.URL.Host != "translate.google.com" {
 					t.Fatalf("unexpected fallback to %s", req.URL.Host)
@@ -39,9 +40,6 @@ func TestGoogleWebChecksEncodedURLBoundsBeforeSendingAnyCue(t *testing.T) {
 				}
 				return chainResponse(200, `<div class="t0">Translated</div>`), nil
 			})})
-			if err != nil {
-				t.Fatal(err)
-			}
 			got, err := chain.Translate(t.Context(), "fr", "en", []string{"Bonjour", tc.finalLine})
 			if tc.wantCalls == 0 {
 				if got != nil || err == nil || errors.Is(err, ErrLimit) {
@@ -63,10 +61,6 @@ const (
 )
 
 func TestGoogleGeminiLimitStateResetsForEachChain(t *testing.T) {
-	cfg := ConfigFromSettings(settings.TranslationConfig{
-		GoogleWebPriority: 2,
-		Gemini:            settings.GeminiTranslationConfig{Priority: 1, Model: "test-model", APIKey: "test-key"},
-	})
 	var requests []string
 	client := &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
 		requests = append(requests, req.URL.Host)
@@ -81,14 +75,6 @@ func TestGoogleGeminiLimitStateResetsForEachChain(t *testing.T) {
 		}
 		return chainResponse(http.StatusOK, `<div class="t0">Hello</div>`), nil
 	})}
-	newRun := func() *Chain {
-		t.Helper()
-		chain, err := NewChain(cfg, client)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return chain
-	}
 	translate := func(chain *Chain) {
 		t.Helper()
 		got, err := chain.Translate(t.Context(), "fr", "en", []string{"Bonjour"})
@@ -96,61 +82,52 @@ func TestGoogleGeminiLimitStateResetsForEachChain(t *testing.T) {
 			t.Fatalf("Translate = %q, %v; want Google web output", got, err)
 		}
 	}
-	first := newRun()
+	first := configuredChain(t, bothProviders, client)
 	translate(first)
 	translate(first)
-	translate(newRun())
+	translate(configuredChain(t, bothProviders, client))
 	if want := []string{geminiHost, googleHost, googleHost, geminiHost, googleHost}; !slices.Equal(requests, want) {
 		t.Fatalf("request order = %q; want %q", requests, want)
 	}
 }
 
-func TestGoogleLimitRestartsAllCuesOnGemini(t *testing.T) {
+func TestGeminiLimitRestartsAllCuesOnGoogle(t *testing.T) {
 	for _, tc := range []struct {
 		name         string
-		geminiStatus int
+		googleStatus int
 	}{
-		{"Gemini succeeds", http.StatusOK},
-		{"Gemini is also limited", http.StatusTooManyRequests},
+		{"Google succeeds", http.StatusOK},
+		{"Google is also limited", http.StatusTooManyRequests},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			texts := []string{"Bonjour", "Bonsoir"}
-			var calls []string
+			// One cue more than a Gemini batch, so the limit hits after a complete first batch.
+			texts := slices.Repeat([]string{"Bonjour"}, 21)
+			geminiCalls := 0
+			var queries []string
 			client := &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
-				calls = append(calls, req.URL.Host)
 				if req.URL.Host == googleHost {
-					if req.URL.Query().Get("q") == "Bonjour" {
-						return chainResponse(http.StatusOK, `<div class="t0">Google's hello</div>`), nil
-					}
+					queries = append(queries, req.URL.Query().Get("q"))
+					return chainResponse(tc.googleStatus, `<div class="t0">Google's hello</div>`), nil
+				}
+				geminiCalls++
+				if geminiCalls > 1 {
 					return chainResponse(http.StatusTooManyRequests, ""), nil
 				}
-				defer req.Body.Close()
-				var request struct {
-					Contents []struct{ Parts []struct{ Text string } }
+				batch, err := json.Marshal(slices.Repeat([]string{"Gemini's hello"}, 20))
+				if err != nil {
+					t.Fatal(err)
 				}
-				if err := json.NewDecoder(req.Body).Decode(&request); err != nil || len(request.Contents) != 1 || len(request.Contents[0].Parts) != 1 {
-					t.Fatalf("unexpected Gemini request structure: %v", err)
-				}
-				var received []string
-				if err := json.Unmarshal([]byte(request.Contents[0].Parts[0].Text), &received); err != nil || !slices.Equal(received, texts) {
-					t.Fatalf("Gemini received %q, %v; want both original cues", received, err)
-				}
-				return chainResponse(tc.geminiStatus, `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"[\"Good morning\",\"Good evening\"]"}]}}]}`), nil
+				return chainResponse(http.StatusOK, fmt.Sprintf(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":%q}]}}]}`, batch)), nil
 			})}
-			chain, err := NewChain(Config{GoogleWebPriority: 1, Gemini: GeminiConfig{Priority: 2, Model: "test-model", APIKey: "test-key"}}, client)
-			if err != nil {
-				t.Fatal(err)
-			}
-			got, err := chain.Translate(t.Context(), "fr", "en", texts)
-			if tc.geminiStatus == http.StatusTooManyRequests {
-				if got != nil || !errors.Is(err, ErrLimit) {
+			got, err := configuredChain(t, bothProviders, client).Translate(t.Context(), "fr", "en", texts)
+			if tc.googleStatus == http.StatusTooManyRequests {
+				if got != nil || !errors.Is(err, ErrLimit) || geminiCalls != 2 || len(queries) != 1 {
 					t.Fatalf("limited chain returned %q, %v; want no text and ErrLimit", got, err)
 				}
-			} else if err != nil || !slices.Equal(got, []string{"Good morning", "Good evening"}) {
-				t.Fatalf("Translate = %q, %v; want both Gemini translations", got, err)
+				return
 			}
-			if want := []string{googleHost, googleHost, geminiHost}; !slices.Equal(calls, want) {
-				t.Fatalf("requests = %q; want %q", calls, want)
+			if err != nil || !slices.Equal(got, slices.Repeat([]string{"Google's hello"}, 21)) || !slices.Equal(queries, texts) {
+				t.Fatalf("Translate = %q, %v; want every original cue translated by Google", got, err)
 			}
 		})
 	}
@@ -181,10 +158,9 @@ func TestGeminiFailureAndCancellationDoNotFallback(t *testing.T) {
 				}
 				return chainResponse(tc.status, strings.Join([]string{req.URL.String(), key, cue, body}, " ")), nil
 			})}
-			chain, err := NewChain(Config{GoogleWebPriority: 2, Gemini: GeminiConfig{Priority: 1, Model: model, APIKey: key}}, client)
-			if err != nil {
-				t.Fatal(err)
-			}
+			cfg := bothProviders
+			cfg.Gemini.Model, cfg.Gemini.APIKey = model, key
+			chain := configuredChain(t, cfg, client)
 			got, err := chain.Translate(ctx, "fr", "en", []string{cue})
 			if got != nil || err == nil || errors.Is(err, ErrLimit) || errors.Is(err, context.Canceled) != tc.cancel || calls != 1 {
 				t.Fatalf("Translate = %q, %v after %d calls; want the original failure and no fallback", got, err, calls)
@@ -201,10 +177,10 @@ func TestGeminiFailureAndCancellationDoNotFallback(t *testing.T) {
 func TestEngineResponseByteLimit(t *testing.T) {
 	for _, engine := range []struct {
 		name, host, body string
-		cfg              Config
+		cfg              settings.TranslationConfig
 	}{
-		{"Google web", googleHost, `<div class="t0">Hello</div>`, Config{GoogleWebPriority: 1, Gemini: GeminiConfig{Priority: 2, Model: "test-model", APIKey: "test-key"}}},
-		{"Gemini", geminiHost, `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"[\"Hello\"]"}]}}]}`, Config{GoogleWebPriority: 2, Gemini: GeminiConfig{Priority: 1, Model: "test-model", APIKey: "test-key"}}},
+		{"Google web", googleHost, `<div class="t0">Hello</div>`, googleOnly},
+		{"Gemini", geminiHost, `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"[\"Hello\"]"}]}}]}`, bothProviders},
 	} {
 		t.Run(engine.name, func(t *testing.T) {
 			for _, tc := range []struct {
@@ -224,10 +200,7 @@ func TestEngineResponseByteLimit(t *testing.T) {
 						const maxResponse = 2 * 1024 * 1024
 						return chainResponse(http.StatusOK, engine.body+strings.Repeat(" ", maxResponse-len(engine.body)+tc.extra)), nil
 					})}
-					chain, err := NewChain(engine.cfg, client)
-					if err != nil {
-						t.Fatal(err)
-					}
+					chain := configuredChain(t, engine.cfg, client)
 					got, err := chain.Translate(t.Context(), "fr", "en", []string{"Bonjour"})
 					if calls != 1 {
 						t.Fatalf("requests = %d; want one", calls)
@@ -264,10 +237,7 @@ func TestTranslationRequestTimeoutDefaultsWithoutMutatingClient(t *testing.T) {
 				}
 				return chainResponse(http.StatusOK, `<div class="t0">Hello</div>`), nil
 			})}
-			chain, err := NewChain(Config{GoogleWebPriority: 1}, client)
-			if err != nil {
-				t.Fatal(err)
-			}
+			chain := configuredChain(t, googleOnly, client)
 			if _, err := chain.Translate(t.Context(), "fr", "en", []string{"Bonjour"}); err != nil || calls != 1 {
 				t.Fatalf("Translate returned %v after %d calls; want success after one call", err, calls)
 			}

@@ -69,6 +69,10 @@ const (
 	IssueReasonUnverifiedSubtitle            IssueReason = "unverified_subtitle"
 	IssueReasonSubtitleProviderFailing       IssueReason = "subtitle_provider_failing"
 	IssueReasonSubtitleProviderMisconfigured IssueReason = "subtitle_provider_misconfigured"
+	IssueReasonPlexUnreachable               IssueReason = "plex_unreachable"
+	IssueReasonPlexItemMissing               IssueReason = "plex_item_missing"
+	IssueReasonPlexWriteFailed               IssueReason = "plex_write_failed"
+	IssueReasonPlexAudioMissing              IssueReason = "plex_audio_missing"
 )
 
 func (e *IssueReason) Scan(src interface{}) error {
@@ -125,6 +129,9 @@ const (
 	IssueSourceSubtitlessearch       IssueSource = "subtitles.search"
 	IssueSourceSubtitlesproviders    IssueSource = "subtitles.providers"
 	IssueSourceSubtitlescheck        IssueSource = "subtitles.check"
+	IssueSourcePlexsync              IssueSource = "plex.sync"
+	IssueSourcePlexverify            IssueSource = "plex.verify"
+	IssueSourceSubtitlestranslation  IssueSource = "subtitles.translation"
 )
 
 func (e *IssueSource) Scan(src interface{}) error {

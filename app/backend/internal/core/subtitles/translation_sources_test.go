@@ -28,7 +28,7 @@ func TestScheduledTranslationPublishesOnlyStrippedCuesWithOriginalTiming(t *test
 		"4\n00:00:05,100 --> 00:00:06,001\nMerci\n")
 	suite.ageMissingWants(t)
 	const key = "g-secret"
-	suite.translationSettings(t, settings.TranslationUpdate{GeminiPriority: 1, GeminiModel: "fixture-model", GeminiAPIKey: new(key)})
+	suite.translationSettings(t, settings.TranslationUpdate{GeminiEnabled: new(true), GeminiModel: new("fixture-model"), GeminiAPIKey: new(key)})
 	calls := 0
 	suite.translationHTTP(func(req *http.Request) *http.Response {
 		calls++
