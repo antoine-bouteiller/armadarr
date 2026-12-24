@@ -2,9 +2,7 @@ package translate
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -115,11 +113,7 @@ func TestGeminiLimitRestartsAllCuesOnGoogle(t *testing.T) {
 				if geminiCalls > 1 {
 					return chainResponse(http.StatusTooManyRequests, ""), nil
 				}
-				batch, err := json.Marshal(slices.Repeat([]string{"Gemini's hello"}, 20))
-				if err != nil {
-					t.Fatal(err)
-				}
-				return chainResponse(http.StatusOK, fmt.Sprintf(`{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":%q}]}}]}`, batch)), nil
+				return geminiCueReply(sequence(20), slices.Repeat([]string{"Gemini's hello"}, 20)), nil
 			})}
 			got, err := configuredChain(t, bothProviders, client).Translate(t.Context(), "fr", "en", texts)
 			if tc.googleStatus == http.StatusTooManyRequests {
@@ -142,7 +136,7 @@ func TestGeminiFailureAndCancellationDoNotFallback(t *testing.T) {
 		cancel bool
 	}{
 		{"not found", http.StatusNotFound, false},
-		{"unavailable", http.StatusServiceUnavailable, false},
+		{"server error", http.StatusInternalServerError, false},
 		{"canceled at limit", http.StatusTooManyRequests, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -182,7 +176,7 @@ func TestEngineResponseByteLimit(t *testing.T) {
 		cfg              settings.TranslationConfig
 	}{
 		{"Google web", googleHost, `<div class="t0">Hello</div>`, googleOnly},
-		{"Gemini", geminiHost, `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"[\"Hello\"]"}]}}]}`, bothProviders},
+		{"Gemini", geminiHost, `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"[{\"index\":0,\"text\":\"Hello\"}]"}]}}]}`, bothProviders},
 	} {
 		t.Run(engine.name, func(t *testing.T) {
 			for _, tc := range []struct {

@@ -40,7 +40,11 @@ func translationReply(status int, body string) *http.Response {
 
 func geminiReply(t *testing.T, cues ...string) *http.Response {
 	t.Helper()
-	body, err := json.Marshal(cues)
+	replies := make([]map[string]any, len(cues))
+	for i, cue := range cues {
+		replies[i] = map[string]any{"index": i, "text": cue}
+	}
+	body, err := json.Marshal(replies)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,9 +72,16 @@ func expectGemini(t *testing.T, req *http.Request, model, key string, want ...st
 	if err := json.NewDecoder(req.Body).Decode(&payload); err != nil || len(payload.Contents) != 1 || len(payload.Contents[0].Parts) != 1 {
 		t.Fatalf("invalid Gemini request payload: %v", err)
 	}
-	var cues []string
-	if err := json.Unmarshal([]byte(payload.Contents[0].Parts[0].Text), &cues); err != nil || !slices.Equal(cues, want) {
-		t.Fatalf("Gemini cues = %q, %v; want %q", cues, err, want)
+	var sent []struct{ Text string }
+	if err := json.Unmarshal([]byte(payload.Contents[0].Parts[0].Text), &sent); err != nil {
+		t.Fatal(err)
+	}
+	cues := make([]string, len(sent))
+	for i, cue := range sent {
+		cues[i] = cue.Text
+	}
+	if !slices.Equal(cues, want) {
+		t.Fatalf("Gemini cues = %q; want %q", cues, want)
 	}
 }
 

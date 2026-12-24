@@ -20,7 +20,7 @@ import (
 
 func TestMain(m *testing.M) { dbtest.Main(m) }
 
-const geminiHello = `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"[\"Hello\"]"}]}}]}`
+const geminiHello = `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"[{\"index\":0,\"text\":\"Hello\"}]"}]}}]}`
 
 type providerSuite struct {
 	*Providers
@@ -166,7 +166,7 @@ func TestUnusableTextIsRecordedWithoutBackoff(t *testing.T) {
 func TestDisablingAProviderClearsItsHealthEvenDuringACall(t *testing.T) {
 	suite := newProviders(t)
 	suite.change(t, GoogleTranslate, Change{Enabled: new(false)})
-	suite.reply = func(*http.Request) *http.Response { return chainResponse(http.StatusServiceUnavailable, "") }
+	suite.reply = func(*http.Request) *http.Response { return chainResponse(http.StatusBadGateway, "") }
 	for range 2 {
 		if _, err := suite.translate(t); err == nil {
 			t.Fatal("want an upstream failure")
@@ -178,7 +178,7 @@ func TestDisablingAProviderClearsItsHealthEvenDuringACall(t *testing.T) {
 	}
 	suite.reply = func(*http.Request) *http.Response {
 		suite.change(t, Gemini, Change{Enabled: new(false)})
-		return chainResponse(http.StatusServiceUnavailable, "")
+		return chainResponse(http.StatusBadGateway, "")
 	}
 	if _, err := suite.translate(t); err == nil {
 		t.Fatal("want an upstream failure")
