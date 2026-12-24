@@ -107,7 +107,9 @@ func TestGeminiLimitRestartsAllCuesOnGoogle(t *testing.T) {
 			client := &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
 				if req.URL.Host == googleHost {
 					queries = append(queries, req.URL.Query().Get("q"))
-					return chainResponse(tc.googleStatus, `<div class="t0">Google's hello</div>`), nil
+					response := chainResponse(tc.googleStatus, `<div class="t0">Google's hello</div>`)
+					response.Header.Set("Retry-After", "3600")
+					return response, nil
 				}
 				geminiCalls++
 				if geminiCalls > 1 {

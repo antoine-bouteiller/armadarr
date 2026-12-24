@@ -226,7 +226,9 @@ func TestProviderTestUsesSavedSettingsWithoutAffectingADisabledProvider(t *testi
 		t.Fatalf("tests of a disabled provider: issues %+v, calls %q", issues, suite.calls())
 	}
 	suite.reply = func(*http.Request) *http.Response {
-		return chainResponse(http.StatusOK, `<form id="captcha-form"></form>`)
+		response := chainResponse(http.StatusOK, `<form id="captcha-form"></form>`)
+		response.Header.Set("Retry-After", "3600")
+		return response
 	}
 	if outcome, err := suite.Test(t.Context(), GoogleTranslate); err != nil || outcome.Failure != Blocked {
 		t.Fatalf("challenged Test = %+v, %v; want blocked", outcome, err)

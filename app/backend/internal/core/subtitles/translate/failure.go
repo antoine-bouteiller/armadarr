@@ -30,6 +30,7 @@ var errOversize = errors.New("cue line exceeds Google web request size")
 // callError classifies a provider failure. Its cause must not carry cue text or upstream data.
 type callError struct {
 	failure    Failure
+	status     int // the HTTP status, if it caused the failure
 	retryAfter time.Duration
 	content    bool // only the translated text is unusable, so the provider stays healthy
 	err        error
@@ -47,7 +48,7 @@ func invalidContent(message string) error {
 }
 
 func statusError(status int, headers http.Header) error {
-	failure := &callError{failure: InvalidResponse, err: fmt.Errorf("unexpected HTTP status %d", status)}
+	failure := &callError{failure: InvalidResponse, status: status, err: fmt.Errorf("unexpected HTTP status %d", status)}
 	switch {
 	case status == http.StatusTooManyRequests:
 		failure.failure, failure.err = RateLimited, ErrLimit

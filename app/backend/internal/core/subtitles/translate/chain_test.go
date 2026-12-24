@@ -41,7 +41,9 @@ func TestChainStartsOverAtTheNextRun(t *testing.T) {
 	client := &http.Client{Transport: chainTransport(func(*http.Request) (*http.Response, error) {
 		requests++
 		if requests == 1 {
-			return chainResponse(429, ""), nil
+			response := chainResponse(429, "")
+			response.Header.Set("Retry-After", "3600")
+			return response, nil
 		}
 		return chainResponse(200, `<div class="t0">Good night</div>`), nil
 	})}

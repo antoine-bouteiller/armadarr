@@ -109,7 +109,9 @@ func TestTranslationOpensIssuesOnlyWhenSettingsAreDisabledNotLimitedOrUnreadable
 	var requests []string
 	suite.translationHTTP(func(req *http.Request) *http.Response {
 		requests = append(requests, req.URL.Host)
-		return translationReply(http.StatusTooManyRequests, "")
+		response := translationReply(http.StatusTooManyRequests, "")
+		response.Header = http.Header{"Retry-After": {"3600"}}
+		return response
 	})
 	suite.runJob(t)
 	want := []string{"generativelanguage.googleapis.com", "translate.google.com"}

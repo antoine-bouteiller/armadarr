@@ -6,7 +6,28 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"time"
 )
+
+// retry repeats send after each delay while its failure is temporary. It stops when the provider
+// asks to wait longer than the next delay.
+func retry[T any](ctx context.Context, delays []time.Duration, temporary func(*callError) bool, send func() (T, error)) (T, error) {
+	for _, delay := range delays {
+		result, err := send()
+		var failure *callError
+		if !errors.As(err, &failure) || !temporary(failure) || failure.retryAfter > delay {
+			return result, err
+		}
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return result, ctx.Err()
+		case <-timer.C:
+		}
+	}
+	return send()
+}
 
 func exchange(ctx context.Context, client *http.Client, method, endpoint string, headers http.Header, payload []byte) (int, http.Header, []byte, error) {
 	req, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(payload))
