@@ -97,6 +97,7 @@ func geminiBatch(ctx context.Context, client *http.Client, endpoint string, head
 		"systemInstruction": geminiContent{Parts: []geminiPart{{Text: instruction}}},
 		"contents":          []geminiContent{{Role: "user", Parts: []geminiPart{{Text: string(cues)}}}},
 		"generationConfig": map[string]any{
+			"thinkingConfig":   map[string]string{"thinkingLevel": "MINIMAL"},
 			"responseMimeType": "application/json",
 			"responseSchema": map[string]any{
 				"type": "ARRAY",

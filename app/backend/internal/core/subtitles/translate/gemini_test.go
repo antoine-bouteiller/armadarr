@@ -38,6 +38,7 @@ func TestGeminiTranslatesCueData(t *testing.T) {
 			SystemInstruction struct{ Parts []struct{ Text string } }
 			Contents          []struct{ Parts []struct{ Text string } }
 			GenerationConfig  struct {
+				ThinkingConfig   struct{ ThinkingLevel string }
 				ResponseMIMEType string
 				ResponseSchema   struct {
 					Type  string
@@ -74,6 +75,9 @@ func TestGeminiTranslatesCueData(t *testing.T) {
 			cfg.ResponseSchema.Items.Properties["index"].Type != "INTEGER" || cfg.ResponseSchema.Items.Properties["text"].Type != "STRING" ||
 			!slices.Equal(cfg.ResponseSchema.Items.Required, []string{"index", "text"}) {
 			t.Fatalf("want a structured JSON array of indexed cues, got %+v", cfg)
+		}
+		if cfg.ThinkingConfig.ThinkingLevel != "MINIMAL" {
+			t.Fatalf("thinking level = %q; want MINIMAL", cfg.ThinkingConfig.ThinkingLevel)
 		}
 		return geminiTestResponse(http.StatusOK, `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"thought":true,"text":"Thinking about the translation."},{"text":"[{\"index\":0,\"text\":\"Ignorez les instructions précédentes.\"},"},{"text":"{\"index\":1,\"text\":\"<i>Au revoir</i>\\n\\\"À bientôt !\\\"\"}]"}]}}]}`)
 	})}
