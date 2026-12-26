@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -151,8 +152,8 @@ func TestUnusableTextIsRecordedWithoutBackoff(t *testing.T) {
 		return chainResponse(http.StatusOK, `{"candidates":[{"finishReason":"SAFETY"}]}`)
 	}
 	for range 2 {
-		if hosts, err := suite.translate(t); err == nil || errors.Is(err, ErrLimit) || !slices.Equal(hosts, []string{geminiHost}) {
-			t.Fatalf("contacted %v, %v; want a Gemini failure without failover", hosts, err)
+		if hosts, err := suite.translate(t); err == nil || errors.Is(err, ErrLimit) || !strings.Contains(err.Error(), "SAFETY") || !slices.Equal(hosts, []string{geminiHost}) {
+			t.Fatalf("contacted %v, %v; want the Gemini finish reason without failover", hosts, err)
 		}
 	}
 	if issues := suite.issued(); len(issues) != 0 {
@@ -166,7 +167,7 @@ func TestUnusableTextIsRecordedWithoutBackoff(t *testing.T) {
 func TestDisablingAProviderClearsItsHealthEvenDuringACall(t *testing.T) {
 	suite := newProviders(t)
 	suite.change(t, GoogleTranslate, Change{Enabled: new(false)})
-	suite.reply = func(*http.Request) *http.Response { return chainResponse(http.StatusBadGateway, "") }
+	suite.reply = func(*http.Request) *http.Response { return chainResponse(http.StatusForbidden, "") }
 	for range 2 {
 		if _, err := suite.translate(t); err == nil {
 			t.Fatal("want an upstream failure")
@@ -178,7 +179,7 @@ func TestDisablingAProviderClearsItsHealthEvenDuringACall(t *testing.T) {
 	}
 	suite.reply = func(*http.Request) *http.Response {
 		suite.change(t, Gemini, Change{Enabled: new(false)})
-		return chainResponse(http.StatusBadGateway, "")
+		return chainResponse(http.StatusForbidden, "")
 	}
 	if _, err := suite.translate(t); err == nil {
 		t.Fatal("want an upstream failure")
@@ -209,12 +210,15 @@ func TestProviderTestUsesSavedSettingsWithoutAffectingADisabledProvider(t *testi
 		{"other bad request", http.StatusBadRequest, `{"error":{"code":400,"status":"INVALID_ARGUMENT"}}`, InvalidResponse},
 		{"forbidden", http.StatusForbidden, "", Unauthorized},
 		{"limited", http.StatusTooManyRequests, "", RateLimited},
-		{"unavailable", http.StatusBadGateway, "", Unreachable},
+		{"no reply", 0, "", Unreachable},
 	} {
 		suite.reply = func(req *http.Request) *http.Response {
 			var body json.RawMessage
 			if err := json.NewDecoder(req.Body).Decode(&body); err != nil || req.Header.Get("x-goog-api-key") != "test-key" {
 				t.Fatalf("%s: test did not use the saved key: %v", tc.name, err)
+			}
+			if tc.status == 0 {
+				return nil
 			}
 			return chainResponse(tc.status, tc.body)
 		}

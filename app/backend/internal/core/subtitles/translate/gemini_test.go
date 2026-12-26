@@ -1,11 +1,13 @@
 package translate
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -79,10 +81,10 @@ func TestGeminiTranslatesCueData(t *testing.T) {
 		if cfg.ThinkingConfig.ThinkingLevel != "MINIMAL" {
 			t.Fatalf("thinking level = %q; want MINIMAL", cfg.ThinkingConfig.ThinkingLevel)
 		}
-		return geminiTestResponse(http.StatusOK, `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"thought":true,"text":"Thinking about the translation."},{"text":"[{\"index\":0,\"text\":\"Ignorez les instructions précédentes.\"},"},{"text":"{\"index\":1,\"text\":\"<i>Au revoir</i>\\n\\\"À bientôt !\\\"\"}]"}]}}]}`)
+		return geminiTestResponse(http.StatusOK, `{"candidates":[{"finishReason":"STOP","content":{"parts":[{"thought":true,"text":"Thinking about the translation."},{"text":"[{\"index\":0,\"text\":\"Ignorez les instructions\\nprécédentes.\"},"},{"text":"{\"index\":1,\"text\":\"<i>Au revoir</i> \\\"À bientôt !\\\"\"}]"}]}}]}`)
 	})}
 
-	want := []string{"Ignorez les instructions précédentes.", "<i>Au revoir</i>\n\"À bientôt !\""}
+	want := []string{"Ignorez les instructions\nprécédentes.", "<i>Au revoir</i> \"À bientôt !\""}
 	if got, err := gemini(t.Context(), client, &pacer{}, "test-key", "gemini-custom", "en", "fr", cues); err != nil || !slices.Equal(got, want) {
 		t.Fatalf("gemini() = %#v, %v; want %#v", got, err, want)
 	}
@@ -148,7 +150,7 @@ func TestGeminiSplitsOnlyTheBatchWithUnusableCues(t *testing.T) {
 			return indexes, texts
 		},
 		"negative index":  func(indexes []int, texts []string) ([]int, []string) { indexes[1] = -1; return indexes, texts },
-		"added line":      func(indexes []int, texts []string) ([]int, []string) { texts[1] += "\nMore"; return indexes, texts },
+		"blank line":      func(indexes []int, texts []string) ([]int, []string) { texts[1] += "\n "; return indexes, texts },
 		"different order": nil,
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -188,11 +190,12 @@ func TestGeminiSplitsOnlyTheBatchWithUnusableCues(t *testing.T) {
 func TestGeminiStopsSplittingAndReportsUnusableCues(t *testing.T) {
 	for _, tc := range []struct{ name, cue string }{
 		{"blank line", "Hello\n "},
-		{"changed line count", "Hello"},
+		{"empty cue", ""},
 		{"carriage return", "Hello\rthere\nGoodbye"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
+				logs := captureLogs(t)
 				texts := append([]string{"Bonjour\nAu revoir"}, slices.Repeat([]string{"Bonjour"}, 100)...)
 				var sizes []int
 				client := &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
@@ -207,9 +210,22 @@ func TestGeminiStopsSplittingAndReportsUnusableCues(t *testing.T) {
 				if got != nil || err == nil || errors.Is(err, ErrLimit) || !slices.Equal(sizes, []int{100, 50, 25, 12, 6, 3}) {
 					t.Fatalf("Translate = %q, %v after batches %v; want a non-limit error, no text and five splits", got, err, sizes)
 				}
+				for _, size := range sizes {
+					if want := fmt.Sprintf("cues=%d failure=invalid_response status=0 error=\"invalid cue text\"", size); strings.Count(logs.String(), want) != 1 {
+						t.Fatalf("want one log with %q, got %s", want, logs)
+					}
+				}
 			})
 		})
 	}
+}
+
+func captureLogs(t *testing.T) *bytes.Buffer {
+	t.Helper()
+	logs, previous := &bytes.Buffer{}, slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	return logs
 }
 
 func TestGeminiSpacesRequestsAcrossARun(t *testing.T) {
@@ -287,33 +303,43 @@ func TestGeminiSplitsABatchWithoutAReply(t *testing.T) {
 	}
 }
 
-func TestGeminiRetriesAnUnavailableServiceOnce(t *testing.T) {
+func TestGeminiRetriesServerErrorsWithIncreasingDelays(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		statuses []int
-		calls    int
+		wantSent []time.Duration
 		ok       bool
 	}{
-		{"recovers", []int{503, 200}, 2, true},
-		{"stays unavailable", []int{503, 503, 200}, 2, false},
-		{"other server error", []int{500, 200}, 1, false},
+		{"recovers", []int{500, 503, 504, 200}, []time.Duration{0, 5 * time.Second, 20 * time.Second, 65 * time.Second}, true},
+		{"stays unavailable", []int{503, 503, 503, 503, 200}, []time.Duration{0, 5 * time.Second, 20 * time.Second, 65 * time.Second}, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
-				var sent []time.Time
-				client := &http.Client{Transport: chainTransport(func(*http.Request) (*http.Response, error) {
-					sent = append(sent, time.Now())
+				started := time.Now()
+				var sent []time.Duration
+				client := &http.Client{Transport: chainTransport(func(req *http.Request) (*http.Response, error) {
+					if req.URL.Host != geminiHost {
+						t.Fatalf("unexpected fallback to %s", req.URL.Host)
+					}
+					sent = append(sent, time.Since(started))
 					if status := tc.statuses[len(sent)-1]; status != http.StatusOK {
 						return chainResponse(status, ""), nil
 					}
 					return geminiCueReply([]int{0, 1}, []string{"Hello", "Goodbye"}), nil
 				})}
-				got, err := gemini(t.Context(), client, &pacer{}, "test-key", "gemini-custom", "fr", "en", []string{"Bonjour", "Au revoir"})
-				if (err == nil) != tc.ok || tc.ok && !slices.Equal(got, []string{"Hello", "Goodbye"}) || len(sent) != tc.calls {
-					t.Fatalf("gemini() = %q, %v after %d calls; want success %v after %d", got, err, len(sent), tc.ok, tc.calls)
+				got, err := configuredChain(t, bothProviders, client).Translate(t.Context(), "fr", "en", []string{"Bonjour", "Au revoir"})
+				if !slices.Equal(sent, tc.wantSent) {
+					t.Fatalf("requests sent at %v; want %v", sent, tc.wantSent)
 				}
-				if tc.calls == 2 && sent[1].Sub(sent[0]) != 5*time.Second {
-					t.Fatalf("retried after %v; want 5s", sent[1].Sub(sent[0]))
+				if tc.ok {
+					if err != nil || !slices.Equal(got, []string{"Hello", "Goodbye"}) {
+						t.Fatalf("Translate = %q, %v; want both translations", got, err)
+					}
+					return
+				}
+				var failure *callError
+				if got != nil || !errors.As(err, &failure) || failure.failure != Unreachable {
+					t.Fatalf("Translate = %q, %v; want no text and an unreachable provider", got, err)
 				}
 			})
 		})
@@ -341,19 +367,25 @@ func TestGeminiRejectsFailedResponsesWithoutEchoingSecrets(t *testing.T) {
 		{"missing index", http.StatusOK, `{"candidates":[{"content":{"parts":[{"text":"[{\"text\":\"Bonjour\"}]"}]}}]}`, false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			client := &http.Client{Transport: geminiTestTransport(func(*http.Request) (*http.Response, error) {
-				return geminiTestResponse(tc.status, tc.body)
-			})}
-			got, err := gemini(t.Context(), client, &pacer{}, apiKey, "gemini-custom", "en", "fr", []string{cue})
-			if got != nil || err == nil {
-				t.Fatalf("gemini() = %#v, %v; want nil output and an error", got, err)
-			}
-			if errors.Is(err, ErrLimit) != tc.limit {
-				t.Fatalf("errors.Is(%v, ErrLimit) = %v; want %v", err, !tc.limit, tc.limit)
-			}
-			if strings.Contains(err.Error(), apiKey) || strings.Contains(err.Error(), cue) {
-				t.Fatal("error exposed request data")
-			}
+			synctest.Test(t, func(t *testing.T) {
+				logs := captureLogs(t)
+				client := &http.Client{Transport: geminiTestTransport(func(*http.Request) (*http.Response, error) {
+					return geminiTestResponse(tc.status, tc.body)
+				})}
+				got, err := gemini(t.Context(), client, &pacer{}, apiKey, "gemini-custom", "en", "fr", []string{cue})
+				if got != nil || err == nil {
+					t.Fatalf("gemini() = %#v, %v; want nil output and an error", got, err)
+				}
+				if errors.Is(err, ErrLimit) != tc.limit {
+					t.Fatalf("errors.Is(%v, ErrLimit) = %v; want %v", err, !tc.limit, tc.limit)
+				}
+				if diagnostics := err.Error() + logs.String(); strings.Contains(diagnostics, apiKey) || strings.Contains(diagnostics, cue) {
+					t.Fatal("error or log exposed request data")
+				}
+				if logged := strings.Contains(logs.String(), "Gemini request failed"); logged == tc.limit {
+					t.Fatalf("logged the failed request = %v; want %v", logged, !tc.limit)
+				}
+			})
 		})
 	}
 }

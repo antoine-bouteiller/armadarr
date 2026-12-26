@@ -150,7 +150,7 @@ provider access, checks and translation.
   review. — demonstrated by `[VC-7.1]`
 - `[SO-7]` Full SubRip files written by search, translation or import omit the annotations matched
   by `[CT-6]` and use no `.sdh` suffix. Forced files are not stripped. — demonstrated by `[VC-8]`
-  and `docs/subtitles/translation.spec.md` `[VC-1]`
+  and `docs/subtitles/translation.spec.md` `[VC-1.1]`
 
 ## Contracts
 

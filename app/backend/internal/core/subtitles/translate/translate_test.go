@@ -30,7 +30,7 @@ func TestFileTranslatesOnlyTheSurvivingCueText(t *testing.T) {
 		if from != "fr" || to != "en" || !slices.Equal(texts, []string{"Bonjour", "Au revoir\nÀ demain", "Merci"}) {
 			t.Fatalf("engine received (%q, %q, %q)", from, to, texts)
 		}
-		return []string{"Good morning", "Goodbye\nSee you tomorrow", "Thank you"}, nil
+		return []string{"Good\nmorning", "Goodbye, see you tomorrow", "Thank you"}, nil
 	})
 	result, err := translate.File(t.Context(), engine, []byte(stripped), "fr", "en")
 	if err != nil || calls != 1 {
@@ -38,8 +38,8 @@ func TestFileTranslatesOnlyTheSurvivingCueText(t *testing.T) {
 	}
 	cues, err := transcoding.ParseSRT(result)
 	want := []transcoding.Cue{
-		{Number: 1, Start: 1125 * time.Millisecond, End: 2345 * time.Millisecond, Text: "Good morning"},
-		{Number: 3, Start: 3002 * time.Millisecond, End: 4900 * time.Millisecond, Text: "Goodbye\nSee you tomorrow"},
+		{Number: 1, Start: 1125 * time.Millisecond, End: 2345 * time.Millisecond, Text: "Good\nmorning"},
+		{Number: 3, Start: 3002 * time.Millisecond, End: 4900 * time.Millisecond, Text: "Goodbye, see you tomorrow"},
 		{Number: 7, Start: 5100 * time.Millisecond, End: 6001 * time.Millisecond, Text: "Thank you"},
 	}
 	if err != nil || !reflect.DeepEqual(cues, want) {
@@ -65,9 +65,8 @@ func TestFileRejectsMalformedOrEmptyStrippedSourceBeforeCallingEngine(t *testing
 	}
 }
 
-func TestFileRejectsOutputThatChangesCueStructure(t *testing.T) {
+func TestFileRejectsUnusableCueText(t *testing.T) {
 	for name, output := range map[string][]string{
-		"same total but wrong line count per cue": {"One\nTwo", "Three", "Four"},
 		"too few cues":         {"One", "Two\nThree"},
 		"CR":                   {"One\r", "Two\nThree", "Four"},
 		"whitespace-only line": {"One", "Two\n \t", "Four"},

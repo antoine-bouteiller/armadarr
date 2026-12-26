@@ -22,8 +22,8 @@ func File(ctx context.Context, engine Engine, stripped []byte, source, target st
 	if err != nil {
 		return nil, err
 	}
-	if !preservesCues(texts, translated) {
-		return nil, errors.New("translation changed cue structure")
+	if !usableCues(len(texts), translated) {
+		return nil, errors.New("translation returned unusable cue text")
 	}
 	for i := range cues {
 		cues[i].Text = translated[i]

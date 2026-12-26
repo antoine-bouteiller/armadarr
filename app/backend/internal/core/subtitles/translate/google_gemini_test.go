@@ -139,7 +139,6 @@ func TestGeminiFailureAndCancellationDoNotFallback(t *testing.T) {
 		cancel bool
 	}{
 		{"not found", http.StatusNotFound, false},
-		{"server error", http.StatusInternalServerError, false},
 		{"canceled at limit", http.StatusTooManyRequests, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

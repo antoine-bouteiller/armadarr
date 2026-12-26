@@ -118,7 +118,7 @@ func (c *Chain) Translate(ctx context.Context, source, target string, texts []st
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", entry.name, err)
 		}
-		if !preservesCues(texts, translated) {
+		if !usableCues(len(texts), translated) {
 			return nil, fmt.Errorf("%s returned invalid cue text", entry.name)
 		}
 		return translated, nil
@@ -151,12 +151,13 @@ func (b *backend) settle(ctx context.Context, err error) {
 	slog.WarnContext(ctx, "translation provider skipped for the rest of the run", "provider", b.kind, "reason", reason)
 }
 
-func preservesCues(source, translated []string) bool {
-	if len(source) != len(translated) {
+// usableCues accepts any line count per cue, but a blank line would end the cue early in SubRip.
+func usableCues(count int, translated []string) bool {
+	if len(translated) != count {
 		return false
 	}
-	for i, cue := range translated {
-		if strings.ContainsRune(cue, '\r') || strings.Count(cue, "\n") != strings.Count(source[i], "\n") {
+	for _, cue := range translated {
+		if strings.ContainsRune(cue, '\r') {
 			return false
 		}
 		for line := range strings.SplitSeq(cue, "\n") {

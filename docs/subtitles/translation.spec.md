@@ -2,7 +2,7 @@
 title: Subtitle Translation
 status: amended
 author: Antoine Bouteiller
-date: 2026-12-24
+date: 2026-12-26
 module:
   - app/backend/internal/core/subtitles/translate
   - app/backend/internal/core/settings
@@ -52,16 +52,18 @@ Source ranking in `[KD-1.1]` (apply each row only when earlier rows tie):
 
 - ~~`[SO-1]` Fallback uses an eligible sidecar of the same video. Its result preserves the timing
   and line structure of the stripped source. A stale source cannot publish.~~
-- `[SO-1.1]` Fallback uses the highest-ranked eligible sidecar of the same video without a native
-  language preference. Its result preserves the stripped source's timing and line structure. A
-  stale source cannot publish. — demonstrated by `[VC-1]`, `[VC-2.2]`
+- ~~`[SO-1.1]` The result also preserved the line structure of the stripped source.~~
+- `[SO-1.2]` Fallback uses the highest-ranked eligible sidecar of the same video without a native
+  language preference. Its result preserves the stripped source's cue numbers and timing, but a cue
+  can have a different line count. A stale source cannot publish. — demonstrated by `[VC-1.1]`,
+  `[VC-2.2]`
 - ~~`[SO-2]` Failed and deferred wants kept their issues unalerted.~~
 - ~~`[SO-2.1]` The job attempted at most three wants per run.~~
 - `[SO-2.2]` The job attempts every due want until all enabled providers are limited. Failed and
   deferred wants open no issue and can be retried next run. — demonstrated by `[VC-3.3]`
 - ~~`[SO-3]` Translation started with the lowest-priority enabled engine.~~
 - `[SO-3.1]` Translation starts with the first enabled provider that is neither limited this run nor in
-  backoff. All of a subtitle's text comes from one provider. — demonstrated by `[VC-4.3]`, `[VC-5.3]`
+  backoff. All of a subtitle's text comes from one provider. — demonstrated by `[VC-4.3]`, `[VC-5.4]`
 - ~~`[SO-4]` With no engine enabled, a due want with a source enabled its issue's alert.~~
 - ~~`[SO-4.1]` The operator enabled and ordered engines with priorities.~~
 - `[SO-4.2]` The operator enables, tests and inspects each provider separately on `/settings/subtitles`,
@@ -70,7 +72,9 @@ Source ranking in `[KD-1.1]` (apply each row only when earlier rows tie):
 
 ## Contracts
 
-### [CT-1] Translator
+### [CT-1.1] Translator
+
+~~`[CT-1]` A translated cue needed the same line count as its source.~~
 
 Kind: api · Anchor: `app/backend/internal/core/subtitles/translate/translate.go#File`
 
@@ -83,8 +87,9 @@ func File(ctx context.Context, e Engine, stripped []byte, from, to string) ([]by
 Use the complete-document grammar of `docs/subtitles/checks.spec.md` `[KD-2]`, not the shape
 thresholds. `File` passes the engine one ordered slice of cue texts with LF between lines.
 Do not send cue numbers, timestamps or paths. Reject malformed or empty input before the call.
-Reassemble with the stripped source's cue numbers and intervals. Require the same line count
-**per cue**, no CR and no blank lines. Reparse the entire output. Any error returns no artifact.
+Reassemble with the stripped source's cue numbers and intervals. Accept a
+different line count within a cue, but reject a CR, an empty cue or a blank line. Reparse the entire
+output. Any error returns no artifact.
 
 ~~`[CT-2]` Fallback required an unalerted issue at least 72 hours old and could enable its alert.~~
 
@@ -127,7 +132,7 @@ For publication, recheck `[KD-3]` against the **original**, unstripped source by
 identity and eligible catalog row. A catalog read failure proves neither absence of history nor
 absence of a source.
 
-### [CT-3.4] Providers and failover
+### [CT-3.5] Providers and failover
 
 ~~`[CT-3]` Priorities ordered the engines, and priority zero disabled one.~~
 
@@ -136,6 +141,9 @@ absence of a source.
 ~~`[CT-3.2]` Gemini received batches of 20 cues without spacing between requests.~~
 
 ~~`[CT-3.3]` A missing reply failed the want after 30 s, and one outage ended the provider's run.~~
+
+~~`[CT-3.4]` A changed line count split the batch, only HTTP 503 was retried, once, and failed Gemini
+requests were not logged.~~
 
 Kind: api · Anchor: `app/backend/internal/core/subtitles/translate/chain.go#builtins`, `app/backend/internal/core/subtitles/translate/providers.go#Providers`
 
@@ -148,10 +156,10 @@ type Engine interface {
 func (p *Providers) Chain(ctx context.Context) (*Chain, error)
 ```
 
-| Provider, in order | Needs to be enabled or tested | Request and ordered result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | Signals that advance the chain                                                                                                               |
-| ------------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Gemini             | API key and model ID          | `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` with `x-goog-api-key`. Send batches of at most 100 cues, and start requests at least 5 s apart across the run (`[C-6]`). Send cues as `{index, text}` data with `responseMimeType: "application/json"` and `responseSchema` for an array of the same objects (`[C-2]`). Set `thinkingConfig.thinkingLevel` to `MINIMAL` (`[C-7]`). Accept a reply only if every index appears exactly once, and place the texts by index. Reject an incomplete response. | HTTP 429                                                                                                                                     |
-| Google Translate   | Nothing                       | `GET https://translate.google.com/m` with `sl`, `tl` and `q`, once per nonempty cue line. Read the result container; rejoin the lines in cue order.                                                                                                                                                                                                                                                                                                                                                                                             | HTTP 429, an HTTPS redirect to `www.google.com/sorry/…`, or a `captcha-form` in a successful response. Do not follow or solve the challenge. |
+| Provider, in order | Needs to be enabled or tested | Request and ordered result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Signals that advance the chain                                                                                                               |
+| ------------------ | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gemini             | API key and model ID          | `POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent` with `x-goog-api-key`. Send batches of at most 100 cues, and start requests at least 5 s apart across the run (`[C-6]`). Send cues as `{index, text}` data with `responseMimeType: "application/json"` and `responseSchema` for an array of the same objects (`[C-2]`). Set `thinkingConfig.thinkingLevel` to `MINIMAL` (`[C-7]`). Accept a reply only if every index appears exactly once, and place the texts by index. Ask for at most two lines per cue, but do not enforce it. Reject an incomplete response. | HTTP 429                                                                                                                                     |
+| Google Translate   | Nothing                       | `GET https://translate.google.com/m` with `sl`, `tl` and `q`, once per nonempty cue line. Read the result container; rejoin the lines in cue order.                                                                                                                                                                                                                                                                                                                                                                                                                                                       | HTTP 429, an HTTPS redirect to `www.google.com/sorry/…`, or a `captcha-form` in a successful response. Do not follow or solve the challenge. |
 
 The job supplies distinct ISO 639-1 base codes, not region preferences. A rejected language
 pair is a non-limit error. Do not substitute an unrequested dialect.
@@ -175,8 +183,8 @@ all enabled providers limited   → return ErrLimit
 An outage is an `unreachable` failure. Any other result of a call resets the count. Log once when a
 provider is marked limited, with its kind and the recorded category, or `backoff`.
 
-The chain is run-local and used sequentially. Any output with the wrong cue count, a blank line or
-a changed line count is a non-limit error. Reject invalid lines, and batches that are still unusable
+The chain is run-local and used sequentially. Any output with the wrong cue count, an empty cue,
+a blank line or a CR is a non-limit error. Reject invalid lines, and batches that are still unusable
 after recovery, before a later line or batch can mask the error with a rate limit. If the client
 has no timeout, use 2 minutes per Gemini request and 30 seconds per Google web request. Bound each
 successful response to 2 MiB and a Google web request URL to 8,192 bytes. Exceeding either bound is
@@ -188,10 +196,13 @@ Recover only as follows, then report the last failure:
 
 | Failure                                                          | Recovery                                                                                                          |
 | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| Gemini: incomplete candidate, or wrong indexes or line structure | Halve the batch and send each half, at most five levels deep. A limit during recovery advances the chain.         |
+| Gemini: incomplete candidate, wrong indexes or unusable cue text | Halve the batch and send each half, at most five levels deep. A limit during recovery advances the chain.         |
 | Gemini: timeout or connection failure                            | Halve the batch in the same way.                                                                                  |
-| Gemini: HTTP 503                                                 | Repeat the request once after 5 s.                                                                                |
+| Gemini: HTTP 5xx                                                 | Repeat the request up to three times, after 5, 15 and 45 s.                                                       |
 | Google Translate: HTTP 429, HTTP 5xx or a traffic challenge      | Repeat the line up to five times, after 1, 2, 4, 8 and 16 s. Stop if `Retry-After` is longer than the next delay. |
+
+Log every failed Gemini request except a limit, with its cue count, recorded category, HTTP status and
+error. The error can name Gemini's finish reason.
 
 Each Google web request carries a desktop browser `User-Agent` picked at random from a fixed list.
 
@@ -206,7 +217,7 @@ Google web URL write no row. The daily job deletes rows older than 90 days.
 | HTTP 401 or 403, or Gemini's HTTP 400 with reason `API_KEY_INVALID` (`[C-5]`) | `unauthorized`                                                            |
 | HTTP 5xx, timeout or transport failure                                        | `unreachable`                                                             |
 | Other unexpected response or an oversize body                                 | `invalid_response`                                                        |
-| Incomplete Gemini candidate, or cue text with the wrong structure             | `invalid_response`; exempt from backoff and the failure streak (`[KD-5]`) |
+| Incomplete Gemini candidate, or unusable cue text                             | `invalid_response`; exempt from backoff and the failure streak (`[KD-5]`) |
 
 An outcome changes the health of a provider only if it is still enabled when the call ends. A success
 or a disable clears its backoff and issue. The issue has source `subtitles.translation`, scope
@@ -285,13 +296,14 @@ a write-only key field and a button that clears the key immediately.
 
 ## Acceptance
 
-- `[VC-1]` Run fallback with a French source whose second cue contains only `[music]`. The engine
+- ~~`[VC-1]` The scenario rejected a different line count per cue.~~
+- `[VC-1.1]` Run fallback with a French source whose second cue contains only `[music]`. The engine
   sees only the other three texts, in order. It returns distinctive strings, including a
-  two-line cue. Reparse the result and assert each translated cue's number, exact interval and
-  line structure against the stripped source. For input line counts `[1, 2, 1]`, reject
-  `[2, 1, 1]` despite the equal total. Two outputs for three inputs, a CR or a whitespace-only
+  two-line cue. Reparse the result and assert each translated cue's number and exact interval
+  against the stripped source. For input line counts `[1, 2, 1]`, accept `[2, 1, 1]`.
+  Two outputs for three inputs, a CR or a whitespace-only
   line return no artifact. A malformed final cue or all-annotation input makes no engine
-  request. — demonstrates `[SO-1.1]`
+  request. — demonstrates `[SO-1.2]`
 - ~~`[VC-2]` For an `en` want, prefer a `passed` German source to a trusted native French source.
   With no passed candidate, prefer a trusted native source over a shorter trusted Italian source.
   Tie verdict and language. A shorter path beats a lexically earlier longer one, then lexical
@@ -323,7 +335,7 @@ a write-only key field and a button that clears the key immediately.
   and restore mtime, mark the source invalid, or open an issue for the want. No attempt publishes
   or records success or opens an issue. Add an eligible source between the no-source decision
   and the locked recheck: no issue opens; the next run can translate.
-  — demonstrates `[SO-1.1]`
+  — demonstrates `[SO-1.2]`
 
 - ~~`[VC-3]` The scenarios asserted alert flags on existing issues for failure, deferral and
   fallback without translation.~~
@@ -358,12 +370,15 @@ a write-only key field and a button that clears the key immediately.
 - ~~`[VC-5]` No failure was retried, and a malformed Gemini batch failed the want at once.~~
 - ~~`[VC-5.1]` Recovery split batches of 20 cues three levels deep, without spacing requests.~~
 - ~~`[VC-5.2]` Every request had a default timeout of 30 s, and a timeout was not recovered.~~
-- `[VC-5.3]` Replay Gemini 404 and 500 separately. Each fails the want without returning text,
-  retrying or contacting Google web. A 503 followed by a valid reply succeeds after 5 s, and a second
-  503 fails. Of 205 cues, corrupt every reply of more than five cues that contains cue 120, separately
-  with a missing cue, an extra cue, a repeated, unknown or negative index, and an added line. Expect all 205
+- ~~`[VC-5.3]` An added line split the batch, HTTP 500 was not retried, and a second 503 failed the want.~~
+- `[VC-5.4]` Replay Gemini 404: the want fails without returning text, retrying or contacting Google
+  web. After 500, 503 and 504, a valid fourth reply succeeds with requests at 0, 5, 20 and 65 s. A
+  fourth 503 fails the want as `unreachable` without contacting Google web.
+  Of 205 cues, corrupt every reply of more than five cues that contains cue 120, separately
+  with a missing cue, an extra cue, a repeated, unknown or negative index, and a blank line. Expect all 205
   translations in order from batches of 100, 100, 50, 25, 12, 13, 6, 7, 3, 4, 25, 50 and 5. Accept a complete reply in reverse order. A cue
-  that is always malformed fails after batches of 100, 50, 25, 12, 6 and 3, without a later batch.
+  that is always malformed fails after batches of 100, 50, 25, 12, 6 and 3, without a later batch. Each
+  request logs its cue count and reason, without the key or cue text.
   Translate 101 cues, then one more want in the same run, with 3 s replies: the three requests start
   at 0, 5 and 10 s. Cancel during the next wait: no request follows. Leave
   100 cues unanswered until batches reach 25: after 2 minutes per timeout, all 100 translations return
@@ -411,8 +426,9 @@ a write-only key field and a button that clears the key immediately.
   their line counts, including two two-line cues. This was a separate run after earlier 503s,
   not an inline retry. `gemini-2.5-flash-lite` advertised generation but returned 404.
   On 2026-12-24 the deployed 100-cue batches failed on their first subtitle. The call lasted 38 s,
-  consistent with one request reaching the former 30 s timeout. Qualify `[CT-3.4]` by translating a real
-  subtitle of more than 100 cues. Expect every cue in order.
+  consistent with one request reaching the former 30 s timeout. Qualify `[CT-3.5]` by translating a real
+  subtitle of more than 100 cues. Expect every cue in order, and
+  each translation under the number of its source cue.
 
   Check [project limits](https://ai.google.dev/gemini-api/docs/rate-limits) and charges before
   enabling Gemini. Repeat the same check for other models or language pairs and on schema
