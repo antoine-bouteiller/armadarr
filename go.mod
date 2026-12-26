@@ -6,7 +6,7 @@ ignore node_modules
 
 require (
 	connectrpc.com/connect/v2 v2.2.0
-	github.com/dlclark/regexp2/v2 v2.15.0
+	github.com/dlclark/regexp2/v2 v2.16.2
 	github.com/google/uuid v1.6.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/pressly/goose/v3 v3.30.2
