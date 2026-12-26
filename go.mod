@@ -8,7 +8,7 @@ require (
 	connectrpc.com/connect/v2 v2.2.0
 	github.com/dlclark/regexp2/v2 v2.15.0
 	github.com/google/uuid v1.6.0
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.0
 	github.com/pressly/goose/v3 v3.30.2
 	golang.org/x/net v0.65.0
 	golang.org/x/text v0.45.0
