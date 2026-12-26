@@ -39,7 +39,11 @@
     <p class="name">
       <b>{client.name}</b>{#if settings}<Tag>qBittorrent</Tag>{/if}{#if client.isDefault}<Tag>{m.download_clients_default()}</Tag>{/if}
     </p>
-    {#if settings}<p class="detail"><span class="url"><TruncatedText text={settings.url} /></span><span class="login">{login}</span></p>{/if}
+    {#if settings}
+      <p class="detail">
+        <span class="url"><TruncatedText text={settings.url} /></span><span class="login">{login}</span>
+      </p>
+    {/if}
     {#if client.enabled && !client.isDefault}
       <span class="default-action">
         <Button disabled={switching} onclick={ondefault} size="sm" variant="ghost">{m.download_clients_make_default()}</Button>

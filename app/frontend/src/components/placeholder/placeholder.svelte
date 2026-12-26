@@ -6,7 +6,9 @@
   const { item }: { item: NavItem } = $props()
 </script>
 
-<svelte:head><title>{m.nav_page_title({ name: item.label })}</title></svelte:head>
+<svelte:head>
+  <title>{m.nav_page_title({ name: item.label })}</title>
+</svelte:head>
 
 <EmptyState size="lg" title={item.label}>
   {#snippet icon()}<item.icon size="xl" />{/snippet}

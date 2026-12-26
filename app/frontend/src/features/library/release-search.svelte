@@ -211,9 +211,13 @@
       <li class={failure === undefined ? 'pending' : failure === IndexerFailure.UNSPECIFIED ? 'answered' : 'failed'}>
         <span>{indexer.name}</span>
         <small>
-          {#if failure === undefined}<Clock size="sm" />{:else if failure === IndexerFailure.UNSPECIFIED}<Check size="sm" />{:else}<Alert
-              size="sm"
-            />{/if}
+          {#if failure === undefined}
+            <Clock size="sm" />
+          {:else if failure === IndexerFailure.UNSPECIFIED}
+            <Check size="sm" />
+          {:else}
+            <Alert size="sm" />
+          {/if}
           {failure === undefined
             ? m.library_indexer_searching()
             : failure === IndexerFailure.UNSPECIFIED

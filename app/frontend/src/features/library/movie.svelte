@@ -176,7 +176,9 @@
 
 {#snippet actions()}
   {#if movie !== undefined}
-    <span class="primary"><Button onclick={() => (searching = true)} size="sm"><Search size="sm" />{m.library_interactive_search()}</Button></span>
+    <span class="primary">
+      <Button onclick={() => (searching = true)} size="sm"><Search size="sm" />{m.library_interactive_search()}</Button>
+    </span>
     <Button disabled={refreshing} onclick={refresh} size="sm" title={m.library_refresh_metadata()}>
       <Refresh size="sm" /><span class="secondary">{m.library_refresh_metadata()}</span>
     </Button>
@@ -247,5 +249,4 @@
   <DeleteTitleDialog onclose={() => (deleting = false)} onconfirm={confirmDelete} path={movie.path} {title} />
 {/if}
 
-<style>
-</style>
+<style></style>

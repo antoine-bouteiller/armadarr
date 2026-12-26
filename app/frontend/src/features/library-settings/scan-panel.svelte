@@ -177,7 +177,9 @@
       </Fact>
       <Fact label={m.library_settings_scan_next()}>{nextRun}</Fact>
     </Facts>
-    {#if runFailure !== undefined}<div class="failure"><ErrorText>{runFailure}</ErrorText></div>{/if}
+    {#if runFailure !== undefined}
+      <div class="failure"><ErrorText>{runFailure}</ErrorText></div>
+    {/if}
     {#if task.failure !== undefined}
       <div class="failure"><IssueDisplay here="/settings/library" issue={task.failure} /></div>
     {/if}

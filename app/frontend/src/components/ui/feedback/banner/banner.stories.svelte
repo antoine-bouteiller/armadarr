@@ -26,6 +26,8 @@
   }}
 >
   {#snippet template()}
-    <Banner><p><b>Download client unreachable.</b></p></Banner>
+    <Banner>
+      <p><b>Download client unreachable.</b></p>
+    </Banner>
   {/snippet}
 </Story>

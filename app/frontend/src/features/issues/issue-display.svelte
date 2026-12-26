@@ -66,8 +66,12 @@
       <p>
         {issueMessage(issue)}{#if detail !== undefined}{' '}<span>{detail}</span>{/if}
       </p>
-      {#if fix}<a class="link" href={fix.href}>{fix.label}<ChevronRight size="sm" /></a>{/if}
-      {#if showView}<a class="link" href={viewIssue}>{m.issues_view()}<ChevronRight size="sm" /></a>{/if}
+      {#if fix}
+        <a class="link" href={fix.href}>{fix.label}<ChevronRight size="sm" /></a>
+      {/if}
+      {#if showView}
+        <a class="link" href={viewIssue}>{m.issues_view()}<ChevronRight size="sm" /></a>
+      {/if}
     </div>
   {/if}
 </div>

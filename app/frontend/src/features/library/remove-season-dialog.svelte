@@ -45,7 +45,9 @@
         {m.library_remove_season_no_files()}
       {/if}
     </p>
-    {#if notice !== undefined}<Banner><p>{notice}</p></Banner>{/if}
+    {#if notice !== undefined}
+      <Banner><p>{notice}</p></Banner>
+    {/if}
     {#if sharedVideo}
       <Banner><p>{m.library_remove_season_shared()}</p></Banner>
     {/if}

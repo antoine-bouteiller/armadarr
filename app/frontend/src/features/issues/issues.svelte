@@ -138,7 +138,9 @@
   }
 </script>
 
-<svelte:head><title>{m.issues_title()}</title></svelte:head>
+<svelte:head>
+  <title>{m.issues_title()}</title>
+</svelte:head>
 
 <div class="page">
   <PageHeader title={m.issues_heading()}>

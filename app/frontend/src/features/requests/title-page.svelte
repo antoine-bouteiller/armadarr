@@ -190,11 +190,15 @@
   }
 </script>
 
-<svelte:head><title>{m.library_page_title({ title: view?.name ?? (movie ? m.library_movie() : m.library_series()) })}</title></svelte:head>
+<svelte:head>
+  <title>{m.library_page_title({ title: view?.name ?? (movie ? m.library_movie() : m.library_series()) })}</title>
+</svelte:head>
 
 {#snippet requestButton()}
   {#if action === 'requested'}
-    <span class="primary"><Button disabled size="sm"><Clock size="sm" />{m.title_requested()}</Button></span>
+    <span class="primary">
+      <Button disabled size="sm"><Clock size="sm" />{m.title_requested()}</Button>
+    </span>
   {:else if action !== undefined}
     <span class="primary">
       <Button disabled={stale !== undefined || inFlight !== undefined} onclick={openRequest} size="sm" variant="primary">

@@ -300,7 +300,9 @@
   }
 </script>
 
-<svelte:head><title>{m.downloads_page_title()}</title></svelte:head>
+<svelte:head>
+  <title>{m.downloads_page_title()}</title>
+</svelte:head>
 
 <div class="page">
   <PageHeader title={m.downloads_title()}>
@@ -325,7 +327,9 @@
   {/if}
 
   {#if clientsError}
-    <Banner><p><b>{m.downloads_clients_load_failed()}</b> {clientsError}</p></Banner>
+    <Banner>
+      <p><b>{m.downloads_clients_load_failed()}</b> {clientsError}</p>
+    </Banner>
   {/if}
   {#if staleDecision}
     <Banner><p>{m.downloads_import_changed()}</p></Banner>
@@ -394,7 +398,8 @@
       act(
         (count) => m.downloads_paused_toast({ count }),
         (clientId, itemIds) => downloadQueue.pauseDownloads({ clientId, itemIds })
-      )}
+      )
+    }
     size="sm"
   >
     <Pause size="sm" />{m.downloads_pause()}
@@ -405,7 +410,8 @@
       act(
         (count) => m.downloads_resumed_toast({ count }),
         (clientId, itemIds) => downloadQueue.resumeDownloads({ clientId, itemIds })
-      )}
+      )
+    }
     size="sm"
   >
     <Play size="sm" />{m.downloads_resume()}

@@ -39,7 +39,8 @@
       <Skeleton width="45%" />
     {/if}
   </div>
-  {#if newest.length}<ul>
+  {#if newest.length}
+    <ul>
       {#each newest as { key, item } (key)}
         {@const status = downloadStatus(item.status)}
         {@const eta = item.status === DownloadStatus.DOWNLOADING ? formatEta(item.eta) : ''}
@@ -52,7 +53,8 @@
           </a>
         </li>
       {/each}
-    </ul>{/if}
+    </ul>
+  {/if}
 </Panel>
 
 <style>

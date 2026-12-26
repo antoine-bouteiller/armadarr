@@ -189,7 +189,9 @@
     act(row, () => requests.withdrawRequest({ id: row.request.id }), m.requests_toast_withdrawn({ what: requestWhat(row.request) }))
 </script>
 
-<svelte:head><title>{m.nav_page_title({ name: m.nav_requests() })}</title></svelte:head>
+<svelte:head>
+  <title>{m.nav_page_title({ name: m.nav_requests() })}</title>
+</svelte:head>
 
 <div class="page">
   <PageHeader lede={isPrivate ? m.requests_lede_private() : m.requests_lede_public()} title={m.nav_requests()}>

@@ -11,6 +11,8 @@
   const client = createClient(IndexerService, createConnectTransport({ baseUrl: '/api' }))
 </script>
 
-<svelte:head><title>{m.nav_page_title({ name: m.nav_indexers() })}</title></svelte:head>
+<svelte:head>
+  <title>{m.nav_page_title({ name: m.nav_indexers() })}</title>
+</svelte:head>
 
 <Indexers {client} issues={issueClient} target={page.url.searchParams.get('focus') ?? undefined} />

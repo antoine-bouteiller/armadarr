@@ -141,7 +141,9 @@
   {:else if listed.length === 0}
     <EmptyState title={m.downloads_no_client()}>
       {#snippet icon()}<Monitor />{/snippet}
-      {#snippet action()}<Button onclick={() => openDialog()} variant="primary"><Add size="sm" />{m.download_clients_add_client()}</Button>{/snippet}
+      {#snippet action()}
+        <Button onclick={() => openDialog()} variant="primary"><Add size="sm" />{m.download_clients_add_client()}</Button>
+      {/snippet}
     </EmptyState>
   {:else}
     <div class="destination">

@@ -34,7 +34,9 @@
   })
 </script>
 
-<svelte:head><title>{m.nav_page_title({ name: m.nav_discover() })}</title></svelte:head>
+<svelte:head>
+  <title>{m.nav_page_title({ name: m.nav_discover() })}</title>
+</svelte:head>
 
 <div class="page">
   <PageHeader lede={m.discover_lede()} title={m.nav_discover()} />

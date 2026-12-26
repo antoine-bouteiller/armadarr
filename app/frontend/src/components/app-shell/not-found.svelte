@@ -11,7 +11,9 @@
   const start = $derived(startLink(surface))
 </script>
 
-<svelte:head><title>{m.nav_page_title({ name: m.shell_not_found() })}</title></svelte:head>
+<svelte:head>
+  <title>{m.nav_page_title({ name: m.shell_not_found() })}</title>
+</svelte:head>
 
 <EmptyState size="lg" title={m.shell_not_found_title()}>
   {#snippet icon()}<Alert size="xl" />{/snippet}

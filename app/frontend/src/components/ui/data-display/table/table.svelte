@@ -119,14 +119,16 @@
           <!-- svelte-ignore a11y_no_redundant_roles (Retain table semantics in the stacked layout.) -->
           <tr
             class={{ selectable: selected !== undefined && selectable, selected: isSelected, stale: selected !== undefined && !selectable }}
-            onclick={selected !== undefined && selectable
-              ? (event) => {
-                  // A control inside a cell, or the tooltip it opens, keeps its own meaning.
-                  if (!(event.target instanceof Element && event.target.closest('a, button, input, [popover]'))) {
-                    toggle(key)
+            onclick={
+              selected !== undefined && selectable
+                ? (event) => {
+                    // A control inside a cell, or the tooltip it opens, keeps its own meaning.
+                    if (!(event.target instanceof Element && event.target.closest('a, button, input, [popover]'))) {
+                      toggle(key)
+                    }
                   }
-                }
-              : undefined}
+                : undefined
+            }
             role="row"
           >
             {#if selected !== undefined}

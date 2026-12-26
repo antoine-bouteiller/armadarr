@@ -53,7 +53,9 @@
                 <b>{name}</b>
                 {#if group.default || showApplies}
                   <span class="tags">
-                    {#if group.default}<span class="accent"><Tag>{m.profiles_formats_default()}</Tag></span>{/if}
+                    {#if group.default}
+                      <span class="accent"><Tag>{m.profiles_formats_default()}</Tag></span>
+                    {/if}
                     {#if showApplies}
                       {#each applies as profile (profile.trashId)}<Tag>{profile.name}</Tag>{/each}
                     {/if}

@@ -51,13 +51,17 @@
     [series.year > 0 ? String(series.year) : '', seriesStatusLabel(series.status)].filter(Boolean).join(' · ')
 </script>
 
-<svelte:head><title>{m.library_page_title({ title: m.library_series() })}</title></svelte:head>
+<svelte:head>
+  <title>{m.library_page_title({ title: m.library_series() })}</title>
+</svelte:head>
 
 <BrowseFrame
   add={m.discover_add_series()}
-  empty={filter === 'all'
-    ? { text: m.library_series_empty_text(), title: m.library_no_series_yet() }
-    : { text: m.library_no_series_matches(), title: m.library_no_series_here() }}
+  empty={
+    filter === 'all'
+      ? { text: m.library_series_empty_text(), title: m.library_no_series_yet() }
+      : { text: m.library_no_series_matches(), title: m.library_no_series_here() }
+  }
   {failure}
   filters={[
     { count: listed?.length, label: m.library_filter_all(), value: 'all' },

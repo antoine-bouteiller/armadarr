@@ -74,7 +74,9 @@
                 {item.name}
                 {#if item.qualities.length > 0}<small>{item.qualities.join(' · ')}</small>{/if}
               </span>
-              {#if item.name === profile.cutoff}<span class="cutoff"><Tag>{m.profiles_view_cutoff_tag()}</Tag></span>{/if}
+              {#if item.name === profile.cutoff}
+                <span class="cutoff"><Tag>{m.profiles_view_cutoff_tag()}</Tag></span>
+              {/if}
             </li>
           {/each}
         </ol>

@@ -44,7 +44,8 @@
 {/snippet}
 
 <Panel title={m.home_server()}>
-  {#if server.failure}<Banner>{server.failure}</Banner>
+  {#if server.failure}
+    <Banner>{server.failure}</Banner>
   {:else if !status}
     <div class="loading" aria-busy="true"><Skeleton width="35%" /><Skeleton width="70%" /></div>
   {:else}
@@ -70,8 +71,11 @@
           <li>
             <p>
               <b title={fs.mountPoint}>{fs.mountPoint}</b>
-              {#if fs.unavailable}<span>{m.home_unavailable()}</span>
-              {:else}<span class={tone(used)}>{m.home_free({ free: formatBytes(fs.availableBytes), size: formatBytes(fs.sizeBytes) })}</span>{/if}
+              {#if fs.unavailable}
+                <span>{m.home_unavailable()}</span>
+              {:else}
+                <span class={tone(used)}>{m.home_free({ free: formatBytes(fs.availableBytes), size: formatBytes(fs.sizeBytes) })}</span>
+              {/if}
             </p>
             {#if !fs.unavailable}<ProgressBar aria-label={fs.mountPoint} value={used} tone={tone(used)} />{/if}
           </li>

@@ -20,7 +20,9 @@
   const missing = $derived(client.listMissingSubtitles({}, { signal: getAbortSignal() }))
 </script>
 
-<svelte:head><title>{m.nav_page_title({ name: m.subtitles_missing() })}</title></svelte:head>
+<svelte:head>
+  <title>{m.nav_page_title({ name: m.subtitles_missing() })}</title>
+</svelte:head>
 
 <PageHeader title={m.subtitles_missing()} lede={m.subtitles_lede()} />
 <Panel aria-label={m.subtitles_files()}>

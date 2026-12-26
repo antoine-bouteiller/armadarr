@@ -108,7 +108,9 @@
     user.createdAt === undefined ? '' : dateTimeFormat({ dateStyle: 'medium' }).format(timestampDate(user.createdAt))
 </script>
 
-<svelte:head><title>{m.nav_page_title({ name: m.users_title() })}</title></svelte:head>
+<svelte:head>
+  <title>{m.nav_page_title({ name: m.users_title() })}</title>
+</svelte:head>
 
 <div class="stack">
   <Panel description={m.users_new_hint()} title={m.users_new_title()}>

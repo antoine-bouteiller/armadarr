@@ -48,7 +48,7 @@
   <span class="name">
     {episode.title}
     {#if episode.airedAt !== undefined && aired !== undefined && aired.getTime() <= Date.now()}
-      <span class="faint"> · {formatDate(episode.airedAt)}</span>
+      <span class="faint">· {formatDate(episode.airedAt)}</span>
     {/if}
   </span>
   <span class={['state', { missing: file === undefined && episode.missing }]}>{state}</span>

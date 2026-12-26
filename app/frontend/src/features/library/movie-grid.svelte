@@ -52,13 +52,17 @@
   }
 </script>
 
-<svelte:head><title>{m.library_page_title({ title: m.library_movies() })}</title></svelte:head>
+<svelte:head>
+  <title>{m.library_page_title({ title: m.library_movies() })}</title>
+</svelte:head>
 
 <BrowseFrame
   add={m.discover_add_movie()}
-  empty={filter === 'missing'
-    ? { text: m.library_all_available_have_file(), title: m.library_nothing_missing() }
-    : { text: m.library_movies_empty_text(), title: m.library_no_movies_yet() }}
+  empty={
+    filter === 'missing'
+      ? { text: m.library_all_available_have_file(), title: m.library_nothing_missing() }
+      : { text: m.library_movies_empty_text(), title: m.library_no_movies_yet() }
+  }
   {failure}
   filters={[
     { count: listed?.length, label: m.library_filter_all(), value: 'all' },

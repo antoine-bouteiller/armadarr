@@ -81,9 +81,9 @@
     <EmptyState title={m.library_settings_root_folders_empty_title()}>
       {#snippet icon()}<Film />{/snippet}
       {m.library_settings_root_folders_empty_text()}
-      {#snippet action()}<Button onclick={() => (adding = true)} variant="primary">
-          <Add size="sm" />{m.library_settings_root_folder_add()}
-        </Button>{/snippet}
+      {#snippet action()}
+        <Button onclick={() => (adding = true)} variant="primary"><Add size="sm" />{m.library_settings_root_folder_add()}</Button>
+      {/snippet}
     </EmptyState>
   {:else}
     <p class="hint">{m.library_settings_root_folders_hint()}</p>
@@ -115,9 +115,9 @@
 <Dialog
   bind:open={confirming}
   closeButton={false}
-  title={target === undefined
-    ? m.library_settings_root_folder_delete_title_fallback()
-    : m.library_settings_root_folder_delete_title({ path: target.path })}
+  title={
+    target === undefined ? m.library_settings_root_folder_delete_title_fallback() : m.library_settings_root_folder_delete_title({ path: target.path })
+  }
 >
   {#if target !== undefined}
     <p class="note">

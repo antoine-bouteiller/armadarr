@@ -4,6 +4,8 @@
   import { m } from '@/lib/paraglide/messages'
 </script>
 
-<svelte:head><title>{m.nav_page_title({ name: m.nav_settings_tasks() })}</title></svelte:head>
+<svelte:head>
+  <title>{m.nav_page_title({ name: m.nav_settings_tasks() })}</title>
+</svelte:head>
 
 <Tasks client={taskClient} />

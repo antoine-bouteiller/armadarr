@@ -161,7 +161,9 @@
               <Play size="sm" />{m.tasks_run_now()}
             </Button>
           </span>
-          {#if runFailure?.name === task.name}<div class="failure"><ErrorText>{runFailure.message}</ErrorText></div>{/if}
+          {#if runFailure?.name === task.name}
+            <div class="failure"><ErrorText>{runFailure.message}</ErrorText></div>
+          {/if}
           {#if task.failure !== undefined}
             <div class="failure"><IssueDisplay here="/settings/tasks" issue={task.failure} /></div>
           {/if}

@@ -166,7 +166,9 @@
   }
 </script>
 
-<svelte:head><title>{m.nav_page_title({ name: m.common_search() })}</title></svelte:head>
+<svelte:head>
+  <title>{m.nav_page_title({ name: m.common_search() })}</title>
+</svelte:head>
 
 <svelte:window {onkeydown} />
 

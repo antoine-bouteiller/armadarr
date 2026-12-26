@@ -83,7 +83,9 @@
     <EmptyState title={m.profiles_list_empty_title({ kinds: kind.many })}>
       {#snippet icon()}<Sliders />{/snippet}
       {m.profiles_list_empty_body({ kinds: kind.many })}
-      {#snippet action()}<Button onclick={() => openDialog()} variant="primary"><Add size="sm" />{m.profiles_list_add()}</Button>{/snippet}
+      {#snippet action()}
+        <Button onclick={() => openDialog()} variant="primary"><Add size="sm" />{m.profiles_list_add()}</Button>
+      {/snippet}
     </EmptyState>
   {:else}
     <ul class="list">

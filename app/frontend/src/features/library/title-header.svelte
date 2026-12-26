@@ -71,9 +71,13 @@
     <PageTitle bind:ref={heading} tabindex={-1}>{title}</PageTitle>
     <div class="meta">
       <p class="facts">
-        {#if certification !== ''}<span class="fact"><span class="cert">{certification}</span></span>{/if}
+        {#if certification !== ''}
+          <span class="fact"><span class="cert">{certification}</span></span>
+        {/if}
         {#each facts as fact, index (index)}<span class="fact">{fact}</span>{/each}
-        {#if language !== ''}<span class="fact"><span class="prefix">{m.library_original_language_prefix()}</span> {language}</span>{/if}
+        {#if language !== ''}
+          <span class="fact"><span class="prefix">{m.library_original_language_prefix()}</span> {language}</span>
+        {/if}
       </p>
       <p class={['signals', { after: certification !== '' || facts.length > 0 || language !== '' }]}>
         {#if rating !== undefined}<TmdbRating {rating} />{/if}

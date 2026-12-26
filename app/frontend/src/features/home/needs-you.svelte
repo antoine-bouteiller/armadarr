@@ -63,17 +63,22 @@
   <li class="entry">
     <span class={['dot', tone]}><Icon size="sm" /></span>
     <div>
-      <b>{title}</b>{#if detail}<p>{detail}</p>{/if}
+      <b>{title}</b>
+      {#if detail}<p>{detail}</p>{/if}
     </div>
     <Button {href} size="sm">{action}</Button>
   </li>
 {/snippet}
 
 <Panel title={m.home_needs_you()}>
-  {#snippet actions()}{#if count}<span class="count">{m.home_item_count({ count })}</span>{/if}{/snippet}
-  {#if failures.length}<Banner>
+  {#snippet actions()}
+    {#if count}<span class="count">{m.home_item_count({ count })}</span>{/if}
+  {/snippet}
+  {#if failures.length}
+    <Banner>
       {#each failures as failure}<p>{failure}</p>{/each}
-    </Banner>{/if}
+    </Banner>
+  {/if}
   {#if count === 0}
     <p class="clear">{m.home_empty()}</p>
   {:else}
@@ -102,7 +107,9 @@
         {@render row(Inbox, 'check', m.home_requests({ count: pending.length }), requestDetail, '/requests', m.home_review())}
       {/if}
     </ul>
-    {#if count === undefined && failures.length === 0}<div class="loading" aria-busy="true"><Skeleton width="55%" /></div>{/if}
+    {#if count === undefined && failures.length === 0}
+      <div class="loading" aria-busy="true"><Skeleton width="55%" /></div>
+    {/if}
   {/if}
 </Panel>
 

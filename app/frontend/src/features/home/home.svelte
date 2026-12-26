@@ -101,7 +101,9 @@
   const today = dateTimeFormat({ day: 'numeric', month: 'long', weekday: 'long' }).format(new Date())
 </script>
 
-<svelte:head><title>{m.nav_page_title({ name: m.nav_home() })}</title></svelte:head>
+<svelte:head>
+  <title>{m.nav_page_title({ name: m.nav_home() })}</title>
+</svelte:head>
 
 <PageHeader lede={`${today}${count === undefined ? '' : ` · ${count ? m.home_things({ count }) : m.home_all_clear()}`}`} title={m.nav_home()} />
 <div class="dashboard" bind:this={dashboard}>
@@ -111,23 +113,27 @@
     <ServerPanel client={system} />
     <Panel title={m.nav_library()}>
       {#snippet actions()}<TextLink href="/movies">{m.home_browse()}</TextLink>{/snippet}
-      {#await overview}<Skeleton width="70%" />
+      {#await overview}
+        <Skeleton width="70%" />
       {:then totals}
         <Facts inset>
           <Fact href="/movies" label={m.nav_movies()}>{numberFormat().format(totals.movieCount)}</Fact>
           <Fact href="/series" label={m.nav_series()}>{numberFormat().format(totals.seriesCount)}</Fact>
           <Fact href="/series" label={m.home_episodes()}>{numberFormat().format(totals.episodeCount)}</Fact>
         </Facts>
-      {:catch error}<Banner>
+      {:catch error}
+        <Banner>
           <p><b>{m.home_counts_unavailable()}</b></p>
           <p>{connectMessage(error)}</p>
-        </Banner>{/await}
+        </Banner>
+      {/await}
     </Panel>
   </div>
 </div>
 <Shelf heading={m.home_recently_added()}>
   {#snippet actions()}<TextLink href="/movies">{m.home_all_movies()}</TextLink>{/snippet}
-  {#await overview}<Skeleton />
+  {#await overview}
+    <Skeleton />
   {:then totals}
     {#each totals.recentlyAdded as title (`${title.kind}:${title.id}`)}
       {@const added = title.addedAt ? m.home_added({ age: ago(timestampDate(title.addedAt)) }) : ''}
@@ -137,8 +143,12 @@
         src={posterUrl(title.posterPath)}
         title={title.title}
       />
-    {:else}<p>{m.home_empty_shelf()}</p>{/each}
-  {:catch error}<p class="shelf-error">{m.home_titles_unavailable()} {connectMessage(error)}</p>{/await}
+    {:else}
+      <p>{m.home_empty_shelf()}</p>
+    {/each}
+  {:catch error}
+    <p class="shelf-error">{m.home_titles_unavailable()} {connectMessage(error)}</p>
+  {/await}
 </Shelf>
 
 <style>

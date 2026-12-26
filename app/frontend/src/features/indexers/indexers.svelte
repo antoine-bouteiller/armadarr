@@ -47,7 +47,9 @@
     <IndexerRow {client} {id} {indexer} {issue} onadvanced={() => (draft = { indexer })} ontested={refresh} onupdate={update} {stats} />
   {/snippet}
   {#snippet footer(refresh)}
-    <div><Button onclick={() => (draft = {})}><Add size="sm" />{m.indexers_add_torznab()}</Button></div>
+    <div>
+      <Button onclick={() => (draft = {})}><Add size="sm" />{m.indexers_add_torznab()}</Button>
+    </div>
     {#if draft}
       <IndexerDialog {client} indexer={draft.indexer} onchange={refresh} onclose={() => (draft = undefined)} />
     {/if}

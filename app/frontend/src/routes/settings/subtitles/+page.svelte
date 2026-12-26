@@ -9,7 +9,9 @@
   const target = $derived(page.url.searchParams.get('focus') ?? undefined)
 </script>
 
-<svelte:head><title>{m.nav_page_title({ name: m.nav_subtitles() })}</title></svelte:head>
+<svelte:head>
+  <title>{m.nav_page_title({ name: m.nav_subtitles() })}</title>
+</svelte:head>
 
 <div class="stack">
   <SubtitleProviders client={subtitleProvidersClient} issues={issueClient} {target} />

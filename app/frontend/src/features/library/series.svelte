@@ -329,12 +329,14 @@
             (search = {
               label: `${title} · ${seasonName(season.number)}`,
               target: { case: 'season', value: { seasonNumber: season.number, seriesId: id } },
-            })}
+            })
+          }
           onSearchEpisode={(episode) =>
             (search = {
               label: `${title} · ${episodeCode(season.number, episode.number)} · ${episode.title}`,
               target: { case: 'episodeId', value: episode.id },
-            })}
+            })
+          }
           onToggleEpisode={(key) => toggle(openEpisodes, key)}
           onToggleSeason={() => toggle(openSeasons, season.number)}
           open={openSeasons.has(season.number)}
