@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@bufbuild/protoc-gen-es": "2.17.0",
-    "@inlang/paraglide-js": "3.5.1",
+    "@inlang/paraglide-js": "3.5.2",
     "@inlang/plugin-message-format": "4.6.4",
     "@storybook/addon-vitest": "11.1.0",
     "@storybook/sveltekit": "11.1.0",
