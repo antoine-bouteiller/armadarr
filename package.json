@@ -6,7 +6,7 @@
     "knip:production": "devkit knip --production"
   },
   "devDependencies": {
-    "@antoine-bouteiller/devkit": "0.5.2",
+    "@antoine-bouteiller/devkit": "0.5.3",
     "typescript": "7.1.2",
     "vite-plus": "catalog:"
   },
